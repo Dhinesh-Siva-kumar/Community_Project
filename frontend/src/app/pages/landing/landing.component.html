@@ -447,17 +447,19 @@
       <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.discover_title1' | translate }} <span class="neon-text">{{ 'landing.discover_title2' | translate }}</span></h2>
       <p class="lp-sec-sub">{{ 'landing.discover_sub' | translate }}</p>
     </div>
-    <div class="lp-discover-grid rv">
+    <div class="lp-discover-list rv">
       @for (card of ('landing.discoverCards' | translate); track card.fragment; let i = $index) {
-        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-card glass-card"
+        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-row"
            [attr.data-color]="card.color"
-           [style.transition-delay]="(i * 0.07) + 's'">
-          <div class="lp-discover-icon" [attr.data-color]="card.color">
+           [style.transition-delay]="(i * 0.05) + 's'">
+          <span class="lp-discover-row-icon" [attr.data-color]="card.color">
             <i class="bi" [ngClass]="card.icon"></i>
-          </div>
-          <span class="lp-discover-label">{{ card.title }}</span>
-          <span class="lp-discover-blurb">{{ card.blurb }}</span>
-          <span class="lp-discover-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+          </span>
+          <span class="lp-discover-row-body">
+            <span class="lp-discover-row-title">{{ card.title }}</span>
+            <span class="lp-discover-row-blurb">{{ card.blurb }}</span>
+          </span>
+          <span class="lp-discover-row-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
         </a>
       }
     </div>
@@ -686,7 +688,7 @@
   <div class="lp-wrap">
     <div class="lp-waitlist-card glass-card rv">
       <span class="lp-pill neon-pill"><i class="bi bi-star-fill"></i> {{ 'landing.waitlist_pill' | translate }}</span>
-      <h2 class="lp-waitlist-title">{{ 'landing.waitlist_title' | translate }}</h2>
+      <h2 class="lp-sec-title lp-waitlist-title">{{ 'landing.waitlist_title' | translate }}</h2>
       <p class="lp-waitlist-text">{{ 'landing.waitlist_text' | translate }}</p>
 
       <!-- Benefits heading + checklist -->
@@ -772,42 +774,57 @@
   </div>
 </section>
 
-<!-- ═══ MOBILE APP BANNER ═══ -->
+<!-- ═══ MOBILE APP BANNER — Coming Soon ═══ -->
 <div class="lp-appbanner">
   <div class="lp-wrap">
-    <div class="lp-appbanner-inner">
-      <!-- Premium app icon illustration -->
-      <div class="lp-appbanner-icon">
-        <div class="lp-app-mockup">
-          <div class="lp-app-screen">
-            <div class="lp-app-notch"></div>
-            <div class="lp-app-logo-wrap">
-              <img src="logo.svg" alt="Tamilya" class="lp-app-logo-img" />
-            </div>
-            <div class="lp-app-dot-row">
-              <span></span><span></span><span></span>
+    <div class="lp-appbanner-card rv">
+      <div class="lp-appbanner-shine"></div>
+      <div class="lp-appbanner-glow-a" aria-hidden="true"></div>
+      <div class="lp-appbanner-glow-b" aria-hidden="true"></div>
+
+      <div class="lp-appbanner-inner">
+        <!-- Premium app icon illustration -->
+        <div class="lp-appbanner-icon">
+          <div class="lp-app-glow"></div>
+          <div class="lp-app-mockup">
+            <div class="lp-app-screen">
+              <div class="lp-app-notch"></div>
+              <div class="lp-app-logo-wrap">
+                <img src="logo.svg" alt="Tamilya" class="lp-app-logo-img" />
+              </div>
+              <div class="lp-app-dot-row">
+                <span></span><span></span><span></span>
+              </div>
             </div>
           </div>
+          <span class="lp-app-spark" aria-hidden="true"><i class="bi bi-stars"></i></span>
         </div>
-      </div>
-      <div class="lp-appbanner-content">
-        <span class="lp-appbanner-pill">{{ 'landing.appbanner_pill' | translate }}</span>
-        <h3 class="lp-appbanner-title">{{ 'landing.appbanner_title' | translate }}</h3>
-        <p class="lp-appbanner-text">{{ 'landing.appbanner_text' | translate }}</p>
-      </div>
-      <div class="lp-appbanner-badges">
-        <button class="lp-appbanner-badge" disabled>
-          <i class="bi bi-apple"></i>
-          <span>{{ 'landing.appbanner_ios' | translate }}</span>
-        </button>
-        <button class="lp-appbanner-badge" disabled>
-          <i class="bi bi-google-play"></i>
-          <span>{{ 'landing.appbanner_android' | translate }}</span>
-        </button>
-        <a href="#waitlist" class="lp-appbanner-waitlist-cta">
-          <i class="bi bi-bell-fill"></i>
-          {{ 'landing.appbanner_waitlist_cta' | translate }}
-        </a>
+
+        <div class="lp-appbanner-content">
+          <span class="lp-appbanner-pill"><span class="lp-appbanner-pill-dot"></span>{{ 'landing.appbanner_pill' | translate }}</span>
+          <h3 class="lp-appbanner-title">{{ 'landing.appbanner_title' | translate }}</h3>
+          <p class="lp-appbanner-text">{{ 'landing.appbanner_text' | translate }}</p>
+
+          <!-- Informational badges — not yet real store links, so styled
+               as status chips (not buttons) rather than disabled controls -->
+          <div class="lp-appbanner-badges">
+            <span class="lp-appbanner-badge"><i class="bi bi-apple"></i>{{ 'landing.appbanner_ios' | translate }}</span>
+            <span class="lp-appbanner-badge"><i class="bi bi-google-play"></i>{{ 'landing.appbanner_android' | translate }}</span>
+          </div>
+
+          <!-- "landing#waitlist" (not a bare "#waitlist") matches the
+               fragment-link convention used by the rest of this page — a
+               bare hash here was causing a full page reload instead of an
+               in-page scroll -->
+          <a href="landing#waitlist" class="lp-appbanner-waitlist-cta">
+            <span class="lp-appbanner-waitlist-cta-icon"><i class="bi bi-bell-fill"></i></span>
+            <span class="lp-appbanner-waitlist-cta-text">
+              <span class="lp-appbanner-waitlist-cta-main">{{ 'landing.waitlist_btn' | translate }}</span>
+              <span class="lp-appbanner-waitlist-cta-sub">{{ 'landing.appbanner_waitlist_cta' | translate }}</span>
+            </span>
+            <i class="bi bi-arrow-right lp-appbanner-waitlist-cta-arrow"></i>
+          </a>
+        </div>
       </div>
     </div>
   </div>
