@@ -898,6 +898,8 @@
   .ev-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: $spacing-md; }
 }
 @include media-sm-max { .ev-grid { grid-template-columns: 1fr; } }
+@include media-sm-max { .um-pagination__left { flex-wrap: wrap; } }
+@include media-sm-max { .jb-quickstatus { flex-shrink: 1; max-width: 100%; } }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // ADD / EDIT & DELETE MODALS — same design language as the Community

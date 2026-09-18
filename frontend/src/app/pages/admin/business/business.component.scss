@@ -1720,7 +1720,7 @@
 // ── Grid / List layouts ───────────────────────────────────────
 .biz-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: $spacing-md;
   margin-bottom: $spacing-lg;
 }
@@ -2372,11 +2372,17 @@ $accents: (
 }
 // ── Responsive ────────────────────────────────────────────────
 @include media-lg-max {
-  .biz-grid { grid-template-columns: repeat(2, 1fr); }
+  .biz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @include media-sm-max {
-  .biz-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
+  .biz-grid { grid-template-columns: minmax(0, 1fr); gap: $spacing-sm; }
+  // flex-wrap alone isn't enough — flex-shrink: 0 (base rule) still keeps
+  // this item from shrinking as a sibling of .jb-search-wrap, so it can
+  // still overflow the row even once wrapped onto its own line.
+  .biz-cat-toolbar-right { flex-wrap: wrap; flex-shrink: 1; max-width: 100%; }
+  .biz-scope-toggle { flex-shrink: 1; }
+  .biz-scope-btn { padding-left: 10px; padding-right: 10px; }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2653,6 +2659,8 @@ $accents: (
   .cd-lightbox-nav { top: auto; bottom: 44px; transform: none; }
   .cd-lightbox-nav.cd-lightbox-nav--prev { left: 14px; }
   .cd-lightbox-nav.cd-lightbox-nav--next { right: 14px; }
+
+  .um-pagination__left { flex-wrap: wrap; }
 }
 
 .jb-optional { font-weight: $font-weight-normal; font-size: $font-size-xs; color: $color-text-muted; margin-left: 4px; }

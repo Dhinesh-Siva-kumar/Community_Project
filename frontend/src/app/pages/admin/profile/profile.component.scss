@@ -428,7 +428,7 @@ textarea.form-control { border-radius: $radius-sm; }
 }
 
 @include media-md-max {
-  .prf-layout { flex-direction: column; }
+  .prf-layout { flex-direction: column; align-items: stretch; }
   .prf-sidebar { position: static; width: 100%; margin-bottom: 0; }
 }
 

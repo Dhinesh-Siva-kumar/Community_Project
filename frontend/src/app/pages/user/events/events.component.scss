@@ -1254,4 +1254,5 @@
 @include media-sm-max {
   .ev-grid { grid-template-columns: 1fr; }
   .ev-add-btn { width: 100%; justify-content: center; }
+  .jb-quickstatus { flex-shrink: 1; max-width: 100%; }
 }

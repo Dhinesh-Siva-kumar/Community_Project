@@ -1924,9 +1924,16 @@
 
 .lp-about-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px;
   align-items: start;
+
+  // Belt-and-suspenders: the grid tracks are correctly bounded, but on
+  // mobile (single column) the two rows have been observed positioned a
+  // few px apart from each other rather than sharing one x-origin —
+  // clip defensively so nothing here can push the page into horizontal
+  // scroll. Nothing in this section needs to render outside its box.
+  @include media-md-max { overflow-x: hidden; }
 }
 
 .lp-about-left {
@@ -2009,7 +2016,7 @@
 
 .lp-about-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 .lp-about-stat-card {
@@ -2039,7 +2046,7 @@
 .lp-about-cta-row {
   padding: 20px 0px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -2892,7 +2899,7 @@ textarea.lp-form-control {
   .lp-hero-h1 { font-size: clamp(2.4rem, 4.6vw, 3.8rem); }
 
 
-  .lp-about-split { grid-template-columns: 1fr; }
+  .lp-about-split { grid-template-columns: minmax(0, 1fr); }
 
   .lp-why-grid { grid-template-columns: 1fr 1fr; }
 
@@ -2911,7 +2918,7 @@ textarea.lp-form-control {
 
   .lp-why-grid { grid-template-columns: 1fr; }
 
-  .lp-about-stats { grid-template-columns: 1fr 1fr; }
+  .lp-about-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
   .lp-contact-grid { grid-template-columns: 1fr; }
   .lp-contact-form-card { padding: 28px 24px; }

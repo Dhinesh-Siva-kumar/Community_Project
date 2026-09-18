@@ -448,6 +448,10 @@ $_sb-active-text:    $color-primary-dark;
   display: flex;
   align-items: center;
   gap: 4px;
+
+  @include media-sm-max {
+    app-language-toggle { display: none; }
+  }
 }
 
 // ── Header Icon Button (Bell) ─────────────────────────────────
