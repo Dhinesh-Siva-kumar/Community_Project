@@ -6,6 +6,7 @@
 # Steps: git pull main -> backend migrate/seed/build + pm2 restart/reload
 #        -> frontend build + nginx reload.
 
+#!/usr/bin/env bash
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,17 +16,28 @@ cd "$REPO_ROOT"
 echo "==> Pulling latest changes from main"
 git pull origin main
 
-echo "==> Building backend"
+echo "==> Installing backend dependencies"
 cd "$REPO_ROOT/backend"
-export NODE_ENV=production
-npm ci
-npm run migrate
-npm run seed
-npm run build
+npm ci --include=dev
 
-echo "==> Restarting backend (pm2)"
-pm2 restart tamilya-backend || true
-pm2 reload tamilya-backend || true
+echo "==> Running database migrations"
+NODE_ENV=production npm run migrate
+
+echo "==> Running database seeds"
+NODE_ENV=production npm run seed
+
+echo "==> Importing/refreshing geography data (countries/states/cities)"
+# Idempotent — safe to run on every deploy. Countries are upserted by their
+# unique iso2, states/cities by their unique source_id (see
+# backend/scripts/import-geo-data.ts), so re-running never creates duplicate
+# rows; it only fills in what's missing and refreshes existing rows in place.
+NODE_ENV=production npm run import:geo-data
+
+echo "==> Building backend"
+NODE_ENV=production npm run build
+
+echo "==> Reloading backend (pm2)"
+pm2 reload tamilya-backend --update-env
 
 echo "==> Building frontend"
 cd "$REPO_ROOT/frontend"
@@ -33,7 +45,6 @@ npm ci
 npm run build
 
 echo "==> Reloading nginx"
-sudo systemctl reload nginx || true
-sudo nginx -s reload || true
+sudo systemctl reload nginx
 
 echo "==> Deploy complete"
