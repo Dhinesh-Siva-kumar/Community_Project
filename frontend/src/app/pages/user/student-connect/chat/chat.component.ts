@@ -153,6 +153,13 @@ export class StudentChatComponent implements OnInit, OnDestroy, OnChanges {
     this.studentConnectService.markThreadRead(threadId).subscribe({ error: () => {} });
   }
 
+  /** Mobile back button — the list/conversation panes are two full-screen
+   * views there (see .sc-chat-layout--thread-open in the stylesheet)
+   * rather than the desktop's permanent side-by-side split. */
+  closeThread(): void {
+    this.activeThreadId.set(null);
+  }
+
   private loadMessages(threadId: string): void {
     this.loadingMessages.set(true);
     this.studentConnectService.listChatMessages(threadId).subscribe({

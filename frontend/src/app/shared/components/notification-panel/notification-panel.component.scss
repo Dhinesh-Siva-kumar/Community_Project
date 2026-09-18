@@ -95,7 +95,9 @@
   &:hover { background: $color-bg-hover; }
   &:last-child { border-bottom: none; }
 
-  &.np-item-unread { background: rgba($color-primary-rgb..., 0.05); }
+  // See notifications.component.scss — spreading the raw R,G,B triplet
+  // variable as rgba() args compiled to a solid, wrong color.
+  &.np-item-unread { background: rgba($color-primary, 0.05); }
 }
 
 .np-item-icon {

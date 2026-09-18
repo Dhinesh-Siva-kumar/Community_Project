@@ -106,6 +106,21 @@
   color: $color-on-primary; box-shadow: 0 3px 10px rgba(251,191,36,0.30);
   @include transition-short(all);
   &:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(251,191,36,0.40); }
+
+  @include media-md-max {
+    @include mobile-fab;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border-radius: $radius-full;
+    justify-content: center;
+
+    .bi { font-size: 1.35rem; }
+  }
+}
+
+.biz-add-btn__label {
+  @include media-md-max { display: none; }
 }
 
 // Still used by the empty-state "Create Event" CTA.

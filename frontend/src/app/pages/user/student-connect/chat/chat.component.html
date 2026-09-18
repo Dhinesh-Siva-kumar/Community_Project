@@ -1,4 +1,4 @@
-<div class="sc-chat-layout">
+<div class="sc-chat-layout" [class.sc-chat-layout--thread-open]="!!activeThread">
   <div class="sc-chat-list">
     @if (loadingThreads()) {
       <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
@@ -26,6 +26,9 @@
       </div>
     } @else {
       <div class="sc-chat-pane__head">
+        <button type="button" class="sc-chat-pane__back" (click)="closeThread()" [attr.aria-label]="'common.back' | translate">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </button>
         <div class="sc-avatar">{{ (activeThread.firstName || '?').charAt(0).toUpperCase() }}</div>
         <div><b>{{ activeThread.firstName }}</b><span>{{ activeThread.course }}</span></div>
       </div>

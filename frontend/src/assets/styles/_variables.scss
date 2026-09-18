@@ -52,6 +52,10 @@ $sidebar-collapsed-width: 70px;
 $header-height:          64px;
 $content-max-width:      1280px;
 $content-max-width-narrow: 960px;
+// Mobile bottom tab bar (user-layout) — shared so pages can position their
+// own floating elements (FABs, toasts) above it without duplicating the
+// magic number.
+$bottom-tab-bar-height:  58px;
 
 // ============================================================
 // TRANSITION SPEEDS

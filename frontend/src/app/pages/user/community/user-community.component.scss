@@ -1574,6 +1574,27 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   color: $color-on-primary; box-shadow: 0 3px 10px rgba(251,191,36,0.30);
   transition: transform .18s ease, box-shadow .18s ease;
   &:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(251,191,36,0.40); }
+
+  // Below the header's stacked/mobile layout (media-md-max, see the
+  // .uc-head-controls rule further down), this becomes a circular floating
+  // action button instead of competing for space in the header row — the
+  // standard "primary create action" pattern for mobile apps. Label stays
+  // in the DOM (aria-label already covers the accessible name) but is
+  // visually hidden so the button reads as an icon-only FAB.
+  @include media-md-max {
+    @include mobile-fab;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border-radius: $radius-full;
+    justify-content: center;
+
+    .bi { font-size: 1.35rem; }
+  }
+}
+
+.uc-add-btn__label {
+  @include media-md-max { display: none; }
 }
 
 // Spotlight card — glass chip variant for "Your Community"
