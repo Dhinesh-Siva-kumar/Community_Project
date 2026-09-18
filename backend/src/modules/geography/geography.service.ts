@@ -188,7 +188,8 @@ export async function getDivisionChain(divisionId: number): Promise<Division[]> 
 
 /** Searchable, paginated, always scoped by division or country — never the full worldwide list. */
 export async function searchCities(params: CitiesQueryDtoType): Promise<PaginatedResult<GeoCity>> {
-  const { divisionId, countryId, search, page, limit } = params;
+  const { search, page, limit } = params;
+  let { divisionId, countryId } = params;
   if (!divisionId && !countryId) throw new AppError(400, 'divisionId or countryId is required', 'DIVISIONID_COUNTRYID_REQUIRED');
 
   const offset = (page - 1) * limit;
@@ -200,11 +201,24 @@ export async function searchCities(params: CitiesQueryDtoType): Promise<Paginate
     return q;
   };
 
-  const [rows, [{ total }]] = await Promise.all([
-    baseQuery().orderBy('name', 'asc').limit(limit).offset(offset)
-      .select('id', 'name', 'state_id', 'country_id', 'latitude', 'longitude'),
-    baseQuery().count({ total: '*' }),
-  ]);
+  let [{ total }] = await baseQuery().count({ total: '*' });
+
+  // A division-scoped search can legitimately come back empty even though
+  // the country has cities — e.g. a city imported from the upstream dataset
+  // may only ever be linked to its country's top-level state, never to a
+  // deeper district/county-level division. Rather than leaving the user
+  // with no city options at all, widen the search to the whole country.
+  if (Number(total) === 0 && divisionId) {
+    const division = await db('master_states').where({ id: divisionId }).first('country_id');
+    if (division) {
+      countryId = division['country_id'] as number;
+      divisionId = undefined;
+      [{ total }] = await baseQuery().count({ total: '*' });
+    }
+  }
+
+  const rows = await baseQuery().orderBy('name', 'asc').limit(limit).offset(offset)
+    .select('id', 'name', 'state_id', 'country_id', 'latitude', 'longitude');
 
   return {
     data: (rows as Array<Record<string, unknown>>).map((r) => ({

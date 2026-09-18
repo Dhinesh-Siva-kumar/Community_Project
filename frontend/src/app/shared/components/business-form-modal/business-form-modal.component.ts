@@ -657,13 +657,19 @@ export class BusinessFormModalComponent implements OnChanges, OnDestroy {
                   this.businessForm.get('division2Id')?.setValue(lvl2.id, silent);
                   this.selectedDivision2Name.set(lvl2.name);
                 },
-                error: () => this.division2Loading.set(false),
+                error: () => {
+                  this.division2Loading.set(false);
+                  this.toast.error('components.businessForm.toast.addressFailed');
+                },
               });
             },
-            error: () => this.division1Loading.set(false),
+            error: () => {
+              this.division1Loading.set(false);
+              this.toast.error('components.businessForm.toast.addressFailed');
+            },
           });
         },
-        error: () => {},
+        error: () => this.toast.error('components.businessForm.toast.addressFailed'),
       });
     } else {
       this.applyDivisionValidators();

@@ -376,13 +376,19 @@ export class UserProfileComponent implements OnInit {
                   this.profileForm.get('division2Id')?.setValue(lvl2.id, silent);
                   this.selectedDivision2Name.set(lvl2.name);
                 },
-                error: () => this.division2Loading.set(false),
+                error: () => {
+                  this.division2Loading.set(false);
+                  this.toast.error('user.profile.toast.failedLoadCountryAddressDetails');
+                },
               });
             },
-            error: () => this.division1Loading.set(false),
+            error: () => {
+              this.division1Loading.set(false);
+              this.toast.error('user.profile.toast.failedLoadCountryAddressDetails');
+            },
           });
         },
-        error: () => {},
+        error: () => this.toast.error('user.profile.toast.failedLoadCountryAddressDetails'),
       });
     } else {
       this.applyPincodeValidators();

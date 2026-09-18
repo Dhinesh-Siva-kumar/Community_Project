@@ -162,6 +162,10 @@
                     <input type="text" class="form-control" [value]="u.state || 'Not set'" readonly />
                   }
                 </div>
+              } @else if (editMode() && countryConfig()) {
+                <div class="col-md-4">
+                  <small class="form-text text-muted">{{ 'admin.profile.noDivisionRequired' | translate }}</small>
+                </div>
               }
               @if (adminLevels().length >= 2) {
                 <div class="col-md-4">
