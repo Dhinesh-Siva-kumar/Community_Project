@@ -212,6 +212,11 @@
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
@@ -1379,7 +1384,188 @@
   .cd-lightbox-nav { top: auto; bottom: 44px; transform: none; }
 }
 
+// ── VIEW TOGGLE (table / grid) — mirrors .um-view-toggle on the
+// User Management page ──────────────────────────────────────────
+.um-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  background: $color-bg-light;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.um-view-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-sm;
+  border: none;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  i { font-size: 0.9rem; }
+
+  &:hover { background: rgba($color-stone-900, 0.05); }
+  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+
+  &.active {
+    background: $color-text-primary;
+    color: $color-bg-page;
+  }
+}
+
+// ── GRID / CARD VIEW — mirrors .um-grid on the User Management page,
+// reuses .um-badge/.um-iab/.um-actions-row so grid and table read as the
+// same system. ────────────────────────────────────────────────────
+.um-grid-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: $spacing-lg;
+}
+
+.um-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: $spacing-md;
+}
+
+.um-g-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: $radius-lg;
+  background: $jbf-stat-bg;
+  border: 1px solid $jbf-stat-border;
+  box-shadow: $shadow-2;
+  cursor: pointer;
+  transition: border-color 250ms ease, box-shadow 250ms ease, transform 250ms ease;
+
+  &:hover, &:focus-visible {
+    border-color: $color-primary;
+    box-shadow: 0 8px 32px rgba(251, 191, 36, 0.20);
+    transform: translateY(-2px);
+    outline: none;
+  }
+
+  &:focus-visible { box-shadow: $shadow-focus-ring; }
+
+  &--enter {
+    animation: umCardFadeUp 320ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+
+@keyframes umCardFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.um-g-body {
+  position: relative;
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.um-g-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.um-g-id { min-width: 0; }
+
+.um-g-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px $color-border;
+
+  &--initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, $purple-gradient-start, $purple-gradient-end);
+    color: #fff;
+    font-family: $font-family-header;
+    font-weight: $font-weight-extrabold;
+    font-size: 1rem;
+  }
+}
+
+.um-g-name {
+  font-family: $font-family-header;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  margin: 0;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.um-g-handle {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-muted;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.um-g-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.um-g-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.um-g-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: $font-size-xs;
+  color: $color-text-muted;
+
+  i { font-size: 0.7rem; color: $color-stone-400; flex-shrink: 0; }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.um-g-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid $color-border;
+
+  .um-actions-row { justify-content: center; }
+}
+
 @include media-sm-max {
+  .um-grid { grid-template-columns: 1fr; }
+  .um-grid-scroll { padding: $spacing-md; }
+
   .um-pagination {
     flex-direction: column;
     align-items: stretch;

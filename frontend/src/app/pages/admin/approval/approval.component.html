@@ -57,6 +57,18 @@
       <app-date-input [ngModel]="filterDateTo()" (ngModelChange)="filterDateTo.set($event); applyFilters()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'admin.approval.date' | translate" [placeholder]="'admin.approval.date' | translate"></app-date-input>
     </div>
 
+    <!-- View mode toggle (table / grid) -->
+    <div class="um-view-toggle" role="group" [attr.aria-label]="'admin.approval.switchViewMode' | translate">
+      <button class="um-view-btn" type="button" [class.active]="viewMode() === 'table'"
+        (click)="setViewMode('table')" [attr.aria-label]="'admin.approval.tableView' | translate">
+        <i class="bi bi-list-ul"></i>
+      </button>
+      <button class="um-view-btn" type="button" [class.active]="viewMode() === 'grid'"
+        (click)="setViewMode('grid')" [attr.aria-label]="'admin.approval.gridView' | translate">
+        <i class="bi bi-grid-3x3-gap-fill"></i>
+      </button>
+    </div>
+
     @if (hasActiveFilters()) {
       <button class="jb-clear-all-btn" (click)="clearFilters()"><i class="bi bi-x-circle"></i> {{ 'admin.approval.clearAll' | translate }}</button>
     }
@@ -106,6 +118,7 @@
   <!-- ── TABLE — mirrors the Community admin table's markup exactly
        (sortable headers, actions column, nested pagination). ────── -->
   <div class="um-table-card mb-3">
+    @if (viewMode() === 'table') {
     <div class="table-responsive">
       <table class="um-table">
         <thead>
@@ -217,6 +230,87 @@
         </tbody>
       </table>
     </div>
+    } @else {
+    <!-- ── Grid / Card View ─────────────────────────────────── -->
+    <div class="um-grid-scroll">
+      <div class="um-grid">
+        @for (item of items(); track item.id; let ii = $index) {
+          <article class="um-g-card um-g-card--enter" [style.animation-delay]="(ii * 30) + 'ms'"
+            (click)="viewItem(item)" (keydown.enter)="viewItem(item)" tabindex="0"
+            [attr.aria-label]="'View ' + displayItemName(item)">
+
+            <div class="um-g-body">
+              <div class="um-g-header">
+                @if (itemThumb(item)) {
+                  <img [src]="itemThumb(item) | imageUrl" class="um-g-avatar" alt="" />
+                } @else {
+                  <div class="um-g-avatar um-g-avatar--initials"><i class="bi {{ currentTab().icon }}"></i></div>
+                }
+                <div class="um-g-id">
+                  <h3 class="um-g-name">{{ displayItemName(item) }}</h3>
+                  <span class="um-g-handle">{{ itemSubmitter(item)?.displayName ?? itemSubmitter(item)?.userName ?? '—' }}</span>
+                </div>
+              </div>
+
+              @if (activeEntity() === 'community' && itemVisibility(item); as visibility) {
+                <div class="um-g-badges">
+                  <span class="pa-visibility-badge" [class.pa-visibility-badge--global]="visibility === 'Global'" [class.pa-visibility-badge--private]="visibility === 'Private'">
+                    <i class="bi" [class.bi-globe2]="visibility === 'Global'" [class.bi-lock-fill]="visibility === 'Private'"></i>
+                    {{ visibility === 'Global' ? ('admin.community.visibilityGlobal' | translate) : ('admin.community.visibilityPrivate' | translate) }}
+                  </span>
+                  @if (isNeedsInfo(item)) {
+                    <span class="pa-needs-info-chip" [title]="item['rejectionReason'] || ('common.needsMoreInfo' | translate)">
+                      <i class="bi bi-question-circle-fill"></i> {{ 'common.needsMoreInfo' | translate }}
+                    </span>
+                  }
+                </div>
+              } @else if (isNeedsInfo(item)) {
+                <div class="um-g-badges">
+                  <span class="pa-needs-info-chip" [title]="item['rejectionReason'] || ('common.needsMoreInfo' | translate)">
+                    <i class="bi bi-question-circle-fill"></i> {{ 'common.needsMoreInfo' | translate }}
+                  </span>
+                </div>
+              }
+
+              <div class="um-g-meta">
+                <div class="um-g-meta-row">
+                  <i class="bi bi-geo-alt-fill"></i><span>{{ itemMetaLabel() }}: {{ itemMeta(item) }}</span>
+                </div>
+                <div class="um-g-meta-row">
+                  <i class="bi bi-calendar-check-fill"></i><span>{{ item['createdAt'] | date:'d MMM yyyy' }}</span>
+                </div>
+              </div>
+
+              <div class="um-g-foot" (click)="$event.stopPropagation()">
+                @if (approvingId() === item.id || rejectingId() === item.id || requestingInfoId() === item.id) {
+                  <div class="um-actions-row">
+                    <span class="spinner-border spinner-border-sm text-primary"></span>
+                  </div>
+                } @else {
+                  <div class="um-actions-row">
+                    <button class="um-iab um-iab--view" data-tip="View Details" (click)="viewItem(item)">
+                      <i class="bi bi-eye-fill"></i>
+                    </button>
+                    @if (!isNeedsInfo(item)) {
+                      <button class="um-iab um-iab--approve" data-tip="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
+                        <i class="bi bi-check-lg"></i>
+                      </button>
+                      <button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
+                        <i class="bi bi-question-circle"></i>
+                      </button>
+                      <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+    }
 
     <!-- ── Pagination — nested inside the table card, mirrors the Community admin table ── -->
     <div class="um-pagination um-pagination--nested">

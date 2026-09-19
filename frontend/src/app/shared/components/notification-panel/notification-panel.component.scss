@@ -32,6 +32,27 @@
   .bi { font-size: 1.125rem; }
 }
 
+@media (max-width: 600px) {
+  // Reference mockup shows header actions as bordered white circles with a
+  // soft shadow rather than flat icon buttons — applied mobile-only so the
+  // denser desktop header (language pill + bell + user menu) keeps its
+  // lighter flat styling.
+  .np-trigger {
+    width: 44px;
+    height: 44px;
+    border-radius: $radius-full;
+    background: $color-bg-card;
+    border: 1px solid $color-border;
+    box-shadow: $shadow-1;
+
+    &:hover, &[aria-expanded="true"] {
+      background: $color-bg-card;
+      border-color: $color-primary;
+      color: $color-primary;
+    }
+  }
+}
+
 .np-badge {
   position: absolute; top: 4px; right: 4px;
   background: $color-danger; color: $color-white;
@@ -56,7 +77,22 @@
   overflow: hidden;
   display: flex; flex-direction: column;
 
-  @media (max-width: 420px) { right: -8px; }
+  // Below 420px this was still anchored via `right: 0` to .np-host (the
+  // bell button), which sits well left of the screen's right edge because
+  // the profile avatar/menu follows it in the header — so a 336px-wide
+  // panel extending left from the bell's right edge ran ~50-60px off the
+  // LEFT of the viewport (title rendered as "...cations", unreachable).
+  // The old `right: -8px` nudge here wasn't nearly enough to compensate.
+  // Anchoring to the viewport instead of the trigger fixes this for any
+  // header layout.
+  @media (max-width: 420px) {
+    position: fixed;
+    top: calc(#{$header-height} + 10px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
 }
 
 .np-panel-header {

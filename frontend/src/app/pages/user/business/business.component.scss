@@ -108,7 +108,29 @@
   &--sort { width: 170px; }
 }
 
-.biz-view-toggle { display: flex; border: 1.5px solid $color-border; border-radius: $radius-md; overflow: hidden; }
+// Groups the List/Categories tabs with the grid/list card-layout toggle as
+// one flex item, so on wider phones (~400px+) they share a single row
+// instead of each wrapping onto its own line the way .biz-head-controls'
+// plain flex-wrap used to split them — that read as three stacked,
+// near-identical pill rows before even reaching the search box. Below
+// ~400px there isn't room for both tabs' full labels plus the toggle on
+// one line (measured ~355px needed vs as little as ~272px available on a
+// 320px phone); rather than compress the tabs to icon-only — which made
+// "Business List" (list icon) sit right next to the layout toggle's own
+// list-icon button, i.e. the same glyph meaning two different things side
+// by side — this just lets the toggle wrap onto its own line there, same
+// as before, so labels stay legible everywhere.
+.biz-view-row { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; min-width: 0; }
+
+// Lighter single-pill wrapper (matches the User Community page's
+// .uc-view-toggle) instead of a bordered box with each button carrying its
+// own solid background — that boxed look gave this secondary layout
+// control the same visual weight as the List/Categories tabs right next
+// to it, reading as a third competing tab row rather than a small utility.
+.biz-view-toggle {
+  display: flex; flex-shrink: 0; gap: 2px; padding: 3px;
+  background: $color-bg-light; border: 1px solid $color-border; border-radius: $radius-md;
+}
 .biz-add-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px;
   border-radius: $radius-md; border: none; cursor: pointer; white-space: nowrap;
@@ -120,7 +142,7 @@
 }
 
 .biz-view-btn {
-  width: 36px; height: 36px; border: none; background: $color-bg-light; color: $color-stone-500;
+  width: 30px; height: 30px; border: none; border-radius: $radius-sm; background: none; color: $color-stone-500;
   font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
   @include transition-quick(all);
   &:hover { background: rgba(251,191,36,0.10); color: $jbf-soft-text; }
@@ -130,6 +152,10 @@
   // the text/bg token pair instead keeps both modes' contrast inverted
   // correctly (dark-on-light in light mode, light-on-dark in dark mode).
   &--active { background: $color-text-primary; color: $color-bg-page; }
+
+  // 30px keeps the pill visually light next to the tabs, but that's well
+  // under a comfortable tap size — grow it back up on phones/small tablets.
+  @include media-sm-max { width: 38px; height: 38px; }
 }
 
 // ─── Grid / List ──────────────────────────────────────────────
@@ -634,6 +660,11 @@ $accents: (
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }

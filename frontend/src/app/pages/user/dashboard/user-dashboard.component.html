@@ -357,12 +357,16 @@
         </a>
       }
 
-      <!-- Feed filter tabs -->
+      <!-- Feed filter tabs — natural width + horizontal scroll, not the
+           equal-width "full" variant: forcing 5 tabs (All/Popular/Help/
+           Emergency/Enquiry) into equal flex columns squeezed each label
+           down to a couple of px on phones, so only the icon chips stayed
+           visible and every tab read as an unlabeled button. -->
       <div class="feed-tabs">
         <app-profile-tabs
           [tabs]="authService.isAuthenticated() ? tabs : guestTabs"
           [activeTab]="activeTab()"
-          [fullWidth]="true"
+          [fullWidth]="false"
           (tabChange)="switchTab($any($event))"
         ></app-profile-tabs>
       </div>

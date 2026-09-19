@@ -10,6 +10,10 @@
 .sc-search-wrap input {
   width: 100%; font-family: inherit; font-size: 13px; color: $color-text-primary; background: $color-bg-page;
   border: 1px solid $color-border; border-radius: $radius-sm; padding: 9px 12px 9px 36px; outline: none;
+  // Placeholder ("Search by name, university or course") was clipping
+  // mid-word on narrow phones with no cue there was more text.
+  overflow: hidden;
+  text-overflow: ellipsis;
   &:focus { border-color: $color-primary; background: $color-bg-card; }
 }
 
@@ -30,7 +34,7 @@
   display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: $color-primary-darker;
   background: rgba(251,191,36,.14); border: 1px solid rgba(251,191,36,.4); border-radius: $radius-full; padding: 5px 6px 5px 12px;
 }
-.sc-active-chip__remove { width: 16px; height: 16px; border-radius: 50%; border: none; background: rgba(28,25,23,.08); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sc-active-chip__remove { width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(28,25,23,.08); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sc-clear-all { font-size: 12px; font-weight: 700; color: $color-text-muted; background: none; border: none; cursor: pointer; padding: 4px 2px; display: inline-flex; align-items: center; gap: 4px; }
 .sc-clear-all:hover { color: $color-danger; }
 
@@ -42,7 +46,7 @@
 }
 .sc-adv-drawer__head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid $color-border; flex-shrink: 0; }
 .sc-adv-drawer__head h3 { display: flex; align-items: center; gap: 8px; font-family: $font-family-header; font-size: 14.5px; font-weight: 700; color: $color-text-primary; margin: 0; }
-.sc-adv-drawer__close { width: 28px; height: 28px; border-radius: 50%; border: none; background: $color-bg-hover; color: $color-text-muted; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sc-adv-drawer__close { width: 40px; height: 40px; border-radius: 50%; border: none; background: $color-bg-hover; color: $color-text-muted; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sc-adv-drawer__body { flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 20px; }
 .sc-adv-drawer__foot { padding: 14px 18px; border-top: 1px solid $color-border; flex-shrink: 0; }
 .sc-adv-field { display: flex; flex-direction: column; gap: 8px; }

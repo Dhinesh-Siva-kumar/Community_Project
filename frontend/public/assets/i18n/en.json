@@ -1938,7 +1938,9 @@
       "openNow": "Open now",
       "closedNow": "Closed now",
       "deviceTimeHint": "Based on your device's time",
-      "variesByDay": "Varies by day"
+      "variesByDay": "Varies by day",
+      "viewFullSchedule": "View full schedule",
+      "hideFullSchedule": "Hide full schedule"
     },
     "businessDetail": {
       "businessInformation": "Business Information",
@@ -4027,6 +4029,9 @@
       "rejectEventWarning": "The event will be marked as rejected, not deleted. The creator will be notified with your reason and can edit and resubmit it.",
       "rejectionReasonRequired": "Rejection Reason is required.",
       "filterByCountry": "Filter by country",
+      "switchViewMode": "Switch view mode",
+      "tableView": "Table view",
+      "gridView": "Grid view",
       "allVisibility": "All Visibility",
       "global": "Global",
       "private": "Private",
@@ -4270,6 +4275,9 @@
       "filterByAction": "Filter by action",
       "filterByResource": "Filter by resource",
       "filterByActor": "Filter by actor",
+      "switchViewMode": "Switch view mode",
+      "tableView": "Table view",
+      "gridView": "Grid view",
       "clearAllFilters": "Clear all filters",
       "viewLogDetails": "View log details",
       "rowsPerPage": "Rows per page",

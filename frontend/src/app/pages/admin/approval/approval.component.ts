@@ -25,6 +25,7 @@ import { DateInputComponent } from '../../../shared/components/date-input/date-i
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PostVideoComponent } from '../../../shared/components/post-video/post-video.component';
 import { QrCodeComponent } from '../../../shared/components/qr-code/qr-code.component';
+import { LayoutService } from '../../../core/services/layout.service';
 
 export type EntityKey = 'posts' | 'community' | 'business' | 'jobs' | 'events';
 
@@ -41,7 +42,11 @@ interface EntityTab {
 }
 
 // 'posts' shares the exact same generic table/filters/actions as the other
-// four tabs — no separate card/grid view, no separate stats cards.
+// four tabs — one shared table+grid view (see viewMode below) for all of
+// them, no per-entity stats cards.
+// Remembers the last selected view mode (table/grid) across navigations.
+const VIEW_STORAGE_KEY = 'admin-approval:viewMode';
+
 const ENTITY_TABS: EntityTab[] = [
   { id: 'posts',      label: 'admin.approval.label.posts',      singular: 'admin.approval.label.post',      icon: 'bi-file-earmark-text' },
   { id: 'community',  label: 'admin.approval.label.community',  singular: 'admin.approval.label.community', icon: 'bi-people' },
@@ -69,6 +74,7 @@ export class ApprovalComponent implements OnInit {
   private route              = inject(ActivatedRoute);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
+  private layoutService      = inject(LayoutService);
 
   readonly entityTabs = ENTITY_TABS;
   activeEntity = signal<EntityKey>('posts');
@@ -152,6 +158,24 @@ export class ApprovalComponent implements OnInit {
   lightboxOpen   = signal(false);
   lightboxImages = signal<string[]>([]);
   activeImageIndex = signal(0);
+
+  // ── View mode (table / grid) ────────────────────────────────────────────
+  viewMode = signal<'table' | 'grid'>('table');
+  setViewMode(mode: 'table' | 'grid'): void {
+    this.viewMode.set(mode);
+    sessionStorage.setItem(VIEW_STORAGE_KEY, mode);
+  }
+  /** Resume the last selected table/grid view across navigations. Absent a
+   * saved choice, mobile visitors start on the card grid instead of the
+   * wide table. */
+  private restoreSavedViewMode(): void {
+    const saved = sessionStorage.getItem(VIEW_STORAGE_KEY);
+    if (saved === 'table' || saved === 'grid') {
+      this.viewMode.set(saved);
+    } else if (this.layoutService.isMobile()) {
+      this.viewMode.set('grid');
+    }
+  }
 
   // Floating header action (shows once scrolled past the page header)
   showHeaderFab = signal(false);
@@ -252,6 +276,7 @@ export class ApprovalComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.restoreSavedViewMode();
     const requestedTab = this.route.snapshot.queryParamMap.get('tab') as EntityKey | null;
     if (requestedTab && this.entityTabs.some(t => t.id === requestedTab)) {
       this.activeEntity.set(requestedTab);

@@ -15,7 +15,7 @@
   &__title { font-weight: $font-bold; color: $color-text-primary; margin: 0 0 3px; }
   &__sub { font-size: $font-sm; color: $color-text-muted; margin: 0; }
 }
-.nm-close { margin-left: auto; flex-shrink: 0; background: none; border: 1px solid $color-border; border-radius: $radius-sm; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: $color-text-muted; transition: all 0.15s ease; &:hover { border-color: $color-danger; color: $color-danger; } }
+.nm-close { margin-left: auto; flex-shrink: 0; background: none; border: 1px solid $color-border; border-radius: $radius-sm; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: $color-text-muted; transition: all 0.15s ease; &:hover { border-color: $color-danger; color: $color-danger; } }
 .nm-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
 .nm-footer { display: flex; gap: 10px; justify-content: flex-end; padding-top: 8px; border-top: 1px solid $color-border; margin-top: auto; }
 

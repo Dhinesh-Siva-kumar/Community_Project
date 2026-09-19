@@ -28,6 +28,23 @@
 .sc-stepper__line { flex: 1; height: 1.5px; background: $color-border-strong; margin-top: 15px; min-width: 10px; transition: background .25s; }
 .sc-stepper__line--done { background: $color-primary-dark; }
 
+// 4 non-shrinking 88px items + connector lines add up to ~380px, which
+// overflows the card's content width on any phone under ~440px wide.
+// Scope the scroll to the stepper itself (not the page) so it degrades to
+// a short horizontal swipe instead of clipping or breaking the card open —
+// same pattern as the tab-scroll strips used elsewhere in the app.
+@media (max-width: 560px) {
+  .sc-gate-card__head { padding: 20px 18px; }
+  .sc-gate-card__body { padding: 20px 18px 24px; }
+  .sc-stepper {
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .sc-stepper__item { width: 74px; }
+}
+
 .sc-gate-step { animation: sc-fade-up .2s ease; }
 @keyframes sc-fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
@@ -70,6 +87,7 @@
 .sc-gate-privacy { display: flex; gap: 8px; margin-top: 4px; margin-bottom: 20px; padding: 12px 14px; background: $color-bg-page; border-radius: $radius-md; font-size: 11.5px; color: $color-text-muted; line-height: 1.55; }
 
 .sc-kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 0 0 18px; }
+@media (max-width: 560px) { .sc-kv-grid { grid-template-columns: 1fr; gap: 10px; } }
 .sc-kv-grid dt { font-size: 11px; color: $color-text-muted; margin-bottom: 2px; }
 .sc-kv-grid dd { font-size: 13px; font-weight: 600; color: $color-text-primary; margin: 0; }
 

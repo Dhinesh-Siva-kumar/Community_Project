@@ -379,6 +379,13 @@
       <div class="cd-tabs-wrap">
         <div class="cd-tabs" role="tablist">
 
+        <!-- Only this inner strip scrolls horizontally on mobile — the
+             "More" button+dropdown below stays outside it (pinned), since
+             an element with overflow-x:auto also clips vertical overflow
+             (per the CSS overflow spec, overflow-y computes to auto too),
+             which was cutting off/clipping the More dropdown when it was
+             part of the scrolling row. -->
+        <div class="cd-tabs-scroll">
         <button class="cd-tab-btn cd-tab-btn--posts" role="tab" [class.cd-tab-btn--active]="displayTab() === 'posts'"
           (click)="setTab('posts')" [attr.aria-selected]="displayTab() === 'posts'">
           <i class="bi bi-card-text"></i>
@@ -431,6 +438,7 @@
             }
           </button>
         }
+        </div>
 
         <div class="cd-tabs-more-wrap" (click)="$event.stopPropagation()">
           <button type="button" class="cd-tab-btn cd-tab-btn--more" [class.cd-tab-btn--active]="isMoreTabActive()"

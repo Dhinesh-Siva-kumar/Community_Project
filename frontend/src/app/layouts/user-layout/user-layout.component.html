@@ -114,7 +114,19 @@
   <!-- ─── Top Header ──────────────────────────────────────────── -->
   <header class="top-header" role="banner">
     <div class="header-left">
-      <span class="header-title">{{ pageTitle() | translate }}</span>
+      <!-- Brand mark — the sidebar carries this same logo+"Platform" pair
+           on desktop, but the sidebar collapses away entirely on phones
+           (bottom tab bar takes over navigation there), leaving the app
+           with no visible branding at all in that state. Shown only below
+           the sidebar's own collapse breakpoint so nothing duplicates it
+           on desktop. -->
+      <div class="header-brand-mark" aria-hidden="true">
+        <img src="logo.svg" alt="" class="header-brand-mark__img" />
+      </div>
+      <div class="header-title-stack">
+        <span class="header-title">{{ pageTitle() | translate }}</span>
+        <span class="header-title-sub">{{ 'nav.platform' | translate }}</span>
+      </div>
     </div>
 
     <div class="header-right">
@@ -152,7 +164,11 @@
           @if (userDropdownOpen()) {
             <div class="user-dropdown-menu" role="menu" [attr.aria-label]="'nav.accountOptions' | translate">
               <div class="dropdown-user-info" role="none">
-                <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+                @if (authService.currentUser()?.avatar) {
+                  <img [src]="authService.currentUser()!.avatar | imageUrl" alt="" class="dropdown-avatar dropdown-avatar-img" aria-hidden="true" />
+                } @else {
+                  <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+                }
                 <div class="dropdown-user-text">
                   <strong>{{ getUserFullName() }}</strong>
                   <small>{{ authService.currentUser()?.email }}</small>
@@ -185,7 +201,7 @@
   </header>
 
   <!-- Content -->
-  <main class="main-content" id="main-content" tabindex="-1">
+  <main class="main-content" [class.main-content--home]="isHomeRoute()" id="main-content" tabindex="-1">
     <!-- Projected content when this layout is used directly (e.g. HomeComponent
          wrapping itself for a registered viewer) rather than as a routed
          layout — router-outlet stays empty in that case since no child route

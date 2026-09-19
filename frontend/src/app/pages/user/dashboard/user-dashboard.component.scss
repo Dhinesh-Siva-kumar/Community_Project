@@ -154,8 +154,8 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   }
   &__searchClear {
     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    width: 26px; height: 26px; border-radius: 50%; border: none; background: transparent;
-    color: #78716C; font-size: 11px; cursor: pointer; transition: background $_t;
+    width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent;
+    color: #78716C; font-size: 12px; cursor: pointer; transition: background $_t;
     &:hover { background: #F5F5F4; }
   }
   &__searchDivider {
@@ -223,8 +223,8 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   &__resultsSummary { font-size: 11.5px; font-weight: 600; color: #78716C; margin: 0; }
   &__resultsClose {
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 22px; height: 22px; border: none; border-radius: 50%; background: transparent;
-    color: #78716C; font-size: 10px; cursor: pointer;
+    width: 28px; height: 28px; border: none; border-radius: 50%; background: transparent;
+    color: #78716C; font-size: 11px; cursor: pointer;
     &:hover { background: #F5F5F4; }
   }
   &__noResults {
@@ -896,7 +896,10 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   text-decoration:none; color:$color-text-primary;
   transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 
-  &:hover { transform:translateY(-2px); box-shadow:0 8px 18px rgba(15,23,42,.08); border-color:rgba(148,163,184,.4); }
+  &:hover { transform:translateY(-2px); box-shadow:0 8px 18px rgba(41,21,8,.08); border-color:rgba(148,163,184,.4); }
+  @media(max-width:768px) {
+    &:hover { border-color: $color-primary-medium; }
+  }
 
   &__icon {
     width:40px; height:40px; border-radius:12px; flex-shrink:0;
@@ -914,9 +917,17 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 // a size-aware image grid, and rounded-rect equal-width action buttons —
 // ported here (with the dashboard's own "Save" action added on top).
 .post {
-  background:$color-bg-card; border:1px solid rgba(148,163,184,.28); border-radius:$_r; overflow:hidden;
+  background:$color-bg-card; border:1px solid $color-border; border-radius:$_r; overflow:hidden;
   transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease;
-  &:hover { transform:translateY(-2px); box-shadow:0 10px 24px rgba(15,23,42,.09); border-color:rgba(59,130,246,.28); }
+  &:hover { transform:translateY(-2px); box-shadow:0 10px 24px rgba(41,21,8,.09); border-color:$color-primary-medium; }
+
+  // Reference design's card border/shadow are warm-tinted rather than the
+  // neutral slate/blue this card used before — scoped to mobile since the
+  // desktop feed hasn't been part of this redesign pass.
+  @media(max-width:768px) {
+    border-color: $color-border;
+    &:hover { border-color: $color-primary-medium; box-shadow: 0 10px 24px rgba(41,21,8,.09); }
+  }
 
   &--stagger { opacity:0; animation:postSlideIn .38s ease forwards; }
 
@@ -948,7 +959,10 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
     &.badge-enquire  { background:var(--cd-f5f3ff, #f5f3ff); color:var(--cd-6d28d9, #6d28d9); border-color:rgba(109,40,217,.34); }
   }
 
-  &__divider { margin:.7rem 1.125rem; border:0; border-top:1px solid rgba(203,213,225,.75); }
+  &__divider {
+    margin:.7rem 1.125rem; border:0; border-top:1px solid rgba(203,213,225,.75);
+    @media(max-width:768px) { border-top-color: rgba(234,222,200,.9); }
+  }
 
   &__body {
     padding:0 1.125rem; font-size:14px; line-height:1.65; color:$color-stone-700;
@@ -1009,6 +1023,17 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   }
 }
 
+// The post-type badge ("General"/"Help"/etc.) sitting inline with the
+// author name used to squeeze .post__who down to a sliver on phones,
+// wrapping even short names like "Dhinesh Sivakumar" onto two lines.
+// Give the name row its full width and let the badge drop to its own
+// line, flush right, once space is tight.
+@media(max-width:480px) {
+  .post__top { flex-wrap: wrap; }
+  .post__who { flex-basis: calc(100% - 54px); }
+  .post__badge { margin-left: auto; margin-top: 4px; }
+}
+
 // Non-interactive like/comment counts in the guest feed — same visual
 // weight as .pact but no hover/cursor affordance (nothing happens on click).
 .pact--static {
@@ -1035,8 +1060,15 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   border:1px solid rgba(203,213,225,.2);
   background:$color-bg-light;
   border-radius:10px;
+  @media(max-width:768px) { border-color: rgba(234,222,200,.6); }
   font-size:12.5px; font-weight:600; color:$color-stone-600; cursor:pointer;
   transition:all .18s ease;
+
+  // Like/Comment/Share/Save sit on every post in the feed — the 7px
+  // vertical padding alone renders under 40px tall, below the ~44px
+  // touch-target minimum. Only widen the tap area on phones; desktop's
+  // mouse-driven density is untouched.
+  @media(max-width:480px) { min-height:44px; }
 
   &:hover { background:$color-bg-hover; color:$color-stone-800; }
   &:disabled { opacity:.6; cursor:default; }
@@ -1357,23 +1389,36 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 .activity-card__title { font-family:$font-family-header; font-size:12px; font-weight:700; color:$color-text-primary; margin:0; text-transform:uppercase; letter-spacing:.04em; }
 .activity-card__overview { font-size:11px; font-weight:600; color:$color-text-muted; }
 .activity-card__grid {
+  // 2 columns even on the narrowest phones — a 2x2 tile grid reads as a
+  // compact dashboard summary; the single-column collapse this used to
+  // have below 400px turned it into 4 tall, sparse full-width rows with a
+  // lot of dead space around each icon instead.
   display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.75rem;
-  @media(max-width:400px) { grid-template-columns:1fr; }
+  @media(max-width:360px) { gap:.5rem; }
   @media(min-width:768px) { grid-template-columns:repeat(4, minmax(0,1fr)); }
 }
 .activity-stat {
   display:flex; align-items:center; gap:.65rem;
   padding:.7rem .75rem; border-radius:$_ri; border:1px solid $color-border; background:$color-bg-light;
   text-decoration:none; color:inherit; transition:border-color $_t;
+  @media(max-width:480px) { gap:.5rem; padding:.65rem .6rem; }
   &:hover { border-color:color-mix(in srgb, var(--ac, $color-primary-dark) 45%, transparent); }
   &__icon {
     width:34px; height:34px; border-radius:$_ri; flex-shrink:0;
     display:flex; align-items:center; justify-content:center;
     background:var(--bg, $color-bg-light);
     i { color:var(--ac, $color-primary-dark); font-size:14px; }
+    // Freeing up a little width for the label — at 2-up on a phone this
+    // is the difference between "Communities" fitting on one line or
+    // wrapping mid-word.
+    @media(max-width:480px) { width:28px; height:28px; i { font-size:12px; } }
   }
   &__body { display:flex; flex-direction:column; min-width:0; }
-  &__lbl { font-size:11px; font-weight:600; color:$color-text-muted; }
+  // On the narrowest phones this column is only ~45px wide after the icon
+  // + gaps + card padding — a single long word like "Communities" doesn't
+  // fit and, without a break allowed, overflows past this card's edge
+  // instead of wrapping within it.
+  &__lbl { font-size:11px; font-weight:600; color:$color-text-muted; overflow-wrap:break-word; }
   &__val { font-family:$font-family-header; font-size:1rem; font-weight:800; color:$color-text-primary; font-variant-numeric:tabular-nums; }
 }
 
@@ -1446,10 +1491,14 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   &:hover { border-color:$color-primary-medium; }
 
   // Below ~576px there isn't room for avatar + body + a right-aligned
-  // action column on one line — stack the row and let the action strip
-  // span the full width instead of wrapping to an orphaned left-aligned line.
+  // action column on one line. Rather than stacking the whole row into a
+  // column (which would leave the avatar icon floating alone on its own
+  // line above the title), keep avatar+title on a shared top row and only
+  // force the action strip onto its own full-width line below — closer to
+  // the reference card's icon-beside-title layout with a full-width action
+  // area underneath.
   @media(max-width:576px) {
-    flex-direction:column; align-items:stretch; padding:.85rem 1rem;
+    flex-wrap:wrap; align-items:flex-start; padding:.85rem 1rem;
   }
 }
 .job-row__avatar {
@@ -1469,11 +1518,19 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 .job-row__action {
   display:flex; flex-direction:column; align-items:flex-end; gap:.4rem; flex-shrink:0;
   @media(max-width:576px) {
+    flex-basis:100%; // forces this onto its own line in the now-wrapping .job-row
     flex-direction:row; align-items:center; justify-content:space-between;
     width:100%; margin-top:.6rem; padding-top:.6rem; border-top:1px solid $color-border;
   }
+  // Reference design shows a prominent full-width outlined "View Details"
+  // button under the salary/date line rather than a small pill sharing a
+  // row with the timestamp — stack the two and let the button take the
+  // full row's width on phones.
+  @media(max-width:480px) {
+    flex-direction:column; align-items:stretch; gap:.5rem;
+  }
 }
-.job-row__time { font-size:10.5px; color:$color-text-muted; }
+.job-row__time { font-size:10.5px; color:$color-text-muted; @media(max-width:480px) { text-align:right; } }
 .job-row__apply {
   // Used as both an <a> (registered "Apply Now") and a <button> (guest
   // "Sign in to Apply") — reset the button-only UA defaults (border/font/
@@ -1486,6 +1543,11 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   color:$color-primary-darker; background:$color-bg-card; border:1px solid $color-primary-medium;
   padding:6px 14px; border-radius:$radius-sm; cursor:pointer; transition:background $_t, border-color $_t;
   &:hover { background:$color-primary-light; border-color:$color-primary; }
+
+  @media(max-width:480px) {
+    display:block; width:100%; text-align:center;
+    padding:10px 14px; border-radius:$_ri; font-size:12.5px;
+  }
 }
 
 // ── Right-rail widget cards (Communities / Events / Businesses) ─

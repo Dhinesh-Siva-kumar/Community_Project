@@ -363,6 +363,11 @@
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
@@ -1559,7 +1564,7 @@ a{color:$color-info;text-decoration:none;&:hover{text-decoration:underline;}}} }
 .jb-logo-preview {
   position: relative; display: inline-flex; align-items: center; margin-bottom: $spacing-sm;
   &__img    { width: 80px; height: 80px; border-radius: $radius-md; object-fit: contain; border: 1.5px solid rgba(251,191,36,0.30); background: $color-bg-page; }
-  &__remove { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid $color-border; background: $color-bg-card; color: $color-danger; font-size: 0.6rem; cursor: pointer; display: flex; align-items: center; justify-content: center; @include transition-quick(all); &:hover { background: $color-error-bg; } }
+  &__remove { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid $color-border; background: $color-bg-card; color: $color-danger; font-size: 0.7rem; cursor: pointer; display: flex; align-items: center; justify-content: center; @include transition-quick(all); &:hover { background: $color-error-bg; } }
 }
 
 .input-group-text { background: $color-bg-page; border-color: $color-border; color: $color-stone-400; }
