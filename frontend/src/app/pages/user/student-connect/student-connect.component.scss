@@ -10,3 +10,17 @@
 .sc-tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: $radius-sm; border: none; background: transparent; color: $color-text-muted; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .sc-tab--active { background: $color-bg-card; color: $color-primary-darker; box-shadow: 0 1px 3px rgba(28,25,23,.08); }
 .sc-tab__count { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; background: $gradient-primary; color: $color-on-primary; border-radius: $radius-full; font-size: 9.5px; font-weight: 800; }
+
+// 6 tabs (discover/profile/requests/chat/connections/saved) wrap into an
+// ugly multi-row block on phones since .sc-tabs is flex-wrap by default —
+// same horizontal-scroll strip pattern as .cd-tabs-scroll elsewhere in the app.
+@include media-sm-max {
+  .sc-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: auto;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .sc-tab { flex: 0 0 auto; height: 44px; padding: 0 14px; }
+}

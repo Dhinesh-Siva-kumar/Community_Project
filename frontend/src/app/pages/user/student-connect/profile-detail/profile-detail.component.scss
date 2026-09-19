@@ -13,7 +13,7 @@
 }
 
 .sc-profile-card__menu { position: absolute; top: 16px; right: 16px; z-index: 2; }
-.sc-profile-card__menu-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid $color-border; background: $color-bg-page; color: $color-text-muted; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sc-profile-card__menu-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid $color-border; background: $color-bg-page; color: $color-text-muted; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sc-profile-card__menu-btn:hover { background: $color-bg-hover; color: $color-text-primary; }
 .sc-profile-card__menu-panel {
   position: absolute; top: 38px; right: 0; width: 220px; background: $color-bg-card; border: 1px solid $color-border;
@@ -44,6 +44,9 @@
 .sc-profile-block p { font-size: 13.5px; line-height: 1.65; color: $color-text-body; margin: 0; }
 
 .sc-kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 0; }
+// University names in particular routinely overflow a half-width column
+// on phones — one column keeps every value fully readable.
+@include media-sm-max { .sc-kv-grid { grid-template-columns: 1fr; gap: 10px; } }
 .sc-kv-grid dt { font-size: 11.5px; color: $color-text-muted; margin-bottom: 2px; }
 .sc-kv-grid dd { font-size: 13.5px; font-weight: 600; color: $color-text-primary; margin: 0; }
 

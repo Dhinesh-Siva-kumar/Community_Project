@@ -7,7 +7,11 @@
 <div class="jb-head">
   <div>
     <h1 class="jb-title">{{ 'user.jobs.jobBoard' | translate }}</h1>
-    <p class="jb-subtitle">{{ 'user.jobs.subtitle' | translate: { count: totalItems() } }}</p>
+    @if (loading()) {
+      <p class="jb-subtitle">&nbsp;</p>
+    } @else {
+      <p class="jb-subtitle">{{ 'user.jobs.subtitle' | translate: { count: totalItems() } }}</p>
+    }
   </div>
 
   <div class="jb-head-controls">

@@ -145,7 +145,11 @@
         @if (userDropdownOpen()) {
           <div class="user-dropdown-menu" role="menu" [attr.aria-label]="'nav.accountOptions' | translate">
             <div class="dropdown-user-info" role="none">
-              <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+              @if (authService.currentUser()?.avatar) {
+                <img [src]="authService.currentUser()!.avatar | imageUrl" alt="" class="dropdown-avatar dropdown-avatar-img" aria-hidden="true" />
+              } @else {
+                <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+              }
               <div class="dropdown-user-text">
                 <strong>{{ getUserFullName() }}</strong>
                 <small>{{ authService.currentUser()?.email }}</small>

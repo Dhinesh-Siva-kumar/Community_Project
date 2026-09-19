@@ -115,7 +115,8 @@ export class UserLayoutComponent {
   }
 
   private updatePageTitle(url: string): void {
-    const segments = url.split('/').filter((s) => s && !/^\d+$/.test(s));
+    const path = url.split('?')[0].split('#')[0];
+    const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
     const segment = segments[segments.length - 1] ?? '';
     if (segment === 'home' && !this.authService.isAuthenticated()) {
       this.pageTitle.set('nav.guestPortal');

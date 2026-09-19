@@ -764,6 +764,12 @@ $_sb-active-text:    $color-primary-dark;
   color: $color-on-primary;
   flex-shrink: 0;
   letter-spacing: -0.3px;
+
+  &.dropdown-avatar-img {
+    background: transparent;
+    object-fit: cover;
+    border: 2px solid $color-border;
+  }
 }
 
 .dropdown-user-text {

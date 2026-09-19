@@ -154,8 +154,8 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   }
   &__searchClear {
     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    width: 26px; height: 26px; border-radius: 50%; border: none; background: transparent;
-    color: #78716C; font-size: 11px; cursor: pointer; transition: background $_t;
+    width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent;
+    color: #78716C; font-size: 12px; cursor: pointer; transition: background $_t;
     &:hover { background: #F5F5F4; }
   }
   &__searchDivider {
@@ -223,8 +223,8 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   &__resultsSummary { font-size: 11.5px; font-weight: 600; color: #78716C; margin: 0; }
   &__resultsClose {
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 22px; height: 22px; border: none; border-radius: 50%; background: transparent;
-    color: #78716C; font-size: 10px; cursor: pointer;
+    width: 28px; height: 28px; border: none; border-radius: 50%; background: transparent;
+    color: #78716C; font-size: 11px; cursor: pointer;
     &:hover { background: #F5F5F4; }
   }
   &__noResults {
