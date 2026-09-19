@@ -487,6 +487,108 @@ $_t:  0.2s ease;
   &__value { color: $color-stone-800; text-align: right; word-break: break-word; }
 }
 
+// ── VIEW TOGGLE (table / grid) — mirrors .um-view-toggle on the
+// User Management page ──────────────────────────────────────────
+.al-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  background: $color-bg-light;
+  border: 1px solid $color-border;
+  border-radius: $_rm;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.al-view-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: $_rs;
+  border: none;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  transition: all $_t;
+
+  i { font-size: 0.9rem; }
+
+  &:hover { background: rgba($color-stone-900, 0.05); }
+  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+
+  &.active {
+    background: $color-text-primary;
+    color: $color-bg-page;
+  }
+}
+
+// ── GRID / CARD VIEW — reuses .al-action-icon/.al-actor-cell/
+// .al-resource-chip so grid and table read as the same system. ──────
+.al-grid-scroll { padding: $spacing-md; }
+
+.al-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: $spacing-md;
+}
+
+.al-g-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border-radius: $_rm;
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+  cursor: pointer;
+  transition: border-color $_t, box-shadow $_t, transform $_t;
+
+  &:hover, &:focus-visible {
+    border-color: $color-primary;
+    box-shadow: 0 8px 24px rgba(251, 191, 36, 0.16);
+    transform: translateY(-2px);
+    outline: none;
+  }
+
+  &--enter { animation: alCardFadeUp 320ms cubic-bezier(.2, .8, .2, 1) both; }
+}
+
+@keyframes alCardFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.al-g-header {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.al-g-action-label { flex: 1; min-width: 0; }
+
+.al-g-time {
+  font-size: $font-size-xs;
+  color: $color-text-muted;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.al-g-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.al-g-meta {
+  margin: 0;
+  font-size: $font-size-xs;
+  color: $color-text-muted;
+  line-height: 1.5;
+}
+
 // ─────────────────────────────────────────────────────────────
 // RESPONSIVE
 // ─────────────────────────────────────────────────────────────
@@ -501,4 +603,5 @@ $_t:  0.2s ease;
   .al-date-wrap { flex: 1 1 130px; }
   .al-pagination { flex-direction: column; align-items: stretch; }
   .al-pagination__pages { justify-content: center; flex-wrap: wrap; }
+  .al-grid { grid-template-columns: 1fr; }
 }

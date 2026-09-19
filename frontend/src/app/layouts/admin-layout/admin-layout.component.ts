@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
@@ -64,7 +64,7 @@ export class AdminLayoutComponent {
   sidebarCollapsed = computed(() => this.manualSidebarCollapsed() || this.layoutService.forceSidebarCollapsed());
   mobileSidebarOpen = signal(false);
   userDropdownOpen = signal(false);
-  isMobile = signal(false);
+  isMobile = this.layoutService.isMobile;
   pageTitle = signal('nav.dashboard');
 
   // Post Approval no longer has its own nav entry/page — it's a tab on the
@@ -89,8 +89,25 @@ export class AdminLayoutComponent {
     { label: 'nav.profile',        icon: 'bi-person-circle',  route: '/admin/profile',         sectionLabel: 'nav.section.account'  },
   ];
 
+  // Mobile bottom tab bar surfaces the 4 highest-traffic admin destinations;
+  // the remaining 7 live behind the "More" tab, which reuses the sidebar as
+  // its overflow sheet — same pattern as user-layout's bottom tab bar.
+  private readonly bottomTabRoutes = ['/admin/dashboard', '/admin/community', '/admin/approval', '/admin/user-management'];
+  bottomTabItems: NavItem[] = this.navItems.filter((i) => this.bottomTabRoutes.includes(i.route));
+  private moreNavItems: NavItem[] = this.navItems.filter((i) => !this.bottomTabRoutes.includes(i.route));
+  // Sidebar (desktop) shows every item; on mobile it's the "More" overflow
+  // sheet, so it only needs the items not already in the bottom tab bar.
+  sidebarNavItems = computed<NavItem[]>(() => this.isMobile() ? this.moreNavItems : this.navItems);
+
   constructor() {
-    this.checkScreenSize();
+    // Mirrors the old checkScreenSize() side effect: entering mobile mode
+    // clears any desktop-only collapse choice and closes a stale drawer.
+    effect(() => {
+      if (this.isMobile()) {
+        this.manualSidebarCollapsed.set(false);
+        this.mobileSidebarOpen.set(false);
+      }
+    });
     this.updatePageTitle(this.router.url);
     this.loadPendingApprovalsCount();
     this.router.events
@@ -119,25 +136,11 @@ export class AdminLayoutComponent {
     });
   }
 
-  @HostListener('window:resize')
-  onResize(): void {
-    this.checkScreenSize();
-  }
-
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: Event): void {
     const target = event.target as HTMLElement;
     if (!target.closest('.user-dropdown-wrapper')) {
       this.userDropdownOpen.set(false);
-    }
-  }
-
-  private checkScreenSize(): void {
-    const mobile = window.innerWidth < 992;
-    this.isMobile.set(mobile);
-    if (mobile) {
-      this.manualSidebarCollapsed.set(false);
-      this.mobileSidebarOpen.set(false);
     }
   }
 

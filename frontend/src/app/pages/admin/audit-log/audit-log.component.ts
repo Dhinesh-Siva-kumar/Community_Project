@@ -14,6 +14,10 @@ import {
 import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
+import { LayoutService } from '../../../core/services/layout.service';
+
+// Remembers the last selected view mode (table/grid) across navigations.
+const VIEW_STORAGE_KEY = 'admin-audit-log:viewMode';
 
 @Component({
   selector: 'app-audit-log',
@@ -29,6 +33,7 @@ export class AuditLogComponent implements OnInit {
   private auditService = inject(AuditService);
   private toast        = inject(ToastService);
   private router        = inject(Router);
+  private layoutService = inject(LayoutService);
 
   // ── Data ──────────────────────────────────────────────────────────────────
   logs       = signal<AuditLog[]>([]);
@@ -92,7 +97,26 @@ export class AuditLogComponent implements OnInit {
   // ── Detail drawer ─────────────────────────────────────────────────────────
   selectedLog = signal<AuditLog | null>(null);
 
+  // ── View mode (table / grid) ────────────────────────────────────────────
+  viewMode = signal<'table' | 'grid'>('table');
+  setViewMode(mode: 'table' | 'grid'): void {
+    this.viewMode.set(mode);
+    sessionStorage.setItem(VIEW_STORAGE_KEY, mode);
+  }
+  /** Resume the last selected table/grid view across navigations. Absent a
+   * saved choice, mobile visitors start on the card grid instead of the
+   * wide table. */
+  private restoreSavedViewMode(): void {
+    const saved = sessionStorage.getItem(VIEW_STORAGE_KEY);
+    if (saved === 'table' || saved === 'grid') {
+      this.viewMode.set(saved);
+    } else if (this.layoutService.isMobile()) {
+      this.viewMode.set('grid');
+    }
+  }
+
   ngOnInit(): void {
+    this.restoreSavedViewMode();
     this.loadLogs();
     this.loadFacets();
   }

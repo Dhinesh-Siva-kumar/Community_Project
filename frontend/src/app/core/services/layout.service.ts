@@ -1,4 +1,7 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { map } from 'rxjs/operators';
 
 /**
  * Cross-page layout coordination that doesn't fit any single feature module.
@@ -10,4 +13,18 @@ import { Injectable, signal } from '@angular/core';
 export class LayoutService {
   /** True while any open drawer/panel wants the sidebar minimized. */
   forceSidebarCollapsed = signal(false);
+
+  private breakpointObserver = inject(BreakpointObserver);
+
+  /**
+   * Single source of truth for "are we in the mobile shell" — matches the
+   * $breakpoint-sidebar-max token in assets/styles/_breakpoints.scss so the
+   * TS threshold and the SCSS media queries never drift apart. Was
+   * previously duplicated per-layout via window.innerWidth + a resize
+   * listener (user-layout, admin-layout) — centralized here instead.
+   */
+  isMobile = toSignal(
+    this.breakpointObserver.observe('(max-width: 991.98px)').pipe(map((r) => r.matches)),
+    { initialValue: typeof window !== 'undefined' ? window.innerWidth < 992 : false },
+  );
 }

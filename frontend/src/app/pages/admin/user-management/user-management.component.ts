@@ -16,6 +16,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { enumLabelKey } from '../../../shared/constants/enum-labels';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
+import { LayoutService } from '../../../core/services/layout.service';
 
 type ConfirmActionType = 'block' | 'unblock' | 'trust' | 'untrust' | 'delete';
 
@@ -39,6 +40,7 @@ export class UserManagementComponent implements OnInit {
   private authService = inject(AuthService);
   private toast       = inject(ToastService);
   private route        = inject(ActivatedRoute);
+  private layoutService = inject(LayoutService);
 
   // ── Data ──────────────────────────────────────────────────────────────────
   users      = signal<User[]>([]);
@@ -164,10 +166,17 @@ export class UserManagementComponent implements OnInit {
     if (userId) this.viewUser(userId);
   }
 
-  /** Resume the last selected table/grid view across navigations. */
+  /** Resume the last selected table/grid view across navigations. Absent a
+   * saved choice, mobile visitors start on the card grid instead of the
+   * wide table (which only makes sense with the extra width a sidebar
+   * layout has) — desktop still defaults to 'table' as before. */
   private restoreSavedViewMode(): void {
     const saved = sessionStorage.getItem(VIEW_STORAGE_KEY);
-    if (saved === 'table' || saved === 'grid') this.viewMode.set(saved);
+    if (saved === 'table' || saved === 'grid') {
+      this.viewMode.set(saved);
+    } else if (this.layoutService.isMobile()) {
+      this.viewMode.set('grid');
+    }
   }
 
   loadCountries(): void {

@@ -13,7 +13,8 @@
 $_sidebar-width:     $sidebar-width;          // 260px
 $_sidebar-collapsed: $sidebar-collapsed-width; // 70px
 $_header-height:     $header-height;           // 64px
-$_transition:        0.28s $transition-easing;
+$_transition-duration: 0.28s;
+$_transition:        $_transition-duration $transition-easing;
 
 // ── Sidebar palette (warm-aligned) ───────────────────────────
 $_sb-bg:             $color-bg-card;
@@ -415,28 +416,6 @@ $_sb-active-text:    $color-primary-dark;
   gap: 0.625rem;
 }
 
-.sidebar-toggle {
-  background: none;
-  border: none;
-  width: 36px;
-  height: 36px;
-  font-size: 1.25rem;
-  color: $navbar-icon-color;
-  cursor: pointer;
-  padding: 0;
-  border-radius: $radius-sm;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background $transition-fast $transition-easing,
-              color $transition-fast $transition-easing;
-
-  &:hover {
-    background: $color-bg-hover;
-    color: $color-text-primary;
-  }
-}
-
 .header-title {
   font-size: $font-size-sm;
   font-weight: $font-weight-bold;
@@ -706,6 +685,108 @@ $_sb-active-text:    $color-primary-dark;
   padding: 1.5rem;
   background: $color-bg-page;
   min-height: calc(100vh - #{$_header-height});
+  transition: padding-bottom $_transition;
+
+  // Clearance for the fixed bottom tab bar so the last bit of page content
+  // never sits underneath it.
+  @include media-lg-max {
+    padding-bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+}
+
+// ============================================================
+// MOBILE BOTTOM TAB BAR — primary nav on phones/small tablets
+// (same widget as user-layout's, see that file for full comments)
+// ============================================================
+
+.bottom-tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: $z-sidebar + 5;
+  display: flex;
+  align-items: stretch;
+  height: $bottom-tab-bar-height;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: $navbar-bg;
+  backdrop-filter: $navbar-backdrop;
+  -webkit-backdrop-filter: $navbar-backdrop;
+  border-top: $navbar-border;
+  box-shadow: 0 -6px 20px rgba(28, 25, 23, 0.08);
+
+  transform: translateY(100%);
+  visibility: hidden;
+  transition: transform $_transition, visibility 0s linear $_transition-duration;
+
+  @include media-lg-max {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform $_transition, visibility 0s linear 0s;
+  }
+}
+
+.bottom-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  color: $color-text-muted;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color $transition-fast $transition-easing;
+
+  &__icon-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+
+    .bi { font-size: 1.2rem; line-height: 1; transition: transform $transition-fast $transition-easing; }
+  }
+
+  &__label {
+    font-size: 10.5px;
+    font-weight: $font-weight-semibold;
+    letter-spacing: -0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  &__dot {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: $radius-full;
+    background: $color-danger;
+    border: 1.5px solid $color-bg-card;
+  }
+
+  &:hover { color: $color-text-primary; }
+
+  &.active {
+    color: $color-primary-dark;
+
+    .bottom-tab__icon-wrap .bi { transform: translateY(-1px); }
+  }
+
+  &:active {
+    .bottom-tab__icon-wrap { transform: scale(0.9); }
+  }
 }
 
 // ============================================================
@@ -745,7 +826,6 @@ $_sb-active-text:    $color-primary-dark;
   .main-wrapper,
   .nav-item,
   .nav-item .bi,
-  .sidebar-toggle,
   .header-icon-btn,
   .dropdown-item,
   .user-profile-btn,

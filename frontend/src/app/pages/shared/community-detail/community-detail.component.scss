@@ -791,6 +791,17 @@
   width: 100%;
 }
 
+// Wraps just the scrollable tab buttons (not the "More" button/dropdown —
+// see .cd-tabs-more-wrap) so the mobile breakpoints below can give this
+// wrapper its own overflow-x:auto without also clipping the More dropdown's
+// vertical overflow (an ancestor with overflow-x:auto computes overflow-y
+// to auto too, per the CSS spec, which was cutting the dropdown off).
+// `display: contents` on desktop makes the wrapper invisible to layout —
+// the buttons participate directly in .cd-tabs' flex row exactly as before.
+.cd-tabs-scroll {
+  display: contents;
+}
+
 // ── Sticky Tabs Wrapper ───────────────────────────────────────
 
 .cd-tabs-sticky {
@@ -3497,16 +3508,35 @@
   .cd-community-avatar--lg { width: 76px; height: 76px; }
   .cd-hero-identity { margin-top: -34px; }
 
+  // .cd-admin-actions' margin-left:auto pushes it to the far right of
+  // whichever flex line it lands on once .cd-hero-title-row wraps (name +
+  // up to 4 badges routinely don't fit one line below md) — on desktop
+  // that reads as "actions on the far right", but wrapped onto its own
+  // line it instead looks like the edit/delete icons are floating,
+  // disconnected from the name/badges above them. Let it flow inline
+  // with everything else here instead.
+  .cd-admin-actions { margin-left: 0; }
+
   // Scrollable pill row instead of hiding .cd-tab-label — icon-only tabs
   // were confusing on any device landing in this width band (large phones
   // in landscape, phone-tablets), so labels now stay visible at every
   // width below md and the row scrolls horizontally if it doesn't fit.
   .cd-tabs {
     display: flex;
-    overflow-x: auto;
-    flex-wrap: nowrap;
+    align-items: stretch;
     gap: 3px;
     padding: 3px;
+  }
+  // The scroll region is now just the tab-button strip — .cd-tabs-more-wrap
+  // sits outside it as a pinned sibling, so it and its dropdown never get
+  // clipped by this wrapper's own overflow-x.
+  .cd-tabs-scroll {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
   }
@@ -3516,8 +3546,13 @@
   // of sizing each to its own label, squeezing the label back to ~0px
   // even though it's no longer display:none. Size to content instead so
   // labels render at full width and the row scrolls if it overflows.
-  .cd-tab-btn { flex: 0 0 auto; height: 36px; padding: 0 10px; font-size: 12.5px; }
+  // Height bumped to the 44px minimum touch-target size (was 36px) —
+  // this is the primary nav on this page, tapped constantly on mobile.
+  .cd-tab-btn { flex: 0 0 auto; height: 44px; padding: 0 10px; font-size: 12.5px; }
   .cd-tabs-more-wrap { flex: 0 0 auto; }
+
+  // Primary CTA — also bumped to the 44px touch-target minimum.
+  .cd-btn-join, .cd-btn-leave { height: 44px; }
 
   .cd-posts-layout { grid-template-columns: 1fr; }
   .cd-sidebar-sticky {
@@ -3659,10 +3694,17 @@
 
   .cd-tabs {
     display: flex;
-    overflow-x: auto;
-    flex-wrap: nowrap;
+    align-items: stretch;
     border-radius: 12px;
     padding: 4px;
+    gap: 2px;
+  }
+  .cd-tabs-scroll {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 2px;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
@@ -3670,8 +3712,9 @@
 
   .cd-tabs-sticky { padding-top: 8px; }
 
+  // 44px touch-target minimum (was 36px) — this is the primary nav here.
   .cd-tab-btn {
-    height: 36px;
+    height: 44px;
     padding: 0 12px;
     flex-shrink: 0;
   }

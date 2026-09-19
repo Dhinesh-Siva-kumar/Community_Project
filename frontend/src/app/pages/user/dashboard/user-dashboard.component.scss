@@ -1357,23 +1357,36 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 .activity-card__title { font-family:$font-family-header; font-size:12px; font-weight:700; color:$color-text-primary; margin:0; text-transform:uppercase; letter-spacing:.04em; }
 .activity-card__overview { font-size:11px; font-weight:600; color:$color-text-muted; }
 .activity-card__grid {
+  // 2 columns even on the narrowest phones — a 2x2 tile grid reads as a
+  // compact dashboard summary; the single-column collapse this used to
+  // have below 400px turned it into 4 tall, sparse full-width rows with a
+  // lot of dead space around each icon instead.
   display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.75rem;
-  @media(max-width:400px) { grid-template-columns:1fr; }
+  @media(max-width:360px) { gap:.5rem; }
   @media(min-width:768px) { grid-template-columns:repeat(4, minmax(0,1fr)); }
 }
 .activity-stat {
   display:flex; align-items:center; gap:.65rem;
   padding:.7rem .75rem; border-radius:$_ri; border:1px solid $color-border; background:$color-bg-light;
   text-decoration:none; color:inherit; transition:border-color $_t;
+  @media(max-width:480px) { gap:.5rem; padding:.65rem .6rem; }
   &:hover { border-color:color-mix(in srgb, var(--ac, $color-primary-dark) 45%, transparent); }
   &__icon {
     width:34px; height:34px; border-radius:$_ri; flex-shrink:0;
     display:flex; align-items:center; justify-content:center;
     background:var(--bg, $color-bg-light);
     i { color:var(--ac, $color-primary-dark); font-size:14px; }
+    // Freeing up a little width for the label — at 2-up on a phone this
+    // is the difference between "Communities" fitting on one line or
+    // wrapping mid-word.
+    @media(max-width:480px) { width:28px; height:28px; i { font-size:12px; } }
   }
   &__body { display:flex; flex-direction:column; min-width:0; }
-  &__lbl { font-size:11px; font-weight:600; color:$color-text-muted; }
+  // On the narrowest phones this column is only ~45px wide after the icon
+  // + gaps + card padding — a single long word like "Communities" doesn't
+  // fit and, without a break allowed, overflows past this card's edge
+  // instead of wrapping within it.
+  &__lbl { font-size:11px; font-weight:600; color:$color-text-muted; overflow-wrap:break-word; }
   &__val { font-family:$font-family-header; font-size:1rem; font-weight:800; color:$color-text-primary; font-variant-numeric:tabular-nums; }
 }
 
