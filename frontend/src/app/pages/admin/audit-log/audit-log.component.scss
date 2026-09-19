@@ -500,5 +500,5 @@ $_t:  0.2s ease;
   .jb-select-wrap { width: auto; flex: 1 1 130px; }
   .al-date-wrap { flex: 1 1 130px; }
   .al-pagination { flex-direction: column; align-items: stretch; }
-  .al-pagination__pages { justify-content: center; }
+  .al-pagination__pages { justify-content: center; flex-wrap: wrap; }
 }

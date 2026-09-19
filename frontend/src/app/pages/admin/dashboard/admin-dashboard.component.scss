@@ -735,7 +735,11 @@ $_muted:   $color-text-muted;       // was #534434
 }
 
 // ── Recent activities table ───────────────────────────────────
-.panel--table { overflow: visible; }
+// min-width: 0 keeps this grid item constrained to its 1fr track — without
+// it, the (intentionally overflow:visible) panel grows to the table's
+// natural content width instead of letting .table-wrap's own
+// overflow-x:auto scroll the table within the track.
+.panel--table { overflow: visible; min-width: 0; }
 
 .table-actions {
   display: flex;

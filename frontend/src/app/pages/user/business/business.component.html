@@ -62,8 +62,14 @@
         }
       </div>
 
-      <button type="button" class="biz-add-btn" (click)="openAddBusiness()">
-        <i class="bi bi-plus-lg"></i> {{ 'user.business.addBusiness' | translate }}
+      <button
+        type="button"
+        class="biz-add-btn biz-add-btn--primary"
+        (click)="openAddBusiness()"
+        [attr.aria-label]="'user.business.addBusiness' | translate"
+      >
+        <i class="bi bi-plus-lg"></i>
+        <span class="biz-add-btn__label">{{ 'user.business.addBusiness' | translate }}</span>
       </button>
     </div>
   </div>

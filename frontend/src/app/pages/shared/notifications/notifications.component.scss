@@ -65,7 +65,7 @@
 .ntf-prefs-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 7px 2px;
-  font-size: 13px; color: $color-text-primary;
+  font-size: 13px; color: $color-text-primary;
 }
 
 .ntf-filters {
@@ -100,7 +100,10 @@
 
   &:hover { background: $color-bg-hover; }
   &:last-child { border-bottom: none; }
-  &.ntf-item-unread { background: rgba($color-primary-rgb..., 0.05); }
+  // rgba($color-primary-rgb..., 0.05) (spreading the raw R,G,B triplet
+  // variable as rgba() args) compiled to a solid, wrong color — rgba()'s
+  // standard (color, alpha) form is the reliable way to do this.
+  &.ntf-item-unread { background: rgba($color-primary, 0.05); }
 }
 
 .ntf-item-icon {

@@ -34,6 +34,7 @@ const ROUTE_TITLES: Record<string, string> = {
   events:    'nav.events',
   jobs:      'nav.jobs',
   profile:   'nav.profile',
+  notifications: 'nav.notifications',
   'student-connect': 'nav.studentConnect',
 };
 
@@ -84,6 +85,16 @@ export class UserLayoutComponent {
       ? { label: 'nav.profile', icon: 'bi-person-circle',      route: '/user/profile', sectionLabel: 'nav.section.account' }
       : { label: 'nav.signIn', icon: 'bi-box-arrow-in-right', route: '/auth/login',  sectionLabel: 'nav.section.account' },
   ]);
+
+  // Mobile bottom tab bar shows the first 4 (highest-traffic) destinations;
+  // everything else (Student Connect, Events, Profile/Sign in) lives behind
+  // the "More" tab, which reuses the same slide-out sidebar as its overflow
+  // sheet instead of duplicating markup for a second menu.
+  bottomTabItems = computed<NavItem[]>(() => this.navItems().slice(0, 4));
+  moreNavItems    = computed<NavItem[]>(() => this.navItems().slice(4));
+  // Sidebar (desktop) shows every item; on mobile it's the "More" overflow
+  // sheet, so it only needs the items not already in the bottom tab bar.
+  sidebarNavItems = computed<NavItem[]>(() => this.isMobile() ? this.moreNavItems() : this.navItems());
 
   constructor() {
     this.checkScreenSize();

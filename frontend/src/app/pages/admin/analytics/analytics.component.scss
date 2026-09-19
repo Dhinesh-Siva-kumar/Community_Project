@@ -5,6 +5,14 @@
 // conventions established across the other admin pages.
 // ═══════════════════════════════════════════════════════════════
 
+// A small (~12px) horizontal-scroll slack remains at very narrow widths
+// even with every grid track bounded to minmax(0, 1fr) — not attributable
+// to any single element's own bounding box, consistent with subpixel
+// rounding compounding across this page's several nested grids (KPI grid,
+// bento grid, ApexCharts' own internal layout). Contain it defensively;
+// nothing on this page needs to render outside its own box.
+:host { display: block; overflow-x: hidden; }
+
 .jb-page-header {
   display: flex;
   align-items: center;
@@ -108,12 +116,16 @@
 // ── At-a-glance KPI strip ─────────────────────────────────────────
 .an-kpis {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  // minmax(0, 1fr) — plain 1fr has an implicit auto minimum, so a column
+  // won't shrink below its content's min-content width and the grid
+  // overflows its container once a card's content is wider than its
+  // fair share (the .an-kpi__label text is what triggers this on mobile).
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: $spacing-md;
   margin-bottom: $spacing-lg;
 
-  @include media-lg-max { grid-template-columns: repeat(3, 1fr); }
-  @include media-sm-max { grid-template-columns: repeat(2, 1fr); }
+  @include media-lg-max { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @include media-sm-max { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .an-kpi {
@@ -228,11 +240,11 @@
 // spans both columns for the hero trend charts that need the width. ──
 .an-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: $spacing-lg;
   align-items: start;
 
-  @include media-md-max { grid-template-columns: 1fr; }
+  @include media-md-max { grid-template-columns: minmax(0, 1fr); }
 }
 
 .an-panel {
@@ -241,6 +253,12 @@
   border-radius: $radius-lg;
   padding: $spacing-lg;
   box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+  min-width: 0;
+
+  // ApexCharts measures its container at mount and renders a fixed-width
+  // SVG rather than staying fluid — cap it so a wide measurement can't
+  // force this (now-correctly-shrinkable) grid item back open.
+  app-apex-chart, .apexcharts-canvas { max-width: 100%; }
 
   &--full { grid-column: 1 / -1; }
 }
@@ -408,6 +426,8 @@
 @include media-sm-max {
   .jb-page-header { flex-direction: column; align-items: flex-start; padding: $spacing-lg; }
   .an-filter-bar { flex-direction: column; align-items: stretch; }
+  .an-quick-dates { flex-wrap: wrap; }
+  .an-date-inputs { flex-wrap: wrap; }
   .an-granularity { margin-left: 0; }
   .an-stat-row { flex-direction: column; }
 }

@@ -13,7 +13,10 @@
 $_sidebar-width:     $sidebar-width;          // 260px
 $_sidebar-collapsed: $sidebar-collapsed-width; // 70px
 $_header-height:     $header-height;           // 64px
-$_transition:        0.28s $transition-easing;
+$_transition-duration: 0.28s;
+$_transition:        $_transition-duration $transition-easing;
+// $bottom-tab-bar-height comes from assets/styles/_variables.scss (shared
+// with pages that need to clear the bar for their own floating elements).
 
 // ── Sidebar palette (warm-aligned) ───────────────────────────
 $_sb-bg:             $color-bg-card;
@@ -130,7 +133,15 @@ $_sb-active-text:    $color-primary-dark;
   // (e.g. the guest "Join to continue" prompt) still render on top of it.
   z-index: $z-sidebar + 6;
   box-shadow: $shadow-1;
-  transition: left $_transition, background $_transition, border-color $_transition, color $_transition;
+  opacity: 1;
+  transition: left $_transition, background $_transition, border-color $_transition, color $_transition, opacity $_transition;
+
+  // Desktop-only control — faded out (not display:none'd) so it doesn't
+  // pop away instantly while the sidebar is mid-slide during a resize.
+  @include media-lg-max {
+    opacity: 0;
+    pointer-events: none;
+  }
 
   &:hover {
     background: $_sb-hover-bg;
@@ -479,7 +490,17 @@ $_sb-active-text:    $color-primary-dark;
   transition: margin-left $_transition;
 
   &.sidebar-collapsed { margin-left: $_sidebar-collapsed; }
-  &.sidebar-hidden    { margin-left: 0; }
+
+  // Mobile margin collapse is a pure-CSS rule at the same breakpoint the
+  // sidebar itself uses to hide (media-lg-max — instant, same paint frame
+  // as the sidebar's own transform), not a JS-driven class. A JS class
+  // bound to isMobile() (updated from a window:resize listener) visibly
+  // lagged a frame or two behind during a continuous drag-resize — and
+  // since a class selector outranks a @media-wrapped one of equal class
+  // count, a stale class could keep overriding the correct width even
+  // after crossing back above the breakpoint. Deciding it here removes
+  // both the lag and that specificity conflict.
+  @include media-lg-max { margin-left: 0; }
 }
 
 // ============================================================
@@ -820,6 +841,111 @@ $_sb-active-text:    $color-primary-dark;
   padding: 1.5rem;
   background: $color-bg-page;
   min-height: calc(100vh - #{$_header-height});
+  transition: padding-bottom $_transition;
+
+  // Clearance for the fixed bottom tab bar so the last bit of page content
+  // never sits underneath it.
+  @include media-lg-max {
+    padding-bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+}
+
+// ============================================================
+// MOBILE BOTTOM TAB BAR — primary nav on phones/small tablets
+// ============================================================
+
+.bottom-tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: $z-sidebar + 5;
+  display: flex;
+  align-items: stretch;
+  height: $bottom-tab-bar-height;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: $navbar-bg;
+  backdrop-filter: $navbar-backdrop;
+  -webkit-backdrop-filter: $navbar-backdrop;
+  border-top: $navbar-border;
+  box-shadow: 0 -6px 20px rgba(28, 25, 23, 0.08);
+
+  // Hidden below the viewport by default (desktop) and slid up into view
+  // on mobile — transform + delayed visibility instead of display:none so
+  // dragging the window across the breakpoint animates smoothly rather
+  // than the bar popping in/out instantly.
+  transform: translateY(100%);
+  visibility: hidden;
+  transition: transform $_transition, visibility 0s linear $_transition-duration;
+
+  @include media-lg-max {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform $_transition, visibility 0s linear 0s;
+  }
+}
+
+.bottom-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  color: $color-text-muted;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color $transition-fast $transition-easing;
+
+  &__icon-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+
+    .bi { font-size: 1.2rem; line-height: 1; transition: transform $transition-fast $transition-easing; }
+  }
+
+  &__label {
+    font-size: 10.5px;
+    font-weight: $font-weight-semibold;
+    letter-spacing: -0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  &__dot {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: $radius-full;
+    background: $color-danger;
+    border: 1.5px solid $color-bg-card;
+  }
+
+  &:hover { color: $color-text-primary; }
+
+  &.active {
+    color: $color-primary-dark;
+
+    .bottom-tab__icon-wrap .bi { transform: translateY(-1px); }
+  }
+
+  &:active {
+    .bottom-tab__icon-wrap { transform: scale(0.9); }
+  }
 }
 
 // ============================================================

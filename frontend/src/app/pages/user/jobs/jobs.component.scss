@@ -159,6 +159,21 @@
   color: $color-on-primary; box-shadow: 0 3px 10px rgba(251,191,36,0.30);
   @include transition-short(all);
   &:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(251,191,36,0.40); }
+
+  @include media-md-max {
+    @include mobile-fab;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border-radius: $radius-full;
+    justify-content: center;
+
+    .bi { font-size: 1.35rem; }
+  }
+}
+
+.jb-add-btn__label {
+  @include media-md-max { display: none; }
 }
 
 // ── BUTTONS — Landing-Page Style ─────────────────────────────────
@@ -1033,6 +1048,28 @@
     gap: $spacing-md;
     padding: $spacing-md $spacing-lg;
     border-radius: $radius-lg $radius-lg 0 0;
+
+    // Logo + edit/delete + divider + expand-toggle are all fixed-width
+    // flex siblings of &__info (flex: 1) in an unwrapped row — on a narrow
+    // phone they alone can eat 250px+ of a ~340px card, leaving &__info
+    // only a sliver to lay out title/badges/meta in, so everything wraps
+    // into a tall, cramped column and align-items: center scatters the
+    // fixed-width siblings down to its vertical middle. Wrapping the row
+    // and forcing &__actions-row onto its own line keeps logo + info
+    // together on a normal-width first row.
+    @include media-md-max { flex-wrap: wrap; }
+  }
+
+  &__actions-row {
+    display: contents;
+
+    @include media-md-max {
+      display: flex;
+      align-items: center;
+      gap: $spacing-md;
+      flex-basis: 100%;
+      justify-content: flex-end;
+    }
   }
 
   // Logo

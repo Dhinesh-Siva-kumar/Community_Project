@@ -33,8 +33,14 @@
       <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'list'" (click)="viewMode.set('list')" [attr.aria-label]="'user.events.listView' | translate" [title]="'user.events.listView' | translate"><i class="bi bi-list-ul"></i></button>
     </div>
 
-    <button type="button" class="biz-add-btn" (click)="openAddModal()">
-      <i class="bi bi-plus-lg"></i> {{ 'user.events.addEvent' | translate }}
+    <button
+      type="button"
+      class="biz-add-btn"
+      (click)="openAddModal()"
+      [attr.aria-label]="'user.events.addEvent' | translate"
+    >
+      <i class="bi bi-plus-lg"></i>
+      <span class="biz-add-btn__label">{{ 'user.events.addEvent' | translate }}</span>
     </button>
   </div>
 </div>

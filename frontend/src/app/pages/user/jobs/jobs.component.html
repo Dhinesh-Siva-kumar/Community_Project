@@ -47,8 +47,14 @@
       </button>
     </div>
 
-    <button type="button" class="jb-add-btn" (click)="openAddModal()">
-      <i class="bi bi-plus-lg"></i> {{ 'user.jobs.postJob' | translate }}
+    <button
+      type="button"
+      class="jb-add-btn"
+      (click)="openAddModal()"
+      [attr.aria-label]="'user.jobs.postJob' | translate"
+    >
+      <i class="bi bi-plus-lg"></i>
+      <span class="jb-add-btn__label">{{ 'user.jobs.postJob' | translate }}</span>
     </button>
   </div>
 </div>
@@ -924,35 +930,43 @@
           <div class="jb-card__header">
             <ng-container [ngTemplateOutlet]="jobHeaderTpl" [ngTemplateOutletContext]="{ job: job }"></ng-container>
 
-            <!-- Owner / Admin quick-actions on the card header -->
-            @if (canEditJob(job)) {
-              <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
-                <button class="um-iab um-iab--edit" data-tip="Edit"
-                  (click)="openEditModal(job, $event)"
-                  type="button">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="um-iab um-iab--delete" data-tip="Delete"
-                  (click)="openDeleteConfirm(job, $event)"
-                  type="button">
-                  <i class="bi bi-trash3"></i>
-                </button>
-              </div>
-              <span class="jb-card__actions-divider" aria-hidden="true"></span>
-            }
+            <!-- Grouped so the header can wrap it onto its own row on
+                 mobile (see .jb-card__actions-row) instead of the logo +
+                 edit/delete/toggle all fighting the info block for width
+                 in one unbroken row. display:contents on desktop keeps
+                 these as direct flex children of .jb-card__header, same
+                 as before this wrapper existed. -->
+            <div class="jb-card__actions-row">
+              <!-- Owner / Admin quick-actions on the card header -->
+              @if (canEditJob(job)) {
+                <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
+                  <button class="um-iab um-iab--edit" data-tip="Edit"
+                    (click)="openEditModal(job, $event)"
+                    type="button">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="um-iab um-iab--delete" data-tip="Delete"
+                    (click)="openDeleteConfirm(job, $event)"
+                    type="button">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </div>
+                <span class="jb-card__actions-divider" aria-hidden="true"></span>
+              }
 
-            <!-- Chevron toggle — expand / collapse inline. Passes $event so
-                 toggleAccordion() stops it here; otherwise the click would
-                 also bubble to the card's own onCardClick() and the two
-                 toggles would cancel each other out. -->
-            <button class="jb-card__toggle"
-              [class.jb-card__toggle--open]="activeJobId() === job.id"
-              (click)="toggleAccordion(job.id, $event)"
-              [attr.aria-expanded]="activeJobId() === job.id"
-              [attr.aria-label]="activeJobId() === job.id ? 'Collapse job details' : 'Expand job details'"
-              type="button">
-              <i class="bi bi-chevron-down"></i>
-            </button>
+              <!-- Chevron toggle — expand / collapse inline. Passes $event so
+                   toggleAccordion() stops it here; otherwise the click would
+                   also bubble to the card's own onCardClick() and the two
+                   toggles would cancel each other out. -->
+              <button class="jb-card__toggle"
+                [class.jb-card__toggle--open]="activeJobId() === job.id"
+                (click)="toggleAccordion(job.id, $event)"
+                [attr.aria-expanded]="activeJobId() === job.id"
+                [attr.aria-label]="activeJobId() === job.id ? 'Collapse job details' : 'Expand job details'"
+                type="button">
+                <i class="bi bi-chevron-down"></i>
+              </button>
+            </div>
           </div>
           } @else {
           <!-- ── GRID CARD — vertical card matching the Community page's

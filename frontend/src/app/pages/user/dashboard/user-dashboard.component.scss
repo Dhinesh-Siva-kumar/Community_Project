@@ -754,11 +754,11 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 // ── Social layout: main feed + right rail ───────────────────
 .db-layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 1.5rem;
   align-items: start;
 
-  @media(max-width:1024px) { grid-template-columns: 1fr; }
+  @media(max-width:1024px) { grid-template-columns: minmax(0, 1fr); }
   @media(max-width:640px) { gap: 1rem; }
 }
 
@@ -1421,7 +1421,13 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   &::-webkit-scrollbar-thumb { background: $scrollbar-thumb-bg; border-radius: $scrollbar-thumb-radius; }
   &::-webkit-scrollbar-thumb:hover { background: $scrollbar-thumb-bg-hover; }
 
-  @media(max-width:1024px) { max-height: none; }
+  // Keep the independent-scroll treatment on tablet/mobile too instead of
+  // letting the feed grow to full content height — a viewport-relative cap
+  // (rather than the desktop's fixed 640px) so it adapts to the actual
+  // device height, and the rail/jobs-section content below stays reachable
+  // without scrolling through every post first.
+  @media(max-width:1024px) { max-height: 65vh; }
+  @media(max-width:480px)  { max-height: 60vh; }
 }
 
 // ── Latest Opportunities (full-width, main column) ─────────────

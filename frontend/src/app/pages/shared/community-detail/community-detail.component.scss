@@ -1902,6 +1902,12 @@
 .post-head-row {
   align-items: flex-start !important;
   margin-bottom: 0.75rem !important;
+
+  // Bootstrap's .flex-grow-1 only sets flex-grow — min-width stays "auto",
+  // so this name/timestamp block can't shrink below its content and pushes
+  // the type/status chips and the options button off the card on narrow
+  // phones.
+  > .flex-grow-1 { min-width: 0; }
 }
 
 .post-content--compact {
@@ -3491,11 +3497,27 @@
   .cd-community-avatar--lg { width: 76px; height: 76px; }
   .cd-hero-identity { margin-top: -34px; }
 
-  .cd-tabs { display: flex; gap: 3px; padding: 3px; }
+  // Scrollable pill row instead of hiding .cd-tab-label — icon-only tabs
+  // were confusing on any device landing in this width band (large phones
+  // in landscape, phone-tablets), so labels now stay visible at every
+  // width below md and the row scrolls horizontally if it doesn't fit.
+  .cd-tabs {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 3px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
   .cd-tabs-sticky { padding-top: 8px; }
-  .cd-tab-btn { height: 36px; padding: 0 10px; font-size: 12.5px; }
-  .cd-tab-label { display: none; }
-  .cd-tab-btn .bi + .cd-tab-label { display: none; }
+  // Base .cd-tab-btn is `flex: 1 1 0` (equal-width, desktop tab-bar look) —
+  // that still divides the scrollable row equally among every tab instead
+  // of sizing each to its own label, squeezing the label back to ~0px
+  // even though it's no longer display:none. Size to content instead so
+  // labels render at full width and the row scrolls if it overflows.
+  .cd-tab-btn { flex: 0 0 auto; height: 36px; padding: 0 10px; font-size: 12.5px; }
+  .cd-tabs-more-wrap { flex: 0 0 auto; }
 
   .cd-posts-layout { grid-template-columns: 1fr; }
   .cd-sidebar-sticky {
@@ -3653,8 +3675,6 @@
     padding: 0 12px;
     flex-shrink: 0;
   }
-
-  .cd-tab-label { display: inline; }
 }
 
 // ── Reduced Motion ────────────────────────────────────────────

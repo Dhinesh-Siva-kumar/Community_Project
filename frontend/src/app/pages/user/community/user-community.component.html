@@ -99,8 +99,14 @@
       }
     </div>
 
-    <button type="button" class="uc-add-btn" (click)="openAddCommunity()">
-      <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ 'user.community.addCommunity' | translate }}
+    <button
+      type="button"
+      class="uc-add-btn"
+      (click)="openAddCommunity()"
+      [attr.aria-label]="'user.community.addCommunity' | translate"
+    >
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span class="uc-add-btn__label">{{ 'user.community.addCommunity' | translate }}</span>
     </button>
   </div>
 </div>
