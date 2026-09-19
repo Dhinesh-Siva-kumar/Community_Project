@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -88,4 +88,12 @@ export class OpeningHoursDisplayComponent {
   protected hasAnything = computed(() =>
     this.hasStructured() || !!this.legacyDays() || !!this.legacyHours(),
   );
+
+  // The full per-day list repeats exactly what the week-at-a-glance mini
+  // grid above it already shows, just spelled out — on a phone that's a
+  // second screenful of the same schedule before the reader reaches the
+  // map/galleries below. Collapsed by default there (CSS only hides it
+  // under the phone breakpoint; desktop's sidebar always shows both), one
+  // tap reveals the exact times when the abbreviated grid isn't enough.
+  protected showFullSchedule = signal(false);
 }

@@ -577,6 +577,11 @@ html[lang='ta'] {
   --color-stone-900:      #1C1917;
 
   --color-bg-page:        #FAFAF9;
+  // Warm-ivory variant used only behind the mobile Home dashboard (matches
+  // the "Warm Heritage Modernism" reference design) -- kept as its own token
+  // rather than changing --color-bg-page globally, since every other page
+  // still uses the neutral background.
+  --color-bg-page-home:   #FAF8F5;
   --color-bg-light:       #F5F5F4;
   --color-bg-card:        #FFFFFF;
   --color-bg-hover:       #F5F5F4;
@@ -857,6 +862,8 @@ html[lang='ta'] {
   --color-stone-900:      #F5F5F4;
 
   --color-bg-page:        #17140F;
+  // No warm-ivory swap in dark mode -- same as the normal dark page bg.
+  --color-bg-page-home:   #17140F;
   --color-bg-light:       #221D17;
   --color-bg-card:        #1C1917;
   --color-bg-hover:       #292524;

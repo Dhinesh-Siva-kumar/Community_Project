@@ -212,6 +212,11 @@
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }

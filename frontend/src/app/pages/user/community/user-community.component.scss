@@ -1425,7 +1425,17 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 // RESPONSIVE
 // ============================================================
 @include media-md-max {
-  .uc-head { flex-direction: column; align-items: stretch; }
+  // min-width: 0 on every flex item in this stacked column is required —
+  // without it a flex item's automatic minimum size keeps it at its
+  // content's natural width (the 4-tab row's full unwrapped width),
+  // which silently re-widens .uc-head/.uc-head-controls past the
+  // viewport even though .uc-head clips with overflow-x: hidden and
+  // .uc-tabs-wrap has its own overflow-x: auto — that combination was
+  // clipping the last tab (e.g. "Pending Approval") off-screen with no
+  // way to reach it. min-width: 0 lets stretch actually cap each item
+  // at the container's real width, so .uc-tabs-wrap's own scrollbar is
+  // what handles the overflow instead.
+  .uc-head { flex-direction: column; align-items: stretch; min-width: 0; }
   // align-items: stretch above doesn't reliably cross-size these two text
   // items in every engine — cap them explicitly so long/translated title
   // text can't force the flex item wider than its stretched container.
@@ -1434,13 +1444,14 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   // still lets an individual item (.uc-tabs-wrap, flex-shrink: 0) overflow
   // the container on its own line; stacking as blocks constrains each
   // child to the true container width instead.
-  .uc-head-controls { flex-direction: column; align-items: stretch; }
-  .uc-search { width: 100%; }
+  .uc-head-controls { flex-direction: column; align-items: stretch; min-width: 0; width: 100%; }
+  .uc-search { width: 100%; min-width: 0; }
   // .uc-tabs-wrap has flex-shrink: 0 so its tab buttons never wrap — once
   // .uc-search claims a full row above it, the tab group needs its own
   // horizontal scroll instead of overflowing the page.
   .uc-tabs-wrap {
     max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
@@ -1451,6 +1462,18 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 @include media-sm-max {
   .uc-l-card { padding: 10px 12px; gap: 10px; }
   .uc-l-desc { display: none; }
+  // The Joined-pill + Leave-button pair (or the Join button) sitting inline
+  // with the title used to squeeze .uc-l-info down to almost nothing on
+  // narrow phones, ellipsing even short community names (e.g. "Sam…" for
+  // "Sample 1"). Wrap the CTA onto its own row below the title/thumb
+  // instead of letting it fight the title for width.
+  .uc-l-card { flex-wrap: wrap; align-items: flex-start; }
+  .uc-l-info { flex-basis: calc(100% - 58px); }
+  .uc-l-cta-group { flex-basis: 100%; justify-content: flex-end; margin-top: 4px; }
+  // The lone "Join" button (not wrapped in .uc-l-cta-group) wraps onto the
+  // same new row as the group above — push it flush right too so both
+  // states line up consistently instead of Join sitting flush left.
+  .uc-l-btn--join { margin-left: auto; margin-top: 4px; }
   .uc-spot-card { width: 270px; height: 240px; border-radius: $radius-2xl; }
   .uc-spot-name { font-size: 16px; }
 }

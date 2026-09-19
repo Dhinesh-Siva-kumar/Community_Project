@@ -59,6 +59,10 @@ export class UserLayoutComponent {
   userDropdownOpen  = signal(false);
   isMobile          = this.layoutService.isMobile;
   pageTitle         = signal('nav.dashboard');
+  // Drives a mobile-only warm-ivory background on the Home dashboard
+  // (main-content--home in the template) to match the reference design,
+  // without touching every other page's neutral background.
+  isHomeRoute       = signal(false);
 
   // `label`/`sectionLabel` hold catalog keys; the template translates them at
   // render so they react to the language toggle.
@@ -118,6 +122,7 @@ export class UserLayoutComponent {
     const path = url.split('?')[0].split('#')[0];
     const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
     const segment = segments[segments.length - 1] ?? '';
+    this.isHomeRoute.set(segment === 'home' || segment === 'dashboard');
     if (segment === 'home' && !this.authService.isAuthenticated()) {
       this.pageTitle.set('nav.guestPortal');
       return;

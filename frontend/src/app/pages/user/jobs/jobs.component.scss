@@ -349,6 +349,10 @@
     outline: none;
     transition: border-color $duration-short $easing-standard,
                 box-shadow $duration-short $easing-standard;
+    // Long placeholder copy was clipping mid-word on narrow phones with no
+    // visual cue there was more text — an ellipsis reads as intentional.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
 
@@ -1166,6 +1170,10 @@
     width: 36px;
     height: 36px;
     flex-shrink: 0;
+
+    // Bump to the ~44px minimum touch target on phones/small tablets —
+    // 36px is fine for a mouse but tight to tap accurately.
+    @include media-sm-max { width: 44px; height: 44px; }
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2914,6 +2922,11 @@ ms; }
   }
 
   &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+
+  // 32px is comfortable for a mouse pointer but under the ~44px minimum
+  // recommended touch target — bump to 44px on phones/small tablets only,
+  // where these Edit/Delete icons sit on every job card.
+  @include media-sm-max { width: 44px; height: 44px; }
 }
 
 // ═══════════════════════════════════════════════════════════════

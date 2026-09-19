@@ -10,6 +10,10 @@
 .sc-search-wrap input {
   width: 100%; font-family: inherit; font-size: 13px; color: $color-text-primary; background: $color-bg-page;
   border: 1px solid $color-border; border-radius: $radius-sm; padding: 9px 12px 9px 36px; outline: none;
+  // Placeholder ("Search by name, university or course") was clipping
+  // mid-word on narrow phones with no cue there was more text.
+  overflow: hidden;
+  text-overflow: ellipsis;
   &:focus { border-color: $color-primary; background: $color-bg-card; }
 }
 

@@ -35,6 +35,29 @@
   }
 }
 
+// On phones/tablets the two-column split collapses into one scrolling
+// column (.bdv-layout above is a single 1fr track below 1025px) — but the
+// side column's markup (Opening Hours, then the map) still comes AFTER the
+// main column's markup (Business Info, then all 3 image galleries) in the
+// DOM, so a visitor reading top to bottom used to see section "01", then
+// "03", "04", "05", and only then "02" at the very end. Practical info
+// (hours + map) belongs right after Business Info, ahead of the photo
+// galleries, so: dissolve the two column wrappers into plain flow (their
+// children become direct items of the still-single-column .bdv-layout
+// grid) and reorder those items so the numbering reads 01 → 02 → galleries,
+// with the map riding along right after Opening Hours. Desktop (≥1025px)
+// is untouched — .bdv-col regains its box there and the sticky side column
+// keeps its own internal order.
+@media (max-width: 1024px) {
+  .bdv-col { display: contents; }
+  .bdv-section.bdv-section--info { order: 1; }
+  .bdv-section.bdv-section--hours { order: 2; }
+  .bdv-map { order: 3; }
+  // Falls through to every other .bdv-section, i.e. the 3 looped image
+  // galleries — lower specificity than the two rules above so they win.
+  .bdv-section { order: 4; }
+}
+
 // ── Section shell ──────────────────────────────────────────────
 .bdv-section {
   position: relative;

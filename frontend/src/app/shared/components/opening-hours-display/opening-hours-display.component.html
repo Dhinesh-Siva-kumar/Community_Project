@@ -28,7 +28,13 @@
         }
       </div>
 
-      <ul class="ohd-table">
+      <button type="button" class="ohd-toggle" (click)="showFullSchedule.set(!showFullSchedule())"
+        [attr.aria-expanded]="showFullSchedule()">
+        <i class="bi" [class.bi-chevron-down]="!showFullSchedule()" [class.bi-chevron-up]="showFullSchedule()"></i>
+        {{ (showFullSchedule() ? 'components.openingHours.hideFullSchedule' : 'components.openingHours.viewFullSchedule') | translate }}
+      </button>
+
+      <ul class="ohd-table" [class.ohd-table--collapsed]="!showFullSchedule()">
         @for (row of rows(); track row.key) {
           <li class="ohd-row" [class.ohd-row--closed]="!row.open">
             <span class="ohd-row__day">

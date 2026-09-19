@@ -1938,7 +1938,9 @@
       "openNow": "இப்போது திறந்துள்ளது",
       "closedNow": "இப்போது மூடப்பட்டுள்ளது",
       "deviceTimeHint": "உங்கள் சாதனத்தின் நேரத்தின் அடிப்படையில்",
-      "variesByDay": "நாளுக்கு நாள் மாறுபடும்"
+      "variesByDay": "நாளுக்கு நாள் மாறுபடும்",
+      "viewFullSchedule": "முழு அட்டவணையைக் காட்டு",
+      "hideFullSchedule": "முழு அட்டவணையை மறை"
     },
     "businessDetail": {
       "businessInformation": "வணிகத் தகவல்",

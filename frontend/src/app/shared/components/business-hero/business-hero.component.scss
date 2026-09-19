@@ -209,6 +209,12 @@
 
 @include media-sm-max {
   .bh__top { flex-direction: column; align-items: stretch; }
+  // .bh__identity's `flex: 1 1 320px` (declared above for the row layout,
+  // where 320px is a sensible min *width* before wrapping) becomes a
+  // min *height* once .bh__top switches to a column here — every business
+  // page was rendering ~200px of dead space between the location line and
+  // the Call/WhatsApp buttons because of it. Size to actual content again.
+  .bh__identity { flex: 1 1 auto; }
   .bh__actions { width: 100%; }
   .bh-btn { flex: 1 1 auto; justify-content: center; }
   .bh-btn--icon { flex: 0 0 auto; }
