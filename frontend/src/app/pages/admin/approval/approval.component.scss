@@ -159,9 +159,23 @@
     outline-offset: 2px;
   }
 
+  // Below 991px the admin shell shows its own fixed bottom tab bar (see
+  // admin-layout.component.scss's media-lg-max), which this FAB's original
+  // bottom:28px/18px sat underneath/overlapping — same clearance formula
+  // used on admin-community.component.scss's equivalent FAB. Also always
+  // visible through this whole mobile+tablet range (overrides both the
+  // resting and `--visible` opacity/transform states above) rather than
+  // gated on scroll position — same persistent-FAB pattern used across the
+  // other admin pages' mobile+tablet views.
+  @include media-lg-max {
+    bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
   @include media-sm-max {
     right: 18px;
-    bottom: 18px;
     width: 48px;
     height: 48px;
   }
@@ -1373,10 +1387,34 @@
 }
 
 // ── RESPONSIVE ───────────────────────────────────────────────────
+// Tablet band (sidebar hides below this width, same breakpoint as the
+// layout shell's bottom tab bar) — tighten spacing/select widths so the
+// filter row needs fewer wrapped lines before the phone-only rules below
+// take over.
+@include media-lg-max {
+  // Simplified header — mirrors the user community page's plain .uc-head
+  // (no card background/border/shadow, just the title + subtitle text),
+  // instead of carrying the same decorative gradient card used on desktop.
+  // Approval has no header-cta button or stats bar to hide/collapse (it's
+  // a review queue, not a "create" page), so the header flattening is the
+  // only change needed here.
+  .jb-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 0 $spacing-md;
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .jb-select-wrap { width: 150px; }
+  .um-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+
 @include media-md-max {
-  .jb-page-header { flex-direction: column; align-items: flex-start; padding: $spacing-lg; }
   .jb-filter-panel { padding: $spacing-md; }
   .jb-filter-row--top { .jb-search-wrap { min-width: 100%; flex: 0 0 100%; } }
+  .jb-select-wrap { width: 100%; }
   .ap-bulk-bar { flex-direction: column; align-items: flex-start; }
 
   .cd-lightbox-content { width: min(94vw, 760px); padding: 42px 12px 40px; }

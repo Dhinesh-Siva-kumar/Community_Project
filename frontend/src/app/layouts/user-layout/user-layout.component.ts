@@ -91,14 +91,12 @@ export class UserLayoutComponent {
   ]);
 
   // Mobile bottom tab bar shows the first 4 (highest-traffic) destinations;
-  // everything else (Student Connect, Events, Profile/Sign in) lives behind
-  // the "More" tab, which reuses the same slide-out sidebar as its overflow
-  // sheet instead of duplicating markup for a second menu.
+  // the "More" tab reuses the same slide-out sidebar as its overflow sheet
+  // instead of duplicating markup for a second menu. The sheet lists every
+  // nav item (including the 4 already pinned to the bottom tab bar) so
+  // "More" always shows the complete site map, not just the leftovers.
   bottomTabItems = computed<NavItem[]>(() => this.navItems().slice(0, 4));
-  moreNavItems    = computed<NavItem[]>(() => this.navItems().slice(4));
-  // Sidebar (desktop) shows every item; on mobile it's the "More" overflow
-  // sheet, so it only needs the items not already in the bottom tab bar.
-  sidebarNavItems = computed<NavItem[]>(() => this.isMobile() ? this.moreNavItems() : this.navItems());
+  sidebarNavItems = computed<NavItem[]>(() => this.navItems());
 
   constructor() {
     // Mirrors the old checkScreenSize() side effect: entering mobile mode

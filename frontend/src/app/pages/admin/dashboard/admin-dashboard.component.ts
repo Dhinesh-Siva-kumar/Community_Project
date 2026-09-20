@@ -34,6 +34,11 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   private communityService = inject(CommunityService);
   private clockTimer?: number;
 
+  // Same background photo used behind user-dashboard's hero banner —
+  // reused here so the admin welcome header matches that treatment
+  // (photo + low-opacity wash) instead of a flat gradient.
+  readonly heroImage = '/assets/worldimages.png';
+
   loading         = signal(true);
   stats           = signal<DashboardStats | null>(null);
   pendingPosts    = signal<Post[]>([]);

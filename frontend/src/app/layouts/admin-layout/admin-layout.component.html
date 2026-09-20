@@ -104,7 +104,19 @@
   <!-- ─── Top Header ──────────────────────────────────────────── -->
   <header class="top-header" role="banner">
     <div class="header-left">
-      <span class="header-title">{{ pageTitle() | translate }}</span>
+      <!-- Brand mark — the sidebar carries this same logo+"Admin" pair on
+           desktop, but the sidebar collapses away entirely on phones/tablets
+           (bottom tab bar takes over navigation there), leaving the header
+           with no visible branding in that state. Shown only below the
+           sidebar's own collapse breakpoint so nothing duplicates it on
+           desktop. Mirrors user-layout's header-brand-mark. -->
+      <div class="header-brand-mark" aria-hidden="true">
+        <img src="logo.svg" alt="" class="header-brand-mark__img" />
+      </div>
+      <div class="header-title-stack">
+        <span class="header-title">{{ pageTitle() | translate }}</span>
+        <span class="header-title-sub">{{ 'nav.section.admin' | translate }}</span>
+      </div>
     </div>
 
     <div class="header-right">

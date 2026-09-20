@@ -90,14 +90,13 @@ export class AdminLayoutComponent {
   ];
 
   // Mobile bottom tab bar surfaces the 4 highest-traffic admin destinations;
-  // the remaining 7 live behind the "More" tab, which reuses the sidebar as
-  // its overflow sheet — same pattern as user-layout's bottom tab bar.
+  // the "More" tab reuses the sidebar as its overflow sheet — same pattern
+  // as user-layout's bottom tab bar. The sheet lists every nav item
+  // (including the ones already pinned to the bottom tab bar) so "More"
+  // always shows the complete site map, not just the leftovers.
   private readonly bottomTabRoutes = ['/admin/dashboard', '/admin/community', '/admin/approval', '/admin/user-management'];
   bottomTabItems: NavItem[] = this.navItems.filter((i) => this.bottomTabRoutes.includes(i.route));
-  private moreNavItems: NavItem[] = this.navItems.filter((i) => !this.bottomTabRoutes.includes(i.route));
-  // Sidebar (desktop) shows every item; on mobile it's the "More" overflow
-  // sheet, so it only needs the items not already in the bottom tab bar.
-  sidebarNavItems = computed<NavItem[]>(() => this.isMobile() ? this.moreNavItems : this.navItems);
+  sidebarNavItems = computed<NavItem[]>(() => this.navItems);
 
   constructor() {
     // Mirrors the old checkScreenSize() side effect: entering mobile mode

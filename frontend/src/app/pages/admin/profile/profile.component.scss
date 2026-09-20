@@ -427,7 +427,11 @@ textarea.form-control { border-radius: $radius-sm; }
   }
 }
 
-@include media-md-max {
+// Stacks at the same breakpoint as the user profile page's identical
+// two-column layout (.prf-layout there uses media-lg/1024px) rather than
+// md-max/768px — below ~991px the fixed 300px sidebar no longer fits
+// beside the main column without cramping it.
+@include media-lg-max {
   .prf-layout { flex-direction: column; align-items: stretch; }
   .prf-sidebar { position: static; width: 100%; margin-bottom: 0; }
 }
