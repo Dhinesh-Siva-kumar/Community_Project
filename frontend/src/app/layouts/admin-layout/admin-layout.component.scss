@@ -414,6 +414,8 @@ $_sb-active-text:    $color-primary-dark;
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  min-width: 0; // lets .header-title actually truncate instead of pushing .header-right off-screen
+  flex: 1 1 auto;
 }
 
 .header-title {
@@ -421,6 +423,64 @@ $_sb-active-text:    $color-primary-dark;
   font-weight: $font-weight-bold;
   color: $navbar-brand-color;
   letter-spacing: -0.2px;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+// ── Mobile/tablet-only brand mark + subtitle ────────────────────
+// The sidebar carries the logo + "Admin" pair on desktop, but the sidebar
+// collapses away entirely below the mobile breakpoint (the bottom tab bar
+// takes over navigation there), leaving the header with no visible
+// branding in that state. Mirrors .sidebar-brand-mark / .sidebar-brand-sub
+// (and user-layout's identical header-brand-mark) so identity stays
+// consistent across roles; hidden by default so desktop doesn't show the
+// brand twice.
+.header-brand-mark {
+  display: none;
+  width: 30px;
+  height: 30px;
+  border-radius: $radius-md;
+  background: $gradient-primary;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: $shadow-primary-sm;
+  overflow: hidden;
+
+  @include media-lg-max {
+    display: flex;
+  }
+}
+
+.header-brand-mark__img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.header-title-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.15;
+}
+
+.header-title-sub {
+  display: none;
+  font-size: 9px;
+  font-weight: 500;
+  color: $color-text-muted;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  @include media-lg-max {
+    display: block;
+  }
 }
 
 .header-right {

@@ -888,7 +888,6 @@
   .jb-adv-salary-row { flex-direction: column; }
   .jb-active-chips { flex-wrap: wrap; }
   .jb-sort-wrap { min-width: 130px; }
-  .jb-card__title { max-width: 180px; font-size: $font-size-md; }
   .jb-title { font-size: 1.5rem; }
   .jb-head { flex-direction: column; align-items: stretch; }
   .jb-head-controls { justify-content: space-between; }
@@ -981,7 +980,12 @@
       grid-template-columns: repeat(3, 1fr);
     }
 
-    @include media-sm-max { grid-template-columns: 1fr; }
+    // Was only dropping to 1 column below 576px, so a phone-in-landscape or
+    // small-tablet width (576–767px) still squeezed 2 job cards — each with
+    // a logo, title, company, type badges, description and stat chips —
+    // into ~half the screen. Single column reads far better through that
+    // whole range; 991px and up keeps the roomier 2/3-up grid.
+    @include media-md-max { grid-template-columns: 1fr; }
   }
 }
 
@@ -1062,6 +1066,11 @@
     // and forcing &__actions-row onto its own line keeps logo + info
     // together on a normal-width first row.
     @include media-md-max { flex-wrap: wrap; }
+
+    // The desktop card's generous $spacing-lg side padding left noticeably
+    // less room for title/badges/meta on a phone-width card than it needed
+    // to — tighten it there so the text block gets the space back.
+    @include media-sm-max { padding: $spacing-sm $spacing-md; gap: $spacing-sm; }
   }
 
   &__actions-row {
@@ -1088,6 +1097,8 @@
     overflow: hidden;
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.15);
+
+    @include media-sm-max { width: 42px; height: 42px; }
   }
 
   &__logo-img      { width: 100%; height: 100%; object-fit: contain; background: #fff; }
@@ -1115,6 +1126,17 @@
     flex-wrap: wrap;
     gap: $spacing-sm;
     margin-bottom: 4px;
+
+    // Below tablet width the title (max-width 300px) leaves only a sliver
+    // of row space next to it for the status/type/work-mode badges — since
+    // flex-wrap wraps items individually rather than as a group, each badge
+    // ends up on its own separate line instead of wrapping together as a
+    // row. Stacking title above badges gives each its own full-width row,
+    // so the badges wrap correctly among themselves.
+    @include media-md-max {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   &__title {
@@ -1127,6 +1149,26 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 300px;
+
+    // Below tablet width a single-line, hard-truncated title (down to just
+    // 180px on phones — see the old media-sm-max override this replaces)
+    // was clipping most job titles to a handful of characters even though
+    // the card has plenty of vertical room. Let it wrap onto 2 lines
+    // instead of ellipsizing, so the title is actually readable without
+    // opening the card. `width: 100%` matches &__title-row's column stack
+    // above so the 2-line clamp wraps against the card's full width, not
+    // whatever leftover flex space it happened to get.
+    @include media-md-max {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      max-width: none;
+      width: 100%;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      line-height: 1.28;
+    }
   }
 
   &__badges { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -1136,6 +1178,13 @@
     flex-wrap: wrap;
     gap: 6px 16px;
     margin-bottom: 4px;
+
+    // Tighten the generous 16px horizontal gap on phones — with 4-5 meta
+    // chips (location/salary/experience/education/openings) it was pushing
+    // items onto their own line sooner than necessary, and the extra
+    // whitespace between them read as loosely-related rather than one
+    // cohesive meta row.
+    @include media-sm-max { gap: 5px 10px; }
   }
 
   &__meta-item {
@@ -1620,6 +1669,13 @@ ms; }
   gap: $spacing-md;
   align-items: stretch;
 
+  // Was only stacking below 576px (see the old media-sm-max override
+  // further down), leaving the whole 576–991px tablet range squeezing the
+  // Compensation and Location cards into a cramped 2-up grid. Stacks at
+  // the same ≤991px tablet breakpoint used for the equivalent fix on the
+  // admin job detail view.
+  @include media-lg-max { grid-template-columns: 1fr; }
+
   & > .jbd-section { height: 100%; }
 }
 
@@ -2045,9 +2101,20 @@ ms; }
 @include media-sm-max {
   .jbd-body { padding: $spacing-sm $spacing-sm $spacing-md; }
   .jbd-info-grid { grid-template-columns: 1fr 1fr; }
-  .jbd-two-col { grid-template-columns: 1fr; }
   .jbd-location-card { flex-direction: column; align-items: flex-start; gap: $spacing-sm; }
-  .jbd-actions-bar { flex-direction: column; align-items: flex-start; gap: $spacing-sm; &__owner { flex-wrap: wrap; } }
+  // The primary Apply/Contact CTA is the single most important control on
+  // the whole card — on a full-width phone card it read as just another
+  // item in a left-aligned button stack. Stretching it (and the row) full
+  // width gives it the visual weight it should have and makes it a bigger,
+  // easier tap target; the secondary Share button stays its natural size.
+  .jbd-actions-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    &__owner { flex-wrap: wrap; }
+    > .jb-btn--neon,
+    > .jb-btn--ghost.jb-btn--disabled { justify-content: center; width: 100%; }
+  }
   .jbd-salary-card__amount { font-size: $font-size-lg; }
 }
 // ═══════════════════════════════════════════════════════════════

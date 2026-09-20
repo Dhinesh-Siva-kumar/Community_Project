@@ -121,7 +121,12 @@
 
 .jb-page-header__sub { font-size: $font-size-xs; color: $color-text-muted; margin: 0; }
 
-// ── FLOATING CREATE BUTTON — appears on scroll-up, icon only ────
+// ── FLOATING CREATE BUTTON — desktop/tablet: appears on scroll-up (the
+// header's own create button already covers the "always visible" case
+// there); mobile: always visible instead, since .jb-btn--header-cta is
+// hidden below media-md-max and this FAB becomes the only create action —
+// same as the user community page's own add button, which is a permanent
+// FAB on mobile rather than a scroll-triggered one. ────────────────────
 .community-fab {
   position: fixed;
   right: 28px;
@@ -163,9 +168,25 @@
     outline-offset: 2px;
   }
 
+  // Below 991px the admin shell shows its own fixed bottom tab bar (see
+  // admin-layout.component.scss's media-lg-max), which this FAB's original
+  // bottom:28px/18px sat underneath/overlapping — same clearance formula
+  // as the shared mobile-fab mixin used on the user-facing pages' own
+  // "Add" FABs (e.g. user-community's .uc-add-btn). Also always visible
+  // through this whole mobile+tablet range (overrides both the resting and
+  // `--visible` opacity/transform states above) rather than gated on
+  // scroll position, since .jb-page-header's create button is hidden here
+  // too (see the media-lg-max block further down) and this FAB becomes the
+  // only create action.
+  @include media-lg-max {
+    bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
   @include media-sm-max {
     right: 18px;
-    bottom: 18px;
     width: 48px;
     height: 48px;
   }
@@ -809,15 +830,56 @@
 .skeleton-pulse { animation: skeletonPulse 1.6s ease-in-out infinite; }
 
 // ── RESPONSIVE ───────────────────────────────────────────────────
-@include media-md-max {
-  .admin-stats-bar .admin-stat-card { flex: 1 1 calc(50% - #{$spacing-sm}); }
-  .jb-page-header { flex-direction: column; align-items: flex-start; padding: $spacing-lg; }
-  .jb-filter-panel { padding: $spacing-md; }
-  .jb-filter-row--top { .jb-search-wrap { min-width: 100%; flex: 0 0 100%; } }
+// Tablet tier (≤991px) — the admin shell switches to its mobile chrome
+// (sidebar → bottom tab bar) at this same breakpoint, so the page content
+// gets its own tier here too instead of jumping straight from the 5-across
+// desktop layout to the 768px tier below. Mirrors the graduated column
+// step-down already used on the admin dashboard's metric grid (4→3→2→1).
+@include media-lg-max {
+  .admin-stats-bar .admin-stat-card { flex: 1 1 calc(33.333% - #{$spacing-sm}); min-width: 130px; }
+
+  // Mobile + tablet: simplified header — mirrors the user community page's
+  // plain .uc-head (no card background/border/shadow, just the title +
+  // subtitle text), instead of carrying the same decorative gradient card
+  // used on desktop. Title/subtitle keep their own styling; only the
+  // surrounding "card" chrome is stripped here.
+  .jb-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 0 $spacing-md;
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  // The floating "+" button (.community-fab) already covers "create a
+  // community" on mobile + tablet — mirrors how the user community page's
+  // own add button collapses into a FAB instead of duplicating the action
+  // in both the header and a floating button.
+  // `.jb-btn.jb-btn--header-cta` (not just `.jb-btn--header-cta`) — the base
+  // `.jb-btn { display: inline-flex; }` rule lives later in this file and
+  // ties this rule's specificity (both are one-class + one Angular
+  // `_ngcontent` attribute selector), so later-in-source-order won that tie
+  // regardless of the media query matching. Chaining both classes here adds
+  // a second class to the selector, which reliably outranks it.
+  .jb-btn.jb-btn--header-cta { display: none; }
+
+  // "Showing X–Y of Z" + "Rows per page" can outgrow the narrower tablet
+  // content column before .um-pagination itself needs to wrap — letting
+  // this inner group wrap on its own line keeps the page-number buttons
+  // from being squeezed instead of overflowing together with them.
+  .um-pagination__left { flex-wrap: wrap; }
 }
 
-@include media-sm-max {
-  .admin-stats-bar .admin-stat-card { flex: 1 1 100%; }
+@include media-md-max {
+  // Mobile view: same 2-per-row count-card layout at every phone width —
+  // see the media-sm-max block below, which used to drop this to a single
+  // column instead of keeping it at 2.
+  .admin-stats-bar .admin-stat-card { flex: 1 1 calc(50% - #{$spacing-sm}); }
+
+  .jb-filter-panel { padding: $spacing-md; }
+  .jb-filter-row--top { .jb-search-wrap { min-width: 100%; flex: 0 0 100%; } }
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2570,11 +2632,10 @@
 
 // ── Responsive ───────────────────────────────────────────────
 @include media-sm-max {
-  .jb-page-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
+  // .jb-page-header's stacked/flattened layout is already set at
+  // media-lg-max above (covers this narrower range too); .jb-btn--header-cta
+  // is hidden there as well, so this tier only needs the modal/drawer
+  // primary buttons (still visible, still `.jb-btn--neon`) to go full-width.
   .jb-btn--neon {
     width: 100%;
     justify-content: center;

@@ -139,9 +139,24 @@ $_t:  0.2s ease;
     outline-offset: 2px;
   }
 
+  // Below 991px the admin shell shows its own fixed bottom tab bar (see
+  // admin-layout.component.scss's media-lg-max), which this FAB's original
+  // bottom:28px/18px sat underneath/overlapping — same clearance formula
+  // used on admin-community.component.scss's equivalent FAB. Also always
+  // visible through this whole mobile+tablet range (overrides both the
+  // resting and `--visible` opacity/transform states above) rather than
+  // gated on scroll position — it duplicates the header's "Add User"
+  // button, which is hidden here too (see .jb-btn--header-cta in the
+  // media-lg-max block below), so this FAB becomes the only create action.
+  @include media-lg-max {
+    bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
   @include media-sm-max {
     right: 18px;
-    bottom: 18px;
     width: 48px;
     height: 48px;
   }
@@ -1294,12 +1309,37 @@ $_t:  0.2s ease;
 // RESPONSIVE
 // ─────────────────────────────────────────────────────────────
 @include media-lg-max {
-  .jb-page-header { flex-wrap: wrap; }
+  // Simplified header — mirrors the user community page's plain .uc-head
+  // (no card background/border/shadow, just the title + subtitle text),
+  // instead of carrying the same decorative gradient card used on desktop.
+  // Title/subtitle keep their own styling; only the surrounding "card"
+  // chrome is stripped here.
+  .jb-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 0 $spacing-md;
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  // The floating "+" button (.admin-page-fab) already covers "add a user"
+  // on mobile + tablet — mirrors how the user community page's own add
+  // button collapses into a FAB instead of duplicating the action in both
+  // the header and a floating button. The Export button in the same
+  // .jb-page-header__actions row stays visible — it isn't duplicated
+  // anywhere else.
+  // `.jb-btn.jb-btn--header-cta` (not just `.jb-btn--header-cta`) — the base
+  // `.jb-btn { display: inline-flex; }` rule lives later in this file and
+  // ties this rule's specificity (both are one-class + one Angular
+  // `_ngcontent` attribute selector), so later-in-source-order won that tie
+  // regardless of the media query matching. Chaining both classes here adds
+  // a second class to the selector, which reliably outranks it.
+  .jb-btn.jb-btn--header-cta { display: none; }
 }
 
 @include media-md-max {
-  .jb-page-header { padding: $spacing-md; }
-
   .admin-stats-bar { grid-template-columns: repeat(2, 1fr); display: grid; }
   .admin-stat-card { min-width: 0; }
 
@@ -1315,8 +1355,10 @@ $_t:  0.2s ease;
 }
 
 @include media-sm-max {
+  // Header stays chrome-free (set at media-lg-max above) — just tighten
+  // the bottom spacing a touch further for the smallest phones.
   .jb-page-header {
-    padding: $spacing-sm $spacing-md;
+    padding: 0 0 $spacing-sm;
   }
 
   .admin-stats-bar { grid-template-columns: repeat(2, 1fr); gap: $spacing-xs; }

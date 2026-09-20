@@ -592,6 +592,14 @@ $_t:  0.2s ease;
 // ─────────────────────────────────────────────────────────────
 // RESPONSIVE
 // ─────────────────────────────────────────────────────────────
+// Tablet band (sidebar hides below this width) — shrink the fixed-width
+// filter selects so the row wraps to fewer lines before the phone-only
+// rules below take over.
+@include media-lg-max {
+  .jb-select-wrap { width: 140px; }
+  .al-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+
 @include media-md-max {
   .jb-page-header { flex-wrap: wrap; padding: $spacing-md; }
   .jb-filter-panel { padding: $spacing-md; }

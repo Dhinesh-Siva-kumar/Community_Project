@@ -418,16 +418,36 @@
 }
 
 .an-sk-header  { @include sk-pulse; height: 76px; margin-bottom: $spacing-lg; }
-.an-sk-kpis    { display: grid; grid-template-columns: repeat(6, 1fr); gap: $spacing-md; margin-bottom: $spacing-lg; }
+// Mirrors .an-kpis' own responsive column counts so the loading skeleton
+// doesn't flash a 6-column layout before snapping to 3/2 once data loads.
+.an-sk-kpis    {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+
+  @include media-lg-max { grid-template-columns: repeat(3, 1fr); }
+  @include media-sm-max { grid-template-columns: repeat(2, 1fr); }
+}
 .an-sk-kpi     { @include sk-pulse; height: 66px; }
 .an-sk-filters { @include sk-pulse; height: 56px; margin-bottom: $spacing-lg; }
 .an-sk-panel   { @include sk-pulse; height: 220px; margin-bottom: $spacing-lg; }
 
+// Tablet band (sidebar hides below this width) — tighten header/filter-bar
+// padding so they match the phone treatment's spacing scale sooner.
+@include media-lg-max {
+  .jb-page-header { padding: $spacing-md $spacing-lg; }
+  .an-filter-bar { padding: $spacing-md; }
+}
+
 @include media-sm-max {
   .jb-page-header { flex-direction: column; align-items: flex-start; padding: $spacing-lg; }
+  .jb-page-header__actions { width: 100%; }
+  .jb-btn--header-cta, .jb-page-header__actions .jb-btn { flex: 1; justify-content: center; }
   .an-filter-bar { flex-direction: column; align-items: stretch; }
   .an-quick-dates { flex-wrap: wrap; }
   .an-date-inputs { flex-wrap: wrap; }
+  .an-date-inputs .jb-adv-input { width: 100%; flex: 1; min-width: 0; }
   .an-granularity { margin-left: 0; }
   .an-stat-row { flex-direction: column; }
 }

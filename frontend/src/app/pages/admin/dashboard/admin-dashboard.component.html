@@ -17,9 +17,9 @@
 <div class="db-page">
 
   <!-- Welcome header -->
-  <div class="db-welcome">
+  <div class="db-welcome" [style.--hero-photo]="'url(' + heroImage + ')'">
     <div class="db-welcome__left">
-      <span class="db-welcome__icon" [style.background]="'color-mix(in srgb, ' + getGreetingColor() + ' 10%, transparent)'" [style.color]="getGreetingColor()">
+      <span class="db-welcome__icon" [style.color]="getGreetingColor()">
         <i class="bi" [ngClass]="getGreetingIcon()"></i>
       </span>
       <div class="db-welcome__text">
