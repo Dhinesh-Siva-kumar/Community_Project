@@ -26,6 +26,7 @@ import { getCategoryIcon } from '../../../shared/utils/category-icons';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { finalize } from 'rxjs/operators';
 
 // Remembers the last page viewed across navigations (e.g. list → detail → back).
@@ -60,7 +61,7 @@ function minLengthTrimmed(min: number) {
 @Component({
   selector: 'app-admin-community',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent],
+  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent, InfiniteScrollDirective],
   templateUrl: './admin-community.component.html',
   styleUrls: ['./admin-community.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -75,7 +76,7 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
   private communityService = inject(CommunityService);
   private router = inject(Router);
   private apiService = inject(ApiService);
-  private layoutService = inject(LayoutService);
+  protected layoutService = inject(LayoutService);
   private toast = inject(ToastService);
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
@@ -182,6 +183,9 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
   totalPages         = signal(1);
   totalItems         = signal(0);
   pageSize           = signal(20);
+  // ── Mobile-only infinite scroll (desktop keeps the numbered pager) ──
+  loadingMore        = signal(false);
+  hasMore            = computed(() => this.currentPage() < this.totalPages());
   submitting         = signal(false);
   showModal          = signal(false);
   editingCommunity   = signal<Community | null>(null);
@@ -471,11 +475,10 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
    * scroll back to the top (the modal-popup equivalent of the scroll-lock
    * bug, just triggered by the post-save refetch instead of the open).
    */
-  loadCommunities(silent = false): void {
-    if (!silent) this.loading.set(true);
+  private buildCommunityParams(page: number): Record<string, any> {
     const params: Record<string, any> = {
       user_id: this.authService.currentUser()?.id ?? 39,
-      page: this.currentPage(),
+      page,
       limit: this.pageSize(),
       // Rejected communities belong on the Approval page's Community tab,
       // not this management list.
@@ -506,7 +509,12 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
     }
     params['sortBy']  = this.sortBy();
     params['sortDir'] = this.sortDir();
+    return params;
+  }
 
+  loadCommunities(silent = false): void {
+    if (!silent) this.loading.set(true);
+    const params = this.buildCommunityParams(this.currentPage());
     this.loadCommunityAnalytics();
 
     this.communityService.getCommunities(params).subscribe({
@@ -527,6 +535,27 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
         this.toast.error('admin.community.toast.failedLoadCommunities');
         if (!silent) this.loading.set(false);
         this.pageReady.set(true);
+      },
+    });
+  }
+
+  /** Mobile-only infinite-scroll append path — fired by the sentinel once the numbered pager is hidden. */
+  loadMoreCommunities(): void {
+    if (this.loadingMore() || this.loading() || !this.hasMore()) return;
+    const nextPage = this.currentPage() + 1;
+    this.loadingMore.set(true);
+
+    this.communityService.getCommunities(this.buildCommunityParams(nextPage)).subscribe({
+      next: (response: PaginatedResponse<Community>) => {
+        this.communities.update((list) => [...list, ...response.data]);
+        this.currentPage.set(nextPage);
+        this.totalPages.set(response.totalPages);
+        this.totalItems.set(response.total);
+        this.loadingMore.set(false);
+      },
+      error: () => {
+        this.toast.error('admin.community.toast.failedLoadCommunities');
+        this.loadingMore.set(false);
       },
     });
   }

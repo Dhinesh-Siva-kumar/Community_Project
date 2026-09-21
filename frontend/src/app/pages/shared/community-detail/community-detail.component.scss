@@ -814,9 +814,9 @@
 .cd-tabs-wrap {
   position: relative;
   background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid $jbf-tabs-border;
   border-radius: 16px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 $jbf-tabs-inset;
   margin-bottom: 20px;
   padding: 8px;
   backdrop-filter: blur(10px);
@@ -873,7 +873,7 @@
     color: $color-stone-900;
     font-weight: 700;
     border-color: rgba(100, 116, 139, 0.32);
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09), inset 0 1px 0 $jbf-tabs-inset;
   }
 
   // Help tab variant

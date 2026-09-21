@@ -1554,6 +1554,23 @@ html[lang='ta'] {
 }
 
 // ─────────────────────────────────────────────────────────────
+// ADMIN MOBILE INFINITE SCROLL — the sentinel shown in place of the
+// numbered pager on mobile (≤991.98px) across Community/Business/Jobs/
+// Events management. Mirrors .jb-load-more-sentinel on the user-facing
+// list pages (see user/jobs/jobs.component.scss).
+// ─────────────────────────────────────────────────────────────
+.um-load-more-sentinel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: $spacing-lg;
+  color: $color-text-muted;
+  font-size: $font-size-sm;
+  min-height: 40px;
+}
+
+// ─────────────────────────────────────────────────────────────
 // LOGO IMAGE — global sizing across sidebar, auth, header
 // ─────────────────────────────────────────────────────────────
 
