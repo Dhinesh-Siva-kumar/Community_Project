@@ -34,36 +34,50 @@
         </div>
       </div>
 
-      <div class="biz-tabs-wrap">
-        <div class="biz-tabs" role="tablist">
-          <span class="biz-tab-indicator"
-            [class.biz-tab-indicator--ready]="viewTabIndicatorReady()"
-            [style.transform]="'translateX(' + viewTabIndicatorLeft() + 'px)'"
-            [style.width.px]="viewTabIndicatorWidth()"
-            aria-hidden="true"></span>
-          <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'list'"
-            [attr.aria-selected]="businessView() === 'list'" (click)="switchView('list')">
-            <i class="bi bi-list-ul" aria-hidden="true"></i> {{ 'user.business.businessList' | translate }}
-          </button>
-          <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'categories'"
-            [attr.aria-selected]="businessView() === 'categories'" (click)="switchView('categories')">
-            <i class="bi bi-grid-3x2-gap" aria-hidden="true"></i> {{ 'user.business.categoryView' | translate }}
-          </button>
+      <!-- Content-mode tabs (List/Categories) + the grid/list card-layout
+           toggle are two different axes of the same "how am I browsing"
+           decision, so on mobile they're kept on one shared row instead of
+           each wrapping onto its own full-width line — three stacked
+           pill-shaped rows (this being the 2nd and 3rd) read as duplicate
+           controls and ate a full row of vertical space above the fold. -->
+      <div class="biz-view-row">
+        <div class="biz-tabs-wrap">
+          <div class="biz-tabs" role="tablist">
+            <span class="biz-tab-indicator"
+              [class.biz-tab-indicator--ready]="viewTabIndicatorReady()"
+              [style.transform]="'translateX(' + viewTabIndicatorLeft() + 'px)'"
+              [style.width.px]="viewTabIndicatorWidth()"
+              aria-hidden="true"></span>
+            <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'list'"
+              [attr.aria-selected]="businessView() === 'list'" [attr.aria-label]="'user.business.businessList' | translate" (click)="switchView('list')">
+              <i class="bi bi-list-ul" aria-hidden="true"></i> <span class="biz-tab__label">{{ 'user.business.businessList' | translate }}</span>
+            </button>
+            <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'categories'"
+              [attr.aria-selected]="businessView() === 'categories'" [attr.aria-label]="'user.business.categoryView' | translate" (click)="switchView('categories')">
+              <i class="bi bi-grid-3x2-gap" aria-hidden="true"></i> <span class="biz-tab__label">{{ 'user.business.categoryView' | translate }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.business.switchViewMode' | translate">
+          @if (businessView() === 'list') {
+            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'grid'" (click)="bizViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
+            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'list'" (click)="bizViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
+          } @else {
+            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'grid'" (click)="catViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
+            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'list'" (click)="catViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
+          }
         </div>
       </div>
 
-      <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.business.switchViewMode' | translate">
-        @if (businessView() === 'list') {
-          <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'grid'" (click)="bizViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-          <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'list'" (click)="bizViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
-        } @else {
-          <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'grid'" (click)="catViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-          <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'list'" (click)="catViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
-        }
-      </div>
-
-      <button type="button" class="biz-add-btn" (click)="openAddBusiness()">
-        <i class="bi bi-plus-lg"></i> {{ 'user.business.addBusiness' | translate }}
+      <button
+        type="button"
+        class="biz-add-btn biz-add-btn--primary"
+        (click)="openAddBusiness()"
+        [attr.aria-label]="'user.business.addBusiness' | translate"
+      >
+        <i class="bi bi-plus-lg"></i>
+        <span class="biz-add-btn__label">{{ 'user.business.addBusiness' | translate }}</span>
       </button>
     </div>
   </div>
@@ -514,9 +528,16 @@
                 }
               </div>
             }
-            @if (biz.description) { <p class="bl-card__desc">{{ biz.description }}</p> }
+            @if (biz.description) {
+              <p class="bl-card__desc">
+                {{ displayBusinessDescription(biz) }}
+                @if (language.isTamil() && isTranslatingDescriptions()) {
+                  <app-inline-spinner [label]="'common.translating' | translate" />
+                }
+              </p>
+            }
             @if ((biz.status === 'REJECTED' || biz.status === 'NEEDS_INFO') && biz.rejectionReason) {
-              <p class="bl-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ biz.rejectionReason }}</p>
+              <p class="bl-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ displayBusinessRejectionReason(biz) }}</p>
             }
             <div class="bl-card__meta">
               @if (biz.address || $any(biz).city || $any(biz).state) {

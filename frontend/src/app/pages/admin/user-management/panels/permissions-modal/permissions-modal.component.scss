@@ -12,10 +12,10 @@
   &__title { font-weight: $font-bold; color: $color-text-primary; margin: 0 0 3px; }
   &__sub { font-size: $font-sm; color: $color-text-muted; margin: 0; }
 }
-.pm-close { margin-left: auto; background: none; border: 1px solid $color-border; border-radius: $radius-sm; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: $color-text-muted; transition: all 0.15s ease; flex-shrink: 0; &:hover { border-color: $color-danger; color: $color-danger; } }
+.pm-close { margin-left: auto; background: none; border: 1px solid $color-border; border-radius: $radius-sm; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: $color-text-muted; transition: all 0.15s ease; flex-shrink: 0; &:hover { border-color: $color-danger; color: $color-danger; } }
 .pm-body { flex: 1; overflow-y: auto; padding: 20px; }
 
-.pm-legend { display: flex; gap: 12px; margin-bottom: 16px;
+.pm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
   &__role { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: $radius-full; font-size: $font-sm; font-weight: $font-semibold;
     &--admin { background: #fef2f2; color: $color-danger; }
     &--user  { background: $color-primary-light; color: $color-primary-dark; }
@@ -31,8 +31,18 @@
     span:first-child { text-align: left; }
   }
   &__row { display: grid; grid-template-columns: 1fr 80px 80px; gap: 8px; padding: 11px 14px; align-items: center; transition: background 0.15s; &:not(:last-child) { border-bottom: 1px solid $color-border; } &:hover { background: $color-bg-page; } }
-  &__perm { display: flex; flex-direction: column; gap: 2px; }
+  &__perm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+  // Narrow modal (small phones, ~320-360px) leaves little room once the two
+  // fixed check-mark columns are subtracted — shrink them and the padding
+  // instead of letting the label column starve.
+  @media (max-width: 400px) {
+    &__head, &__row { grid-template-columns: 1fr 50px 50px; gap: 4px; padding: 10px 8px; }
+  }
 }
+
+.pm-perm-label,
+.pm-perm-desc { overflow-wrap: anywhere; }
 
 .pm-perm-label { font-size: $font-sm; font-weight: $font-medium; color: $color-text-body; }
 .pm-perm-desc  { font-size: $font-xs; color: $color-text-muted; }

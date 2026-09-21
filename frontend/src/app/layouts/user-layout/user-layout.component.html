@@ -25,7 +25,7 @@
 
   <!-- Navigation -->
   <nav class="sidebar-nav" [attr.aria-label]="'nav.navigationLinks' | translate">
-    @for (item of navItems(); track item.route) {
+    @for (item of sidebarNavItems(); track item.route) {
       @if (item.sectionLabel && (!sidebarCollapsed() || isMobile())) {
         <span class="nav-section-label" aria-hidden="true">{{ item.sectionLabel | translate }}</span>
       }
@@ -86,39 +86,47 @@
   }
 </aside>
 
-<!-- Sidebar edge toggle — outside <aside> so overflow-x:clip cannot clip it -->
-@if (!isMobile()) {
-  <button
-    class="sidebar-edge-toggle"
-    (click)="toggleSidebar()"
-    type="button"
-    [attr.aria-label]="(sidebarCollapsed() ? 'nav.expandSidebar' : 'nav.collapseSidebar') | translate"
-    [style.left]="sidebarLeft"
-  >
-    <i
-      class="bi"
-      [class.bi-chevron-left]="!sidebarCollapsed()"
-      [class.bi-chevron-right]="sidebarCollapsed()"
-      aria-hidden="true"
-    ></i>
-  </button>
-}
+<!-- Sidebar edge toggle — outside <aside> so overflow-x:clip cannot clip it.
+     Desktop-only control (collapses the sidebar to a rail); always rendered
+     and faded out via CSS on mobile rather than *@if-removed, so it doesn't
+     just vanish mid-resize while the sidebar itself is sliding away. -->
+<button
+  class="sidebar-edge-toggle"
+  (click)="toggleSidebar()"
+  type="button"
+  [attr.aria-label]="(sidebarCollapsed() ? 'nav.expandSidebar' : 'nav.collapseSidebar') | translate"
+  [attr.tabindex]="isMobile() ? -1 : 0"
+  [style.left]="sidebarLeft"
+>
+  <i
+    class="bi"
+    [class.bi-chevron-left]="!sidebarCollapsed()"
+    [class.bi-chevron-right]="sidebarCollapsed()"
+    aria-hidden="true"
+  ></i>
+</button>
 
 <!-- ─── Main Wrapper ─────────────────────────────────────────── -->
 <div
   class="main-wrapper"
   [class.sidebar-collapsed]="!isMobile() && sidebarCollapsed()"
-  [class.sidebar-hidden]="isMobile()"
 >
   <!-- ─── Top Header ──────────────────────────────────────────── -->
   <header class="top-header" role="banner">
     <div class="header-left">
-      @if (isMobile()) {
-        <button class="sidebar-toggle" (click)="toggleSidebar()" [attr.aria-label]="'nav.toggleSidebar' | translate" type="button">
-          <i class="bi bi-list" aria-hidden="true"></i>
-        </button>
-      }
-      <span class="header-title">{{ pageTitle() | translate }}</span>
+      <!-- Brand mark — the sidebar carries this same logo+"Platform" pair
+           on desktop, but the sidebar collapses away entirely on phones
+           (bottom tab bar takes over navigation there), leaving the app
+           with no visible branding at all in that state. Shown only below
+           the sidebar's own collapse breakpoint so nothing duplicates it
+           on desktop. -->
+      <div class="header-brand-mark" aria-hidden="true">
+        <img src="logo.svg" alt="" class="header-brand-mark__img" />
+      </div>
+      <div class="header-title-stack">
+        <span class="header-title">{{ pageTitle() | translate }}</span>
+        <span class="header-title-sub">{{ 'nav.platform' | translate }}</span>
+      </div>
     </div>
 
     <div class="header-right">
@@ -156,7 +164,11 @@
           @if (userDropdownOpen()) {
             <div class="user-dropdown-menu" role="menu" [attr.aria-label]="'nav.accountOptions' | translate">
               <div class="dropdown-user-info" role="none">
-                <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+                @if (authService.currentUser()?.avatar) {
+                  <img [src]="authService.currentUser()!.avatar | imageUrl" alt="" class="dropdown-avatar dropdown-avatar-img" aria-hidden="true" />
+                } @else {
+                  <div class="dropdown-avatar" aria-hidden="true">{{ getUserInitials() }}</div>
+                }
                 <div class="dropdown-user-text">
                   <strong>{{ getUserFullName() }}</strong>
                   <small>{{ authService.currentUser()?.email }}</small>
@@ -189,7 +201,7 @@
   </header>
 
   <!-- Content -->
-  <main class="main-content" id="main-content" tabindex="-1">
+  <main class="main-content" [class.main-content--home]="isHomeRoute()" id="main-content" tabindex="-1">
     <!-- Projected content when this layout is used directly (e.g. HomeComponent
          wrapping itself for a registered viewer) rather than as a routed
          layout — router-outlet stays empty in that case since no child route
@@ -198,3 +210,42 @@
     <router-outlet />
   </main>
 </div>
+
+<!-- ─── Mobile Bottom Tab Bar — primary nav on phones/small tablets,
+     replaces the header hamburger. "More" reuses the sidebar as its
+     overflow sheet instead of a second menu implementation.
+     Always rendered (not *@if'd on isMobile()) and shown/hidden purely via
+     the CSS media query's transform below — a structural directive would
+     insert/remove it from the DOM with no transition, snapping in/out
+     abruptly when resizing across the breakpoint instead of sliding. ── -->
+  <nav class="bottom-tab-bar" [attr.aria-label]="'nav.navigationLinks' | translate">
+    @for (item of bottomTabItems(); track item.route) {
+      <a
+        class="bottom-tab"
+        [routerLink]="item.route"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.route === '/home' }"
+        (click)="onNavItemClick(item, $event)"
+        [attr.aria-label]="item.label | translate"
+      >
+        <span class="bottom-tab__icon-wrap">
+          <i class="bi" [ngClass]="item.icon" aria-hidden="true"></i>
+          @if (item.badge) { <span class="bottom-tab__dot" aria-hidden="true"></span> }
+        </span>
+        <span class="bottom-tab__label">{{ item.label | translate }}</span>
+      </a>
+    }
+    <button
+      type="button"
+      class="bottom-tab bottom-tab--more"
+      [class.active]="mobileSidebarOpen()"
+      (click)="toggleSidebar()"
+      [attr.aria-expanded]="mobileSidebarOpen()"
+      [attr.aria-label]="'nav.more' | translate"
+    >
+      <span class="bottom-tab__icon-wrap">
+        <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+      </span>
+      <span class="bottom-tab__label">{{ 'nav.more' | translate }}</span>
+    </button>
+  </nav>

@@ -23,6 +23,7 @@
 @import 'profile-tokens';               // Profile-specific design tokens
 @import 'profile-shared';               // Profile mixins & utility classes
 @import 'form-controls';                // Shared mixins for the custom themed form controls
+@import 'mobile-fab';                   // mobile-fab mixin — floating primary-action button on mobile
 
 // ============================================================
 // 3. SHORT ALIASES — redeclared here so they are guaranteed to

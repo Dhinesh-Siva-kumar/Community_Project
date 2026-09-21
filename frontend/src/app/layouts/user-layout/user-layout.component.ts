@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
@@ -34,6 +34,7 @@ const ROUTE_TITLES: Record<string, string> = {
   events:    'nav.events',
   jobs:      'nav.jobs',
   profile:   'nav.profile',
+  notifications: 'nav.notifications',
   'student-connect': 'nav.studentConnect',
 };
 
@@ -56,8 +57,12 @@ export class UserLayoutComponent {
   sidebarCollapsed = computed(() => this.manualSidebarCollapsed() || this.layoutService.forceSidebarCollapsed());
   mobileSidebarOpen = signal(false);
   userDropdownOpen  = signal(false);
-  isMobile          = signal(false);
+  isMobile          = this.layoutService.isMobile;
   pageTitle         = signal('nav.dashboard');
+  // Drives a mobile-only warm-ivory background on the Home dashboard
+  // (main-content--home in the template) to match the reference design,
+  // without touching every other page's neutral background.
+  isHomeRoute       = signal(false);
 
   // `label`/`sectionLabel` hold catalog keys; the template translates them at
   // render so they react to the language toggle.
@@ -85,8 +90,23 @@ export class UserLayoutComponent {
       : { label: 'nav.signIn', icon: 'bi-box-arrow-in-right', route: '/auth/login',  sectionLabel: 'nav.section.account' },
   ]);
 
+  // Mobile bottom tab bar shows the first 4 (highest-traffic) destinations;
+  // the "More" tab reuses the same slide-out sidebar as its overflow sheet
+  // instead of duplicating markup for a second menu. The sheet lists every
+  // nav item (including the 4 already pinned to the bottom tab bar) so
+  // "More" always shows the complete site map, not just the leftovers.
+  bottomTabItems = computed<NavItem[]>(() => this.navItems().slice(0, 4));
+  sidebarNavItems = computed<NavItem[]>(() => this.navItems());
+
   constructor() {
-    this.checkScreenSize();
+    // Mirrors the old checkScreenSize() side effect: entering mobile mode
+    // clears any desktop-only collapse choice and closes a stale drawer.
+    effect(() => {
+      if (this.isMobile()) {
+        this.manualSidebarCollapsed.set(false);
+        this.mobileSidebarOpen.set(false);
+      }
+    });
     this.updatePageTitle(this.router.url);
     this.router.events
       .pipe(
@@ -97,8 +117,10 @@ export class UserLayoutComponent {
   }
 
   private updatePageTitle(url: string): void {
-    const segments = url.split('/').filter((s) => s && !/^\d+$/.test(s));
+    const path = url.split('?')[0].split('#')[0];
+    const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
     const segment = segments[segments.length - 1] ?? '';
+    this.isHomeRoute.set(segment === 'home' || segment === 'dashboard');
     if (segment === 'home' && !this.authService.isAuthenticated()) {
       this.pageTitle.set('nav.guestPortal');
       return;
@@ -106,23 +128,11 @@ export class UserLayoutComponent {
     this.pageTitle.set(ROUTE_TITLES[segment] ?? 'nav.dashboard');
   }
 
-  @HostListener('window:resize')
-  onResize(): void { this.checkScreenSize(); }
-
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: Event): void {
     const target = event.target as HTMLElement;
     if (!target.closest('.user-dropdown-wrapper')) {
       this.userDropdownOpen.set(false);
-    }
-  }
-
-  private checkScreenSize(): void {
-    const mobile = window.innerWidth < 992;
-    this.isMobile.set(mobile);
-    if (mobile) {
-      this.manualSidebarCollapsed.set(false);
-      this.mobileSidebarOpen.set(false);
     }
   }
 

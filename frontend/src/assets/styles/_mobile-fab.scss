@@ -1,0 +1,23 @@
+// ============================================================
+// MOBILE FLOATING ACTION BUTTON
+// ============================================================
+// Repositions an existing primary "Add/Create" header button into a fixed
+// floating action button on mobile, instead of duplicating a second button
+// in every page's template. Include on the page's own button selector
+// inside a media-md-max (or narrower) block — the button's own background/
+// color/icon/label stay exactly as authored, only position + elevation
+// change. Handles the safe-area/bottom-tab-bar clearance in one place so
+// every page that adopts it stays consistent automatically.
+@mixin mobile-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: $z-sidebar + 6;
+  margin: 0;
+  box-shadow: $shadow-primary-md, $shadow-4;
+  transition: transform $transition-base $transition-easing, box-shadow $transition-base $transition-easing;
+
+  &:active {
+    transform: scale(0.94);
+  }
+}

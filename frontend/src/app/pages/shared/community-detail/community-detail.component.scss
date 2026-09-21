@@ -791,6 +791,17 @@
   width: 100%;
 }
 
+// Wraps just the scrollable tab buttons (not the "More" button/dropdown —
+// see .cd-tabs-more-wrap) so the mobile breakpoints below can give this
+// wrapper its own overflow-x:auto without also clipping the More dropdown's
+// vertical overflow (an ancestor with overflow-x:auto computes overflow-y
+// to auto too, per the CSS spec, which was cutting the dropdown off).
+// `display: contents` on desktop makes the wrapper invisible to layout —
+// the buttons participate directly in .cd-tabs' flex row exactly as before.
+.cd-tabs-scroll {
+  display: contents;
+}
+
 // ── Sticky Tabs Wrapper ───────────────────────────────────────
 
 .cd-tabs-sticky {
@@ -815,7 +826,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 0;
+  // `flex: 1 1 auto` (not `1 1 0`) — basis follows each label's own content
+  // width so a short tab ("Posts") doesn't force a long tab ("Emergency
+  // Assistance") into the same equal-share width and truncate it with
+  // ellipsis while room is still available elsewhere in the row.
+  flex: 1 1 auto;
   min-width: 0;
   gap: 6px;
   height: 39px;
@@ -1902,6 +1917,33 @@
 .post-head-row {
   align-items: flex-start !important;
   margin-bottom: 0.75rem !important;
+  // A long post-type label ("Emergency Assistance") plus an admin status
+  // chip plus the options button can out-grow a phone-width row even with
+  // the name column shrunk to nothing. Letting the row wrap keeps the
+  // avatar+name on their own line (name still gets flex-grow:1 of that
+  // full line) and drops the chip(s)/menu to a second line, instead of
+  // fighting them for space on one line.
+  flex-wrap: wrap;
+  row-gap: 6px;
+
+  // Bootstrap's .flex-grow-1 only sets flex-grow — min-width stays "auto",
+  // so this name/timestamp block can't shrink below its content and pushes
+  // the type/status chips and the options button off the card on narrow
+  // phones.
+  > .flex-grow-1 {
+    // A floor, not a fixed size — flex-grow:1 still lets it fill the rest
+    // of whichever line it lands on. This is what makes the row above
+    // wrap the trailing chip/menu instead of squeezing this column toward
+    // 0 and wrapping the name text mid-word, one or two letters per line.
+    min-width: 96px;
+
+    h6, small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 }
 
 .post-content--compact {
@@ -3489,13 +3531,74 @@
   .cd-hero-banner { height: 70px; }
   .cd-community-avatar { width: 68px; height: 68px; }
   .cd-community-avatar--lg { width: 76px; height: 76px; }
-  .cd-hero-identity { margin-top: -34px; }
 
-  .cd-tabs { display: flex; gap: 3px; padding: 3px; }
+  // Below md, the title row routinely wraps (name + status + approval +
+  // hub + visibility + admin-icon badges all fighting one line). The
+  // desktop layout is a flex ROW that bottom-aligns the avatar against
+  // that info column (`align-items: flex-end`) — once the column grew
+  // tall from wrapping, the avatar got dragged down with it and ended up
+  // floating near the Join button instead of next to the name. Stack +
+  // center instead: only the avatar overlaps the banner, everything else
+  // reads top-to-bottom like a profile header, so column height no
+  // longer moves the avatar around.
+  .cd-hero-identity {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-top: 0;
+    gap: 8px;
+  }
+  .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar,
+  .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar--lg {
+    margin-top: -34px;
+  }
+  .cd-hero-info { padding-top: 0; width: 100%; }
+  .cd-hero-title-row { justify-content: center; }
+  .cd-community-desc { max-width: 100%; }
+  .cd-hero-chips { justify-content: center; }
+  .cd-hero-footer { justify-content: center; }
+
+  // Now that the row no longer needs to reserve space on the right for
+  // admin actions, let them sit inline with everything else instead of
+  // being shoved to the far edge.
+  .cd-admin-actions { margin-left: 0; }
+
+  // Scrollable pill row instead of hiding .cd-tab-label — icon-only tabs
+  // were confusing on any device landing in this width band (large phones
+  // in landscape, phone-tablets), so labels now stay visible at every
+  // width below md and the row scrolls horizontally if it doesn't fit.
+  .cd-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    padding: 3px;
+  }
+  // The scroll region is now just the tab-button strip — .cd-tabs-more-wrap
+  // sits outside it as a pinned sibling, so it and its dropdown never get
+  // clipped by this wrapper's own overflow-x.
+  .cd-tabs-scroll {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
   .cd-tabs-sticky { padding-top: 8px; }
-  .cd-tab-btn { height: 36px; padding: 0 10px; font-size: 12.5px; }
-  .cd-tab-label { display: none; }
-  .cd-tab-btn .bi + .cd-tab-label { display: none; }
+  // Base .cd-tab-btn is `flex: 1 1 0` (equal-width, desktop tab-bar look) —
+  // that still divides the scrollable row equally among every tab instead
+  // of sizing each to its own label, squeezing the label back to ~0px
+  // even though it's no longer display:none. Size to content instead so
+  // labels render at full width and the row scrolls if it overflows.
+  // Height bumped to the 44px minimum touch-target size (was 36px) —
+  // this is the primary nav on this page, tapped constantly on mobile.
+  .cd-tab-btn { flex: 0 0 auto; height: 44px; padding: 0 10px; font-size: 12.5px; }
+  .cd-tabs-more-wrap { flex: 0 0 auto; }
+
+  // Primary CTA — also bumped to the 44px touch-target minimum.
+  .cd-btn-join, .cd-btn-leave { height: 44px; }
 
   .cd-posts-layout { grid-template-columns: 1fr; }
   .cd-sidebar-sticky {
@@ -3580,10 +3683,28 @@
   .cd-hero-banner { height: 55px; }
   .cd-community-avatar { width: 60px; height: 60px; border-radius: 14px; }
   .cd-community-avatar--lg { width: 68px; height: 68px; border-radius: 16px; }
-  .cd-hero-identity { margin-top: -30px; }
+  .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar,
+  .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar--lg {
+    margin-top: -28px;
+  }
   .cd-hero-body { padding: 0 1rem; }
   .cd-hero-body--flat { padding: 1rem 1rem 0; }
   .cd-community-name { font-size: 1.1rem; }
+
+  // 6 meta chips (members/posts/category/country/location/date) wrap into
+  // a ragged 2-3 row block at phone widths — a horizontal scroll strip
+  // reads as one clean line instead, same pattern used for the tab bar.
+  .cd-hero-chips {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+
+    .cd-chip { flex-shrink: 0; }
+  }
 
   .cd-compose-footer {
     flex-direction: column;
@@ -3591,7 +3712,7 @@
     gap: 10px;
   }
 
-  .cd-hero-footer { flex-direction: column; align-items: flex-start; }
+  .cd-hero-footer { flex-direction: column; align-items: center; gap: 12px; }
   .cd-btn-join, .cd-btn-leave { width: 100%; justify-content: center; }
 
   .cd-type-selector { width: 100%; }
@@ -3637,10 +3758,17 @@
 
   .cd-tabs {
     display: flex;
-    overflow-x: auto;
-    flex-wrap: nowrap;
+    align-items: stretch;
     border-radius: 12px;
     padding: 4px;
+    gap: 2px;
+  }
+  .cd-tabs-scroll {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 2px;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
@@ -3648,13 +3776,12 @@
 
   .cd-tabs-sticky { padding-top: 8px; }
 
+  // 44px touch-target minimum (was 36px) — this is the primary nav here.
   .cd-tab-btn {
-    height: 36px;
+    height: 44px;
     padding: 0 12px;
     flex-shrink: 0;
   }
-
-  .cd-tab-label { display: inline; }
 }
 
 // ── Reduced Motion ────────────────────────────────────────────

@@ -170,6 +170,10 @@
                     <input type="text" class="form-control" [value]="u.state || 'Not set'" readonly />
                   }
                 </div>
+              } @else if (editMode() && countryConfig()) {
+                <div class="col-md-4">
+                  <small class="form-text text-muted">{{ 'user.profile.noDivisionRequired' | translate }}</small>
+                </div>
               }
               @if (adminLevels().length >= 2) {
                 <div class="col-md-4">
@@ -489,7 +493,7 @@
                     <p class="prf-item__desc">{{ post.content }}</p>
                     <small class="prf-item__meta">{{ 'common.postedDate' | translate: { date: (post.createdAt | date:'mediumDate') } }}</small>
                     @if ((post.status === 'REJECTED' || post.status === 'NEEDS_INFO') && post.rejectionReason) {
-                      <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: post.rejectionReason } }}</div>
+                      <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: displayRejectionReason(post) } }}</div>
                     }
                   </div>
                 </div>
@@ -547,7 +551,7 @@
                     </div>
                     <small class="prf-item__meta">{{ event.eventDate | date:'mediumDate' }} &middot; {{ event.location || event.address || event.country }}</small>
                     @if (event.status === 'REJECTED' && event.rejectionReason) {
-                      <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: event.rejectionReason } }}</div>
+                      <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: displayRejectionReason(event) } }}</div>
                     }
                   </div>
                 </div>

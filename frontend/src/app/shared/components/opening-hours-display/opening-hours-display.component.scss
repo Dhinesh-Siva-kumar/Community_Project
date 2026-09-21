@@ -157,6 +157,37 @@
   }
 }
 
+// ── "View/Hide full schedule" toggle — phones only; the mini grid above
+// already carries the same info in abbreviated form, so the exact-times
+// list defaults to collapsed there instead of doubling the scroll length.
+// Desktop's sidebar always has both open, so this control simply doesn't
+// exist as far as that layout is concerned.
+.ohd-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  margin-top: -4px;
+  border: 1.5px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-page;
+  color: $color-stone-600;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+  @include transition-quick(all);
+
+  .bi { font-size: 0.8em; }
+  &:hover { background: $color-stone-50; border-color: $color-stone-300; color: $color-stone-800; }
+}
+
+@include media-md-max {
+  .ohd-toggle { display: flex; }
+  .ohd-table--collapsed { display: none; }
+}
+
 // ── Legacy free-text fallback ────────────────────────────────────
 .ohd-legacy {
   display: flex; align-items: center; gap: 6px;

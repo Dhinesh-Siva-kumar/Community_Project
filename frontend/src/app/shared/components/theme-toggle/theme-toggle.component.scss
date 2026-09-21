@@ -32,6 +32,26 @@
   &:hover i { transform: rotate(-14deg); }
 }
 
+@media (max-width: 600px) {
+  // Matches the notification bell's mobile-only bordered-circle treatment
+  // (see notification-panel.component.scss) so the two header actions stay
+  // visually consistent on phones.
+  .theme-toggle-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: $radius-full;
+    background: $color-bg-card;
+    border: 1px solid $color-border;
+    box-shadow: $shadow-1;
+
+    &:hover {
+      background: $color-bg-card;
+      border-color: $color-primary;
+      color: $color-primary;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle-btn i { transition: none; }
   .theme-toggle-btn:hover i { transform: none; }

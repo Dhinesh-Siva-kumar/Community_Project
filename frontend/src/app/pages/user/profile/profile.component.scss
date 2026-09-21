@@ -340,6 +340,20 @@ textarea.form-control { border-radius: $radius-sm; }
   margin-bottom: $spacing-lg;
 }
 
+// Below this, the fixed 300px sidebar no longer fits beside .prf-main
+// without forcing horizontal overflow — stack into one column and drop
+// the sticky positioning (there's no room left to scroll it independently).
+@include media-lg {
+  .prf-layout {
+    flex-direction: column;
+  }
+
+  .prf-sidebar {
+    width: 100%;
+    position: static;
+  }
+}
+
 .prf-completion {
   display: flex;
   flex-direction: column;
@@ -435,7 +449,7 @@ textarea.form-control { border-radius: $radius-sm; }
 }
 
 @include media-md-max {
-  .prf-layout { flex-direction: column; }
+  .prf-layout { flex-direction: column; align-items: stretch; }
   .prf-sidebar { position: static; width: 100%; margin-bottom: 0; }
 }
 

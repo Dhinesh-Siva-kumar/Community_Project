@@ -113,7 +113,11 @@
 // ─────────────────────────────────────────────────────────────
 .ud-identity {
   display: flex;
-  align-items: flex-end;
+  // flex-start, not flex-end: the badge row below the name can wrap to 2
+  // lines on a narrow (mobile, full-width) drawer, and bottom-aligning
+  // against a taller meta column would drag the fixed-size avatar down
+  // away from the name instead of keeping it pinned at the top.
+  align-items: flex-start;
   gap: 14px;
   padding: 0 20px 16px;
   margin-top: -36px;
@@ -124,7 +128,7 @@
     flex-shrink: 0;
   }
 
-  &__meta { flex: 1; min-width: 0; padding-top: 8px; }
+  &__meta { flex: 1; min-width: 0; padding-top: 12px; }
 
   &__name {
     font-family: $font-family-header;

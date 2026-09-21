@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
@@ -64,7 +64,7 @@ export class AdminLayoutComponent {
   sidebarCollapsed = computed(() => this.manualSidebarCollapsed() || this.layoutService.forceSidebarCollapsed());
   mobileSidebarOpen = signal(false);
   userDropdownOpen = signal(false);
-  isMobile = signal(false);
+  isMobile = this.layoutService.isMobile;
   pageTitle = signal('nav.dashboard');
 
   // Post Approval no longer has its own nav entry/page — it's a tab on the
@@ -89,8 +89,24 @@ export class AdminLayoutComponent {
     { label: 'nav.profile',        icon: 'bi-person-circle',  route: '/admin/profile',         sectionLabel: 'nav.section.account'  },
   ];
 
+  // Mobile bottom tab bar surfaces the 4 highest-traffic admin destinations;
+  // the "More" tab reuses the sidebar as its overflow sheet — same pattern
+  // as user-layout's bottom tab bar. The sheet lists every nav item
+  // (including the ones already pinned to the bottom tab bar) so "More"
+  // always shows the complete site map, not just the leftovers.
+  private readonly bottomTabRoutes = ['/admin/dashboard', '/admin/community', '/admin/approval', '/admin/user-management'];
+  bottomTabItems: NavItem[] = this.navItems.filter((i) => this.bottomTabRoutes.includes(i.route));
+  sidebarNavItems = computed<NavItem[]>(() => this.navItems);
+
   constructor() {
-    this.checkScreenSize();
+    // Mirrors the old checkScreenSize() side effect: entering mobile mode
+    // clears any desktop-only collapse choice and closes a stale drawer.
+    effect(() => {
+      if (this.isMobile()) {
+        this.manualSidebarCollapsed.set(false);
+        this.mobileSidebarOpen.set(false);
+      }
+    });
     this.updatePageTitle(this.router.url);
     this.loadPendingApprovalsCount();
     this.router.events
@@ -119,25 +135,11 @@ export class AdminLayoutComponent {
     });
   }
 
-  @HostListener('window:resize')
-  onResize(): void {
-    this.checkScreenSize();
-  }
-
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: Event): void {
     const target = event.target as HTMLElement;
     if (!target.closest('.user-dropdown-wrapper')) {
       this.userDropdownOpen.set(false);
-    }
-  }
-
-  private checkScreenSize(): void {
-    const mobile = window.innerWidth < 992;
-    this.isMobile.set(mobile);
-    if (mobile) {
-      this.manualSidebarCollapsed.set(false);
-      this.mobileSidebarOpen.set(false);
     }
   }
 
@@ -175,7 +177,8 @@ export class AdminLayoutComponent {
   }
 
   private updatePageTitle(url: string): void {
-    const segments = url.split('/').filter((s) => s && !/^\d+$/.test(s));
+    const path = url.split('?')[0].split('#')[0];
+    const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
     const segment = segments[segments.length - 1] ?? '';
     this.pageTitle.set(ROUTE_TITLES[segment] ?? 'nav.dashboard');
   }

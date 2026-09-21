@@ -152,9 +152,22 @@
     outline-offset: 2px;
   }
 
+  // Below 991px the admin shell shows its own fixed bottom tab bar (see
+  // admin-layout.component.scss's media-lg-max), which this FAB's original
+  // bottom:28px/18px sat underneath/overlapped by. Also always visible
+  // through this whole mobile+tablet range (overrides both the resting
+  // and `--visible` opacity/transform states above) rather than gated on
+  // scroll position — .jb-btn--header-cta is hidden below media-lg-max
+  // too, so this FAB becomes the only create action there.
+  @include media-lg-max {
+    bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
   @include media-sm-max {
     right: 18px;
-    bottom: 18px;
     width: 48px;
     height: 48px;
   }
@@ -171,6 +184,39 @@
 
 .jb-page-header__sub { font-size: $font-size-xs; color: $color-text-muted; margin: 0; }
 .jb-page-header__actions { display: flex; align-items: center; gap: $spacing-sm; flex-shrink: 0; }
+
+// Mobile + tablet (≤991px) — the admin shell switches to its mobile chrome
+// (sidebar → bottom tab bar) at this same breakpoint.
+@include media-lg-max {
+  // Simplified header — mirrors the user-facing pages' plain .uc-head (no
+  // card background/border/shadow, just the title + subtitle text) instead
+  // of the decorative gradient card used on desktop.
+  .jb-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 0 $spacing-md;
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  // The floating "+" button (.admin-page-fab) already covers "create" on
+  // mobile + tablet — .jb-page-header__actions' other buttons (e.g. Export/
+  // Manage Categories) stay visible; only the primary create CTA hides.
+  // `.jb-btn.jb-btn--header-cta` (not just `.jb-btn--header-cta`) — the base
+  // `.jb-btn { display: inline-flex; }` rule lives later in this file and
+  // ties this rule's specificity (both are one-class + one Angular
+  // `_ngcontent` attribute selector), so later-in-source-order won that tie
+  // regardless of the media query matching. Chaining both classes here adds
+  // a second class to the selector, which reliably outranks it.
+  .jb-btn.jb-btn--header-cta { display: none; }
+}
+
+@include media-md-max {
+  // Mobile view: 2-per-row count-card layout at every phone width.
+  .admin-stats-bar .admin-stat-card { flex: 1 1 calc(50% - #{$spacing-sm}); }
+}
 
 // ── BUTTONS ───────────────────────────────────────────────────────
 .jb-btn {
@@ -323,6 +369,11 @@
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
@@ -1720,7 +1771,7 @@
 // ── Grid / List layouts ───────────────────────────────────────
 .biz-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: $spacing-md;
   margin-bottom: $spacing-lg;
 }
@@ -2372,11 +2423,17 @@ $accents: (
 }
 // ── Responsive ────────────────────────────────────────────────
 @include media-lg-max {
-  .biz-grid { grid-template-columns: repeat(2, 1fr); }
+  .biz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @include media-sm-max {
-  .biz-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
+  .biz-grid { grid-template-columns: minmax(0, 1fr); gap: $spacing-sm; }
+  // flex-wrap alone isn't enough — flex-shrink: 0 (base rule) still keeps
+  // this item from shrinking as a sibling of .jb-search-wrap, so it can
+  // still overflow the row even once wrapped onto its own line.
+  .biz-cat-toolbar-right { flex-wrap: wrap; flex-shrink: 1; max-width: 100%; }
+  .biz-scope-toggle { flex-shrink: 1; }
+  .biz-scope-btn { padding-left: 10px; padding-right: 10px; }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2653,6 +2710,8 @@ $accents: (
   .cd-lightbox-nav { top: auto; bottom: 44px; transform: none; }
   .cd-lightbox-nav.cd-lightbox-nav--prev { left: 14px; }
   .cd-lightbox-nav.cd-lightbox-nav--next { right: 14px; }
+
+  .um-pagination__left { flex-wrap: wrap; }
 }
 
 .jb-optional { font-weight: $font-weight-normal; font-size: $font-size-xs; color: $color-text-muted; margin-left: 4px; }

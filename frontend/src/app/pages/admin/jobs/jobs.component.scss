@@ -152,11 +152,23 @@
     outline-offset: 2px;
   }
 
+  // Below 991px the admin shell shows its own fixed bottom tab bar (see
+  // admin-layout.component.scss's media-lg-max), which this FAB's original
+  // bottom:28px/18px sat underneath/overlapped by. Also always visible
+  // through this whole mobile+tablet range (overrides both the resting
+  // and `--visible` opacity/transform states above) rather than gated on
+  // scroll position — .jb-btn--header-cta is hidden below media-lg-max
+  // too, so this FAB becomes the only create action there.
+  @include media-lg-max {
+    bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px) + 16px);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
   @include media-sm-max {
     right: 18px;
-    bottom: 18px;
     width: 48px;
-    height: 48px;
   }
 }
 
@@ -363,6 +375,11 @@
     color: $color-stone-800;
     outline: none;
     transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
+    // Long placeholder copy ("Search events by title or description…")
+    // was clipping mid-word on narrow phones with no visual cue there was
+    // more text — an ellipsis reads as an intentional truncation instead.
+    overflow: hidden;
+    text-overflow: ellipsis;
 
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
@@ -670,12 +687,68 @@
 }
 
 // ── RESPONSIVE ───────────────────────────────────────────────────
+// Mobile + tablet (≤991px) — the admin shell switches to its mobile chrome
+// (sidebar → bottom tab bar) at this same breakpoint.
+@include media-lg-max {
+  // Simplified header — mirrors the user-facing pages' plain .uc-head (no
+  // card background/border/shadow, just the title + subtitle text) instead
+  // of the decorative gradient card used on desktop.
+  .jb-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 0 $spacing-md;
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  // The floating "+" button (.admin-page-fab) already covers "create" on
+  // mobile + tablet.
+  // `.jb-btn.jb-btn--header-cta` (not just `.jb-btn--header-cta`) — the base
+  // `.jb-btn { display: inline-flex; }` rule lives later in this file and
+  // ties this rule's specificity (both are one-class + one Angular
+  // `_ngcontent` attribute selector), so later-in-source-order won that tie
+  // regardless of the media query matching. Chaining both classes here adds
+  // a second class to the selector, which reliably outranks it.
+  .jb-btn.jb-btn--header-cta { display: none; }
+
+  // Description + skills/hiring-manager/gallery sidebar — a fixed
+  // minmax(220px,32%) sidebar column squeezes the description column badly
+  // at tablet width; stack it below instead, same fix already applied to
+  // .jbd-two-col (salary + location cards) above.
+  .jbd-content-split { grid-template-columns: 1fr; }
+}
+
 @include media-md-max {
+  // Mobile view: 2-per-row count-card layout at every phone width — see
+  // the media-sm-max block below, which used to drop this to 1 column.
   .admin-stats-bar .admin-stat-card { flex: 1 1 calc(50% - #{$spacing-sm}); }
-  .jb-page-header { flex-direction: column; align-items: flex-start; padding: $spacing-lg; }
+
   .jb-filter-panel { padding: $spacing-md; }
   .jb-filter-row--top { .jb-search-wrap { min-width: 100%; flex: 0 0 100%; } }
-  .jb-card__header { padding: $spacing-md; gap: $spacing-sm; }
+
+  // Card header — logo + info stay on their own line (info can already
+  // shrink via its min-width:0); the quick-actions/divider/toggle trio
+  // (.jb-card__actions-row) wraps onto its own row underneath, right-
+  // aligned, instead of squeezing the title/company/meta text down to a
+  // sliver in one unbroken row. (The actual display:flex override lives
+  // nested inside &__actions-row's own rule below — see the comment there
+  // on why a separate top-level block here was a source-order bug.)
+  .jb-card__header { padding: $spacing-md; gap: $spacing-sm; flex-wrap: wrap; }
+  .jb-card__logo { width: 44px; height: 44px; }
+
+  // Skills preview chips already `flex-wrap: nowrap; overflow: hidden` (see
+  // the admin-specific .jb-card override above) — tighten the gap a touch
+  // so more of them fit before the "+N" overflow chip kicks in.
+  .jb-card__skills-preview { gap: 3px; }
+
+  // Multi-column info-card grid (auto-fill, minmax 155px) already
+  // self-collapses via CSS Grid — just tighten spacing for the narrower
+  // column.
+  .jbd-info-grid { gap: 8px; }
+  .jbd-info-card { padding: $spacing-sm; }
+
   .jb-accordion { padding: 0 $spacing-md $spacing-md; }
   .jb-acc-grid { grid-template-columns: 1fr; }
   .jb-modal { width: calc(100vw - 24px); }
@@ -686,13 +759,25 @@
 }
 
 @include media-sm-max {
-  .admin-stats-bar .admin-stat-card { flex: 1 1 100%; }
   .jb-adv-salary-row { flex-direction: column; }
   .jb-adv-range { flex-direction: column; align-items: stretch; }
   .jb-card__toggle { width: 32px; height: 32px; }
   .jb-delete-confirm { flex-direction: column; align-items: flex-start; gap: 4px; }
   .jb-acc-posted { margin-left: 0; }
   .um-pagination__left { flex-wrap: wrap; }
+
+  // Smallest phones: trim the card header further. Title no longer needs a
+  // max-width cap here — it's already stacked full-width above the badges
+  // and 2-line-clamped (see &__title-row / &__title's media-md-max rules) —
+  // just tighten its font-size a touch more.
+  .jb-card__logo { width: 40px; height: 40px; }
+  .jb-card__title { font-size: $font-size-sm; }
+  .jb-card__meta { gap: 4px 10px; }
+
+  // Table view's remaining columns (Job, Salary, Actions once Location/
+  // Type-Mode/Approval/Posted hide — see the template's d-none classes)
+  // still need less padding to stay comfortable on a phone-width scroll.
+  .um-th, .um-td { padding: 8px 10px; }
 }
 
 // ── RESULTS META ─────────────────────────────────────────────────
@@ -820,7 +905,24 @@
   &__info    { flex: 1; min-width: 0; }
   &__company { font-size: $font-size-xs; font-weight: $font-weight-semibold; color: $color-primary-darker; margin: 0 0 2px; }
 
-  &__title-row { display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-sm; margin-bottom: 4px; }
+  &__title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+    margin-bottom: 4px;
+
+    // Below tablet width, the title's own max-width (260px) plus the status/
+    // type/mode badges no longer both fit in one row — flex-wrap then wraps
+    // each badge onto its OWN line one at a time (since there's only a
+    // sliver of leftover space next to the title) instead of the badges
+    // wrapping together as a group. Stacking title above badges gives each
+    // its own full-width row, so the badges wrap correctly among themselves.
+    @include media-md-max {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
 
   &__title {
     font-family: $font-family-header;
@@ -832,6 +934,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 260px;
+
+    // Same 2-line wrap as the user-facing Jobs page's equivalent title,
+    // instead of staying single-line-truncated once stacked full-width
+    // above the badges (see &__title-row above).
+    @include media-md-max {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      max-width: none;
+      width: 100%;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      line-height: 1.28;
+    }
   }
 
   &__badges { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -871,6 +988,33 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
+  }
+
+  // Wraps .jb-card__quick-actions + .jb-card__actions-divider + .jb-card__toggle
+  // — display:contents on desktop keeps them as direct flex children of
+  // .jb-card__header (no visual change); media-md-max below turns this into
+  // its own flex row so the trio wraps onto a second line together instead
+  // of fighting .jb-card__info for width, or wrapping unevenly apart.
+  //
+  // The media-md-max override MUST be nested here (not a separate top-level
+  // `@include media-md-max { .jb-card__actions-row {...} }` block elsewhere
+  // in the file) — media queries don't add CSS specificity, so two rules
+  // targeting the same single-class selector are a pure source-order tie,
+  // and this base `display: contents` rule sitting later in the file than
+  // a separate override block silently won regardless of viewport width.
+  // That was a real bug here: .jb-card__info was measuring ~55px wide on
+  // phones because .jb-card__actions-row's children (quick-actions/toggle)
+  // never actually left the header's flex-wrap distribution.
+  &__actions-row {
+    display: contents;
+
+    @include media-md-max {
+      display: flex;
+      align-items: center;
+      flex-basis: 100%;
+      justify-content: flex-end;
+      margin-top: 2px;
+    }
   }
 
   &__toggle {
@@ -1172,6 +1316,12 @@ a{color:$color-info;text-decoration:none;&:hover{text-decoration:underline;}}} }
 
 .jbd-actions-bar { display:flex;align-items:center;flex-wrap:wrap;gap:$spacing-sm;padding-top:$spacing-lg;border-top:1px solid rgba(251,191,36,0.18); &__owner{display:flex;align-items:center;gap:6px;} }
 
+// Below 991px the sidebar is already hidden (bottom tab bar takes over —
+// see admin-layout), but the salary/location card pair was only stacking
+// at <=575px, staying a cramped 2-up grid through the whole tablet range.
+@include media-lg-max {
+  .jbd-two-col { grid-template-columns: 1fr; }
+}
 @include media-md-max {
   .jbd-body { padding:$spacing-md $spacing-md $spacing-lg;gap:$spacing-md; }
   .jbd-info-grid { grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); }
@@ -1559,7 +1709,7 @@ a{color:$color-info;text-decoration:none;&:hover{text-decoration:underline;}}} }
 .jb-logo-preview {
   position: relative; display: inline-flex; align-items: center; margin-bottom: $spacing-sm;
   &__img    { width: 80px; height: 80px; border-radius: $radius-md; object-fit: contain; border: 1.5px solid rgba(251,191,36,0.30); background: $color-bg-page; }
-  &__remove { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid $color-border; background: $color-bg-card; color: $color-danger; font-size: 0.6rem; cursor: pointer; display: flex; align-items: center; justify-content: center; @include transition-quick(all); &:hover { background: $color-error-bg; } }
+  &__remove { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid $color-border; background: $color-bg-card; color: $color-danger; font-size: 0.7rem; cursor: pointer; display: flex; align-items: center; justify-content: center; @include transition-quick(all); &:hover { background: $color-error-bg; } }
 }
 
 .input-group-text { background: $color-bg-page; border-color: $color-border; color: $color-stone-400; }

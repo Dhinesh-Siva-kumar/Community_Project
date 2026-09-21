@@ -1,4 +1,4 @@
-<div class="sc-chat-layout">
+<div class="sc-chat-layout" [class.sc-chat-layout--thread-open]="!!activeThread">
   <div class="sc-chat-list">
     @if (loadingThreads()) {
       <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
@@ -8,7 +8,7 @@
           <div class="sc-avatar">{{ (thread.firstName || '?').charAt(0).toUpperCase() }}</div>
           <div class="sc-chat-thread-row__body">
             <div class="sc-chat-thread-row__name">{{ thread.firstName }}</div>
-            <div class="sc-chat-thread-row__preview">{{ thread.lastMessagePreview || ('user.studentConnect.chat.noMessagesYet' | translate) }}</div>
+            <div class="sc-chat-thread-row__preview">{{ displayThreadPreview(thread) || ('user.studentConnect.chat.noMessagesYet' | translate) }}</div>
           </div>
           @if (thread.unreadCount > 0) { <span class="sc-chat-unread">{{ thread.unreadCount }}</span> }
         </button>
@@ -26,6 +26,9 @@
       </div>
     } @else {
       <div class="sc-chat-pane__head">
+        <button type="button" class="sc-chat-pane__back" (click)="closeThread()" [attr.aria-label]="'common.back' | translate">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </button>
         <div class="sc-avatar">{{ (activeThread.firstName || '?').charAt(0).toUpperCase() }}</div>
         <div><b>{{ activeThread.firstName }}</b><span>{{ activeThread.course }}</span></div>
       </div>
@@ -34,9 +37,12 @@
           <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
         } @else {
           @for (msg of messages(); track msg.id) {
-            <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderUserId !== activeThread.otherUserId">{{ msg.text }}</div>
+            <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderUserId !== activeThread.otherUserId">{{ displayMessageText(msg) }}</div>
           } @empty {
             <div class="sc-empty-note">{{ 'user.studentConnect.chat.sayHello' | translate }}</div>
+          }
+          @if (language.isTamil() && isTranslatingMessages()) {
+            <div class="sc-loading"><app-inline-spinner [label]="'common.translating' | translate" /></div>
           }
         }
       </div>

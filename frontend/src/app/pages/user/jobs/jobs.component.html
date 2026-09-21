@@ -7,7 +7,11 @@
 <div class="jb-head">
   <div>
     <h1 class="jb-title">{{ 'user.jobs.jobBoard' | translate }}</h1>
-    <p class="jb-subtitle">{{ 'user.jobs.subtitle' | translate: { count: totalItems() } }}</p>
+    @if (loading()) {
+      <p class="jb-subtitle">&nbsp;</p>
+    } @else {
+      <p class="jb-subtitle">{{ 'user.jobs.subtitle' | translate: { count: totalItems() } }}</p>
+    }
   </div>
 
   <div class="jb-head-controls">
@@ -47,8 +51,14 @@
       </button>
     </div>
 
-    <button type="button" class="jb-add-btn" (click)="openAddModal()">
-      <i class="bi bi-plus-lg"></i> {{ 'user.jobs.postJob' | translate }}
+    <button
+      type="button"
+      class="jb-add-btn"
+      (click)="openAddModal()"
+      [attr.aria-label]="'user.jobs.postJob' | translate"
+    >
+      <i class="bi bi-plus-lg"></i>
+      <span class="jb-add-btn__label">{{ 'user.jobs.postJob' | translate }}</span>
     </button>
   </div>
 </div>
@@ -409,7 +419,12 @@
 
     <!-- Title + type badges -->
     <div class="jb-card__title-row">
-      <h3 class="jb-card__title">{{ job.title }}</h3>
+      <h3 class="jb-card__title">
+        {{ displayJobTitle(job) }}
+        @if (language.isTamil() && isTranslatingJobs()) {
+          <app-inline-spinner [label]="'common.translating' | translate" />
+        }
+      </h3>
       <div class="jb-card__badges">
         @if (job.status === 'PENDING') {
           <span class="jb-badge jb-badge--pending"><i class="bi bi-hourglass-split"></i> {{ 'user.jobs.pendingApproval' | translate }}</span>
@@ -427,7 +442,7 @@
       </div>
     </div>
     @if ((job.status === 'REJECTED' || job.status === 'NEEDS_INFO') && job.rejectionReason) {
-      <p class="jb-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ job.rejectionReason }}</p>
+      <p class="jb-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ displayJobRejectionReason(job) }}</p>
     }
 
     <!-- Meta chips row -->
@@ -704,16 +719,19 @@
                         @if (job.description) {
                           <div class="jbd-description-block">
                             <div class="jbd-description" [class.jbd-description--expanded]="isFieldExpanded(job.id, 'description')">
-                              @if (isTextLong(job.description) && !isFieldExpanded(job.id, 'description')) {
-                                <p class="jbd-description__text">{{ getShortText(job.description) }}</p>
+                              @if (isTextLong(displayJobDescription(job)) && !isFieldExpanded(job.id, 'description')) {
+                                <p class="jbd-description__text">{{ getShortText(displayJobDescription(job)!) }}</p>
                               } @else {
-                                <p class="jbd-description__text">{{ job.description }}</p>
+                                <p class="jbd-description__text">{{ displayJobDescription(job) }}</p>
                               }
                             </div>
-                            @if (isTextLong(job.description)) {
+                            @if (isTextLong(displayJobDescription(job))) {
                               <button class="jbd-show-more-btn" (click)="toggleTextField(job.id, 'description', $event)">
                                 @if (isFieldExpanded(job.id, 'description')) { <i class="bi bi-chevron-up"></i> Show Less } @else { <i class="bi bi-chevron-down"></i> Show More }
                               </button>
+                            }
+                            @if (language.isTamil() && isTranslatingJobs()) {
+                              <app-inline-spinner [label]="'common.translating' | translate" />
                             }
                           </div>
                         }
@@ -916,35 +934,43 @@
           <div class="jb-card__header">
             <ng-container [ngTemplateOutlet]="jobHeaderTpl" [ngTemplateOutletContext]="{ job: job }"></ng-container>
 
-            <!-- Owner / Admin quick-actions on the card header -->
-            @if (canEditJob(job)) {
-              <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
-                <button class="um-iab um-iab--edit" data-tip="Edit"
-                  (click)="openEditModal(job, $event)"
-                  type="button">
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button class="um-iab um-iab--delete" data-tip="Delete"
-                  (click)="openDeleteConfirm(job, $event)"
-                  type="button">
-                  <i class="bi bi-trash3"></i>
-                </button>
-              </div>
-              <span class="jb-card__actions-divider" aria-hidden="true"></span>
-            }
+            <!-- Grouped so the header can wrap it onto its own row on
+                 mobile (see .jb-card__actions-row) instead of the logo +
+                 edit/delete/toggle all fighting the info block for width
+                 in one unbroken row. display:contents on desktop keeps
+                 these as direct flex children of .jb-card__header, same
+                 as before this wrapper existed. -->
+            <div class="jb-card__actions-row">
+              <!-- Owner / Admin quick-actions on the card header -->
+              @if (canEditJob(job)) {
+                <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
+                  <button class="um-iab um-iab--edit" data-tip="Edit"
+                    (click)="openEditModal(job, $event)"
+                    type="button">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="um-iab um-iab--delete" data-tip="Delete"
+                    (click)="openDeleteConfirm(job, $event)"
+                    type="button">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </div>
+                <span class="jb-card__actions-divider" aria-hidden="true"></span>
+              }
 
-            <!-- Chevron toggle — expand / collapse inline. Passes $event so
-                 toggleAccordion() stops it here; otherwise the click would
-                 also bubble to the card's own onCardClick() and the two
-                 toggles would cancel each other out. -->
-            <button class="jb-card__toggle"
-              [class.jb-card__toggle--open]="activeJobId() === job.id"
-              (click)="toggleAccordion(job.id, $event)"
-              [attr.aria-expanded]="activeJobId() === job.id"
-              [attr.aria-label]="activeJobId() === job.id ? 'Collapse job details' : 'Expand job details'"
-              type="button">
-              <i class="bi bi-chevron-down"></i>
-            </button>
+              <!-- Chevron toggle — expand / collapse inline. Passes $event so
+                   toggleAccordion() stops it here; otherwise the click would
+                   also bubble to the card's own onCardClick() and the two
+                   toggles would cancel each other out. -->
+              <button class="jb-card__toggle"
+                [class.jb-card__toggle--open]="activeJobId() === job.id"
+                (click)="toggleAccordion(job.id, $event)"
+                [attr.aria-expanded]="activeJobId() === job.id"
+                [attr.aria-label]="activeJobId() === job.id ? 'Collapse job details' : 'Expand job details'"
+                type="button">
+                <i class="bi bi-chevron-down"></i>
+              </button>
+            </div>
           </div>
           } @else {
           <!-- ── GRID CARD — vertical card matching the Community page's
@@ -981,7 +1007,12 @@
               }
             </div>
 
-            <h3 class="jbg-title">{{ job.title }}</h3>
+            <h3 class="jbg-title">
+              {{ displayJobTitle(job) }}
+              @if (language.isTamil() && isTranslatingJobs()) {
+                <app-inline-spinner [label]="'common.translating' | translate" />
+              }
+            </h3>
             @if (job.companyName) {
               <span class="jbg-company"><i class="bi bi-building"></i>{{ job.companyName }}</span>
             }
@@ -996,10 +1027,10 @@
             </div>
 
             @if (job.description) {
-              <p class="jbg-desc">{{ job.description }}</p>
+              <p class="jbg-desc">{{ displayJobDescription(job) }}</p>
             }
             @if ((job.status === 'REJECTED' || job.status === 'NEEDS_INFO') && job.rejectionReason) {
-              <p class="jb-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ job.rejectionReason }}</p>
+              <p class="jb-card__rejection-reason"><i class="bi bi-exclamation-circle-fill"></i> {{ displayJobRejectionReason(job) }}</p>
             }
 
             <div class="jbg-foot">

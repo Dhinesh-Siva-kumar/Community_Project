@@ -518,16 +518,19 @@
             @if (job.description) {
               <div class="jbd-description-block">
                 <div class="jbd-description" [class.jbd-description--expanded]="isFieldExpanded(job.id, 'description')">
-                  @if (isTextLong(job.description) && !isFieldExpanded(job.id, 'description')) {
-                    <p class="jbd-description__text">{{ getShortText(job.description) }}</p>
+                  @if (isTextLong(displayJobDescription(job)) && !isFieldExpanded(job.id, 'description')) {
+                    <p class="jbd-description__text">{{ getShortText(displayJobDescription(job)!) }}</p>
                   } @else {
-                    <p class="jbd-description__text">{{ job.description }}</p>
+                    <p class="jbd-description__text">{{ displayJobDescription(job) }}</p>
                   }
                 </div>
-                @if (isTextLong(job.description)) {
+                @if (isTextLong(displayJobDescription(job))) {
                   <button class="jbd-show-more-btn" (click)="toggleTextField(job.id, 'description', $event)">
                     @if (isFieldExpanded(job.id, 'description')) { <i class="bi bi-chevron-up"></i> Show Less } @else { <i class="bi bi-chevron-down"></i> Show More }
                   </button>
+                }
+                @if (language.isTamil() && isTranslatingJobs()) {
+                  <app-inline-spinner [label]="'common.translating' | translate" />
                 }
               </div>
             }
@@ -697,7 +700,12 @@
                 </p>
               }
               <div class="jb-card__title-row">
-                <h3 class="jb-card__title">{{ job.title }}</h3>
+                <h3 class="jb-card__title">
+                  {{ displayJobTitle(job) }}
+                  @if (language.isTamil() && isTranslatingJobs()) {
+                    <app-inline-spinner [label]="'common.translating' | translate" />
+                  }
+                </h3>
                 <span class="jbd-status-badge" [class.jbd-status-badge--active]="job.isActive" [class.jbd-status-badge--closed]="!job.isActive">
                   <i class="bi bi-circle-fill"></i>{{ job.isActive ? 'Active' : 'Inactive' }}
                 </span>
@@ -746,26 +754,35 @@
               </div>
             </div>
 
-            <!-- Admin quick-actions on card (icon only) — same .um-iab style as the Community/Business admin tables -->
-            <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
-              <button class="um-iab um-iab--edit" data-tip="Edit"
-                (click)="openEditModal(job, $event)" type="button">
-                <i class="bi bi-pencil"></i>
-              </button>
-              <button class="um-iab um-iab--delete" data-tip="Delete"
-                (click)="openDeleteConfirm(job, $event)" type="button">
-                <i class="bi bi-trash3"></i>
-              </button>
-          </div>
+            <!-- Grouped so the header can wrap it onto its own row on
+                 mobile (see .jb-card__actions-row in the scss) instead of
+                 the logo + edit/delete/toggle all fighting the info block
+                 for width in one unbroken row — same pattern as the
+                 user-facing Jobs page's card header. display:contents on
+                 desktop keeps these as direct flex children of
+                 .jb-card__header, same as before this wrapper existed. -->
+            <div class="jb-card__actions-row">
+              <!-- Admin quick-actions on card (icon only) — same .um-iab style as the Community/Business admin tables -->
+              <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
+                <button class="um-iab um-iab--edit" data-tip="Edit"
+                  (click)="openEditModal(job, $event)" type="button">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button class="um-iab um-iab--delete" data-tip="Delete"
+                  (click)="openDeleteConfirm(job, $event)" type="button">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </div>
 
-            <span class="jb-card__actions-divider" aria-hidden="true"></span>
+              <span class="jb-card__actions-divider" aria-hidden="true"></span>
 
-            <!-- Chevron toggle -->
-            <button class="jb-card__toggle" [class.jb-card__toggle--open]="activeJobId() === job.id"
-              (click)="toggleAccordion(job.id, $event)" type="button"
-              [attr.aria-expanded]="activeJobId() === job.id">
-              <i class="bi bi-chevron-down"></i>
-            </button>
+              <!-- Chevron toggle -->
+              <button class="jb-card__toggle" [class.jb-card__toggle--open]="activeJobId() === job.id"
+                (click)="toggleAccordion(job.id, $event)" type="button"
+                [attr.aria-expanded]="activeJobId() === job.id">
+                <i class="bi bi-chevron-down"></i>
+              </button>
+            </div>
           </div>
 
           <!-- ── ACCORDION BODY — Premium Redesign ────────────── -->
@@ -835,7 +852,7 @@
                   [class.bi-arrow-down-up]="sortBarField() !== 'title'"
                 ></i>
               </th>
-              <th class="um-th um-th--sortable" [class.um-th--active]="sortBarField() === 'location'"
+              <th class="um-th um-th--sortable d-none d-md-table-cell" [class.um-th--active]="sortBarField() === 'location'"
                 (click)="toggleColumnSort('location')" role="button" tabindex="0" (keydown.enter)="toggleColumnSort('location')">
                 {{ 'admin.jobs.location' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -844,7 +861,7 @@
                   [class.bi-arrow-down-up]="sortBarField() !== 'location'"
                 ></i>
               </th>
-              <th class="um-th um-th--sortable" [class.um-th--active]="sortBarField() === 'type'"
+              <th class="um-th um-th--sortable d-none d-lg-table-cell" [class.um-th--active]="sortBarField() === 'type'"
                 (click)="toggleColumnSort('type')" role="button" tabindex="0" (keydown.enter)="toggleColumnSort('type')">
                 {{ 'admin.jobs.typeMode' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -871,7 +888,7 @@
                   [class.bi-arrow-down-up]="sortBarField() !== 'status'"
                 ></i>
               </th>
-              <th class="um-th um-th--sortable" [class.um-th--active]="sortBarField() === 'approval'"
+              <th class="um-th um-th--sortable d-none d-lg-table-cell" [class.um-th--active]="sortBarField() === 'approval'"
                 (click)="toggleColumnSort('approval')" role="button" tabindex="0" (keydown.enter)="toggleColumnSort('approval')">
                 {{ 'admin.jobs.approval' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -880,7 +897,7 @@
                   [class.bi-arrow-down-up]="sortBarField() !== 'approval'"
                 ></i>
               </th>
-              <th class="um-th um-th--sortable" [class.um-th--active]="sortBarField() === 'date'"
+              <th class="um-th um-th--sortable d-none d-md-table-cell" [class.um-th--active]="sortBarField() === 'date'"
                 (click)="toggleColumnSort('date')" role="button" tabindex="0" (keydown.enter)="toggleColumnSort('date')">
                 {{ 'admin.jobs.posted' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -905,11 +922,11 @@
                   </div>
                 </td>
                 <td class="um-td">
-                  <div class="jb-table-title">{{ job.title }}</div>
+                  <div class="jb-table-title">{{ displayJobTitle(job) }}</div>
                   @if (job.companyName) { <div class="jb-table-sub">{{ job.companyName }}</div> }
                 </td>
-                <td class="um-td">{{ getLocationDisplay(job) || '—' }}</td>
-                <td class="um-td">
+                <td class="um-td d-none d-md-table-cell">{{ getLocationDisplay(job) || '—' }}</td>
+                <td class="um-td d-none d-lg-table-cell">
                   @if (job.jobType) { <span class="{{ getJobTypeBadgeClass(job.jobType) }}">{{ job.jobType | enumLabel:'jobType' }}</span> }
                   @if (job.workMode) { <span class="{{ getWorkModeBadgeClass(job.workMode) }}">{{ job.workMode | enumLabel:'workMode' }}</span> }
                 </td>
@@ -919,7 +936,7 @@
                     {{ job.isActive ? 'Active' : 'Inactive' }}
                   </span>
                 </td>
-                <td class="um-td">
+                <td class="um-td d-none d-lg-table-cell">
                   @if (job.status === 'PENDING') {
                     <a class="jbd-status-badge jbd-status-badge--pending"
                        [routerLink]="['/admin/approval']" [queryParams]="{ tab: 'jobs' }"
@@ -932,7 +949,7 @@
                     </span>
                   }
                 </td>
-                <td class="um-td">{{ job.createdAt | date:'mediumDate' }}</td>
+                <td class="um-td d-none d-md-table-cell">{{ job.createdAt | date:'mediumDate' }}</td>
                 <td class="um-td um-td--actions">
                   <div class="um-actions-row">
                     <button class="um-iab um-iab--view" data-tip="View" (click)="openDetail(job)" type="button"><i class="bi bi-eye"></i></button>
@@ -1066,7 +1083,7 @@
         }
       </div>
       <div class="au-header__text cm-modal-header-inner">
-        <h4 class="au-header__title cm-modal-title" id="adminJbDetailTitle">{{ job.title }}</h4>
+        <h4 class="au-header__title cm-modal-title" id="adminJbDetailTitle">{{ displayJobTitle(job) }}</h4>
         @if (job.companyName) { <p class="au-header__sub cm-modal-subtitle"><i class="bi bi-building"></i> {{ job.companyName }}</p> }
       </div>
       <button type="button" class="au-close cm-close-btn" (click)="closeDetail()"><i class="bi bi-x-lg"></i></button>

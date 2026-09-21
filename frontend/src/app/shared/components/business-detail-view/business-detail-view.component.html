@@ -6,7 +6,7 @@
   <div class="bdv-col bdv-col--main">
 
     <!-- ══ 01 · Business Information ══════════════════════════ -->
-    <section class="bdv-section">
+    <section class="bdv-section bdv-section--info">
       <h3 class="bdv-section__title">
         <span class="bdv-section__badge"><i class="bi bi-info-circle-fill"></i></span>
         <span class="bdv-section__heading">
@@ -29,7 +29,12 @@
       @if (biz.description) {
         <div class="bdv-block">
           <h4 class="bdv-block__title">{{ 'components.businessDetail.about' | translate }}</h4>
-          <div class="bdv-about">{{ biz.description }}</div>
+          <div class="bdv-about">
+            {{ displayDescription() }}
+            @if (language.isTamil() && isTranslatingDescription()) {
+              <app-inline-spinner [label]="'common.translating' | translate" />
+            }
+          </div>
         </div>
       }
 
@@ -191,7 +196,7 @@
   <aside class="bdv-col bdv-col--side">
 
     <!-- ══ 02 · Opening Days & Hours ══════════════════════════ -->
-    <section class="bdv-section">
+    <section class="bdv-section bdv-section--hours">
       <h3 class="bdv-section__title">
         <span class="bdv-section__badge"><i class="bi bi-clock-fill"></i></span>
         <span class="bdv-section__heading">
