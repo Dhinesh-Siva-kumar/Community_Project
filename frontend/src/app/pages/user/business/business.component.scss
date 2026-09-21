@@ -122,6 +122,13 @@
 // as before, so labels stay legible everywhere.
 .biz-view-row { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; min-width: 0; }
 
+// Mobile-only search companion (see the template) — hidden by default,
+// shown at media-md-max so it shares .biz-view-row with the tabs/toggle
+// instead of the filter panel's copy sitting alone lower down the page.
+// flex-wrap on .biz-view-row above already lets it drop to its own line
+// gracefully on the narrowest phones if the row can't fit everything.
+.biz-view-search-row__search { display: none; }
+
 // Lighter single-pill wrapper (matches the User Community page's
 // .uc-view-toggle) instead of a bordered box with each button carrying its
 // own solid background — that boxed look gave this secondary layout
@@ -1161,7 +1168,30 @@ $accents: (
 @include media-md-max {
   .biz-head { flex-direction: column; align-items: stretch; }
   .biz-head-controls { justify-content: space-between; }
-  .jb-filter-panel { padding: $spacing-sm; }
+
+  // No card chrome on mobile — the filter controls sit directly on the
+  // page instead of inside a bordered/shadowed panel (matches the same
+  // treatment on the Jobs page); padding drops too since there's no
+  // card edge left to inset from.
+  .jb-filter-panel {
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  // Pair search with the view row instead of leaving it to sit alone
+  // lower down the page — hide the filter panel's copy since it's
+  // duplicated up here.
+  .biz-view-search-row__search {
+    display: block;
+    flex: 1 1 160px;
+    min-width: 140px;
+
+    .jb-search-wrap { min-width: 0; }
+  }
+  .jb-filter-row--top > .jb-search-wrap { display: none; }
   .biz-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: $spacing-md; }
   .bl-header { flex-direction: column; align-items: flex-start; }
   .bl-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: $spacing-md; }

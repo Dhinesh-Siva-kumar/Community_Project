@@ -121,7 +121,7 @@ textarea.form-control { border-radius: $radius-sm; }
     }
 
     &.ss-placeholder .ss-trigger-text {
-      color: $gray-400;
+      color: var(--th-placeholder-color);
     }
 
     &:disabled {
@@ -136,7 +136,7 @@ textarea.form-control { border-radius: $radius-sm; }
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 14px;
-    color: $dark;
+    color: var(--color-text-primary);
   }
 
   .ss-caret {
@@ -193,17 +193,17 @@ textarea.form-control { border-radius: $radius-sm; }
     border: 1.5px solid $border;
     border-radius: 8px;
     font-size: 13px;
-    color: $dark;
+    color: var(--color-text-primary);
     background: $bg-neutral;
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
 
-    &::placeholder { color: $gray-400; }
+    &::placeholder { color: var(--th-placeholder-color); }
 
     &:focus {
       border-color: $primary;
       box-shadow: 0 0 0 3px rgba($primary, 0.1);
-      background: $white;
+      background: $color-bg-card;
     }
   }
 
@@ -223,7 +223,7 @@ textarea.form-control { border-radius: $radius-sm; }
     align-items: center;
     transition: color 0.15s;
 
-    &:hover { color: $dark; }
+    &:hover { color: var(--color-text-primary); }
   }
 
   .ss-list {
@@ -245,13 +245,13 @@ textarea.form-control { border-radius: $radius-sm; }
     padding: 8px 10px;
     border-radius: 8px;
     font-size: 14px;
-    color: $dark;
+    color: var(--color-text-primary);
     cursor: pointer;
     transition: background 0.15s, color 0.15s;
     list-style: none;
 
     &:hover {
-      background: $amber-50;
+      background: var(--th-option-hover);
       color: $color-primary-darker;
     }
 

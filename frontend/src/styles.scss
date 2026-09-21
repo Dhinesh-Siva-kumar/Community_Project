@@ -1208,6 +1208,7 @@ html[lang='ta'] {
   padding: 8px 14px;
   cursor: pointer;
   font-size: 0.875rem;
+  color: var(--color-text-primary);
   transition: background 0.12s;
 
   &:hover,
@@ -1550,6 +1551,23 @@ html[lang='ta'] {
   .ss-no-results {
     color: var(--lp-input-placeholder);
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+// ADMIN MOBILE INFINITE SCROLL — the sentinel shown in place of the
+// numbered pager on mobile (≤991.98px) across Community/Business/Jobs/
+// Events management. Mirrors .jb-load-more-sentinel on the user-facing
+// list pages (see user/jobs/jobs.component.scss).
+// ─────────────────────────────────────────────────────────────
+.um-load-more-sentinel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: $spacing-lg;
+  color: $color-text-muted;
+  font-size: $font-size-sm;
+  min-height: 40px;
 }
 
 // ─────────────────────────────────────────────────────────────

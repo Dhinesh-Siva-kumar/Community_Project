@@ -490,6 +490,7 @@
     }
   </div>
 
+  @if (!layoutService.isMobile()) {
   <!-- ── Pagination — mirrors .um-pagination on the Community/User Management pages ── -->
   <div class="um-pagination">
     <div class="um-pagination__left">
@@ -534,6 +535,13 @@
       </div>
     }
   </div>
+  } @else if (hasMore()) {
+    <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreEvents()">
+      @if (loadingMore()) {
+        <span class="spinner-border spinner-border-sm"></span> {{ 'admin.events.loadingMore' | translate }}
+      }
+    </div>
+  }
   </div>
 } @else {
   <div [style.opacity]="loading() ? 0.5 : 1" [style.pointer-events]="loading() ? 'none' : 'auto'" [style.transition]="'opacity 150ms ease'">
@@ -667,6 +675,7 @@
       </table>
     </div>
 
+    @if (!layoutService.isMobile()) {
     <!-- ── Pagination — nested inside the table card ── -->
     <div class="um-pagination um-pagination--nested">
       <div class="um-pagination__left">
@@ -711,6 +720,13 @@
         </div>
       }
     </div>
+    } @else if (hasMore()) {
+      <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreEvents()">
+        @if (loadingMore()) {
+          <span class="spinner-border spinner-border-sm"></span> {{ 'admin.events.loadingMore' | translate }}
+        }
+      </div>
+    }
   </div>
   </div>
 }

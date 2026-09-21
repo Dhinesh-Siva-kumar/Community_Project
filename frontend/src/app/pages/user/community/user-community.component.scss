@@ -123,6 +123,13 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   flex-wrap: wrap;
 }
 
+// ── View toggle + search wrapper — a transparent grouping on desktop
+// (display: contents keeps .uc-view-toggle/.uc-search as ordinary direct
+// flex children of .uc-head-controls, same as before this wrapper
+// existed) that becomes a real flex row on mobile, see media-md-max
+// below, so the two don't each claim their own full-width stacked row.
+.uc-view-search-row { display: contents; }
+
 // ── View toggle (grid/list) ────────────────────────────────
 .uc-view-toggle {
   display: inline-flex;
@@ -236,9 +243,9 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   position: relative;
   flex-shrink: 0;
   background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid $jbf-tabs-border;
   border-radius: $radius-md;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
   padding: 4px;
   backdrop-filter: blur(10px);
   display: inline-block;
@@ -258,7 +265,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   border-radius: $radius-sm;
   background: $color-bg-card;
   border: 1px solid rgba(100, 116, 139, 0.28);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09), inset 0 1px 0 $jbf-tabs-inset;
   opacity: 0;
   z-index: 0;
   pointer-events: none;
@@ -266,9 +273,9 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 
   &--ready { opacity: 1; }
 
-  &--all      { box-shadow: 0 2px 8px $_tab-all-shadow,    0 1px 0 rgba(255, 255, 255, .95) inset; }
-  &--joined   { box-shadow: 0 2px 8px $_tab-joined-shadow, 0 1px 0 rgba(255, 255, 255, .95) inset; }
-  &--trending { box-shadow: 0 2px 8px $_tab-trend-shadow,  0 1px 0 rgba(255, 255, 255, .95) inset; }
+  &--all      { box-shadow: 0 2px 8px $_tab-all-shadow,    inset 0 1px 0 $jbf-tabs-inset; }
+  &--joined   { box-shadow: 0 2px 8px $_tab-joined-shadow, inset 0 1px 0 $jbf-tabs-inset; }
+  &--trending { box-shadow: 0 2px 8px $_tab-trend-shadow,  inset 0 1px 0 $jbf-tabs-inset; }
 }
 
 .uc-tab {
@@ -1249,6 +1256,8 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 // ============================================================
 // SIDEBAR
 // ============================================================
+// Popular Posts is desktop-only — hidden below the 2-column breakpoint
+// rather than shown lower down the (infinite-scrolling) mobile page.
 .uc-side {
   display: flex;
   flex-direction: column;
@@ -1256,7 +1265,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   position: sticky;
   top: calc(#{$header-height} + #{$spacing-sm});
 
-  @include media-lg-max { position: static; }
+  @include media-lg-max { display: none; }
 }
 
 .uc-rail-card {
@@ -1445,7 +1454,17 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   // the container on its own line; stacking as blocks constrains each
   // child to the true container width instead.
   .uc-head-controls { flex-direction: column; align-items: stretch; min-width: 0; width: 100%; }
-  .uc-search { width: 100%; min-width: 0; }
+  // Grouped into one row instead of each stacking as its own full-width
+  // block — the toggle keeps its compact intrinsic width, search fills
+  // whatever's left.
+  .uc-view-search-row {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    min-width: 0;
+    width: 100%;
+  }
+  .uc-search { flex: 1; width: auto; min-width: 0; }
   // .uc-tabs-wrap has flex-shrink: 0 so its tab buttons never wrap — once
   // .uc-search claims a full row above it, the tab group needs its own
   // horizontal scroll instead of overflowing the page.
