@@ -32,7 +32,12 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
   ],
   template: `
     <div class="ms-host" [class.ms-host--disabled]="isDisabled()">
-      <div class="ms-chips-row" [attr.aria-expanded]="isOpen()">
+      <div
+        class="ms-chips-row"
+        [class.ms-chips-row--clickable]="!atMax() && !isDisabled()"
+        [attr.aria-expanded]="isOpen()"
+        (click)="toggleDropdown()"
+      >
         @for (chip of selectedChips(); track chip.value) {
           <span class="ms-chip">
             @if (chip.icon) {
@@ -44,7 +49,7 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
                 type="button"
                 class="ms-chip__remove"
                 [attr.aria-label]="'components.multiSelect.remove' | translate"
-                (click)="removeOption(chip.value)"
+                (click)="removeOption(chip.value); $event.stopPropagation()"
               >
                 <i class="bi bi-x"></i>
               </button>
@@ -52,7 +57,7 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
           </span>
         }
         @if (!atMax() && !isDisabled()) {
-          <button type="button" class="ms-add-trigger" (click)="toggleDropdown()" [attr.aria-expanded]="isOpen()">
+          <button type="button" class="ms-add-trigger" [attr.aria-expanded]="isOpen()">
             <i class="bi bi-plus-lg"></i>
             <span>{{ (selectedChips().length ? 'components.multiSelect.addMore' : placeholder()) | translate }}</span>
           </button>
@@ -105,23 +110,24 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
       gap: 6px;
       min-height: 42px;
       padding: 6px 8px;
-      border: 1.5px solid #E7E5E4;
+      border: 1.5px solid var(--th-dropdown-border);
       border-radius: 12px;
-      background: #fff;
+      background: var(--th-dropdown-bg);
     }
-    .ms-host--disabled .ms-chips-row { background: #F5F5F4; opacity: 0.65; }
+    .ms-chips-row--clickable { cursor: pointer; }
+    .ms-host--disabled .ms-chips-row { background: var(--color-bg-hover-light, #F5F5F4); opacity: 0.65; }
 
     .ms-chip {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       padding: 3px 8px 3px 10px;
-      background: #FEF3C7;
-      border: 1px solid #FDE68A;
+      background: var(--th-chip-bg);
+      border: 1px solid var(--th-chip-border);
       border-radius: 9999px;
       font-size: 0.8125rem;
       font-weight: 500;
-      color: #92400E;
+      color: var(--th-chip-color);
       white-space: nowrap;
     }
     .ms-chip__remove {
@@ -133,35 +139,35 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
       border: none;
       background: rgba(146, 64, 14, 0.15);
       border-radius: 50%;
-      color: #92400E;
+      color: var(--th-chip-color);
       font-size: 0.65rem;
       cursor: pointer;
       padding: 0;
       transition: background 100ms ease;
     }
     .ms-chip__remove:hover { background: rgba(146, 64, 14, 0.3); }
-    .ms-chip__icon { font-size: 0.75rem; color: #92400E; }
+    .ms-chip__icon { font-size: 0.75rem; color: var(--th-chip-color); }
 
     .ms-add-trigger {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       padding: 4px 10px;
-      border: 1.5px dashed #D6D3D1;
+      border: 1.5px dashed var(--th-dropdown-border);
       border-radius: 9999px;
       background: transparent;
-      color: #57534E;
+      color: var(--color-text-muted, #57534E);
       font-size: 0.8125rem;
       font-weight: 500;
       cursor: pointer;
       transition: border-color 150ms ease, color 150ms ease;
     }
-    .ms-add-trigger:hover { border-color: #FBBF24; color: #92400E; }
+    .ms-add-trigger:hover { border-color: var(--th-primary); color: var(--th-chip-color); }
 
     .ms-max-hint {
       margin-top: 4px;
       font-size: 0.75rem;
-      color: #A8A29E;
+      color: var(--th-placeholder-color);
     }
 
     .ms-panel {
@@ -170,34 +176,37 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
       left: 0;
       right: 0;
       z-index: 20;
-      background: #fff;
-      border: 1.5px solid #E7E5E4;
+      background: var(--th-dropdown-bg);
+      border: 1.5px solid var(--th-dropdown-border);
       border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+      box-shadow: var(--th-dropdown-shadow);
       overflow: hidden;
     }
     .ms-search-wrap {
       position: relative;
       padding: 8px;
-      border-bottom: 1px solid #F0EEED;
+      border-bottom: 1px solid var(--th-dropdown-border);
     }
     .ms-search-icon {
       position: absolute;
       left: 18px;
       top: 50%;
       transform: translateY(-50%);
-      color: #A8A29E;
+      color: var(--th-search-icon-color);
       font-size: 0.8rem;
     }
     .ms-search {
       width: 100%;
-      border: 1px solid #E7E5E4;
+      border: 1px solid var(--th-dropdown-border);
       border-radius: 8px;
       padding: 6px 10px 6px 28px;
       font-size: 0.8125rem;
       outline: none;
+      background: var(--th-dropdown-bg);
+      color: var(--color-text-primary, #292524);
     }
-    .ms-search:focus { border-color: #FBBF24; }
+    .ms-search::placeholder { color: var(--th-placeholder-color); }
+    .ms-search:focus { border-color: var(--th-primary); }
 
     .ms-list {
       list-style: none;
@@ -214,17 +223,17 @@ import { SelectOption } from '../searchable-select/searchable-select.component';
       padding: 8px 10px;
       border-radius: 8px;
       font-size: 0.8125rem;
-      color: #292524;
+      color: var(--color-text-primary, #292524);
       cursor: pointer;
     }
-    .ms-option:hover { background: #FFFBEB; }
-    .ms-option-icon { color: #A8A29E; font-size: 0.8rem; margin-right: 6px; }
-    .ms-add-icon { color: #A8A29E; font-size: 0.8rem; }
+    .ms-option:hover { background: var(--th-option-hover); }
+    .ms-option-icon { color: var(--th-placeholder-color); font-size: 0.8rem; margin-right: 6px; }
+    .ms-add-icon { color: var(--th-placeholder-color); font-size: 0.8rem; }
     .ms-no-results {
       padding: 10px;
       text-align: center;
       font-size: 0.8125rem;
-      color: #A8A29E;
+      color: var(--th-placeholder-color);
     }
   `],
 })
