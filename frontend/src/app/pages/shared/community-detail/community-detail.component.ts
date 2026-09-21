@@ -335,6 +335,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   postForm: FormGroup = this.fb.group({
     content: ['', [Validators.required, Validators.minLength(this.postContentMinLength), Validators.maxLength(this.postContentMaxLength)]],
   });
+
+  // Mobile compose FAB + popup (mobile-only UX; desktop keeps the inline
+  // sidebar card and never sets this true).
+  mobileComposeOpen = signal(false);
   editPostForm: FormGroup = this.fb.group({
     content: ['', [Validators.required, Validators.minLength(this.postContentMinLength), Validators.maxLength(this.postContentMaxLength)]],
   });
@@ -742,6 +746,9 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
 
   setPostType(type: PostType): void { this.selectedPostType.set(type); }
 
+  openMobileCompose(): void { this.mobileComposeOpen.set(true); }
+  closeMobileCompose(): void { this.mobileComposeOpen.set(false); }
+
   onPostImagesChange(files: File[]): void {
     this.selectedPostImages.set(files);
   }
@@ -795,6 +802,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
           this.posts.update((current) => [post, ...current]);
         }
         this.myPostsInCommunity.update((current) => [post, ...current]);
+        this.mobileComposeOpen.set(false);
       },
       error: () => { this.toast.error('shared.communityDetail.toast.failedCreatePost'); this.submittingPost.set(false); },
     });
@@ -1528,6 +1536,29 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   canPostInCommunity(): boolean {
     return this.community()?.status === 'APPROVED' && this.canInteract();
   }
+
+  // Gates the mobile-only compose FAB. Keyed off `activeTab()` (the
+  // committed tab), not `displayTab()` (the instant-highlight tab during
+  // the 150ms switch transition) — `selectedPostType()`, which drives the
+  // FAB's color, only updates inside the same delayed commit as
+  // `activeTab` (see setTab()), so keying visibility off `activeTab()`
+  // keeps visibility and color changing in the same tick.
+  showComposeFab = computed(() => {
+    const tab = this.activeTab();
+    const composable = tab === 'posts' || tab === 'help' || tab === 'emergency' || tab === 'enquire';
+    return composable && this.canPostInCommunity();
+  });
+
+  // Reuses the same i18n keys already used for each tab's compose-card
+  // label (askHelp / requestEmergencyAssistance / raiseEnquiry).
+  composeModalTitleKey = computed(() => {
+    switch (this.selectedPostType()) {
+      case 'HELP':      return 'shared.communityDetail.askHelp';
+      case 'EMERGENCY': return 'shared.communityDetail.requestEmergencyAssistance';
+      case 'ENQUIRY':   return 'shared.communityDetail.raiseEnquiry';
+      default:          return 'shared.communityDetail.shareSomethingCommunity';
+    }
+  });
 
   // Read-only mode for non-members: browsing a community is open, but posting,
   // liking and commenting all require joining first (the backend enforces the

@@ -470,6 +470,478 @@
   </ng-template>
 
   <!-- ═══════════════════════════════════════════════════════════
+       COMPOSE FORMS — extracted so the SAME live postForm instance can be
+       projected into either the inline sidebar slot or the mobile compose
+       popup, never both at once (see mobileComposeOpen gating below).
+  ══════════════════════════════════════════════════════════════ -->
+  <ng-template #composeFormPostsTpl>
+    @if (canPostInCommunity()) {
+    <div class="cd-compose-card"
+      [class.cd-compose-card--general]="selectedPostType() === 'GENERAL'"
+      [class.cd-compose-card--help]="selectedPostType() === 'HELP'"
+      [class.cd-compose-card--emergency]="selectedPostType() === 'EMERGENCY'"
+      [class.cd-compose-card--enquire]="selectedPostType() === 'ENQUIRY'">
+
+      <!-- Composer header: user identity -->
+      <div class="cd-compose-header">
+        <div class="post-avatar flex-shrink-0">
+          @if (currentUser()?.avatar) {
+            <img [src]="currentUser()!.avatar | imageUrl" [alt]="getUserFullName(currentUser())" class="rounded-circle" appImageError />
+          } @else {
+            <div class="avatar-initials rounded-circle d-flex align-items-center justify-content-center">
+              {{ getUserInitials(currentUser()) }}
+            </div>
+          }
+        </div>
+        <div class="cd-compose-user-meta">
+          <span class="cd-compose-username">{{ getUserFullName(currentUser()) }}</span>
+          <span class="cd-compose-hint">{{ 'shared.communityDetail.shareSomethingCommunity' | translate }}</span>
+        </div>
+      </div>
+
+      <form [formGroup]="postForm" (ngSubmit)="submitPost()">
+
+        <!-- Textarea -->
+        <div class="cd-compose-body">
+          <textarea
+            class="cd-compose-textarea"
+            formControlName="content"
+            rows="3"
+            [attr.maxlength]="postContentMaxLength"
+            [placeholder]="'shared.communityDetail.whatSMind' | translate"
+            [class.is-invalid]="postForm.get('content')?.touched && postForm.get('content')?.invalid"
+          ></textarea>
+          <div class="cd-input-meta-row">
+            <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
+          </div>
+          @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
+            <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
+          }
+          @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
+            <div class="text-danger small mt-1">
+              @if (postForm.get('content')?.errors?.['required']) {
+                Post content is required.
+              } @else if (postForm.get('content')?.errors?.['minlength']) {
+                Post content must be at least {{ postContentMinLength }} characters.
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Image upload -->
+        <div class="cd-compose-upload">
+          @if (canPickPostImages()) {
+            <app-file-upload
+              mode="multi"
+              accept="image/*"
+              [label]="'components.fileUpload.clickOrDragPhotos' | translate"
+              [resetCounter]="postImageResetCounter()"
+              (filesChange)="onPostImagesChange($event)"
+            ></app-file-upload>
+          }
+          @if (canPickPostVideo()) {
+            <app-video-upload
+              class="mt-2 d-block"
+              [resetCounter]="postVideoResetCounter()"
+              (videoChange)="onPostVideoChange($event)"
+            ></app-video-upload>
+          }
+        </div>
+
+        <!-- Compose footer -->
+        <div class="cd-compose-footer">
+
+          <!-- Type selector -->
+          <div class="cd-type-selector">
+            <button type="button" class="cd-type-btn cd-type-btn--general"
+              [class.cd-type-btn--active]="selectedPostType() === 'GENERAL'"
+              (click)="setPostType('GENERAL')">
+              <i class="bi bi-chat-dots-fill"></i>
+              <span>{{ 'shared.communityDetail.general' | translate }}</span>
+            </button>
+            @if (showHelpTab()) {
+              <button type="button" class="cd-type-btn cd-type-btn--help"
+                [class.cd-type-btn--active]="selectedPostType() === 'HELP'"
+                (click)="setPostType('HELP')">
+                <i class="bi bi-life-preserver"></i>
+                <span>{{ 'shared.communityDetail.help' | translate }}</span>
+              </button>
+            }
+            @if (showEmergencyTab()) {
+              <button type="button" class="cd-type-btn cd-type-btn--emergency"
+                [class.cd-type-btn--active]="selectedPostType() === 'EMERGENCY'"
+                (click)="setPostType('EMERGENCY')">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>{{ 'shared.communityDetail.emergencyAssistance' | translate }}</span>
+              </button>
+            }
+            @if (showEnquireTab()) {
+              <button type="button" class="cd-type-btn cd-type-btn--enquire"
+                [class.cd-type-btn--active]="selectedPostType() === 'ENQUIRY'"
+                (click)="setPostType('ENQUIRY')">
+                <i class="bi bi-question-circle-fill"></i>
+                <span>{{ 'shared.communityDetail.enquire' | translate }}</span>
+              </button>
+            }
+          </div>
+
+          <!-- Submit -->
+          <div class="cd-compose-actions">
+            <button
+              type="submit"
+              class="cd-post-submit-btn"
+              [class.cd-post-submit-btn--general]="selectedPostType() === 'GENERAL'"
+              [class.cd-post-submit-btn--help]="selectedPostType() === 'HELP'"
+              [class.cd-post-submit-btn--emergency]="selectedPostType() === 'EMERGENCY'"
+              [class.cd-post-submit-btn--enquire]="selectedPostType() === 'ENQUIRY'"
+              [disabled]="submittingPost() || postForm.invalid">
+              @if (submittingPost()) {
+                <span class="spinner-border spinner-border-sm me-1"></span>Posting...
+              } @else {
+                <i class="bi bi-send-fill me-1"></i>Post
+              }
+            </button>
+          </div>
+
+        </div>
+      </form>
+    </div>
+    } @else if (community()?.status === 'APPROVED') {
+    <div class="cd-compose-locked cd-compose-locked--members">
+      <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
+      <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
+      <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
+      @if (!isOwnerOfCommunity()) {
+        <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
+          <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
+        </button>
+      }
+    </div>
+    } @else {
+    <div class="cd-compose-locked"
+      [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
+      [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+      <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
+      <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
+      <p class="cd-compose-locked__text">
+        @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
+          This community was rejected by an admin. Posting is disabled.
+        } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
+          An admin needs more information before this community can be approved.
+        } @else {
+          This community is awaiting your approval. You'll be able to post once it's approved.
+        }
+      </p>
+      @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
+        <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+          <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
+        </div>
+      }
+    </div>
+    }
+  </ng-template>
+
+  <ng-template #composeFormHelpTpl>
+    @if (canPostInCommunity()) {
+    <div class="cd-compose-card cd-compose-card--help">
+      <div class="cd-compose-card-label cd-compose-card-label--help">
+        <i class="bi bi-life-preserver"></i>
+        <span>{{ 'shared.communityDetail.askHelp' | translate }}</span>
+      </div>
+      <form [formGroup]="postForm" (ngSubmit)="submitPost()">
+
+        <div class="cd-compose-body">
+          <textarea
+            class="cd-compose-textarea cd-compose-textarea--help"
+            formControlName="content"
+            rows="3"
+            [attr.maxlength]="postContentMaxLength"
+            [placeholder]="'shared.communityDetail.describeWhatNeedHelp' | translate"
+          ></textarea>
+          <div class="cd-input-meta-row">
+            <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
+          </div>
+          @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
+            <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
+          }
+          @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
+            <div class="text-danger small mt-1">
+              @if (postForm.get('content')?.errors?.['required']) {
+                Post content is required.
+              } @else if (postForm.get('content')?.errors?.['minlength']) {
+                Post content must be at least {{ postContentMinLength }} characters.
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Image upload -->
+        <div class="cd-compose-upload">
+          @if (canPickPostImages()) {
+            <app-file-upload
+              mode="multi"
+              accept="image/*"
+              [label]="'components.fileUpload.clickOrDragPhotos' | translate"
+              [resetCounter]="postImageResetCounter()"
+              (filesChange)="onPostImagesChange($event)"
+            ></app-file-upload>
+          }
+          @if (canPickPostVideo()) {
+            <app-video-upload
+              class="mt-2 d-block"
+              [resetCounter]="postVideoResetCounter()"
+              (videoChange)="onPostVideoChange($event)"
+            ></app-video-upload>
+          }
+        </div>
+
+        <div class="cd-compose-footer cd-compose-footer--single">
+          <button type="submit" class="cd-submit-btn cd-submit-btn--help" [disabled]="submittingPost() || postForm.invalid">
+            @if (submittingPost()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>Posting...
+            } @else {
+              <i class="bi bi-send-fill me-2"></i>Post Help Request
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+    } @else if (community()?.status === 'APPROVED') {
+    <div class="cd-compose-locked cd-compose-locked--members">
+      <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
+      <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
+      <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
+      @if (!isOwnerOfCommunity()) {
+        <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
+          <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
+        </button>
+      }
+    </div>
+    } @else {
+    <div class="cd-compose-locked"
+      [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
+      [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+      <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
+      <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
+      <p class="cd-compose-locked__text">
+        @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
+          This community was rejected by an admin. Posting is disabled.
+        } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
+          An admin needs more information before this community can be approved.
+        } @else {
+          This community is awaiting your approval. You'll be able to post once it's approved.
+        }
+      </p>
+      @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
+        <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+          <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
+        </div>
+      }
+    </div>
+    }
+  </ng-template>
+
+  <ng-template #composeFormEmergencyTpl>
+    @if (canPostInCommunity()) {
+    <div class="cd-compose-card cd-compose-card--emergency">
+      <div class="cd-compose-card-label cd-compose-card-label--emergency">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ 'shared.communityDetail.requestEmergencyAssistance' | translate }}</span>
+      </div>
+      <form [formGroup]="postForm" (ngSubmit)="submitPost()">
+
+        <div class="cd-compose-body">
+          <textarea
+            class="cd-compose-textarea cd-compose-textarea--emergency"
+            formControlName="content"
+            rows="3"
+            [attr.maxlength]="postContentMaxLength"
+            [placeholder]="'shared.communityDetail.describeEmergencySituationClearly' | translate"
+          ></textarea>
+          <div class="cd-input-meta-row">
+            <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
+          </div>
+          @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
+            <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
+          }
+          @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
+            <div class="text-danger small mt-1">
+              @if (postForm.get('content')?.errors?.['required']) {
+                Post content is required.
+              } @else if (postForm.get('content')?.errors?.['minlength']) {
+                Post content must be at least {{ postContentMinLength }} characters.
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Image upload -->
+        <div class="cd-compose-upload">
+          @if (canPickPostImages()) {
+            <app-file-upload
+              mode="multi"
+              accept="image/*"
+              [label]="'components.fileUpload.clickOrDragPhotos' | translate"
+              [resetCounter]="postImageResetCounter()"
+              (filesChange)="onPostImagesChange($event)"
+            ></app-file-upload>
+          }
+          @if (canPickPostVideo()) {
+            <app-video-upload
+              class="mt-2 d-block"
+              [resetCounter]="postVideoResetCounter()"
+              (videoChange)="onPostVideoChange($event)"
+            ></app-video-upload>
+          }
+        </div>
+
+        <div class="cd-compose-footer cd-compose-footer--single">
+          <button type="submit" class="cd-submit-btn cd-submit-btn--emergency" [disabled]="submittingPost() || postForm.invalid">
+            @if (submittingPost()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>Posting...
+            } @else {
+              <i class="bi bi-send-fill me-2"></i>Post Emergency Assistance Request
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+    } @else if (community()?.status === 'APPROVED') {
+    <div class="cd-compose-locked cd-compose-locked--members">
+      <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
+      <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
+      <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
+      @if (!isOwnerOfCommunity()) {
+        <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
+          <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
+        </button>
+      }
+    </div>
+    } @else {
+    <div class="cd-compose-locked"
+      [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
+      [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+      <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
+      <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
+      <p class="cd-compose-locked__text">
+        @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
+          This community was rejected by an admin. Posting is disabled.
+        } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
+          An admin needs more information before this community can be approved.
+        } @else {
+          This community is awaiting your approval. You'll be able to post once it's approved.
+        }
+      </p>
+      @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
+        <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+          <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
+        </div>
+      }
+    </div>
+    }
+  </ng-template>
+
+  <ng-template #composeFormEnquireTpl>
+    @if (canPostInCommunity()) {
+    <div class="cd-compose-card cd-compose-card--enquire">
+      <div class="cd-compose-card-label cd-compose-card-label--enquire">
+        <i class="bi bi-question-circle-fill"></i>
+        <span>{{ 'shared.communityDetail.raiseEnquiry' | translate }}</span>
+      </div>
+      <form [formGroup]="postForm" (ngSubmit)="submitPost()">
+
+        <div class="cd-compose-body">
+          <textarea
+            class="cd-compose-textarea cd-compose-textarea--enquire"
+            formControlName="content"
+            rows="3"
+            [attr.maxlength]="postContentMaxLength"
+            [placeholder]="'shared.communityDetail.describeEnquiry' | translate"
+          ></textarea>
+          <div class="cd-input-meta-row">
+            <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
+          </div>
+          @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
+            <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
+          }
+          @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
+            <div class="text-danger small mt-1">
+              @if (postForm.get('content')?.errors?.['required']) {
+                Post content is required.
+              } @else if (postForm.get('content')?.errors?.['minlength']) {
+                Post content must be at least {{ postContentMinLength }} characters.
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Image upload -->
+        <div class="cd-compose-upload">
+          @if (canPickPostImages()) {
+            <app-file-upload
+              mode="multi"
+              accept="image/*"
+              [label]="'components.fileUpload.clickOrDragPhotos' | translate"
+              [resetCounter]="postImageResetCounter()"
+              (filesChange)="onPostImagesChange($event)"
+            ></app-file-upload>
+          }
+          @if (canPickPostVideo()) {
+            <app-video-upload
+              class="mt-2 d-block"
+              [resetCounter]="postVideoResetCounter()"
+              (videoChange)="onPostVideoChange($event)"
+            ></app-video-upload>
+          }
+        </div>
+
+        <div class="cd-compose-footer cd-compose-footer--single">
+          <button type="submit" class="cd-submit-btn cd-submit-btn--enquire" [disabled]="submittingPost() || postForm.invalid">
+            @if (submittingPost()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>Posting...
+            } @else {
+              <i class="bi bi-send-fill me-2"></i>Post Enquiry
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+    } @else if (community()?.status === 'APPROVED') {
+    <div class="cd-compose-locked cd-compose-locked--members">
+      <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
+      <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
+      <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
+      @if (!isOwnerOfCommunity()) {
+        <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
+          <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
+        </button>
+      }
+    </div>
+    } @else {
+    <div class="cd-compose-locked"
+      [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
+      [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+      <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
+      <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
+      <p class="cd-compose-locked__text">
+        @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
+          This community was rejected by an admin. Posting is disabled.
+        } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
+          An admin needs more information before this community can be approved.
+        } @else {
+          This community is awaiting your approval. You'll be able to post once it's approved.
+        }
+      </p>
+      @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
+        <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
+          <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
+        </div>
+      }
+    </div>
+    }
+  </ng-template>
+
+  <!-- ═══════════════════════════════════════════════════════════
        TAB CONTENT
   ══════════════════════════════════════════════════════════════ -->
   <div class="tab-content-wrapper" [class.tab-transitioning]="tabTransition()">
@@ -742,173 +1214,9 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-
-                <!-- ── Compose Card ─────────────────────────────── -->
-                @if (canPostInCommunity()) {
-                <div class="cd-compose-card"
-                  [class.cd-compose-card--general]="selectedPostType() === 'GENERAL'"
-                  [class.cd-compose-card--help]="selectedPostType() === 'HELP'"
-                  [class.cd-compose-card--emergency]="selectedPostType() === 'EMERGENCY'"
-                  [class.cd-compose-card--enquire]="selectedPostType() === 'ENQUIRY'">
-
-                  <!-- Composer header: user identity -->
-                  <div class="cd-compose-header">
-                    <div class="post-avatar flex-shrink-0">
-                      @if (currentUser()?.avatar) {
-                        <img [src]="currentUser()!.avatar | imageUrl" [alt]="getUserFullName(currentUser())" class="rounded-circle" appImageError />
-                      } @else {
-                        <div class="avatar-initials rounded-circle d-flex align-items-center justify-content-center">
-                          {{ getUserInitials(currentUser()) }}
-                        </div>
-                      }
-                    </div>
-                    <div class="cd-compose-user-meta">
-                      <span class="cd-compose-username">{{ getUserFullName(currentUser()) }}</span>
-                      <span class="cd-compose-hint">{{ 'shared.communityDetail.shareSomethingCommunity' | translate }}</span>
-                    </div>
-                  </div>
-
-                  <form [formGroup]="postForm" (ngSubmit)="submitPost()">
-
-                    <!-- Textarea -->
-                    <div class="cd-compose-body">
-                      <textarea
-                        class="cd-compose-textarea"
-                        formControlName="content"
-                        rows="3"
-                        [attr.maxlength]="postContentMaxLength"
-                        [placeholder]="'shared.communityDetail.whatSMind' | translate"
-                        [class.is-invalid]="postForm.get('content')?.touched && postForm.get('content')?.invalid"
-                      ></textarea>
-                      <div class="cd-input-meta-row">
-                        <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
-                      </div>
-                      @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
-                        <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
-                      }
-                      @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
-                        <div class="text-danger small mt-1">
-                          @if (postForm.get('content')?.errors?.['required']) {
-                            Post content is required.
-                          } @else if (postForm.get('content')?.errors?.['minlength']) {
-                            Post content must be at least {{ postContentMinLength }} characters.
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Image upload -->
-                    <div class="cd-compose-upload">
-                      @if (canPickPostImages()) {
-                        <app-file-upload
-                          mode="multi"
-                          accept="image/*"
-                          [label]="'components.fileUpload.clickOrDragPhotos' | translate"
-                          [resetCounter]="postImageResetCounter()"
-                          (filesChange)="onPostImagesChange($event)"
-                        ></app-file-upload>
-                      }
-                      @if (canPickPostVideo()) {
-                        <app-video-upload
-                          class="mt-2 d-block"
-                          [resetCounter]="postVideoResetCounter()"
-                          (videoChange)="onPostVideoChange($event)"
-                        ></app-video-upload>
-                      }
-                    </div>
-
-                    <!-- Compose footer -->
-                    <div class="cd-compose-footer">
-
-                      <!-- Type selector -->
-                      <div class="cd-type-selector">
-                        <button type="button" class="cd-type-btn cd-type-btn--general"
-                          [class.cd-type-btn--active]="selectedPostType() === 'GENERAL'"
-                          (click)="setPostType('GENERAL')">
-                          <i class="bi bi-chat-dots-fill"></i>
-                          <span>{{ 'shared.communityDetail.general' | translate }}</span>
-                        </button>
-                        @if (showHelpTab()) {
-                          <button type="button" class="cd-type-btn cd-type-btn--help"
-                            [class.cd-type-btn--active]="selectedPostType() === 'HELP'"
-                            (click)="setPostType('HELP')">
-                            <i class="bi bi-life-preserver"></i>
-                            <span>{{ 'shared.communityDetail.help' | translate }}</span>
-                          </button>
-                        }
-                        @if (showEmergencyTab()) {
-                          <button type="button" class="cd-type-btn cd-type-btn--emergency"
-                            [class.cd-type-btn--active]="selectedPostType() === 'EMERGENCY'"
-                            (click)="setPostType('EMERGENCY')">
-                            <i class="bi bi-exclamation-triangle-fill"></i>
-                            <span>{{ 'shared.communityDetail.emergencyAssistance' | translate }}</span>
-                          </button>
-                        }
-                        @if (showEnquireTab()) {
-                          <button type="button" class="cd-type-btn cd-type-btn--enquire"
-                            [class.cd-type-btn--active]="selectedPostType() === 'ENQUIRY'"
-                            (click)="setPostType('ENQUIRY')">
-                            <i class="bi bi-question-circle-fill"></i>
-                            <span>{{ 'shared.communityDetail.enquire' | translate }}</span>
-                          </button>
-                        }
-                      </div>
-
-                      <!-- Submit -->
-                      <div class="cd-compose-actions">
-                        <button
-                          type="submit"
-                          class="cd-post-submit-btn"
-                          [class.cd-post-submit-btn--general]="selectedPostType() === 'GENERAL'"
-                          [class.cd-post-submit-btn--help]="selectedPostType() === 'HELP'"
-                          [class.cd-post-submit-btn--emergency]="selectedPostType() === 'EMERGENCY'"
-                          [class.cd-post-submit-btn--enquire]="selectedPostType() === 'ENQUIRY'"
-                          [disabled]="submittingPost() || postForm.invalid">
-                          @if (submittingPost()) {
-                            <span class="spinner-border spinner-border-sm me-1"></span>Posting...
-                          } @else {
-                            <i class="bi bi-send-fill me-1"></i>Post
-                          }
-                        </button>
-                      </div>
-
-                    </div>
-                  </form>
-                </div>
-                } @else if (community()?.status === 'APPROVED') {
-                <div class="cd-compose-locked cd-compose-locked--members">
-                  <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
-                  <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
-                  <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
-                  @if (!isOwnerOfCommunity()) {
-                    <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
-                      <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
-                    </button>
-                  }
-                </div>
-                } @else {
-                <div class="cd-compose-locked"
-                  [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
-                  [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                  <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
-                  <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
-                  <p class="cd-compose-locked__text">
-                    @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
-                      This community was rejected by an admin. Posting is disabled.
-                    } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
-                      An admin needs more information before this community can be approved.
-                    } @else {
-                      This community is awaiting your approval. You'll be able to post once it's approved.
-                    }
-                  </p>
-                  @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
-                    <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                      <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
-                    </div>
-                  }
-                </div>
+                @if (!mobileComposeOpen()) {
+                  <ng-container [ngTemplateOutlet]="composeFormPostsTpl"></ng-container>
                 }
-
               </div>
             </div>
 
@@ -1136,102 +1444,8 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (canPostInCommunity()) {
-                <div class="cd-compose-card cd-compose-card--help">
-                  <div class="cd-compose-card-label cd-compose-card-label--help">
-                    <i class="bi bi-life-preserver"></i>
-                    <span>{{ 'shared.communityDetail.askHelp' | translate }}</span>
-                  </div>
-                  <form [formGroup]="postForm" (ngSubmit)="submitPost()">
-
-                    <div class="cd-compose-body">
-                      <textarea
-                        class="cd-compose-textarea cd-compose-textarea--help"
-                        formControlName="content"
-                        rows="3"
-                        [attr.maxlength]="postContentMaxLength"
-                        [placeholder]="'shared.communityDetail.describeWhatNeedHelp' | translate"
-                      ></textarea>
-                      <div class="cd-input-meta-row">
-                        <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
-                      </div>
-                      @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
-                        <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
-                      }
-                      @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
-                        <div class="text-danger small mt-1">
-                          @if (postForm.get('content')?.errors?.['required']) {
-                            Post content is required.
-                          } @else if (postForm.get('content')?.errors?.['minlength']) {
-                            Post content must be at least {{ postContentMinLength }} characters.
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Image upload -->
-                    <div class="cd-compose-upload">
-                      @if (canPickPostImages()) {
-                        <app-file-upload
-                          mode="multi"
-                          accept="image/*"
-                          [label]="'components.fileUpload.clickOrDragPhotos' | translate"
-                          [resetCounter]="postImageResetCounter()"
-                          (filesChange)="onPostImagesChange($event)"
-                        ></app-file-upload>
-                      }
-                      @if (canPickPostVideo()) {
-                        <app-video-upload
-                          class="mt-2 d-block"
-                          [resetCounter]="postVideoResetCounter()"
-                          (videoChange)="onPostVideoChange($event)"
-                        ></app-video-upload>
-                      }
-                    </div>
-
-                    <div class="cd-compose-footer cd-compose-footer--single">
-                      <button type="submit" class="cd-submit-btn cd-submit-btn--help" [disabled]="submittingPost() || postForm.invalid">
-                        @if (submittingPost()) {
-                          <span class="spinner-border spinner-border-sm me-2"></span>Posting...
-                        } @else {
-                          <i class="bi bi-send-fill me-2"></i>Post Help Request
-                        }
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                } @else if (community()?.status === 'APPROVED') {
-                <div class="cd-compose-locked cd-compose-locked--members">
-                  <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
-                  <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
-                  <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
-                  @if (!isOwnerOfCommunity()) {
-                    <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
-                      <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
-                    </button>
-                  }
-                </div>
-                } @else {
-                <div class="cd-compose-locked"
-                  [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
-                  [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                  <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
-                  <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
-                  <p class="cd-compose-locked__text">
-                    @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
-                      This community was rejected by an admin. Posting is disabled.
-                    } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
-                      An admin needs more information before this community can be approved.
-                    } @else {
-                      This community is awaiting your approval. You'll be able to post once it's approved.
-                    }
-                  </p>
-                  @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
-                    <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                      <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
-                    </div>
-                  }
-                </div>
+                @if (!mobileComposeOpen()) {
+                  <ng-container [ngTemplateOutlet]="composeFormHelpTpl"></ng-container>
                 }
               </div>
             </div>
@@ -1460,102 +1674,8 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (canPostInCommunity()) {
-                <div class="cd-compose-card cd-compose-card--emergency">
-                  <div class="cd-compose-card-label cd-compose-card-label--emergency">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                    <span>{{ 'shared.communityDetail.requestEmergencyAssistance' | translate }}</span>
-                  </div>
-                  <form [formGroup]="postForm" (ngSubmit)="submitPost()">
-
-                    <div class="cd-compose-body">
-                      <textarea
-                        class="cd-compose-textarea cd-compose-textarea--emergency"
-                        formControlName="content"
-                        rows="3"
-                        [attr.maxlength]="postContentMaxLength"
-                        [placeholder]="'shared.communityDetail.describeEmergencySituationClearly' | translate"
-                      ></textarea>
-                      <div class="cd-input-meta-row">
-                        <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
-                      </div>
-                      @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
-                        <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
-                      }
-                      @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
-                        <div class="text-danger small mt-1">
-                          @if (postForm.get('content')?.errors?.['required']) {
-                            Post content is required.
-                          } @else if (postForm.get('content')?.errors?.['minlength']) {
-                            Post content must be at least {{ postContentMinLength }} characters.
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Image upload -->
-                    <div class="cd-compose-upload">
-                      @if (canPickPostImages()) {
-                        <app-file-upload
-                          mode="multi"
-                          accept="image/*"
-                          [label]="'components.fileUpload.clickOrDragPhotos' | translate"
-                          [resetCounter]="postImageResetCounter()"
-                          (filesChange)="onPostImagesChange($event)"
-                        ></app-file-upload>
-                      }
-                      @if (canPickPostVideo()) {
-                        <app-video-upload
-                          class="mt-2 d-block"
-                          [resetCounter]="postVideoResetCounter()"
-                          (videoChange)="onPostVideoChange($event)"
-                        ></app-video-upload>
-                      }
-                    </div>
-
-                    <div class="cd-compose-footer cd-compose-footer--single">
-                      <button type="submit" class="cd-submit-btn cd-submit-btn--emergency" [disabled]="submittingPost() || postForm.invalid">
-                        @if (submittingPost()) {
-                          <span class="spinner-border spinner-border-sm me-2"></span>Posting...
-                        } @else {
-                          <i class="bi bi-send-fill me-2"></i>Post Emergency Assistance Request
-                        }
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                } @else if (community()?.status === 'APPROVED') {
-                <div class="cd-compose-locked cd-compose-locked--members">
-                  <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
-                  <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
-                  <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
-                  @if (!isOwnerOfCommunity()) {
-                    <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
-                      <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
-                    </button>
-                  }
-                </div>
-                } @else {
-                <div class="cd-compose-locked"
-                  [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
-                  [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                  <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
-                  <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
-                  <p class="cd-compose-locked__text">
-                    @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
-                      This community was rejected by an admin. Posting is disabled.
-                    } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
-                      An admin needs more information before this community can be approved.
-                    } @else {
-                      This community is awaiting your approval. You'll be able to post once it's approved.
-                    }
-                  </p>
-                  @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
-                    <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                      <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
-                    </div>
-                  }
-                </div>
+                @if (!mobileComposeOpen()) {
+                  <ng-container [ngTemplateOutlet]="composeFormEmergencyTpl"></ng-container>
                 }
               </div>
             </div>
@@ -1796,102 +1916,8 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (canPostInCommunity()) {
-                <div class="cd-compose-card cd-compose-card--enquire">
-                  <div class="cd-compose-card-label cd-compose-card-label--enquire">
-                    <i class="bi bi-question-circle-fill"></i>
-                    <span>{{ 'shared.communityDetail.raiseEnquiry' | translate }}</span>
-                  </div>
-                  <form [formGroup]="postForm" (ngSubmit)="submitPost()">
-
-                    <div class="cd-compose-body">
-                      <textarea
-                        class="cd-compose-textarea cd-compose-textarea--enquire"
-                        formControlName="content"
-                        rows="3"
-                        [attr.maxlength]="postContentMaxLength"
-                        [placeholder]="'shared.communityDetail.describeEnquiry' | translate"
-                      ></textarea>
-                      <div class="cd-input-meta-row">
-                        <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
-                      </div>
-                      @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
-                        <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
-                      }
-                      @if (postForm.get('content')?.touched && postForm.get('content')?.invalid) {
-                        <div class="text-danger small mt-1">
-                          @if (postForm.get('content')?.errors?.['required']) {
-                            Post content is required.
-                          } @else if (postForm.get('content')?.errors?.['minlength']) {
-                            Post content must be at least {{ postContentMinLength }} characters.
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Image upload -->
-                    <div class="cd-compose-upload">
-                      @if (canPickPostImages()) {
-                        <app-file-upload
-                          mode="multi"
-                          accept="image/*"
-                          [label]="'components.fileUpload.clickOrDragPhotos' | translate"
-                          [resetCounter]="postImageResetCounter()"
-                          (filesChange)="onPostImagesChange($event)"
-                        ></app-file-upload>
-                      }
-                      @if (canPickPostVideo()) {
-                        <app-video-upload
-                          class="mt-2 d-block"
-                          [resetCounter]="postVideoResetCounter()"
-                          (videoChange)="onPostVideoChange($event)"
-                        ></app-video-upload>
-                      }
-                    </div>
-
-                    <div class="cd-compose-footer cd-compose-footer--single">
-                      <button type="submit" class="cd-submit-btn cd-submit-btn--enquire" [disabled]="submittingPost() || postForm.invalid">
-                        @if (submittingPost()) {
-                          <span class="spinner-border spinner-border-sm me-2"></span>Posting...
-                        } @else {
-                          <i class="bi bi-send-fill me-2"></i>Post Enquiry
-                        }
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                } @else if (community()?.status === 'APPROVED') {
-                <div class="cd-compose-locked cd-compose-locked--members">
-                  <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
-                  <p class="cd-compose-locked__title">{{ 'shared.communityDetail.membersOnly' | translate }}</p>
-                  <p class="cd-compose-locked__text">{{ 'shared.communityDetail.joinToParticipate' | translate }}</p>
-                  @if (!isOwnerOfCommunity()) {
-                    <button type="button" class="cd-btn-join mt-2" (click)="openJoinModal()">
-                      <i class="bi bi-plus-circle-fill me-1"></i>{{ 'shared.communityDetail.joinCommunity' | translate }}
-                    </button>
-                  }
-                </div>
-                } @else {
-                <div class="cd-compose-locked"
-                  [class.cd-compose-locked--rejected]="getApprovalStatus()?.cls === 'cd-status-rejected'"
-                  [class.cd-compose-locked--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                  <div class="cd-compose-locked__icon"><i class="bi {{ getApprovalStatus()?.icon ?? 'bi-hourglass-split' }}"></i></div>
-                  <p class="cd-compose-locked__title">{{ (getApprovalStatus()?.label ?? 'shared.communityDetail.status.pending') | translate }}</p>
-                  <p class="cd-compose-locked__text">
-                    @if (getApprovalStatus()?.cls === 'cd-status-rejected') {
-                      This community was rejected by an admin. Posting is disabled.
-                    } @else if (getApprovalStatus()?.cls === 'cd-status-needs-info') {
-                      An admin needs more information before this community can be approved.
-                    } @else {
-                      This community is awaiting your approval. You'll be able to post once it's approved.
-                    }
-                  </p>
-                  @if ((getApprovalStatus()?.cls === 'cd-status-rejected' || getApprovalStatus()?.cls === 'cd-status-needs-info') && community()!.rejectionReason) {
-                    <div class="mp-reason" [class.mp-reason--needs-info]="getApprovalStatus()?.cls === 'cd-status-needs-info'">
-                      <i class="bi bi-info-circle-fill"></i>{{ displayCommunityRejectionReason() }}
-                    </div>
-                  }
-                </div>
+                @if (!mobileComposeOpen()) {
+                  <ng-container [ngTemplateOutlet]="composeFormEnquireTpl"></ng-container>
                 }
               </div>
             </div>
@@ -2454,6 +2480,21 @@
     }
   </div>
 
+  <!-- ═══════════════════════════════════════════════════════════
+       MOBILE COMPOSE FAB (mobile-only; opens the popup below)
+  ══════════════════════════════════════════════════════════════ -->
+  @if (showComposeFab()) {
+    <button type="button" class="cd-compose-fab"
+      [class.cd-compose-fab--general]="selectedPostType() === 'GENERAL'"
+      [class.cd-compose-fab--help]="selectedPostType() === 'HELP'"
+      [class.cd-compose-fab--emergency]="selectedPostType() === 'EMERGENCY'"
+      [class.cd-compose-fab--enquire]="selectedPostType() === 'ENQUIRY'"
+      (click)="openMobileCompose()"
+      [attr.aria-label]="composeModalTitleKey() | translate">
+      <i class="bi bi-plus-lg"></i>
+    </button>
+  }
+
   @if (lightboxOpen()) {
     <div class="cd-lightbox" appScrollLock (click)="closeImagePreview()" role="dialog" aria-modal="true" [attr.aria-label]="'shared.communityDetail.imagePreview' | translate">
       <div class="cd-lightbox-content" (click)="$event.stopPropagation()">
@@ -2558,5 +2599,47 @@
         </div>
       </div>
     }
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════
+       MOBILE COMPOSE POPUP (mobile-only; opened via the compose FAB)
+  ══════════════════════════════════════════════════════════════ -->
+  @if (mobileComposeOpen() && canPostInCommunity()) {
+    <div class="cd-modal-backdrop" appScrollLock (click)="closeMobileCompose()" role="dialog" aria-modal="true" aria-labelledby="cdMobileComposeModalTitle">
+      <div class="cd-modal cd-modal--compose"
+        [class.cd-compose-card--general]="selectedPostType() === 'GENERAL'"
+        [class.cd-compose-card--help]="selectedPostType() === 'HELP'"
+        [class.cd-compose-card--emergency]="selectedPostType() === 'EMERGENCY'"
+        [class.cd-compose-card--enquire]="selectedPostType() === 'ENQUIRY'"
+        (click)="$event.stopPropagation()">
+        <div class="cd-modal-header">
+          <div class="cd-modal-icon-wrap"
+            [class.cd-modal-icon-wrap--general]="selectedPostType() === 'GENERAL'"
+            [class.cd-modal-icon-wrap--help]="selectedPostType() === 'HELP'"
+            [class.cd-modal-icon-wrap--emergency]="selectedPostType() === 'EMERGENCY'"
+            [class.cd-modal-icon-wrap--enquire]="selectedPostType() === 'ENQUIRY'">
+            <i class="bi"
+              [class.bi-chat-dots-fill]="selectedPostType() === 'GENERAL'"
+              [class.bi-life-preserver]="selectedPostType() === 'HELP'"
+              [class.bi-exclamation-triangle-fill]="selectedPostType() === 'EMERGENCY'"
+              [class.bi-question-circle-fill]="selectedPostType() === 'ENQUIRY'"></i>
+          </div>
+          <div class="cd-modal-header-text">
+            <h5 class="cd-modal-title" id="cdMobileComposeModalTitle">{{ composeModalTitleKey() | translate }}</h5>
+          </div>
+          <button type="button" class="cd-modal-close" (click)="closeMobileCompose()" [attr.aria-label]="'shared.communityDetail.closeDialog' | translate">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+        <div class="cd-modal-body cd-modal-body--compose">
+          @switch (activeTab()) {
+            @case ('help')      { <ng-container [ngTemplateOutlet]="composeFormHelpTpl"></ng-container> }
+            @case ('emergency') { <ng-container [ngTemplateOutlet]="composeFormEmergencyTpl"></ng-container> }
+            @case ('enquire')   { <ng-container [ngTemplateOutlet]="composeFormEnquireTpl"></ng-container> }
+            @default            { <ng-container [ngTemplateOutlet]="composeFormPostsTpl"></ng-container> }
+          }
+        </div>
+      </div>
+    </div>
   }
 }

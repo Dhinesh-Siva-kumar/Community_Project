@@ -998,6 +998,7 @@
         }
       </div>
 
+      @if (!layoutService.isMobile()) {
       <!-- ── Pagination — mirrors .um-pagination on the Community page ── -->
       <div class="um-pagination">
         <div class="um-pagination__left">
@@ -1042,6 +1043,13 @@
           </div>
         }
       </div>
+      } @else if (hasMore()) {
+        <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreBusinesses()">
+          @if (loadingMore()) {
+            <span class="spinner-border spinner-border-sm"></span> {{ 'admin.business.loadingMore' | translate }}
+          }
+        </div>
+      }
     } @else {
       <!-- ── BUSINESS TABLE ─────────────────────────────────────────────── -->
       <div class="um-table-card um-table-card--fixed mb-3">
@@ -1127,6 +1135,7 @@
           </table>
         </div>
 
+        @if (!layoutService.isMobile()) {
         <!-- ── Pagination — nested inside the table card, mirrors Community page ── -->
         <div class="um-pagination um-pagination--nested">
           <div class="um-pagination__left">
@@ -1171,6 +1180,13 @@
             </div>
           }
         </div>
+        } @else if (hasMore()) {
+          <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreBusinesses()">
+            @if (loadingMore()) {
+              <span class="spinner-border spinner-border-sm"></span> {{ 'admin.business.loadingMore' | translate }}
+            }
+          </div>
+        }
       </div>
     }
     </div>

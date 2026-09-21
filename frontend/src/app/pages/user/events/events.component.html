@@ -28,9 +28,20 @@
       </div>
     </div>
 
-    <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.events.switchViewMode' | translate">
-      <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [attr.aria-label]="'user.events.gridView' | translate" [title]="'user.events.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-      <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'list'" (click)="viewMode.set('list')" [attr.aria-label]="'user.events.listView' | translate" [title]="'user.events.listView' | translate"><i class="bi bi-list-ul"></i></button>
+    <!-- ── View toggle + search — grouped into one row on mobile only
+         (see .biz-view-search-row); search's own copy in .jb-filter-panel
+         below stays the one shown on desktop. ─────────────────────── -->
+    <div class="biz-view-search-row">
+      <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.events.switchViewMode' | translate">
+        <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [attr.aria-label]="'user.events.gridView' | translate" [title]="'user.events.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
+        <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'list'" (click)="viewMode.set('list')" [attr.aria-label]="'user.events.listView' | translate" [title]="'user.events.listView' | translate"><i class="bi bi-list-ul"></i></button>
+      </div>
+
+      @if (pageTab() === 'all') {
+        <div class="biz-view-search-row__search">
+          <ng-container [ngTemplateOutlet]="evSearchTpl"></ng-container>
+        </div>
+      }
     </div>
 
     <button
@@ -44,6 +55,21 @@
     </button>
   </div>
 </div>
+
+<!-- ── Event search — shared by the mobile header-row instance above and
+     the desktop .jb-filter-panel instance below; CSS shows exactly one
+     of the two per viewport width. ─────────────────────────────────── -->
+<ng-template #evSearchTpl>
+  <div class="jb-search-wrap">
+    <i class="bi bi-search jb-search-wrap__icon"></i>
+    <input type="search" class="jb-search-wrap__input" [placeholder]="'user.events.searchEventsByTitleDescription' | translate"
+      [value]="searchQuery()" (input)="onSearchInput($any($event.target).value)"
+      autocomplete="off" [attr.aria-label]="'user.events.searchEvents' | translate" />
+    @if (searchQuery()) {
+      <button class="jb-search-wrap__clear" (click)="clearSearch()" [attr.aria-label]="'user.events.clearSearch' | translate"><i class="bi bi-x"></i></button>
+    }
+  </div>
+</ng-template>
 
 <!-- ── GUEST COUNTRY PICKER — logged-in users can pick a country from
      Advanced Filters; a guest gets it right on the page instead. ── -->
@@ -67,15 +93,7 @@
 @if (pageTab() === 'all') {
   <div class="jb-filter-panel">
     <div class="jb-filter-row jb-filter-row--top">
-      <div class="jb-search-wrap">
-        <i class="bi bi-search jb-search-wrap__icon"></i>
-        <input type="search" class="jb-search-wrap__input" [placeholder]="'user.events.searchEventsByTitleDescription' | translate"
-          [value]="searchQuery()" (input)="onSearchInput($any($event.target).value)"
-          autocomplete="off" [attr.aria-label]="'user.events.searchEvents' | translate" />
-        @if (searchQuery()) {
-          <button class="jb-search-wrap__clear" (click)="clearSearch()" [attr.aria-label]="'user.events.clearSearch' | translate"><i class="bi bi-x"></i></button>
-        }
-      </div>
+      <ng-container [ngTemplateOutlet]="evSearchTpl"></ng-container>
 
       <!-- Quick filter — Upcoming is the default view; Past/All Events are one click away. -->
       <div class="jb-pill-row jb-quickstatus" role="group" [attr.aria-label]="'user.events.filterByStatus' | translate">

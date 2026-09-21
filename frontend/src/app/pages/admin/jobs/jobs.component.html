@@ -795,6 +795,7 @@
       }
     </div>
 
+    @if (!layoutService.isMobile()) {
     <!-- ── Pagination — List view ──────────────────────────────── -->
     <div class="um-pagination">
       <div class="um-pagination__left">
@@ -835,6 +836,13 @@
         </div>
       }
     </div>
+    } @else if (hasMore()) {
+      <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreJobs()">
+        @if (loadingMore()) {
+          <span class="spinner-border spinner-border-sm"></span> {{ 'admin.jobs.loadingMore' | translate }}
+        }
+      </div>
+    }
     } @else {
     <!-- ── TABLE VIEW ────────────────────────────────────────── -->
     <div class="um-table-card um-table-card--fixed mb-3">
@@ -963,6 +971,7 @@
         </table>
       </div>
 
+      @if (!layoutService.isMobile()) {
       <!-- ── Pagination — Table view, nested inside the table card ── -->
       <div class="um-pagination um-pagination--nested">
         <div class="um-pagination__left">
@@ -1003,6 +1012,13 @@
           </div>
         }
       </div>
+      } @else if (hasMore()) {
+        <div class="um-load-more-sentinel" appInfiniteScroll rootMargin="300px" (nearEnd)="loadMoreJobs()">
+          @if (loadingMore()) {
+            <span class="spinner-border spinner-border-sm"></span> {{ 'admin.jobs.loadingMore' | translate }}
+          }
+        </div>
+      }
     </div>
     }
   }

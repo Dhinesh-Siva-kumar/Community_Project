@@ -20,6 +20,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { finalize } from 'rxjs/operators';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
@@ -35,7 +36,7 @@ type EventSortField = 'name' | 'eventDate' | 'joined' | 'category' | 'mode' | 'l
 @Component({
   selector: 'app-admin-events',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, FormsModule, DatePipe, RouterLink, ImageErrorHandlerDirective, ScrollLockDirective, SearchableSelectComponent, SortBarComponent, EventFormModalComponent, EventCategoryManagerComponent, EventDateBadgeComponent, ImageUrlPipe, TranslatePipe, EnumLabelPipe, InlineSpinnerComponent],
+  imports: [DateInputComponent, CommonModule, FormsModule, DatePipe, RouterLink, ImageErrorHandlerDirective, ScrollLockDirective, SearchableSelectComponent, SortBarComponent, EventFormModalComponent, EventCategoryManagerComponent, EventDateBadgeComponent, ImageUrlPipe, TranslatePipe, EnumLabelPipe, InlineSpinnerComponent, InfiniteScrollDirective],
   templateUrl: './events.component.html',
   styleUrls: ['./events.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -46,7 +47,7 @@ type EventSortField = 'name' | 'eventDate' | 'joined' | 'category' | 'mode' | 'l
 export class AdminEventsComponent implements OnInit, OnDestroy, CanComponentDeactivate {
   private eventService = inject(EventService);
   private authService = inject(AuthService);
-  private layoutService = inject(LayoutService);
+  protected layoutService = inject(LayoutService);
   private toast = inject(ToastService);
   private router = inject(Router);
   private translate = inject(TranslateService);
@@ -141,6 +142,9 @@ export class AdminEventsComponent implements OnInit, OnDestroy, CanComponentDeac
   currentPage = signal(1);
   totalPages  = signal(1);
   totalItems  = signal(0);
+  // ── Mobile-only infinite scroll (desktop keeps the numbered pager) ──
+  loadingMore = signal(false);
+  hasMore     = computed(() => this.currentPage() < this.totalPages());
 
   searchQuery = signal('');
   filterCountry  = signal('');
@@ -282,11 +286,9 @@ export class AdminEventsComponent implements OnInit, OnDestroy, CanComponentDeac
   openCategoryManager(): void { this.showCategoryManager.set(true); }
   closeCategoryManager(): void { this.showCategoryManager.set(false); this.loadCategories(); }
 
-  loadEvents(): void {
-    this.loading.set(true);
-    this.loadEventStatCounts();
+  private buildEventParams(page: number): Record<string, any> {
     const params: Record<string, any> = {
-      page: this.currentPage(),
+      page,
       limit: this.pageSize(),
       sortBy: this.sortBy(),
       sortDir: this.sortDir(),
@@ -299,14 +301,38 @@ export class AdminEventsComponent implements OnInit, OnDestroy, CanComponentDeac
     if (this.filterCategory())     params['eventCategory'] = this.filterCategory();
     if (this.filterDateFrom())     params['dateFrom'] = this.filterDateFrom();
     if (this.filterDateTo())       params['dateTo']   = this.filterDateTo();
+    return params;
+  }
 
-    this.eventService.getEvents(params).subscribe({
+  loadEvents(): void {
+    this.loading.set(true);
+    this.loadEventStatCounts();
+
+    this.eventService.getEvents(this.buildEventParams(this.currentPage())).subscribe({
       next: (res: PaginatedResponse<AppEvent>) => {
         this.events.set(res.data); this.totalPages.set(res.totalPages);
         this.totalItems.set(res.total); this.loading.set(false);
         this.pageReady.set(true);
       },
       error: () => { this.toast.error('admin.events.toast.failedLoadEvents'); this.loading.set(false); this.pageReady.set(true); },
+    });
+  }
+
+  /** Mobile-only infinite-scroll append path — fired by the sentinel once the numbered pager is hidden. */
+  loadMoreEvents(): void {
+    if (this.loadingMore() || this.loading() || !this.hasMore()) return;
+    const nextPage = this.currentPage() + 1;
+    this.loadingMore.set(true);
+
+    this.eventService.getEvents(this.buildEventParams(nextPage)).subscribe({
+      next: (res: PaginatedResponse<AppEvent>) => {
+        this.events.update((list) => [...list, ...res.data]);
+        this.currentPage.set(nextPage);
+        this.totalPages.set(res.totalPages);
+        this.totalItems.set(res.total);
+        this.loadingMore.set(false);
+      },
+      error: () => { this.toast.error('admin.events.toast.failedLoadEvents'); this.loadingMore.set(false); },
     });
   }
 

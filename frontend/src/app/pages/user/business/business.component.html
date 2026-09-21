@@ -1,3 +1,33 @@
+<!-- ── Business/Category search — each shared by its mobile .biz-view-row
+     instance (inside the @if below) and its desktop .jb-filter-panel
+     instance (further down, in a separate top-level @if branch); declared
+     here, outside every @if, so both branches can reference the same
+     #ref — a template reference declared inside one @if's embedded view
+     isn't visible from a sibling @if block. CSS shows exactly one of the
+     two rendered copies per viewport width. ─────────────────────────── -->
+<ng-template #bizListSearchTpl>
+  <div class="jb-search-wrap">
+    <i class="bi bi-search jb-search-wrap__icon"></i>
+    <input type="search" class="jb-search-wrap__input" [placeholder]="'user.business.searchBusinesses' | translate"
+      [ngModel]="filterSearch()" (ngModelChange)="filterSearch.set($event)"
+      autocomplete="off" [attr.aria-label]="'user.business.searchBusinesses' | translate" />
+    @if (filterSearch()) {
+      <button class="jb-search-wrap__clear" (click)="filterSearch.set('')" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x"></i></button>
+    }
+  </div>
+</ng-template>
+<ng-template #bizCatSearchTpl>
+  <div class="jb-search-wrap">
+    <i class="bi bi-search jb-search-wrap__icon"></i>
+    <input type="search" class="jb-search-wrap__input" [placeholder]="'user.business.searchCategories' | translate"
+      [ngModel]="catSearch()" (ngModelChange)="catSearch.set($event)"
+      autocomplete="off" [attr.aria-label]="'user.business.searchCategories' | translate" />
+    @if (catSearch()) {
+      <button class="jb-search-wrap__clear" (click)="catSearch.set('')" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x"></i></button>
+    }
+  </div>
+</ng-template>
+
 <!-- ==================== HEAD (replicated from the User Community List page's
      header — title/subtitle left, tabs + view toggle + search right).
      Hidden in Detail view — matching the Admin Business page, where the
@@ -68,6 +98,19 @@
             <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'list'" (click)="catViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
           }
         </div>
+
+        <!-- ── Search — grouped into this row on mobile only (see
+             .biz-view-search-row__search); each search's own copy in its
+             .jb-filter-panel below stays the one shown on desktop. ── -->
+        @if (businessView() === 'list' && pageTab() === 'all') {
+          <div class="biz-view-search-row__search">
+            <ng-container [ngTemplateOutlet]="bizListSearchTpl"></ng-container>
+          </div>
+        } @else if (businessView() === 'categories') {
+          <div class="biz-view-search-row__search">
+            <ng-container [ngTemplateOutlet]="bizCatSearchTpl"></ng-container>
+          </div>
+        }
       </div>
 
       <button
@@ -81,8 +124,6 @@
       </button>
     </div>
   </div>
-  <!-- Search now lives in the filter card below (matching the Admin Business
-       list page, where search is part of .jb-filter-panel, not the header). -->
 
   <!-- ── GUEST COUNTRY PICKER — logged-in users can narrow by country from
        Advanced Filters; a guest gets it right on the page instead. ── -->
@@ -113,15 +154,7 @@
        those are specific to this consumer-facing page. ────────────── -->
   <div class="jb-filter-panel">
     <div class="jb-filter-row jb-filter-row--top">
-      <div class="jb-search-wrap">
-        <i class="bi bi-search jb-search-wrap__icon"></i>
-        <input type="search" class="jb-search-wrap__input" [placeholder]="'user.business.searchBusinesses' | translate"
-          [ngModel]="filterSearch()" (ngModelChange)="filterSearch.set($event)"
-          autocomplete="off" [attr.aria-label]="'user.business.searchBusinesses' | translate" />
-        @if (filterSearch()) {
-          <button class="jb-search-wrap__clear" (click)="filterSearch.set('')" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x"></i></button>
-        }
-      </div>
+      <ng-container [ngTemplateOutlet]="bizListSearchTpl"></ng-container>
 
       <div class="jb-filter-row">
         <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()">
@@ -625,15 +658,7 @@
        the existing sort dropdown fills that slot instead. ──────────── -->
   <div class="jb-filter-panel">
     <div class="jb-filter-row jb-filter-row--top">
-      <div class="jb-search-wrap">
-        <i class="bi bi-search jb-search-wrap__icon"></i>
-        <input type="search" class="jb-search-wrap__input" [placeholder]="'user.business.searchCategories' | translate"
-          [ngModel]="catSearch()" (ngModelChange)="catSearch.set($event)"
-          autocomplete="off" [attr.aria-label]="'user.business.searchCategories' | translate" />
-        @if (catSearch()) {
-          <button class="jb-search-wrap__clear" (click)="catSearch.set('')" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x"></i></button>
-        }
-      </div>
+      <ng-container [ngTemplateOutlet]="bizCatSearchTpl"></ng-container>
       <div class="jb-select-wrap jb-select-wrap--sort">
         <app-searchable-select [options]="catSortOptions" [ngModel]="catSortBy()"
           (ngModelChange)="catSortBy.set($event)" [placeholder]="'user.business.sort' | translate" [attr.aria-label]="'user.business.sort' | translate">

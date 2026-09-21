@@ -29,6 +29,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { finalize } from 'rxjs/operators';
 
 // Remembers the last selected category view mode (grid/list) across navigations.
@@ -56,7 +57,7 @@ interface BusinessNavState {
 @Component({
   selector: 'app-admin-business',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, ReactiveFormsModule, FormsModule, RouterLink, SearchableSelectComponent, ImageErrorHandlerDirective, TruncatedDirective, ScrollLockDirective, ImageUrlPipe, SortBarComponent, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, ToggleComponent, TranslatePipe, InlineSpinnerComponent],
+  imports: [DateInputComponent, CommonModule, ReactiveFormsModule, FormsModule, RouterLink, SearchableSelectComponent, ImageErrorHandlerDirective, TruncatedDirective, ScrollLockDirective, ImageUrlPipe, SortBarComponent, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, ToggleComponent, TranslatePipe, InlineSpinnerComponent, InfiniteScrollDirective],
   templateUrl: './business.component.html',
   styleUrls: ['./business.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -68,7 +69,7 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
   private translate = inject(TranslateService);
   private businessService   = inject(BusinessService);
   private authService       = inject(AuthService);
-  private layoutService     = inject(LayoutService);
+  protected layoutService   = inject(LayoutService);
   private toast             = inject(ToastService);
   private geographyService  = inject(GeographyService);
   private fb                = inject(FormBuilder);
@@ -179,6 +180,9 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
   currentPage = signal(1);
   totalPages = signal(1);
   totalItems = signal(0);
+  // ── Mobile-only infinite scroll (desktop keeps the numbered pager) ──
+  loadingMore = signal(false);
+  hasMore     = computed(() => this.currentPage() < this.totalPages());
 
   // Modals
   showAddBusinessModal = signal(false);
@@ -793,6 +797,37 @@ getCategoryAccent(icon?: string): string {
         this.toast.error('admin.business.toast.failedLoadBusinesses');
         if (!silent) this.loading.set(false);
         this.pageReady.set(true);
+      },
+    });
+  }
+
+  /** Mobile-only infinite-scroll append path — fired by the sentinel once the numbered pager is hidden. */
+  loadMoreBusinesses(): void {
+    if (this.loadingMore() || this.loading() || !this.hasMore()) return;
+    const nextPage = this.currentPage() + 1;
+    this.loadingMore.set(true);
+
+    const category = this.selectedCategory();
+    const params: BusinessQueryParams = {
+      ...this.buildFilterParams(),
+      page: nextPage,
+      limit: this.pageSize(),
+      sortBy: this.sortBy(),
+      sortDir: this.sortDir(),
+    };
+    if (category) params.categoryId = category.id;
+
+    this.businessService.getBusinesses(params).subscribe({
+      next: (response: PaginatedResponse<Business>) => {
+        this.businesses.update((list) => [...list, ...response.data]);
+        this.currentPage.set(nextPage);
+        this.totalPages.set(response.totalPages);
+        this.totalItems.set(response.total);
+        this.loadingMore.set(false);
+      },
+      error: () => {
+        this.toast.error('admin.business.toast.failedLoadBusinesses');
+        this.loadingMore.set(false);
       },
     });
   }

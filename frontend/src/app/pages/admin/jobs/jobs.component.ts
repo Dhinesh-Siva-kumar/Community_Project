@@ -23,6 +23,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { finalize } from 'rxjs/operators';
 import { enumLabelKey, enumSelectOptions } from '../../../shared/constants/enum-labels';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
@@ -51,7 +52,7 @@ const CONFIRM_CLOSE_DELAY_MS = 900;
     CommonModule, FormsModule, DatePipe, RouterLink,
     SearchableSelectComponent, ImageErrorHandlerDirective, ImageUrlPipe, ImageViewerComponent,
     SortBarComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe,
-    JobFormModalComponent, InlineSpinnerComponent],
+    JobFormModalComponent, InlineSpinnerComponent, InfiniteScrollDirective],
   templateUrl: './jobs.component.html',
   styleUrls: ['./jobs.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -70,7 +71,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
   private jobService        = inject(JobService);
-  private layoutService     = inject(LayoutService);
+  protected layoutService   = inject(LayoutService);
   private toast             = inject(ToastService);
   private masterDataService = inject(MasterDataService);
   private destroy$          = new Subject<void>();
@@ -142,6 +143,9 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   currentPage = signal(1);
   totalPages  = signal(1);
   totalItems  = signal(0);
+  // ── Mobile-only infinite scroll (desktop keeps the numbered pager) ──
+  loadingMore = signal(false);
+  hasMore     = computed(() => this.currentPage() < this.totalPages());
 
   // ─── Search & Filter ────────────────────────────────────────
   searchQuery   = signal('');
@@ -499,12 +503,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   }
 
   // ─── Data Loading ────────────────────────────────────────────
-  loadJobs(page = 1): void {
-    this.loading.set(true);
-    this.currentPage.set(page);
-    this.activeJobId.set(null);
-    this.loadJobTypeCounts();
-
+  private buildJobsQuery(page: number): JobsQueryParams {
     const query: JobsQueryParams = { page, limit: this.pageSize() };
     if (this.searchQuery().trim())    query.search      = this.searchQuery().trim();
     if (this.filterJobType())         query.jobType     = this.filterJobType();
@@ -534,8 +533,16 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
     if (this.filterDateFrom())        query.dateFrom    = this.filterDateFrom();
     if (this.filterDateTo())          query.dateTo      = this.filterDateTo();
     if (this.sortBy() && this.sortBy() !== 'newest') query.sortBy = this.sortBy() as any;
+    return query;
+  }
 
-    this.jobService.getJobs(query).subscribe({
+  loadJobs(page = 1): void {
+    this.loading.set(true);
+    this.currentPage.set(page);
+    this.activeJobId.set(null);
+    this.loadJobTypeCounts();
+
+    this.jobService.getJobs(this.buildJobsQuery(page)).subscribe({
       next: (response: PaginatedResponse<Job>) => {
         this.jobs.set(response.data);
         this.totalPages.set(response.totalPages);
@@ -544,6 +551,24 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
         this.pageReady.set(true);
       },
       error: () => { this.toast.error('admin.jobs.toast.failedLoadJobs'); this.loading.set(false); this.pageReady.set(true); },
+    });
+  }
+
+  /** Mobile-only infinite-scroll append path — fired by the sentinel once the numbered pager is hidden. */
+  loadMoreJobs(): void {
+    if (this.loadingMore() || this.loading() || !this.hasMore()) return;
+    const nextPage = this.currentPage() + 1;
+    this.loadingMore.set(true);
+
+    this.jobService.getJobs(this.buildJobsQuery(nextPage)).subscribe({
+      next: (response: PaginatedResponse<Job>) => {
+        this.jobs.update((list) => [...list, ...response.data]);
+        this.currentPage.set(nextPage);
+        this.totalPages.set(response.totalPages);
+        this.totalItems.set(response.total);
+        this.loadingMore.set(false);
+      },
+      error: () => { this.toast.error('admin.jobs.toast.failedLoadJobs'); this.loadingMore.set(false); },
     });
   }
 

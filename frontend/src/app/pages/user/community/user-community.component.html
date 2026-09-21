@@ -61,42 +61,47 @@
       </div>
     </div>
 
-    <div class="uc-view-toggle" role="group" [attr.aria-label]="'user.community.switchViewMode' | translate">
-      <button
-        class="uc-view-btn"
-        type="button"
-        [class.active]="viewMode() === 'grid'"
-        (click)="setViewMode('grid')"
-        [attr.aria-label]="'user.community.gridView' | translate"
-      >
-        <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
-      </button>
-      <button
-        class="uc-view-btn"
-        type="button"
-        [class.active]="viewMode() === 'list'"
-        (click)="setViewMode('list')"
-        [attr.aria-label]="'user.community.listView' | translate"
-      >
-        <i class="bi bi-list-ul" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <div class="uc-search">
-      <i class="bi bi-search" aria-hidden="true"></i>
-      <input
-        type="search"
-        [value]="searchTerm()"
-        (input)="onSearch($event)"
-        [placeholder]="'Search ' + (activeTab() === 'joined' ? 'your ' : '') + 'communities…'"
-        [attr.aria-label]="'user.community.searchCommunities' | translate"
-        autocomplete="off"
-      />
-      @if (searchTerm()) {
-        <button class="uc-search-clear" (click)="clearSearch()" type="button" [attr.aria-label]="'user.community.clearSearch' | translate">
-          <i class="bi bi-x" aria-hidden="true"></i>
+    <!-- ── View toggle + search — grouped into one row on mobile (see
+         .uc-view-search-row) instead of each stacking as its own full-width
+         row; unchanged as two ordinary flex siblings on desktop. ────── -->
+    <div class="uc-view-search-row">
+      <div class="uc-view-toggle" role="group" [attr.aria-label]="'user.community.switchViewMode' | translate">
+        <button
+          class="uc-view-btn"
+          type="button"
+          [class.active]="viewMode() === 'grid'"
+          (click)="setViewMode('grid')"
+          [attr.aria-label]="'user.community.gridView' | translate"
+        >
+          <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
         </button>
-      }
+        <button
+          class="uc-view-btn"
+          type="button"
+          [class.active]="viewMode() === 'list'"
+          (click)="setViewMode('list')"
+          [attr.aria-label]="'user.community.listView' | translate"
+        >
+          <i class="bi bi-list-ul" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="uc-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input
+          type="search"
+          [value]="searchTerm()"
+          (input)="onSearch($event)"
+          [placeholder]="'Search ' + (activeTab() === 'joined' ? 'your ' : '') + 'communities…'"
+          [attr.aria-label]="'user.community.searchCommunities' | translate"
+          autocomplete="off"
+        />
+        @if (searchTerm()) {
+          <button class="uc-search-clear" (click)="clearSearch()" type="button" [attr.aria-label]="'user.community.clearSearch' | translate">
+            <i class="bi bi-x" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
     </div>
 
     <button
@@ -296,18 +301,25 @@
       <div class="uc-results-head">
         <h2>
           @if (activeTab() === 'joined') {
-            Your communities
+            {{ 'user.community.resultsHeadingJoined' | translate }}
           } @else if (activeTab() === 'trending') {
-            Trending
+            {{ 'user.community.tab.trending' | translate }}
           } @else if (activeTab() === 'pending') {
-            Your submissions
+            {{ 'user.community.resultsHeadingPending' | translate }}
           } @else {
-            All communities
+            {{ 'user.community.resultsHeadingAll' | translate }}
           }
-          <span class="uc-results-count">
-            {{ filteredCommunities().length }}
-            {{ filteredCommunities().length === 1 ? 'result' : 'results' }}
-          </span>
+          <!-- The total count already shows up top (.uc-subtitle,
+               "N communities · N members") — only worth repeating here
+               once a search narrows the list to something different. -->
+          @if (searchTerm()) {
+            <span class="uc-results-count">
+              {{ filteredCommunities().length }}
+              {{ filteredCommunities().length === 1
+                ? ('user.community.resultSingular' | translate)
+                : ('user.community.resultPlural' | translate) }}
+            </span>
+          }
         </h2>
       </div>
 
@@ -571,9 +583,9 @@
 
   </div><!-- /uc-main -->
 
-  <!-- ── SIDEBAR ────────────────────────────────────────────── -->
+  <!-- ── SIDEBAR — desktop only; hidden on mobile (see .uc-side in the
+       stylesheet) instead of being shown lower down the page. ────── -->
   <aside class="uc-side" [attr.aria-label]="'user.community.communitySidebar' | translate">
-
     @if (postsLoading()) {
       <div class="uc-rail-card">
         <div class="uc-rail-title"><i class="bi bi-star-fill" aria-hidden="true"></i>{{ 'user.community.popularPosts' | translate }}</div>
@@ -589,8 +601,8 @@
         }
       </div>
     } @else if (popularPosts().length > 0) {
-      <div class="uc-rail-card" aria-labelledby="uc-popular-posts-heading">
-        <div class="uc-rail-title" id="uc-popular-posts-heading">
+      <div class="uc-rail-card">
+        <div class="uc-rail-title">
           <i class="bi bi-star-fill" aria-hidden="true"></i>{{ 'user.community.popularPosts' | translate }}
         </div>
 
@@ -645,7 +657,6 @@
         <p class="uc-post-empty">{{ 'user.community.noPopularPostsYetCheck' | translate }}</p>
       </div>
     }
-
   </aside><!-- /uc-side -->
 
 </div><!-- /uc-layout -->

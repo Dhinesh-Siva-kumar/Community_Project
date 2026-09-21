@@ -36,19 +36,30 @@
       </div>
     </div>
 
-    <div class="jb-view-toggle" role="group" [attr.aria-label]="'user.jobs.switchView' | translate">
-      <button type="button" class="jb-view-toggle__btn"
-        [class.jb-view-toggle__btn--active]="jobViewMode() === 'card'"
-        data-tooltip="Card view"
-        (click)="setJobViewMode('card')">
-        <i class="bi bi-grid-3x2-gap"></i>
-      </button>
-      <button type="button" class="jb-view-toggle__btn"
-        [class.jb-view-toggle__btn--active]="jobViewMode() === 'list'"
-        data-tooltip="List view"
-        (click)="setJobViewMode('list')">
-        <i class="bi bi-list-ul"></i>
-      </button>
+    <!-- ── View toggle + search — grouped into one row on mobile only
+         (see .jb-view-search-row); search's own copy in .jb-filter-panel
+         below stays the one shown on desktop. ─────────────────────── -->
+    <div class="jb-view-search-row">
+      <div class="jb-view-toggle" role="group" [attr.aria-label]="'user.jobs.switchView' | translate">
+        <button type="button" class="jb-view-toggle__btn"
+          [class.jb-view-toggle__btn--active]="jobViewMode() === 'card'"
+          data-tooltip="Card view"
+          (click)="setJobViewMode('card')">
+          <i class="bi bi-grid-3x2-gap"></i>
+        </button>
+        <button type="button" class="jb-view-toggle__btn"
+          [class.jb-view-toggle__btn--active]="jobViewMode() === 'list'"
+          data-tooltip="List view"
+          (click)="setJobViewMode('list')">
+          <i class="bi bi-list-ul"></i>
+        </button>
+      </div>
+
+      @if (pageTab() === 'all') {
+        <div class="jb-view-search-row__search">
+          <ng-container [ngTemplateOutlet]="jbSearchTpl"></ng-container>
+        </div>
+      }
     </div>
 
     <button
@@ -62,6 +73,21 @@
     </button>
   </div>
 </div>
+
+<!-- ── Job search — shared by the mobile header-row instance above and
+     the desktop .jb-filter-panel instance below; CSS shows exactly one
+     of the two per viewport width. ─────────────────────────────────── -->
+<ng-template #jbSearchTpl>
+  <div class="jb-search-wrap">
+    <i class="bi bi-search jb-search-wrap__icon"></i>
+    <input type="search" class="jb-search-wrap__input"
+      [placeholder]="'user.jobs.searchByTitleCompanySkills' | translate"
+      [value]="searchQuery()" (input)="onSearchInput($event)" autocomplete="off" />
+    @if (searchQuery()) {
+      <button class="jb-search-wrap__clear" (click)="clearSearch()"><i class="bi bi-x"></i></button>
+    }
+  </div>
+</ng-template>
 
 <!-- ── GUEST COUNTRY PICKER — logged-in users are already scoped to their
      own profile country automatically; a guest has none, so this lets them
@@ -93,15 +119,7 @@
        button (icon + label + count + chevron), in place of the old
        icon-only trigger. -->
   <div class="jb-filter-row jb-filter-row--top">
-    <div class="jb-search-wrap">
-      <i class="bi bi-search jb-search-wrap__icon"></i>
-      <input type="search" class="jb-search-wrap__input"
-        [placeholder]="'user.jobs.searchByTitleCompanySkills' | translate"
-        [value]="searchQuery()" (input)="onSearchInput($event)" autocomplete="off" />
-      @if (searchQuery()) {
-        <button class="jb-search-wrap__clear" (click)="clearSearch()"><i class="bi bi-x"></i></button>
-      }
-    </div>
+    <ng-container [ngTemplateOutlet]="jbSearchTpl"></ng-container>
     <div class="jb-sort-wrap">
       <app-searchable-select
         [options]="sortOptions"

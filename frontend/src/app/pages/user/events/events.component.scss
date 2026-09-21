@@ -41,11 +41,20 @@
 
 .biz-head-controls { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
 
+// View toggle + its mobile-only search companion (see the template) —
+// a transparent grouping on desktop (display: contents keeps .biz-view-toggle
+// as an ordinary direct flex child of .biz-head-controls, same as before this
+// wrapper existed); becomes a real flex row on mobile, see media-md-max
+// below, pairing the toggle with a duplicate of the filter panel's search
+// box instead of leaving the toggle to sit alone on its own row.
+.biz-view-search-row { display: contents; }
+.biz-view-search-row__search { display: none; }
+
 .biz-tabs-wrap {
   position: relative; flex-shrink: 0;
   background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2); border-radius: $radius-md;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  border: 1px solid $jbf-tabs-border; border-radius: $radius-md;
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
   padding: 4px; backdrop-filter: blur(10px); display: inline-block;
 }
 
@@ -60,7 +69,7 @@
   position: absolute; top: 0; left: 0; height: 32px;
   border-radius: $radius-sm; background: $color-bg-card;
   border: 1px solid rgba(251, 191, 36, 0.35);
-  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), inset 0 1px 0 $jbf-tabs-inset;
   opacity: 0;
   z-index: 0;
   pointer-events: none;
@@ -1270,6 +1279,42 @@
   .au-modal.cm-modal { width: calc(100vw - 24px); }
   .au-body.cm-modal-body { padding: 0 16px; }
   .cm-field-row { grid-template-columns: 1fr; }
+
+  // No card chrome on mobile — the filter controls sit directly on the
+  // page instead of inside a bordered/shadowed panel (matches the same
+  // treatment on the Jobs/Business pages); padding drops too since
+  // there's no card edge left to inset from.
+  .jb-filter-panel {
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  // Pair the view toggle with a search box instead of leaving it alone
+  // on its own row — hide the filter panel's copy since it's duplicated
+  // up here.
+  .biz-view-search-row {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    width: 100%;
+  }
+  .biz-view-search-row__search {
+    display: block;
+    flex: 1;
+    min-width: 0;
+
+    .jb-search-wrap { min-width: 0; }
+  }
+  .jb-filter-row--top > .jb-search-wrap { display: none; }
+
+  // Advanced Filters (+ its Clear All) to the top of the panel, above
+  // the Upcoming/Past/All Events quick-status pills — all three are
+  // already flex items of the same wrapping .jb-filter-row--top, so
+  // reordering is a plain `order` flip rather than a DOM move.
+  .jb-filter-row--top > .jb-filter-row { order: -1; }
 }
 @include media-sm-max {
   .ev-grid { grid-template-columns: 1fr; }

@@ -96,14 +96,23 @@
 
 .jb-head-controls { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
 
+// View toggle + its mobile-only search companion (see the template) —
+// a transparent grouping on desktop (display: contents keeps .jb-view-toggle
+// as an ordinary direct flex child of .jb-head-controls, same as before this
+// wrapper existed); becomes a real flex row on phones, see media-sm-max
+// below, pairing the toggle with a duplicate of the filter panel's search
+// box instead of leaving the toggle to sit alone on its own row.
+.jb-view-search-row { display: contents; }
+.jb-view-search-row__search { display: none; }
+
 // ── All / Pending Approval tabs — replicated from the Business page's
 // .biz-tabs-wrap (same class names, so the header stays visually identical
 // across User Business/Events/Jobs). ────────────────────────────────
 .biz-tabs-wrap {
   position: relative; flex-shrink: 0;
   background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2); border-radius: $radius-md;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  border: 1px solid $jbf-tabs-border; border-radius: $radius-md;
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
   padding: 4px; backdrop-filter: blur(10px); display: inline-block;
 }
 
@@ -122,7 +131,7 @@
   position: absolute; top: 0; left: 0; height: 32px;
   border-radius: $radius-sm; background: $color-bg-card;
   border: 1px solid rgba(251, 191, 36, 0.35);
-  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), inset 0 1px 0 $jbf-tabs-inset;
   opacity: 0;
   z-index: 0;
   pointer-events: none;
@@ -448,11 +457,32 @@
 .jb-type-mode-row {
   align-items: center;
   gap: $spacing-md;
+  // A flex item's automatic min-width is its content's min-content size
+  // by default — without opting out here, this row (itself a flex item
+  // of .jb-filter-panel's column layout) refused to shrink below the
+  // chip rows' full unwrapped content width and pushed the whole panel
+  // wider than the phone screen, even though .jb-chip-group below has
+  // its own overflow-x: auto and could scroll just fine on its own.
+  min-width: 0;
 
   @include media-md-max {
     flex-direction: column;
     align-items: stretch;
     gap: $spacing-sm;
+
+    // Wraps to fill the panel's own width (a compact 2 lines for Type's
+    // 7 chips, 1 for Mode's 4) instead of the horizontal-scroll strip
+    // tried earlier — min-width: 0 above is what actually lets this row
+    // shrink to the panel's width in the first place; each chip keeps
+    // its natural size (flex-shrink: 0) so wrapping decides line breaks
+    // by whole chips, never squeezing one to fit.
+    .jb-chip-group {
+      flex-wrap: wrap;
+      min-width: 0;
+      width: 100%;
+
+      .jb-chip { flex-shrink: 0; }
+    }
   }
 }
 
@@ -882,15 +912,60 @@
 }
 
 @include media-sm-max {
-  .jb-filter-panel { gap: $spacing-sm; }
+  // No card chrome on mobile — the filter controls sit directly on the
+  // page instead of inside a bordered/shadowed white panel; padding
+  // drops too since there's no card edge left to inset from (the page's
+  // own outer margin already lines everything up with "N jobs found"
+  // and the job cards below).
+  .jb-filter-panel {
+    gap: $spacing-sm;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .jb-advanced-grid { grid-template-columns: 1fr; }
   .jb-adv-field--wide { grid-column: span 1; }
   .jb-adv-salary-row { flex-direction: column; }
   .jb-active-chips { flex-wrap: wrap; }
-  .jb-sort-wrap { min-width: 130px; }
+  .jb-sort-wrap { min-width: 120px; }
+
+  // Sort + Advanced Filters — a plain wrapping row (NOT overflow-x: auto
+  // — that was tried here first, but it clips the sort dropdown's own
+  // popup panel, which is an absolutely-positioned child that needs to
+  // escape this row's bounds to be visible at all; overflow-x other
+  // than visible implicitly clips the other axis too). Both controls
+  // are compact enough post-shrink (see .jb-advanced-toggle) to sit on
+  // one line in the common case and wrap cleanly if they don't.
+  .jb-filter-row--top { flex-wrap: wrap; }
+  .jb-advanced-toggle {
+    height: 36px;
+    padding: 6px 10px;
+    gap: 5px;
+    font-size: $font-size-xs;
+  }
   .jb-title { font-size: 1.5rem; }
   .jb-head { flex-direction: column; align-items: stretch; }
   .jb-head-controls { justify-content: space-between; }
+
+  // Pair the view toggle with a search box instead of leaving it alone
+  // on its own row — hide the filter panel's copy since it's duplicated
+  // up here.
+  .jb-view-search-row {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    width: 100%;
+  }
+  .jb-view-search-row__search {
+    display: block;
+    flex: 1;
+    min-width: 0;
+
+    .jb-search-wrap { min-width: 0; }
+  }
+  .jb-filter-row--top > .jb-search-wrap { display: none; }
 }
 
 // ── RESULTS META ─────────────────────────────────────────────────

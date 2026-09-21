@@ -105,7 +105,7 @@
                 </div>
                 <textarea id="bio" class="form-control" formControlName="bio" rows="3" maxlength="300" [readonly]="!editMode()" [placeholder]="'user.profile.tellUsAboutYourself' | translate"></textarea>
               </div>
-              <div class="col-md-6">
+              <div class="col-lg-6">
                 <label class="prf-label">{{ 'user.profile.professionalCategory' | translate }}</label>
                 @if (editMode()) {
                   <app-searchable-select formControlName="professionalCategory" [options]="profCatOptions" [placeholder]="'user.profile.selectCategory' | translate"></app-searchable-select>
@@ -150,7 +150,7 @@
               <span class="prf-section-title">{{ 'user.profile.location' | translate }}</span>
             </div>
             <div class="row g-3">
-              <div class="col-md-4">
+              <div class="col-lg-4">
                 <label class="prf-label">{{ 'user.profile.country' | translate }}</label>
                 <input type="text" class="form-control" [value]="u.country || 'Not set'" readonly />
                 @if (editMode()) {
@@ -158,7 +158,7 @@
                 }
               </div>
               @if (adminLevels().length >= 1) {
-                <div class="col-md-4">
+                <div class="col-lg-4">
                   <label class="prf-label">{{ adminLevels()[0].label }}</label>
                   @if (editMode()) {
                     <app-searchable-select formControlName="division1Id" [options]="division1SelectOptions()"
@@ -171,12 +171,12 @@
                   }
                 </div>
               } @else if (editMode() && countryConfig()) {
-                <div class="col-md-4">
+                <div class="col-lg-4">
                   <small class="form-text text-muted">{{ 'user.profile.noDivisionRequired' | translate }}</small>
                 </div>
               }
               @if (adminLevels().length >= 2) {
-                <div class="col-md-4">
+                <div class="col-lg-4">
                   <label class="prf-label">{{ adminLevels()[1].label }}</label>
                   @if (editMode()) {
                     <app-searchable-select formControlName="division2Id" [options]="division2SelectOptions()"
@@ -189,7 +189,7 @@
                   }
                 </div>
               }
-              <div class="col-md-6">
+              <div class="col-lg-6">
                 <label class="prf-label">{{ 'user.profile.city' | translate }}</label>
                 @if (editMode()) {
                   <app-searchable-select formControlName="cityId"
@@ -201,7 +201,7 @@
                   <input type="text" class="form-control" [value]="u.location || 'Not set'" readonly />
                 }
               </div>
-              <div class="col-md-6">
+              <div class="col-lg-6">
                 <label class="prf-label" for="pincode">{{ 'user.profile.pincode' | translate }}</label>
                 <input id="pincode" type="text" class="form-control" formControlName="pincode" maxlength="12" [readonly]="!editMode()" [placeholder]="countryConfig()?.postalCode?.format || ''" />
                 @if (profileForm.get('pincode')?.hasError('postalFormat') && profileForm.get('pincode')?.dirty) {
