@@ -1,0 +1,215 @@
+// ============================================================
+// LANDING BRAND THEME — SOLAR CRIMSON (client preview)
+// Source: "Solar Crimson Diaspora" design system (client-supplied
+// DESIGN.md + reference screen). 6-color brand palette — Solar Crimson
+// #E11D48 (High-Energy Action) · Saffron Ember #F66018 (Cultural Festive) ·
+// Obsidian Black (Nocturnal Shell) · Warm Cream #FFFBEB (Daylight Canvas) ·
+// Luminous Mint #10B981 (Trust & Mutual Aid) · Heritage Gold #FFDDB8
+// (Summit Accents). Neutral scale and text/muted/border tones below are
+// taken from that spec's actual Tailwind config (true near-black zinc
+// scale in dark mode, warm plum-tinted grays in light mode) rather than a
+// flat black/white guess.
+// Same --lp-* token set as the other _landing-theme-*.scss files, only the
+// values differ — see _landing-theme-violet.scss for how the switch works.
+// ============================================================
+
+@mixin solar-dark {
+  --lp-bg:             #000000;
+  --lp-bg2:            #09090B;
+  --lp-bg3:            #18181B;
+  --lp-surface:        #0C0C0E;
+  --lp-surface-hover:  #141418;
+  --lp-border:         rgba(255,255,255,0.08);
+  --lp-border-hover:   rgba(255,255,255,0.14);
+  --lp-text:           #F8FAFC;
+  --lp-text2:          #D4D4D8;
+  --lp-muted:          #A1A1AA;
+  --lp-primary:        #E11D48;          // Solar Crimson
+  --lp-primary-rgb:    225, 29, 72;
+  --lp-primary-hover:  #F43F5E;
+  --lp-primary-soft:   #2A0A12;
+  --lp-violet:         #F66018;          // Saffron Ember, 2nd accent slot
+  --lp-violet-rgb:     246, 96, 24;
+  --lp-pink:           #F66018;          // Saffron Ember — secondary
+  --lp-pink-rgb:       246, 96, 24;
+  --lp-pink-label:     #000000;
+  --lp-pink-hover:     #FFB95F;          // deeper/lighter secondary shade — gradient 2nd stops, secondary-as-text
+  --lp-green:          #10B981;          // Luminous Mint
+  --lp-green-rgb:      16, 185, 129;
+  --lp-yellow:         #FFDDB8;          // Heritage Gold — accent (badges/highlights only, never body text)
+  --lp-yellow-rgb:     255, 221, 184;
+  --lp-yellow-label:   #000000;
+  --lp-yellow-hover:   #FFB95F;          // darker accent shade — gradient 2nd stops
+  --lp-accent:         #FFDDB8;
+  --lp-accent-rgb:     255, 221, 184;
+  --lp-danger:         #D92635;          // Crimson-Saffron, spec's error/danger accent
+  --lp-danger-rgb:     217, 38, 53;
+  --lp-grad-primary:   linear-gradient(135deg, #E11D48, #F66018);
+  --lp-nav-bg:         rgba(0, 0, 0, 0.92);
+  --lp-nav-border:     rgba(225, 29, 72, 0.16);
+  --lp-inverse-bg:     #2A0A12;
+  --lp-inverse-bg-2:   #4A0F1E;
+  --lp-footer-bg:      #000000;
+  --lp-footer-text:    #A1A1AA;
+  // Spec's "Raised Interactive Card" glow: crimson + heritage-gold ambient light.
+  --lp-shadow:         0 8px 30px -4px rgba(225, 29, 72, .25), 0 2px 8px -1px rgba(255, 221, 184, .15);
+
+  --lp-cta-gradient: linear-gradient(160deg, #000000, #2A0A12, #000000);
+
+  --lp-input-bg:            #0C0C0E;
+  --lp-input-bg-hover:      #18181B;
+  --lp-input-border:        rgba(255,255,255,.14);
+  --lp-input-border-hover:  rgba(225,29,72,.35);
+  --lp-input-text:          #F8FAFC;
+  --lp-input-placeholder:   #71717A;
+  --lp-form-card-bg:        #09090B;
+  --lp-form-title-border:   rgba(255,255,255,.10);
+}
+
+@mixin solar-light {
+  --lp-bg:             #FFFBEB;          // Warm Cream
+  --lp-bg2:            #FEF3C7;          // Cream Container
+  --lp-bg3:            #FFDDB8;          // Heritage Gold
+  --lp-surface:        #FFFFFF;
+  --lp-surface-hover:  #FFF8ED;
+  --lp-border:         rgba(225, 29, 72, 0.15);
+  --lp-border-hover:   rgba(225, 29, 72, 0.35);
+  --lp-text:           #20101B;
+  --lp-text2:          #43303A;
+  --lp-muted:          #6B5560;
+  --lp-primary:        #E11D48;
+  --lp-primary-rgb:    225, 29, 72;
+  --lp-primary-hover:  #BE0037;
+  --lp-primary-soft:   #FDE8E9;
+  --lp-violet:         #F66018;
+  --lp-violet-rgb:     246, 96, 24;
+  --lp-pink:           #F66018;
+  --lp-pink-rgb:       246, 96, 24;
+  --lp-pink-label:     #FFFFFF;
+  --lp-pink-hover:     #C2410C;          // deeper/lighter secondary shade — gradient 2nd stops, secondary-as-text
+  --lp-green:          #10B981;
+  --lp-green-rgb:      16, 185, 129;
+  --lp-yellow:         #FFDDB8;          // accent (badges/highlights only, never body text)
+  --lp-yellow-rgb:     255, 221, 184;
+  --lp-yellow-label:   #78350F;
+  --lp-yellow-hover:   #F5C89A;          // darker accent shade — gradient 2nd stops
+  --lp-accent:         #F66018;
+  --lp-accent-rgb:     246, 96, 24;
+  --lp-danger:         #D92635;
+  --lp-danger-rgb:     217, 38, 53;
+  --lp-grad-primary:   linear-gradient(135deg, #E11D48, #F66018);
+  --lp-nav-bg:         rgba(255,255,255,0.95);
+  --lp-nav-border:     rgba(225, 29, 72, 0.14);
+  --lp-inverse-bg:     #2A0A12;
+  --lp-inverse-bg-2:   #4A0F1E;
+  --lp-footer-bg:      #1A0F14;
+  --lp-footer-text:    #B79AA3;
+  --lp-shadow:         0 8px 32px rgba(225, 29, 72, 0.14);
+
+  --lp-cta-gradient: linear-gradient(160deg, #2A0A12, #4A0F1E, #2A0A12);
+
+  --lp-input-bg:            #FFFFFF;
+  --lp-input-bg-hover:      #FFF8ED;
+  --lp-input-border:        rgba(225,29,72,.22);
+  --lp-input-border-hover:  rgba(225,29,72,.45);
+  --lp-input-text:          #20101B;
+  --lp-input-placeholder:   #A18B93;
+  --lp-form-card-bg:        #FFFFFF;
+  --lp-form-title-border:   #F0E4D8;
+}
+
+:host[data-theme="dark"][data-brand="solar"]  { @include solar-dark; }
+:host[data-theme="light"][data-brand="solar"] { @include solar-light; }
+
+// `<app-language-toggle>` (the EN/தமிழ் pill) reads --lang-toggle-* custom
+// properties, otherwise falling back to the app's global (amber) tokens —
+// wire it to this theme instead. --lp-primary (crimson) is dark enough in
+// both modes here for white active-pill text to read reliably.
+:host[data-brand="solar"] {
+  --lang-toggle-color: var(--lp-muted);
+  --lang-toggle-border: var(--lp-border);
+  --lang-toggle-hover-bg: var(--lp-surface-hover);
+  --lang-toggle-active-bg: var(--lp-primary);
+  --lang-toggle-active-color: #FFFFFF;
+}
+
+// The reference mockups keep hero/section backgrounds nearly flat
+// black/cream, with red only as a small accent — not a full-bleed color
+// wash. The shared .lp-hero-bg-gradient rule (landing.component.scss) uses
+// 55-65%-alpha blooms sized for softer brand primaries; against Solar's
+// fully-saturated crimson that reads as a dominant red/orange wash instead
+// of a subtle glow, so tone it down here specifically.
+// Explicit pixel radii (rather than the shared rule's keyword sizing, which
+// defaults to farthest-corner and ends up covering most of the viewport
+// even at low alpha) keep these as small, bounded corner glows.
+:host[data-theme="light"][data-brand="solar"] .lp-hero-bg-gradient {
+  background:
+    radial-gradient(circle 380px at 94% 2%, rgba(var(--lp-primary-rgb), 0.16) 0%, transparent 100%),
+    radial-gradient(circle 320px at 4% 98%, rgba(var(--lp-pink-rgb),    0.12) 0%, transparent 100%);
+}
+
+:host[data-theme="dark"][data-brand="solar"] .lp-hero-bg-gradient {
+  background:
+    radial-gradient(circle 420px at 94% 2%, rgba(var(--lp-primary-rgb), 0.24) 0%, transparent 100%),
+    radial-gradient(circle 340px at 4% 98%, rgba(var(--lp-pink-rgb),    0.16) 0%, transparent 100%);
+}
+
+// .lp-hbtn-outline ("Explore Tamilya") is white-on-translucent-white glass,
+// meant to sit over a vivid hero backdrop — with Solar's light-mode glow
+// toned down to a small corner accent (above) the backdrop is nearly flat
+// cream, so white text there is unreadable. Swap to crimson text on a
+// crimson-tinted glass for light mode only; dark mode's backdrop is still
+// dark enough for the white text to work.
+:host[data-theme="light"][data-brand="solar"] .lp-hbtn-outline {
+  background: linear-gradient(135deg, rgba(var(--lp-primary-rgb),.12), rgba(255,255,255,.55));
+  color: var(--lp-primary);
+  border-color: rgba(var(--lp-primary-rgb),.55);
+
+  &:hover {
+    background: linear-gradient(135deg, rgba(var(--lp-primary-rgb),.18), rgba(255,255,255,.65));
+    border-color: rgba(var(--lp-primary-rgb),.85);
+    color: var(--lp-primary-hover);
+  }
+}
+
+// The page-wide "violet" category-color slot (timeline icons, category
+// cards, misc decorative badges) is hardcoded to #A78BFA/#7C3AED
+// independent of brand everywhere else on this page, by design — but true
+// purple clashes with Solar's red/black/cream identity, so swap it for a
+// gold→crimson tone here only. Each selector below just adds
+// [data-brand="solar"] to :host, which is enough extra specificity to win
+// over its unscoped counterpart regardless of source order.
+:host[data-brand="solar"] {
+  .lp-tl-track {
+    background: linear-gradient(180deg, var(--lp-primary) 0%, var(--lp-violet) 36%, var(--lp-green) 64%, var(--lp-pink) 100%);
+  }
+
+  .lp-tl-icon[data-color="violet"] {
+    background: linear-gradient(135deg, #FFDDB8, #E11D48);
+    box-shadow: 0 3px 10px rgba(225, 29, 72, .32);
+  }
+
+  .lp-app-spark {
+    background: linear-gradient(135deg, #F66018, #E11D48);
+    box-shadow: 0 4px 14px rgba(225, 29, 72, .42);
+  }
+
+  .lp-discover-row-icon[data-color="violet"] {
+    background: linear-gradient(135deg, #FFDDB8, #E11D48);
+  }
+
+  .lp-cat-arrow[data-color="violet"] {
+    background: rgba(255, 221, 184, .35);
+    color: #9F1239;
+  }
+  .lp-cat-card[data-color="violet"]:hover .lp-cat-arrow {
+    background: #BE0037;
+    color: #fff;
+  }
+
+  .lp-cat-cta[data-color="violet"] { color: #BE0037; }
+}
+
+:host[data-theme="dark"][data-brand="solar"] {
+  .lp-cat-cta[data-color="violet"] { color: #FFDDB8; }
+}

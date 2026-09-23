@@ -12,7 +12,7 @@ import { LanguageToggleComponent } from '../../shared/components/language-toggle
 import { SearchableSelectComponent, SelectOption } from '../../shared/components/searchable-select/searchable-select.component';
 
 /** Keep in sync with LandingComponent.BRAND_KEYS below. */
-type LandingBrand = 'amber' | 'violet' | 'teal' | 'navy' | 'royal';
+type LandingBrand = 'amber' | 'violet' | 'teal' | 'navy' | 'royal' | 'solar';
 
 /** One entry of the animated `landing.aboutStats` counter deck. */
 interface AboutStat {
@@ -83,7 +83,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   // brandOptions with its swatch/label, (3) writing a new
   // _landing-theme-<key>.scss following the existing ones, (4) @use-ing it
   // at the top of landing.component.scss. Nothing else needs to change. ──
-  static readonly BRAND_KEYS = ['amber', 'violet', 'teal', 'navy', 'royal'] as const;
+  static readonly BRAND_KEYS = ['amber', 'violet', 'teal', 'navy', 'royal', 'solar'] as const;
   private static readonly BRAND_STORAGE_KEY = 'landing-brand';
 
   /** Swatch + label shown in the brand-picker dropdown, in display order. */
@@ -93,6 +93,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     { value: 'teal',   label: 'Teal',                 swatch: '#005461' },
     { value: 'navy',   label: 'Navy Sky',              swatch: '#0F4C75' },
     { value: 'royal',  label: 'Royal Blue',            swatch: '#050C9C' },
+    { value: 'solar',  label: 'Solar Crimson',          swatch: '#E11D48' },
   ];
 
   protected brand = signal<LandingBrand>('amber');
