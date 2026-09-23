@@ -870,3 +870,94 @@ export interface StudentChatMessage {
   createdAt: string;
   readAt?: string | null;
 }
+
+// ── Admin — Student Verification (Approval page tab) ──
+export interface StudentVerificationQueueRow extends StudentProfile {
+  /** NEEDS_INFO = admin requested more info; waiting on the student. */
+  status: 'PENDING' | 'NEEDS_INFO';
+  user: { id: string; userName?: string; displayName?: string; avatar?: string | null };
+  displayName: string;
+  avatar: string | null;
+  email?: string | null;
+  universityName: string | null;
+  countryName: string | null;
+  previousCountryName?: string | null;
+  regionName?: string | null;
+  cityName?: string | null;
+}
+
+// ── Admin — Student Module ──
+export type AdminStudentStatus = 'verified' | 'pending' | 'needs_info';
+
+export interface AdminStudentStats {
+  total: number;
+  verified: number;
+  pending: number;
+  needsInfo: number;
+  inactive: number;
+  mentors: number;
+  connections: number;
+  pendingRequests: number;
+  openReports: number;
+  chatThreads: number | null;
+  chatEnabled: boolean;
+  topCountries: { name: string; count: number }[];
+  studyLevels: { name: string; count: number }[];
+}
+
+export interface AdminStudentRow extends StudentProfile {
+  status: AdminStudentStatus;
+  displayName: string | null;
+  userName: string | null;
+  email: string | null;
+  avatar: string | null;
+  universityName: string | null;
+  countryName: string | null;
+}
+
+export interface AdminStudentDetail extends AdminStudentRow {
+  previousCountryName: string | null;
+  regionName: string | null;
+  cityName: string | null;
+  connectionsCount: number;
+  reportsReceivedCount: number;
+  reportsFiledCount: number;
+}
+
+export type StudentReportStatus = 'open' | 'reviewed' | 'dismissed';
+
+export interface AdminStudentReport {
+  id: string;
+  reason: StudentReportReason;
+  status: StudentReportStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  adminNote: string | null;
+  messageId: string | null;
+  messageThreadId: string | null;
+  messagePreview: string | null;
+  reporter: { id: string; displayName: string | null; userName: string | null; avatar: string | null };
+  target: {
+    id: string; displayName: string | null; userName: string | null; avatar: string | null;
+    firstName: string | null; isActive: boolean | null;
+  };
+}
+
+export interface AdminUniversity {
+  id: number;
+  name: string;
+  countryId: number;
+  countryName: string | null;
+  regionId: number | null;
+  regionName: string | null;
+  cityId: number | null;
+  cityName: string | null;
+  studentCount: number;
+}
+
+export interface AdminCourse {
+  id: number;
+  name: string;
+  studentCount: number;
+}

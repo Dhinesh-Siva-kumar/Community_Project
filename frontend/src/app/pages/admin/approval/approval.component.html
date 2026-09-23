@@ -87,9 +87,11 @@
       <button class="ap-bulk-btn ap-bulk-btn--info" [disabled]="bulkProcessing()" (click)="requestBulkRequestInfo()">
         <i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}
       </button>
-      <button class="ap-bulk-btn ap-bulk-btn--reject" [disabled]="bulkProcessing()" (click)="requestBulkReject()">
-        <i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}
-      </button>
+      @if (canReject()) {
+        <button class="ap-bulk-btn ap-bulk-btn--reject" [disabled]="bulkProcessing()" (click)="requestBulkReject()">
+          <i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}
+        </button>
+      }
     </div>
   </div>
 }
@@ -219,9 +221,11 @@
                     <button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                       <i class="bi bi-question-circle"></i>
                     </button>
-                    <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
-                      <i class="bi bi-x-lg"></i>
-                    </button>
+                    @if (canReject()) {
+                      <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
                   }
                 </div>
               </td>
@@ -298,9 +302,11 @@
                       <button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                         <i class="bi bi-question-circle"></i>
                       </button>
-                      <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
-                        <i class="bi bi-x-lg"></i>
-                      </button>
+                      @if (canReject()) {
+                        <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                          <i class="bi bi-x-lg"></i>
+                        </button>
+                      }
                     }
                   </div>
                 }
@@ -700,7 +706,9 @@
         } @else {
           <button class="um-btn um-btn--success" (click)="closeViewItem(); requestApprove(vi)"><i class="bi bi-check-lg"></i> {{ 'admin.approval.approve' | translate }}</button>
           <button class="um-btn um-btn--info" (click)="closeViewItem(); requestRequestInfo(vi)"><i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}</button>
-          <button class="um-btn um-btn--danger" (click)="closeViewItem(); requestReject(vi)"><i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}</button>
+          @if (canReject()) {
+            <button class="um-btn um-btn--danger" (click)="closeViewItem(); requestReject(vi)"><i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}</button>
+          }
         }
       </div>
     </div>

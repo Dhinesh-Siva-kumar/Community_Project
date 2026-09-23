@@ -316,7 +316,7 @@
     "business": "Business",
     "jobs": "Jobs",
     "studentConnect": "Student Connect",
-    "studentVerification": "Student Verification",
+    "students": "Students",
     "new": "NEW",
     "events": "Events",
     "profile": "Profile",
@@ -459,6 +459,11 @@
       "unknown": "An unexpected error occurred ({{status}})."
     },
     "code": {
+      "UNIVERSITY_EXISTS": "A university with this name already exists in this country.",
+      "UNIVERSITY_IN_USE": "This university is used by student profiles and cannot be deleted.",
+      "COURSE_EXISTS": "A course with this name already exists.",
+      "STUDENT_NOT_VERIFIED": "This student is not verified.",
+      "STUDENT_REPORT_NOT_FOUND": "Report not found.",
       "VALIDATION_ERROR": "Please check the highlighted fields and try again.",
       "TOKEN_EXPIRED": "Your session has expired. Please log in again.",
       "INVALID_PARENT_DIVISION": "The selected region does not belong to the chosen country.",
@@ -3111,18 +3116,161 @@
     }
   },
   "admin": {
-    "studentVerification": {
-      "title": "Student Verification",
-      "subtitle": "Review and approve pending Student Connect profiles.",
-      "submittedAt": "submitted",
-      "approve": "Approve",
-      "reject": "Reject",
-      "confirmReject": "Confirm Reject",
-      "rejectReasonPlaceholder": "What information is needed?",
-      "approvedToast": "Verification approved",
-      "rejectedToast": "Marked as needing more information",
-      "actionFailed": "Couldn't complete that action — please try again.",
-      "empty": "Nothing waiting for review."
+    "students": {
+      "title": "Students",
+      "subtitle": "Manage Student Connect — students, reports and the university & course catalog.",
+      "loadFailed": "Couldn't load student data.",
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "tabs": {
+        "overview": "Overview",
+        "directory": "Directory",
+        "reports": "Reports",
+        "masterData": "Universities & Courses"
+      },
+      "stats": {
+        "total": "Total students",
+        "verified": "Verified",
+        "pending": "Awaiting review",
+        "needsInfo": "Needs more info",
+        "mentors": "Mentors available",
+        "connections": "Connections",
+        "pendingRequests": "Pending requests",
+        "inactive": "Deactivated",
+        "openReports": "Open reports",
+        "chatThreads": "Chat threads"
+      },
+      "overview": {
+        "pendingCallout": "{{count}} verification(s) awaiting review",
+        "pendingCalloutSub": "Open the Student Verification tab on the Approval page",
+        "reportsCallout": "{{count}} open report(s)",
+        "reportsCalloutSub": "Review reports filed by students",
+        "verificationRate": "Verification rate",
+        "verificationRateNote": "{{verified}} of {{total}} students verified ({{pct}}%)",
+        "openDirectory": "Open directory",
+        "topCountries": "Top countries",
+        "studyLevels": "Study levels",
+        "noData": "No data yet."
+      },
+      "filters": {
+        "allStatuses": "All statuses",
+        "allAccounts": "All accounts",
+        "activeOnly": "Active",
+        "inactiveOnly": "Deactivated",
+        "allCountries": "All countries",
+        "allLevels": "All study levels",
+        "mentorsOnly": "Mentors only",
+        "clear": "Clear"
+      },
+      "status": {
+        "verified": "Verified",
+        "pending": "Pending",
+        "needs_info": "Needs info",
+        "inactive": "Deactivated",
+        "mentor": "Available as mentor"
+      },
+      "cols": {
+        "student": "Student",
+        "education": "Education",
+        "country": "Country",
+        "status": "Status",
+        "joined": "Joined",
+        "actions": "Actions"
+      },
+      "directory": {
+        "searchPlaceholder": "Search name, username, email, course, university…",
+        "empty": "No students have registered yet.",
+        "emptyFiltered": "No students match these filters."
+      },
+      "detail": {
+        "connections": "Connections",
+        "reportsReceived": "Reports received",
+        "reportsFiled": "Reports filed",
+        "intro": "Short intro"
+      },
+      "actions": {
+        "view": "View",
+        "review": "Review verification",
+        "revoke": "Revoke verification",
+        "activate": "Activate",
+        "deactivate": "Deactivate"
+      },
+      "dialogs": {
+        "deactivateTitle": "Deactivate student profile?",
+        "deactivateText": "{{name}}'s profile will be hidden from Student Connect search. Their account is not affected.",
+        "activateTitle": "Activate student profile?",
+        "activateText": "{{name}}'s profile will be visible in Student Connect search again.",
+        "revokeTitle": "Revoke verification?",
+        "revokeText": "{{name}} will lose the Verified Student badge and return to the verification queue until they update their profile. They'll be notified with your reason.",
+        "revokePlaceholder": "Reason (shared with the student)"
+      },
+      "reports": {
+        "searchPlaceholder": "Search reported student or reporter…",
+        "allStatuses": "All statuses",
+        "allReasons": "All reasons",
+        "status": {
+          "open": "Open",
+          "reviewed": "Reviewed",
+          "dismissed": "Dismissed"
+        },
+        "reason": {
+          "spam": "Spam",
+          "harassment": "Harassment",
+          "misleading": "Misleading",
+          "fake_profile": "Fake profile",
+          "other": "Other"
+        },
+        "cols": {
+          "reported": "Reported student",
+          "reason": "Reason",
+          "reporter": "Reported by",
+          "filed": "Filed"
+        },
+        "empty": "No reports match these filters.",
+        "viewThread": "View chat thread",
+        "markReviewed": "Mark as reviewed",
+        "dismiss": "Dismiss",
+        "reviewText": "Confirm you have reviewed this report about {{name}}.",
+        "dismissText": "Dismiss this report about {{name}} as not needing action.",
+        "notePlaceholder": "Internal note (optional)",
+        "deactivateTarget": "Also deactivate the reported student's profile",
+        "threadTitle": "Reported conversation",
+        "threadNotice": "Read-only. Your access is recorded in the audit log.",
+        "threadEmpty": "This thread has no messages."
+      },
+      "masterData": {
+        "universities": "Universities",
+        "courses": "Courses",
+        "searchPlaceholder": "Search by name…",
+        "addUniversity": "Add university",
+        "editUniversity": "Edit university",
+        "addCourse": "Add course",
+        "editCourse": "Edit course",
+        "name": "Name",
+        "regionCity": "Region / City",
+        "students": "Students",
+        "selectCountry": "Select country",
+        "optional": "Optional",
+        "none": "— None —",
+        "emptyUniversities": "No universities found.",
+        "emptyCourses": "No courses found.",
+        "renameCourseNote": "Renaming doesn't change existing student profiles — they keep the course name they chose.",
+        "deleteTitle": "Delete \"{{name}}\"?",
+        "deleteText": "This removes it from the registration options. This cannot be undone.",
+        "deleteCourseInUse": "{{count}} student profile(s) list this course; they keep it as text, but it will no longer be offered at registration."
+      },
+      "toast": {
+        "activated": "Student profile activated",
+        "deactivated": "Student profile deactivated",
+        "revoked": "Verification revoked",
+        "reportReviewed": "Report marked as reviewed",
+        "reportDismissed": "Report dismissed",
+        "universityCreated": "University added",
+        "universityUpdated": "University updated",
+        "universityDeleted": "University deleted",
+        "courseCreated": "Course added",
+        "courseUpdated": "Course updated",
+        "courseDeleted": "Course deleted"
+      }
     },
     "dashboard": {
       "fromDate": "From date",
@@ -4116,6 +4264,7 @@
       "sureWantReject": "Are you sure you want to reject",
       "theseWillBecomeVisibleEveryone": "These will become visible to everyone.",
       "visibleToEveryone": "It will become visible to everyone.",
+      "studentApproveInfo": "The Verified Student badge will appear on their profile.",
       "visibleToCountry": "It will become visible to users in the same country as this business.",
       "visibleToCountryJob": "It will become visible to eligible users in the same country as this job.",
       "visibleToWorldwide": "It will become visible to users across all countries.",
@@ -4135,6 +4284,18 @@
         "bulkFailed": "{{count}} items failed to process"
       },
       "label": {
+        "students": "Student Verification",
+        "student": "Student verification",
+        "firstName": "First Name",
+        "languages": "Languages",
+        "university": "University",
+        "course": "Course",
+        "studyLevel": "Study Level",
+        "yearOfStudy": "Year of Study",
+        "academicBackground": "Academic Background",
+        "previousCountry": "Previous Country",
+        "mentorAvailable": "Available as Mentor",
+        "areasOfHelp": "Areas of Help",
         "posts": "Posts",
         "post": "Post",
         "community": "Community",
@@ -4182,6 +4343,9 @@
       "allReviewed": "All {{tab}} submissions have been reviewed.",
       "viewDetails": "View Details",
       "section": {
+        "student": "Student",
+        "education": "Education",
+        "mentoring": "Mentoring",
         "post": "Post",
         "overview": "Overview",
         "visibility": "Visibility",

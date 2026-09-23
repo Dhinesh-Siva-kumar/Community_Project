@@ -82,6 +82,64 @@ export const ListChatMessagesQueryDto = z.object({
   limit: optionalInt.default(30),
 });
 
+// ─────────────────────────────────────────────────────────────
+// Admin — verification queue (Approval page "Student Verification" tab).
+// Same query contract as every other pending list (see ListPendingJobsQueryDto)
+// so the Approval page can drive it with its shared filters/sort.
+// ─────────────────────────────────────────────────────────────
+export const VerificationQueueQueryDto = z.object({
+  page:     z.coerce.number().int().min(1).default(1),
+  limit:    z.coerce.number().int().min(1).max(100).default(20),
+  search:   z.string().trim().optional(),
+  country:  z.string().trim().optional(),
+  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dateFrom must be YYYY-MM-DD').optional(),
+  dateTo:   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dateTo must be YYYY-MM-DD').optional(),
+  sortBy:   z.enum(['joined', 'name', 'submitter', 'country']).default('joined'),
+  sortDir:  z.enum(['asc', 'desc']).default('desc'),
+});
+
+// ─────────────────────────────────────────────────────────────
+// Admin — Student Module (directory / reports)
+// ─────────────────────────────────────────────────────────────
+export const ADMIN_STUDENT_STATUSES = ['verified', 'pending', 'needs_info'] as const;
+export const REPORT_STATUSES = ['open', 'reviewed', 'dismissed'] as const;
+
+export const AdminListStudentsQueryDto = z.object({
+  page:       z.coerce.number().int().min(1).default(1),
+  limit:      z.coerce.number().int().min(1).max(100).default(20),
+  search:     z.string().trim().optional(),
+  status:     z.enum(ADMIN_STUDENT_STATUSES).optional(),
+  active:     z.enum(['true', 'false']).optional(),
+  countryId:  z.coerce.number().int().positive().optional(),
+  studyLevel: z.enum(STUDY_LEVELS).optional(),
+  mentorOnly: z.enum(['true', 'false']).optional(),
+  sortBy:     z.enum(['joined', 'name', 'country', 'status']).default('joined'),
+  sortDir:    z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const AdminSetStudentActiveDto = z.object({
+  isActive: z.boolean(),
+});
+
+export const AdminRevokeVerificationDto = z.object({
+  reason: z.string().trim().min(1, 'Please give a reason').max(500),
+});
+
+export const AdminListReportsQueryDto = z.object({
+  page:    z.coerce.number().int().min(1).default(1),
+  limit:   z.coerce.number().int().min(1).max(100).default(20),
+  search:  z.string().trim().optional(),
+  status:  z.enum(REPORT_STATUSES).optional(),
+  reason:  z.enum(REPORT_REASONS).optional(),
+  sortDir: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const AdminResolveReportDto = z.object({
+  status:           z.enum(['reviewed', 'dismissed']),
+  adminNote:        z.string().trim().max(1000).optional(),
+  deactivateTarget: z.boolean().optional().default(false),
+});
+
 export type RegisterStudentProfileDtoType = z.infer<typeof RegisterStudentProfileDto>;
 export type UpdateStudentProfileDtoType = z.infer<typeof UpdateStudentProfileDto>;
 export type SearchStudentsQueryDtoType = z.infer<typeof SearchStudentsQueryDto>;
@@ -90,3 +148,7 @@ export type RejectVerificationDtoType = z.infer<typeof RejectVerificationDto>;
 export type CreateStudentReportDtoType = z.infer<typeof CreateStudentReportDto>;
 export type SendChatMessageDtoType = z.infer<typeof SendChatMessageDto>;
 export type ListChatMessagesQueryDtoType = z.infer<typeof ListChatMessagesQueryDto>;
+export type VerificationQueueQueryDtoType = z.infer<typeof VerificationQueueQueryDto>;
+export type AdminListStudentsQueryDtoType = z.infer<typeof AdminListStudentsQueryDto>;
+export type AdminListReportsQueryDtoType = z.infer<typeof AdminListReportsQueryDto>;
+export type AdminResolveReportDtoType = z.infer<typeof AdminResolveReportDto>;

@@ -11,6 +11,10 @@ import type {
   CreateConnectionRequestDtoType,
   CreateStudentReportDtoType,
   ListChatMessagesQueryDtoType,
+  VerificationQueueQueryDtoType,
+  AdminListStudentsQueryDtoType,
+  AdminListReportsQueryDtoType,
+  AdminResolveReportDtoType,
 } from './student-connect.dto';
 
 // ============================================================
@@ -183,6 +187,16 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
   }
 
   if (Object.keys(updates).length === 0) return mapProfileRow(existing);
+
+  // A pending profile an admin asked more info about is read-only in the
+  // admin queue until the student edits it — editing profile content IS the
+  // resubmission, so clearing the reason puts it back in the actionable
+  // queue. Mentoring toggles alone don't count.
+  const MENTORING_ONLY = new Set(['mentor_available', 'mentoring_type']);
+  const editsProfileContent = Object.keys(updates).some((k) => !MENTORING_ONLY.has(k));
+  if (existing['verification_status'] === 'pending' && existing['last_rejection_reason'] && editsProfileContent) {
+    updates['last_rejection_reason'] = null;
+  }
 
   const [row] = await db('student_profiles').where({ user_id: userId }).update(updates).returning('*');
   await logAudit(userId, 'STUDENT_PROFILE_UPDATED', { fields: Object.keys(updates) }, 'student_profiles', row['id'] as string);
@@ -600,28 +614,72 @@ export async function markThreadRead(userId: string, threadId: string) {
 // Admin — same router/file, inline authorize('ADMIN'), matching every
 // other module's convention (no /api/admin namespace exists in this repo).
 // ============================================================
-export async function listVerificationQueue(page: number, limit: number) {
+export async function listVerificationQueue(query: VerificationQueueQueryDtoType) {
+  const { page, limit, search, country, dateFrom, dateTo, sortBy, sortDir } = query;
   const offset = (page - 1) * limit;
 
-  const [rows, countRows] = await Promise.all([
-    db('student_profiles as sp')
-      .join('users as u', 'sp.user_id', 'u.id')
-      .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
-      .where('sp.verification_status', 'pending')
-      .orderBy('sp.created_at', 'asc')
-      .limit(limit)
-      .offset(offset)
-      .select('sp.*', 'u.display_name', 'u.avatar', 'univ.name as university_name'),
-    db('student_profiles').where('verification_status', 'pending').count({ total: '*' }),
-  ]);
+  const applyFilters = (qb: Knex.QueryBuilder) => {
+    qb.where('sp.verification_status', 'pending');
+    if (search) {
+      const term = `%${search}%`;
+      qb.andWhere((b) => {
+        b.whereILike('sp.first_name', term)
+          .orWhereILike('u.display_name', term)
+          .orWhereILike('u.user_name', term)
+          .orWhereILike('sp.course', term)
+          .orWhereILike('univ.name', term)
+          .orWhereILike('sp.university_free_text', term);
+      });
+    }
+    if (country) qb.andWhereILike('c.name', `%${country}%`);
+    if (dateFrom) qb.andWhere('sp.created_at', '>=', dateFrom);
+    if (dateTo) qb.andWhere('sp.created_at', '<=', `${dateTo}T23:59:59.999Z`);
+  };
+
+  const baseQuery = () => db('student_profiles as sp')
+    .join('users as u', 'sp.user_id', 'u.id')
+    .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
+    .leftJoin('master_countries as c', 'sp.country_id', 'c.id');
+
+  const sortColumn = sortBy === 'name' ? 'sp.first_name'
+    : sortBy === 'submitter' ? 'u.display_name'
+    : sortBy === 'country' ? 'c.name'
+    : 'sp.created_at';
+
+  const dataQuery = baseQuery()
+    .leftJoin('master_countries as prev', 'sp.previous_country_id', 'prev.id')
+    .leftJoin('master_states as st', 'sp.region_id', 'st.id')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
+    .select(
+      'sp.*', 'u.user_name', 'u.display_name', 'u.avatar', 'u.email',
+      'univ.name as university_name', 'c.name as country_name', 'prev.name as previous_country_name',
+      'st.name as region_name', 'ct.name as city_name',
+    )
+    .orderBy(sortColumn, sortDir)
+    .limit(limit)
+    .offset(offset);
+  const countQuery = baseQuery().count({ total: '*' });
+  applyFilters(dataQuery);
+  applyFilters(countQuery);
+
+  const [rows, countRows] = await Promise.all([dataQuery, countQuery]);
   const total = Number((countRows[0] as { total: string | number })?.total ?? 0);
 
   return {
     data: (rows as Array<Record<string, unknown>>).map((r) => ({
       ...mapProfileRow(r),
+      // Same NEEDS_INFO convention the other Approval-page lists use: a row
+      // waiting on the student to resubmit is shown read-only.
+      status: r['last_rejection_reason'] ? 'NEEDS_INFO' : 'PENDING',
+      user: { id: r['user_id'], userName: r['user_name'], displayName: r['display_name'], avatar: r['avatar'] },
       displayName: r['display_name'],
       avatar: r['avatar'],
+      email: r['email'],
       universityName: r['university_name'] ?? r['university_free_text'],
+      countryName: r['country_name'],
+      previousCountryName: r['previous_country_name'],
+      regionName: r['region_name'],
+      cityName: r['city_name'] ?? r['city_free_text'],
     })),
     total,
     page,
@@ -630,8 +688,13 @@ export async function listVerificationQueue(page: number, limit: number) {
   };
 }
 
+/** Actionable rows only (NEEDS_INFO rows wait on the student), matching the
+ * other Approval tabs' badge semantics. */
 export async function getVerificationQueueCount() {
-  const [{ total }] = await db('student_profiles').where('verification_status', 'pending').count({ total: '*' });
+  const [{ total }] = await db('student_profiles')
+    .where('verification_status', 'pending')
+    .whereNull('last_rejection_reason')
+    .count({ total: '*' });
   return { count: Number(total) };
 }
 
@@ -672,4 +735,290 @@ export async function getThreadForModeration(adminId: string, threadId: string) 
   await logAudit(adminId, 'STUDENT_CHAT_THREAD_VIEWED_BY_ADMIN', {}, 'student_chat_threads', threadId);
 
   return (messages as Array<Record<string, unknown>>).map(mapChatMessageRow);
+}
+
+// ============================================================
+// Admin — Student Module (overview / directory / reports)
+// ============================================================
+async function countOf(qb: Knex.QueryBuilder): Promise<number> {
+  const [row] = await qb.count({ total: '*' });
+  return Number((row as { total: string | number } | undefined)?.total ?? 0);
+}
+
+export async function getAdminStats() {
+  const [
+    total, verified, pending, needsInfo, inactive, mentors,
+    connections, pendingRequests, openReports, chatThreads,
+  ] = await Promise.all([
+    countOf(db('student_profiles')),
+    countOf(db('student_profiles').where('verification_status', 'verified')),
+    countOf(db('student_profiles').where('verification_status', 'pending').whereNull('last_rejection_reason')),
+    countOf(db('student_profiles').where('verification_status', 'pending').whereNotNull('last_rejection_reason')),
+    countOf(db('student_profiles').where('is_active', false)),
+    countOf(db('student_profiles').where('mentor_available', true)),
+    countOf(db('student_connections')),
+    countOf(db('student_connection_requests').where('status', 'pending')),
+    countOf(db('student_reports').where('status', 'open')),
+    isChatModel() ? countOf(db('student_chat_threads')) : Promise.resolve(null),
+  ]);
+
+  const [byCountry, byStudyLevel] = await Promise.all([
+    db('student_profiles as sp')
+      .leftJoin('master_countries as c', 'sp.country_id', 'c.id')
+      .groupBy('c.name')
+      .select('c.name as country')
+      .count({ total: '*' })
+      .orderBy('total', 'desc')
+      .limit(5) as unknown as Promise<Array<{ country: string | null; total: string | number }>>,
+    db('student_profiles')
+      .groupBy('study_level')
+      .select('study_level')
+      .count({ total: '*' })
+      .orderBy('total', 'desc') as unknown as Promise<Array<{ study_level: string; total: string | number }>>,
+  ]);
+
+  return {
+    total, verified, pending, needsInfo, inactive, mentors,
+    connections, pendingRequests, openReports, chatThreads,
+    chatEnabled: isChatModel(),
+    topCountries: byCountry.map((r) => ({ name: r.country ?? '—', count: Number(r.total) })),
+    studyLevels: byStudyLevel.map((r) => ({ name: r.study_level, count: Number(r.total) })),
+  };
+}
+
+function mapAdminStudentRow(r: Record<string, unknown>) {
+  return {
+    ...mapProfileRow(r),
+    status: r['verification_status'] === 'verified' ? 'verified'
+      : r['last_rejection_reason'] ? 'needs_info' : 'pending',
+    displayName: r['display_name'],
+    userName: r['user_name'],
+    email: r['email'],
+    avatar: r['avatar'],
+    universityName: r['university_name'] ?? r['university_free_text'],
+    countryName: r['country_name'],
+  };
+}
+
+export async function adminListStudents(query: AdminListStudentsQueryDtoType) {
+  const { page, limit, search, status, active, countryId, studyLevel, mentorOnly, sortBy, sortDir } = query;
+  const offset = (page - 1) * limit;
+
+  const applyFilters = (qb: Knex.QueryBuilder) => {
+    if (search) {
+      const term = `%${search}%`;
+      qb.where((b) => {
+        b.whereILike('sp.first_name', term)
+          .orWhereILike('u.display_name', term)
+          .orWhereILike('u.user_name', term)
+          .orWhereILike('u.email', term)
+          .orWhereILike('sp.course', term)
+          .orWhereILike('univ.name', term)
+          .orWhereILike('sp.university_free_text', term);
+      });
+    }
+    if (status === 'verified') qb.where('sp.verification_status', 'verified');
+    if (status === 'pending') qb.where('sp.verification_status', 'pending').whereNull('sp.last_rejection_reason');
+    if (status === 'needs_info') qb.where('sp.verification_status', 'pending').whereNotNull('sp.last_rejection_reason');
+    if (active) qb.where('sp.is_active', active === 'true');
+    if (countryId) qb.where('sp.country_id', countryId);
+    if (studyLevel) qb.where('sp.study_level', studyLevel);
+    if (mentorOnly === 'true') qb.where('sp.mentor_available', true);
+  };
+
+  const baseQuery = () => db('student_profiles as sp')
+    .join('users as u', 'sp.user_id', 'u.id')
+    .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
+    .leftJoin('master_countries as c', 'sp.country_id', 'c.id');
+
+  const sortColumn = sortBy === 'name' ? 'sp.first_name'
+    : sortBy === 'country' ? 'c.name'
+    : sortBy === 'status' ? 'sp.verification_status'
+    : 'sp.created_at';
+
+  const dataQuery = baseQuery()
+    .select('sp.*', 'u.user_name', 'u.display_name', 'u.avatar', 'u.email',
+      'univ.name as university_name', 'c.name as country_name')
+    .orderBy(sortColumn, sortDir)
+    .limit(limit)
+    .offset(offset);
+  const countQuery = baseQuery().count({ total: '*' });
+  applyFilters(dataQuery);
+  applyFilters(countQuery);
+
+  const [rows, countRows] = await Promise.all([dataQuery, countQuery]);
+  const total = Number((countRows[0] as { total: string | number })?.total ?? 0);
+
+  return {
+    data: (rows as Array<Record<string, unknown>>).map(mapAdminStudentRow),
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+export async function adminGetStudent(userId: string) {
+  const row = await db('student_profiles as sp')
+    .join('users as u', 'sp.user_id', 'u.id')
+    .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
+    .leftJoin('master_countries as c', 'sp.country_id', 'c.id')
+    .leftJoin('master_countries as prev', 'sp.previous_country_id', 'prev.id')
+    .leftJoin('master_states as st', 'sp.region_id', 'st.id')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
+    .where('sp.user_id', userId)
+    .select('sp.*', 'u.user_name', 'u.display_name', 'u.avatar', 'u.email',
+      'univ.name as university_name', 'c.name as country_name', 'prev.name as previous_country_name',
+      'st.name as region_name', 'ct.name as city_name')
+    .first() as Record<string, unknown> | undefined;
+  if (!row) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+
+  const [connections, reportsReceived, reportsFiled] = await Promise.all([
+    countOf(db('student_connections').where((b) => b.where('user_a_id', userId).orWhere('user_b_id', userId))),
+    countOf(db('student_reports').where('target_user_id', userId)),
+    countOf(db('student_reports').where('reporter_user_id', userId)),
+  ]);
+
+  return {
+    ...mapAdminStudentRow(row),
+    previousCountryName: row['previous_country_name'],
+    regionName: row['region_name'],
+    cityName: row['city_name'] ?? row['city_free_text'],
+    connectionsCount: connections,
+    reportsReceivedCount: reportsReceived,
+    reportsFiledCount: reportsFiled,
+  };
+}
+
+export async function adminSetStudentActive(userId: string, adminId: string, isActive: boolean) {
+  const profile = await db('student_profiles').where({ user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!profile) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+
+  await db('student_profiles').where({ user_id: userId }).update({ is_active: isActive, updated_at: db.fn.now() });
+  await logAudit(adminId, isActive ? 'STUDENT_PROFILE_ACTIVATED' : 'STUDENT_PROFILE_DEACTIVATED', {}, 'student_profiles', profile['id'] as string);
+  return { message: isActive ? 'Student profile activated' : 'Student profile deactivated' };
+}
+
+export async function adminRevokeVerification(userId: string, adminId: string, reason: string) {
+  const profile = await db('student_profiles').where({ user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!profile) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+  if (profile['verification_status'] !== 'verified') {
+    throw new AppError(400, 'Student is not verified', 'STUDENT_NOT_VERIFIED');
+  }
+
+  // Back to pending WITH a reason → lands in the Approval queue as
+  // NEEDS_INFO until the student updates their profile (same path as
+  // "request more info"), so the existing REJECTED notification type fits.
+  await db('student_profiles').where({ user_id: userId }).update({
+    verification_status: 'pending',
+    last_rejection_reason: reason,
+    updated_at: db.fn.now(),
+  });
+  await notificationsService.create(
+    userId,
+    'STUDENT_VERIFICATION_REJECTED',
+    `Your Verified Student badge has been removed until more information is provided: ${reason}`,
+  );
+  await logAudit(adminId, 'STUDENT_VERIFICATION_REVOKED', { reason }, 'student_profiles', profile['id'] as string);
+  return { message: 'Verification revoked' };
+}
+
+export async function adminListReports(query: AdminListReportsQueryDtoType) {
+  const { page, limit, search, status, reason, sortDir } = query;
+  const offset = (page - 1) * limit;
+
+  const applyFilters = (qb: Knex.QueryBuilder) => {
+    if (status) qb.where('r.status', status);
+    if (reason) qb.where('r.reason', reason);
+    if (search) {
+      const term = `%${search}%`;
+      qb.where((b) => {
+        b.whereILike('ru.display_name', term)
+          .orWhereILike('ru.user_name', term)
+          .orWhereILike('tu.display_name', term)
+          .orWhereILike('tu.user_name', term)
+          .orWhereILike('tp.first_name', term);
+      });
+    }
+  };
+
+  const baseQuery = () => db('student_reports as r')
+    .join('users as ru', 'r.reporter_user_id', 'ru.id')
+    .join('users as tu', 'r.target_user_id', 'tu.id')
+    .leftJoin('student_profiles as tp', 'r.target_user_id', 'tp.user_id');
+
+  const dataQuery = baseQuery()
+    .leftJoin('users as au', 'r.resolved_by', 'au.id')
+    .leftJoin('student_chat_messages as m', 'r.message_id', 'm.id')
+    .select(
+      'r.*',
+      'ru.display_name as reporter_display_name', 'ru.user_name as reporter_user_name', 'ru.avatar as reporter_avatar',
+      'tu.display_name as target_display_name', 'tu.user_name as target_user_name', 'tu.avatar as target_avatar',
+      'tp.first_name as target_first_name', 'tp.is_active as target_is_active',
+      'au.display_name as resolved_by_name',
+      'm.thread_id as message_thread_id', 'm.body as message_body',
+    )
+    .orderBy('r.created_at', sortDir)
+    .limit(limit)
+    .offset(offset);
+  const countQuery = baseQuery().count({ total: '*' });
+  applyFilters(dataQuery);
+  applyFilters(countQuery);
+
+  const [rows, countRows] = await Promise.all([dataQuery, countQuery]);
+  const total = Number((countRows[0] as { total: string | number })?.total ?? 0);
+
+  return {
+    data: (rows as Array<Record<string, unknown>>).map((r) => ({
+      id: r['id'],
+      reason: r['reason'],
+      status: r['status'],
+      createdAt: r['created_at'],
+      resolvedAt: r['resolved_at'],
+      resolvedByName: r['resolved_by_name'],
+      adminNote: r['admin_note'],
+      messageId: r['message_id'],
+      messageThreadId: r['message_thread_id'],
+      messagePreview: r['message_body'],
+      reporter: {
+        id: r['reporter_user_id'], displayName: r['reporter_display_name'],
+        userName: r['reporter_user_name'], avatar: r['reporter_avatar'],
+      },
+      target: {
+        id: r['target_user_id'], displayName: r['target_display_name'],
+        userName: r['target_user_name'], avatar: r['target_avatar'],
+        firstName: r['target_first_name'], isActive: r['target_is_active'],
+      },
+    })),
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType) {
+  const report = await db('student_reports').where({ id: reportId }).first() as Record<string, unknown> | undefined;
+  if (!report) throw new AppError(404, 'Report not found', 'STUDENT_REPORT_NOT_FOUND');
+
+  await db('student_reports').where({ id: reportId }).update({
+    status: dto.status,
+    admin_note: dto.adminNote || null,
+    resolved_by: adminId,
+    resolved_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+
+  if (dto.deactivateTarget) {
+    await db('student_profiles').where({ user_id: report['target_user_id'] }).update({ is_active: false, updated_at: db.fn.now() });
+  }
+
+  await logAudit(
+    adminId,
+    dto.status === 'reviewed' ? 'STUDENT_REPORT_REVIEWED' : 'STUDENT_REPORT_DISMISSED',
+    { adminNote: dto.adminNote, deactivatedTarget: dto.deactivateTarget },
+    'student_reports',
+    reportId,
+  );
+  return { message: 'Report updated' };
 }

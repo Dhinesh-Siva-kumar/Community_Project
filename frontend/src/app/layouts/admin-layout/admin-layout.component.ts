@@ -11,6 +11,7 @@ import { CommunityService } from '../../core/services/community.service';
 import { BusinessService } from '../../core/services/business.service';
 import { JobService } from '../../core/services/job.service';
 import { EventService } from '../../core/services/event.service';
+import { StudentConnectService } from '../../core/services/student-connect.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
@@ -35,7 +36,7 @@ const ROUTE_TITLES: Record<string, string> = {
   events:            'nav.events',
   'user-management': 'nav.userManagement',
   approval:          'nav.approval',
-  'verification-queue': 'nav.studentVerification',
+  students:          'nav.students',
   analytics:         'nav.analytics',
   'audit-log':       'nav.auditLog',
   profile:           'nav.profile',
@@ -56,6 +57,7 @@ export class AdminLayoutComponent {
   private businessService  = inject(BusinessService);
   private jobService        = inject(JobService);
   private eventService      = inject(EventService);
+  private studentConnectService = inject(StudentConnectService);
   private router = inject(Router);
 
   /** The admin's own manual collapse/expand choice via the toggle button. */
@@ -81,9 +83,9 @@ export class AdminLayoutComponent {
     { label: 'nav.business',       icon: 'bi-shop',           route: '/admin/business'                                              },
     { label: 'nav.jobs',           icon: 'bi-briefcase',      route: '/admin/jobs'                                                  },
     { label: 'nav.events',         icon: 'bi-calendar-event', route: '/admin/events'                                                },
+    { label: 'nav.students',       icon: 'bi-mortarboard',    route: '/admin/students'                                              },
     { label: 'nav.userManagement', icon: 'bi-person-gear',    route: '/admin/user-management', sectionLabel: 'nav.section.admin'    },
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
-    { label: 'nav.studentVerification', icon: 'bi-mortarboard', route: '/admin/student-connect/verification-queue'                 },
     { label: 'nav.analytics',      icon: 'bi-graph-up',       route: '/admin/analytics'                                             },
     { label: 'nav.auditLog',       icon: 'bi-clock-history',  route: '/admin/audit-log'                                             },
     { label: 'nav.profile',        icon: 'bi-person-circle',  route: '/admin/profile',         sectionLabel: 'nav.section.account'  },
@@ -127,9 +129,10 @@ export class AdminLayoutComponent {
       business:  this.businessService.getPendingBusinessesCount(),
       jobs:       this.jobService.getPendingJobsCount(),
       events:     this.eventService.getPendingEventsCount(),
+      students:   this.studentConnectService.getVerificationQueueCount(),
     }).subscribe({
       next: (res) => this.pendingApprovalsCount.set(
-        res.posts.count + res.community.count + res.business.count + res.jobs.count + res.events.count
+        res.posts.count + res.community.count + res.business.count + res.jobs.count + res.events.count + res.students.count
       ),
       error: () => {},
     });

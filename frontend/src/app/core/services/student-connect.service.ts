@@ -15,7 +15,19 @@ import {
   PaginatedResponse,
   StudyLevel,
   MentoringType,
+  StudentVerificationQueueRow,
 } from '../models';
+
+export interface VerificationQueueQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  country?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: 'joined' | 'name' | 'submitter' | 'country';
+  sortDir?: 'asc' | 'desc';
+}
 
 export interface RegisterStudentProfilePayload {
   firstName: string;
@@ -148,11 +160,9 @@ export class StudentConnectService {
     return this.api.post<{ message: string }>(`/student-connect/chat/threads/${threadId}/read`);
   }
 
-  // ── Admin ──
-  listVerificationQueue(page = 1, limit = 20): Observable<PaginatedResponse<StudentProfile & { displayName: string; avatar: string | null; universityName: string | null }>> {
-    return this.api.get<PaginatedResponse<StudentProfile & { displayName: string; avatar: string | null; universityName: string | null }>>(
-      '/student-connect/verification-queue', { page, limit },
-    );
+  // ── Admin — verification queue (Approval page ▸ Student Verification tab) ──
+  listVerificationQueue(params: VerificationQueueQueryParams = {}): Observable<PaginatedResponse<StudentVerificationQueueRow>> {
+    return this.api.get<PaginatedResponse<StudentVerificationQueueRow>>('/student-connect/verification-queue', params);
   }
 
   getVerificationQueueCount(): Observable<{ count: number }> {
@@ -163,8 +173,10 @@ export class StudentConnectService {
     return this.api.post<{ message: string }>(`/student-connect/verification-queue/${userId}/approve`);
   }
 
-  rejectVerification(userId: string, reason: string): Observable<{ message: string }> {
-    return this.api.post<{ message: string }>(`/student-connect/verification-queue/${userId}/reject`, { reason });
+  /** "Reject" in the spec's terms — the profile stays pending with the reason
+   * attached (read-only NEEDS_INFO in the queue until the student edits it). */
+  requestVerificationInfo(userId: string, reason: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>(`/student-connect/verification-queue/${userId}/request-info`, { reason });
   }
 
   getThreadForModeration(threadId: string): Observable<StudentChatMessage[]> {

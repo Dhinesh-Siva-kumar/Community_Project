@@ -1,0 +1,243 @@
+<!-- Toolbar -->
+<div class="sm-toolbar">
+  <div class="sm-search">
+    <i class="bi bi-search"></i>
+    <input type="search" class="sm-search__input" [value]="search()" (input)="onSearchInput($any($event.target).value)"
+      [placeholder]="'admin.students.directory.searchPlaceholder' | translate"
+      [attr.aria-label]="'admin.students.directory.searchPlaceholder' | translate" />
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="statusOptions" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()"
+      [placeholder]="'admin.students.filters.allStatuses' | translate"></app-searchable-select>
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="countryOptions()" [ngModel]="countryId() ?? ''" (ngModelChange)="countryId.set($event || null); applyFilters()"
+      [placeholder]="'admin.students.filters.allCountries' | translate"></app-searchable-select>
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="studyLevelOptions" [ngModel]="studyLevel()" (ngModelChange)="studyLevel.set($event); applyFilters()"
+      [placeholder]="'admin.students.filters.allLevels' | translate"></app-searchable-select>
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="activeOptions" [ngModel]="active()" (ngModelChange)="active.set($event); applyFilters()"
+      [placeholder]="'admin.students.filters.allAccounts' | translate"></app-searchable-select>
+  </div>
+  <label class="sm-check">
+    <input type="checkbox" class="form-check-input" [checked]="mentorOnly()" (change)="mentorOnly.set(!mentorOnly()); applyFilters()" />
+    {{ 'admin.students.filters.mentorsOnly' | translate }}
+  </label>
+  @if (hasActiveFilters()) {
+    <button type="button" class="sm-btn sm-btn--ghost sm-btn--sm" (click)="clearFilters()">
+      <i class="bi bi-x-circle"></i> {{ 'admin.students.filters.clear' | translate }}
+    </button>
+  }
+</div>
+
+@if (loading() && rows().length === 0) {
+  <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+} @else if (rows().length === 0) {
+  <div class="sm-empty">
+    <i class="bi bi-mortarboard"></i>
+    <p>{{ (hasActiveFilters() ? 'admin.students.directory.emptyFiltered' : 'admin.students.directory.empty') | translate }}</p>
+  </div>
+} @else {
+  <div class="sm-table-wrap" [class.sm-table-wrap--busy]="loading()">
+    <table class="sm-table">
+      <thead>
+        <tr>
+          <th class="sm-th--sortable" (click)="toggleSort('name')" tabindex="0" (keydown.enter)="toggleSort('name')">
+            {{ 'admin.students.cols.student' | translate }} <i class="bi {{ sortIcon('name') }}"></i>
+          </th>
+          <th>{{ 'admin.students.cols.education' | translate }}</th>
+          <th class="sm-th--sortable" (click)="toggleSort('country')" tabindex="0" (keydown.enter)="toggleSort('country')">
+            {{ 'admin.students.cols.country' | translate }} <i class="bi {{ sortIcon('country') }}"></i>
+          </th>
+          <th class="sm-th--sortable" (click)="toggleSort('status')" tabindex="0" (keydown.enter)="toggleSort('status')">
+            {{ 'admin.students.cols.status' | translate }} <i class="bi {{ sortIcon('status') }}"></i>
+          </th>
+          <th class="sm-th--sortable" (click)="toggleSort('joined')" tabindex="0" (keydown.enter)="toggleSort('joined')">
+            {{ 'admin.students.cols.joined' | translate }} <i class="bi {{ sortIcon('joined') }}"></i>
+          </th>
+          <th class="sm-th--actions">{{ 'admin.students.cols.actions' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.userId) {
+          <tr [class.sm-row--inactive]="!row.isActive">
+            <td>
+              <button type="button" class="sm-person" (click)="openDetail(row)">
+                @if (row.photoUrl || row.avatar) {
+                  <img class="sm-avatar" [src]="(row.photoUrl || row.avatar) | imageUrl" alt="" appImageError />
+                } @else {
+                  <span class="sm-avatar sm-avatar--initial">{{ row.firstName.charAt(0) }}</span>
+                }
+                <span class="sm-person__text">
+                  <span class="sm-person__name">{{ row.firstName }}</span>
+                  <span class="sm-person__sub">{{ row.userName ? '@' + row.userName : (row.email ?? '') }}</span>
+                </span>
+              </button>
+            </td>
+            <td>
+              <span class="sm-cell-main">{{ row.course }}</span>
+              <span class="sm-cell-sub">{{ row.universityName ?? '—' }} · {{ row.studyLevel }}</span>
+            </td>
+            <td>{{ row.countryName ?? '—' }}</td>
+            <td>
+              <span class="sm-badge {{ statusClass(row.status) }}">{{ 'admin.students.status.' + row.status | translate }}</span>
+              @if (!row.isActive) {
+                <span class="sm-badge sm-badge--gray">{{ 'admin.students.status.inactive' | translate }}</span>
+              }
+              @if (row.mentorAvailable) {
+                <span class="sm-badge sm-badge--sky" [title]="'admin.students.status.mentor' | translate"><i class="bi bi-people-fill"></i></span>
+              }
+            </td>
+            <td class="sm-cell-date">{{ row.createdAt | date: 'mediumDate' }}</td>
+            <td class="sm-td--actions">
+              <button type="button" class="sm-iab" [title]="'admin.students.actions.view' | translate" (click)="openDetail(row)">
+                <i class="bi bi-eye"></i>
+              </button>
+              @if (row.status === 'pending') {
+                <a class="sm-iab sm-iab--amber" routerLink="/admin/approval" [queryParams]="{ tab: 'students' }"
+                  [title]="'admin.students.actions.review' | translate"><i class="bi bi-patch-question"></i></a>
+              }
+              @if (row.status === 'verified') {
+                <button type="button" class="sm-iab sm-iab--purple" [title]="'admin.students.actions.revoke' | translate"
+                  [disabled]="actioningId() === row.userId" (click)="requestRevoke(row)"><i class="bi bi-patch-minus"></i></button>
+              }
+              <button type="button" class="sm-iab" [class.sm-iab--danger]="row.isActive" [class.sm-iab--green]="!row.isActive"
+                [title]="(row.isActive ? 'admin.students.actions.deactivate' : 'admin.students.actions.activate') | translate"
+                [disabled]="actioningId() === row.userId" (click)="requestToggleActive(row)">
+                <i class="bi" [class.bi-slash-circle]="row.isActive" [class.bi-check-circle]="!row.isActive"></i>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-sm-pager [page]="page()" [pageSize]="pageSize" [total]="total()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-sm-pager>
+}
+
+<!-- Detail drawer -->
+@if (detail(); as d) {
+  <div class="sm-backdrop" appScrollLock (click)="closeDetail()">
+    <aside class="sm-drawer" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="sm-drawer__head">
+        @if (d.photoUrl || d.avatar) {
+          <img class="sm-avatar sm-avatar--lg" [src]="(d.photoUrl || d.avatar) | imageUrl" alt="" appImageError />
+        } @else {
+          <span class="sm-avatar sm-avatar--lg sm-avatar--initial">{{ d.firstName.charAt(0) }}</span>
+        }
+        <div class="sm-drawer__title">
+          <h2>{{ d.firstName }}</h2>
+          <p>{{ d.displayName }} @if (d.userName) { · &#64;{{ d.userName }} }</p>
+          <div>
+            <span class="sm-badge {{ statusClass(d.status) }}">{{ 'admin.students.status.' + d.status | translate }}</span>
+            @if (!d.isActive) { <span class="sm-badge sm-badge--gray">{{ 'admin.students.status.inactive' | translate }}</span> }
+          </div>
+        </div>
+        <button type="button" class="sm-close" (click)="closeDetail()" [attr.aria-label]="'common.close' | translate"><i class="bi bi-x-lg"></i></button>
+      </header>
+
+      <div class="sm-drawer__body">
+        @if (detailLoading()) {
+          <div class="sm-loading sm-loading--inline"><app-inline-spinner></app-inline-spinner></div>
+        }
+        @if (d.status === 'needs_info' && d.lastRejectionReason) {
+          <div class="sm-note sm-note--purple">
+            <i class="bi bi-question-circle"></i>
+            <span><strong>{{ 'admin.students.status.needs_info' | translate }}</strong> — {{ d.lastRejectionReason }}</span>
+          </div>
+        }
+
+        <div class="sm-mini-stats">
+          <div><strong>{{ d.connectionsCount }}</strong><span>{{ 'admin.students.detail.connections' | translate }}</span></div>
+          <div><strong>{{ d.reportsReceivedCount }}</strong><span>{{ 'admin.students.detail.reportsReceived' | translate }}</span></div>
+          <div><strong>{{ d.reportsFiledCount }}</strong><span>{{ 'admin.students.detail.reportsFiled' | translate }}</span></div>
+        </div>
+
+        <dl class="sm-dl">
+          <dt>{{ 'admin.approval.label.email' | translate }}</dt><dd>{{ d.email ?? '—' }}</dd>
+          <dt>{{ 'admin.approval.label.university' | translate }}</dt><dd>{{ d.universityName ?? '—' }}</dd>
+          <dt>{{ 'admin.approval.label.course' | translate }}</dt><dd>{{ d.course }}</dd>
+          <dt>{{ 'admin.approval.label.studyLevel' | translate }}</dt><dd>{{ d.studyLevel }} · {{ d.yearOfStudy }}</dd>
+          <dt>{{ 'admin.approval.label.country' | translate }}</dt>
+          <dd>{{ d.countryName ?? '—' }}@if (d.regionName) {, {{ d.regionName }}}@if (d.cityName) {, {{ d.cityName }}}</dd>
+          <dt>{{ 'admin.approval.label.previousCountry' | translate }}</dt><dd>{{ d.previousCountryName ?? '—' }}</dd>
+          <dt>{{ 'admin.approval.label.languages' | translate }}</dt><dd>{{ d.languages.length ? d.languages.join(', ') : '—' }}</dd>
+          <dt>{{ 'admin.approval.label.areasOfHelp' | translate }}</dt><dd>{{ d.areasOfHelp.length ? d.areasOfHelp.join(', ') : '—' }}</dd>
+          <dt>{{ 'admin.approval.label.mentorAvailable' | translate }}</dt>
+          <dd>{{ (d.mentorAvailable ? 'common.yes' : 'common.no') | translate }}</dd>
+          <dt>{{ 'admin.students.cols.joined' | translate }}</dt><dd>{{ d.createdAt | date: 'medium' }}</dd>
+        </dl>
+
+        @if (d.shortIntro) {
+          <h3 class="sm-drawer__h3">{{ 'admin.students.detail.intro' | translate }}</h3>
+          <p class="sm-drawer__text">{{ d.shortIntro }}</p>
+        }
+        @if (d.academicBackground) {
+          <h3 class="sm-drawer__h3">{{ 'admin.approval.label.academicBackground' | translate }}</h3>
+          <p class="sm-drawer__text">{{ d.academicBackground }}</p>
+        }
+      </div>
+
+      <footer class="sm-drawer__foot">
+        @if (d.status === 'pending') {
+          <a class="sm-btn sm-btn--primary" routerLink="/admin/approval" [queryParams]="{ tab: 'students' }">
+            <i class="bi bi-patch-question"></i> {{ 'admin.students.actions.review' | translate }}
+          </a>
+        }
+        @if (d.status === 'verified') {
+          <button type="button" class="sm-btn sm-btn--ghost" (click)="requestRevoke(d)">
+            <i class="bi bi-patch-minus"></i> {{ 'admin.students.actions.revoke' | translate }}
+          </button>
+        }
+        <button type="button" class="sm-btn" [class.sm-btn--danger]="d.isActive" [class.sm-btn--success]="!d.isActive" (click)="requestToggleActive(d)">
+          <i class="bi" [class.bi-slash-circle]="d.isActive" [class.bi-check-circle]="!d.isActive"></i>
+          {{ (d.isActive ? 'admin.students.actions.deactivate' : 'admin.students.actions.activate') | translate }}
+        </button>
+      </footer>
+    </aside>
+  </div>
+}
+
+<!-- Activate / deactivate confirm -->
+@if (toggleTarget(); as t) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="toggleTarget.set(null)">
+    <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="sm-dialog__title">
+        {{ (t.isActive ? 'admin.students.dialogs.deactivateTitle' : 'admin.students.dialogs.activateTitle') | translate }}
+      </h2>
+      <p class="sm-dialog__text">
+        {{ (t.isActive ? 'admin.students.dialogs.deactivateText' : 'admin.students.dialogs.activateText') | translate: { name: t.firstName } }}
+      </p>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="toggleTarget.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="sm-btn" [class.sm-btn--danger]="t.isActive" [class.sm-btn--success]="!t.isActive"
+          [disabled]="actioningId() === t.userId" (click)="confirmToggleActive()">
+          @if (actioningId() === t.userId) { <app-inline-spinner></app-inline-spinner> }
+          {{ (t.isActive ? 'admin.students.actions.deactivate' : 'admin.students.actions.activate') | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Revoke verification -->
+@if (revokeTarget(); as t) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="revokeTarget.set(null)">
+    <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="sm-dialog__title">{{ 'admin.students.dialogs.revokeTitle' | translate }}</h2>
+      <p class="sm-dialog__text">{{ 'admin.students.dialogs.revokeText' | translate: { name: t.firstName } }}</p>
+      <textarea class="sm-textarea" rows="3" maxlength="500" [ngModel]="revokeReason()" (ngModelChange)="revokeReason.set($event)"
+        [placeholder]="'admin.students.dialogs.revokePlaceholder' | translate"></textarea>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="revokeTarget.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="sm-btn sm-btn--danger" [disabled]="!revokeReason().trim() || actioningId() === t.userId" (click)="confirmRevoke()">
+          @if (actioningId() === t.userId) { <app-inline-spinner></app-inline-spinner> }
+          {{ 'admin.students.actions.revoke' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -695,9 +695,21 @@ frontend/src/app/
     student-connect-registered.guard.ts           → redirects unregistered users to the registration screen (mirrors §4's state machine)
 ```
 
-Admin side (`pages/admin/student-connect/verification-queue/`) is a **separate, real** page — not
-the sidebar-button demo shortcut from §5.10. If Model B ships, admin also needs a read-only reported-
-thread viewer (§8.3).
+Admin side (as built):
+- **Verification** is the "Student Verification" tab on the unified Approval page
+  (`pages/admin/approval/`, `/admin/approval?tab=students`) — same table/grid, filters, sorting,
+  bulk actions and detail popup as the other approval tabs. There is no hard reject: the only
+  actions are Approve and Request More Info (the profile stays `pending` with the reason, shown
+  read-only as NEEDS_INFO until the student edits their profile, which clears it). The old
+  `/admin/student-connect/verification-queue` URL redirects there.
+- **Student Module** (`pages/admin/student-connect/student-module/`, `/admin/students`) manages
+  the rest of the process: Overview stats, a student Directory (detail drawer, activate /
+  deactivate, revoke verification), Reports moderation (review / dismiss with an internal note,
+  optional deactivate; read-only reported-thread viewer under Model B, §8.3), and Universities &
+  Courses CRUD.
+- Admin endpoints stay on the module routers with inline `authorize('ADMIN')` (no `/api/admin`
+  namespace exists): `/api/student-connect/verification-queue*`, `/api/student-connect/admin/*`,
+  `/api/master-data/admin/{universities,courses}`.
 
 ---
 

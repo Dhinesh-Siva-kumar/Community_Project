@@ -99,7 +99,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     { key: 'events',      label: 'admin.dashboard.totalEvents',      icon: 'bi-calendar-event-fill',  tone: 'sky',    route: '/admin/events' },
     { key: 'jobs',        label: 'admin.dashboard.totalJobs',        icon: 'bi-briefcase-fill',       tone: 'green',  route: '/admin/jobs' },
     { key: 'business',    label: 'admin.dashboard.totalBusinesses',  icon: 'bi-building',             tone: 'rose',   route: '/admin/business' },
-    { key: 'students',    label: 'admin.dashboard.totalStudents',    icon: 'bi-mortarboard-fill',     tone: 'orange', route: '/admin/student-connect/verification-queue' },
+    { key: 'students',    label: 'admin.dashboard.totalStudents',    icon: 'bi-mortarboard-fill',     tone: 'orange', route: '/admin/students' },
   ];
 
   readonly overviewQueues: OverviewCard[] = [
@@ -108,7 +108,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     { key: 'jobApproval',          label: 'admin.dashboard.jobsPending',        icon: 'bi-clipboard-check', tone: 'jade',    route: '/admin/approval', queryParams: { tab: 'jobs' },      queue: true },
     { key: 'postApproval',         label: 'admin.dashboard.postsPending',       icon: 'bi-hourglass-split', tone: 'fuchsia', route: '/admin/approval', queryParams: { tab: 'posts' },     queue: true },
     { key: 'eventApproval',        label: 'admin.dashboard.eventsPending',      icon: 'bi-calendar-check',  tone: 'cyan',    route: '/admin/approval', queryParams: { tab: 'events' },    queue: true },
-    { key: 'studentVerification',  label: 'admin.dashboard.studentsPending',    icon: 'bi-mortarboard',     tone: 'orange',  route: '/admin/student-connect/verification-queue', queue: true },
+    { key: 'studentVerification',  label: 'admin.dashboard.studentsPending',    icon: 'bi-mortarboard',     tone: 'orange',  route: '/admin/approval', queryParams: { tab: 'students' }, queue: true },
   ];
 
   newestUsers = computed(() => this.stats()?.newestUsers ?? []);

@@ -9,6 +9,12 @@ import {
   CreateStudentReportDto,
   SendChatMessageDto,
   ListChatMessagesQueryDto,
+  VerificationQueueQueryDto,
+  AdminListStudentsQueryDto,
+  AdminSetStudentActiveDto,
+  AdminRevokeVerificationDto,
+  AdminListReportsQueryDto,
+  AdminResolveReportDto,
 } from './student-connect.dto';
 
 export async function getConfig(_req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -152,9 +158,8 @@ export async function markThreadRead(req: Request, res: Response, next: NextFunc
 
 export async function listVerificationQueue(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const page = Number(req.query['page']) || 1;
-    const limit = Number(req.query['limit']) || 20;
-    const result = await studentConnectService.listVerificationQueue(page, limit);
+    const query = VerificationQueueQueryDto.parse(req.query);
+    const result = await studentConnectService.listVerificationQueue(query);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -184,6 +189,61 @@ export async function rejectVerification(req: Request, res: Response, next: Next
 export async function getThreadForModeration(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await studentConnectService.getThreadForModeration(req.user!.sub, req.params['id'] as string);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+// ── Admin — Student Module ──
+export async function getAdminStats(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await studentConnectService.getAdminStats();
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminListStudents(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = AdminListStudentsQueryDto.parse(req.query);
+    const result = await studentConnectService.adminListStudents(query);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminGetStudent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await studentConnectService.adminGetStudent(req.params['userId'] as string);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminSetStudentActive(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = AdminSetStudentActiveDto.parse(req.body);
+    const result = await studentConnectService.adminSetStudentActive(req.params['userId'] as string, req.user!.sub, body.isActive);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminRevokeVerification(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = AdminRevokeVerificationDto.parse(req.body);
+    const result = await studentConnectService.adminRevokeVerification(req.params['userId'] as string, req.user!.sub, body.reason);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminListReports(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = AdminListReportsQueryDto.parse(req.query);
+    const result = await studentConnectService.adminListReports(query);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function adminResolveReport(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = AdminResolveReportDto.parse(req.body);
+    const result = await studentConnectService.adminResolveReport(req.params['id'] as string, req.user!.sub, body);
     res.json(result);
   } catch (err) { next(err); }
 }
