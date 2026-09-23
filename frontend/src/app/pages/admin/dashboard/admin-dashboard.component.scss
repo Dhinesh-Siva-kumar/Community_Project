@@ -27,6 +27,9 @@ $_teal:    $color-saffron;          // was #005236 — distinct 3rd series hue
 $_ov-jade:    #0D9488;               // Teal 600 — Platform Overview "Jobs Pending" card only
 $_ov-rose:    #DB2777;               // Pink 600 — Platform Overview "Total Businesses" card only
 $_ov-fuchsia: #C026D3;               // Fuchsia 600 — Platform Overview "Posts Pending" card only
+$_ov-sky:     #0284C7;               // Sky 600 — Platform Overview "Total Events" card only
+$_ov-orange:  #EA580C;               // Orange 600 — Platform Overview "Total Students" card only
+$_ov-cyan:    #0891B2;               // Cyan 600 — Platform Overview "Events Pending" card only
 $_border:  $color-border;           // was #d8c3ad
 $_surf:    $color-bg-light;         // was #f8f9ff
 $_card:    $color-bg-card;          // was #ffffff
@@ -40,105 +43,34 @@ $_muted:   $color-text-muted;       // was #534434
 }
 @mixin sk { background: linear-gradient(90deg,$color-stone-100 25%,$color-stone-50 50%,$color-stone-100 75%); background-size:1200px 100%; animation: shimmer 1.5s infinite; border-radius: $_r; }
 
-.db-skeleton { display:flex; flex-direction:column; gap:$spacing-xl; }
-.sk-header   { @include sk; height:52px; width:300px; max-width:100%; }
-.db-bento {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
+.db-skeleton { pointer-events: none; }
 
-  @media (max-width: 1400px) { grid-template-columns: repeat(3, 1fr); }
-  @media (max-width: 900px)  { grid-template-columns: repeat(2, 1fr); }
-  @media (max-width: 560px)  { gap: 0.6rem; }
-}
-.sk-card     { @include sk; height:100px; }
-.sk-panel    { @include sk; height:240px; }
+.sk {
+  @include sk;
 
-// ── Activity timeline (inside panel--table, for recentActivity) ───
-.activity-list {
-  padding: 0.25rem 1.5rem 0.5rem;
-
-  @media (max-width: 560px) {
-    padding: 0.25rem 1rem 0.5rem;
-  }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 
-.activity-day-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: $_muted;
-  padding: 14px 0 8px 3.5rem;
-
-  &:first-child { padding-top: 2px; }
+// Heights mirror the loaded sections so nothing jumps when data arrives
+.sk-hero  {
+  height: 164px;
+  @media (max-width: 767px) { height: 300px; }
 }
-
-.activity-item {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 0.65rem 0.5rem;
-  margin: 0 -0.5rem;
-  border-radius: $_rs;
-  transition: background $_t;
-
-  &:hover { background: $_surf; }
-
-  // Connecting timeline rail behind the icon node
-  &::before {
-    content: '';
-    position: absolute;
-    left: calc(0.5rem + 17px);
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: $_border;
-    z-index: 0;
-  }
-  &:first-child::before { top: 50%; }
-  &:last-child::before  { bottom: 50%; }
-}
-
-.activity-icon {
-  position: relative;
-  z-index: 1;
-  width: 36px;
-  height: 36px;
+.sk-title {
+  width: 130px;
+  height: 14px;
+  margin: 4px 0 calc(0.6rem + 4px);   // = .ov-group__head's 22px + margin
   border-radius: $radius-full;
-  background: $_card;
-  border: 2px solid $_border;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 0.85rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
-
-.activity-content { flex: 1; min-width: 0; padding-top: 2px; }
-.activity-message {
-  font-size: $font-size-sm;
-  color: $_text;
-  font-weight: 500;
-  margin: 0 0 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sk-card  { min-height: 76px; border-radius: 14px; }
+.sk-fill  { flex: 1; min-height: 164px; border-radius: 14px; }
+.sk-panel--mid {
+  height: 460px;
+  @media (max-width: 991px) { height: 320px; }
 }
-.activity-time { font-size: 11px; color: $_muted; }
-
-.activity-badge {
-  align-self: flex-start;
-  margin-top: 2px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 3px 9px;
-  border: 1px solid transparent;
-  border-radius: $radius-full;
-  white-space: nowrap;
+.sk-panel--feed {
+  height: 480px;
+  @media (max-width: 1199px) { height: 360px; }
 }
 
 // ── Bar tooltip (pure CSS, works on hover + touch focus) ─────
@@ -193,224 +125,393 @@ $_muted:   $color-text-muted;       // was #534434
   }
 }
 
-// ── Welcome header (compact, with a little personality) ─────────
-// Same background-photo + low-opacity wash treatment as user-dashboard's
-// hero banner (see user-dashboard.component.scss .hero--user): the photo
-// lives on its own ::before layer (kept off the card itself so border/
-// radius/shadow stay on a plain box) with a flat, high-opacity wash over
-// it so the photo reads as a subtle texture, not a distracting image.
-// Text colors are fixed (not the theme-reactive $_text/$_muted tokens)
-// because they now sit on a fixed-light wash regardless of app theme —
-// see the dark-mode override below for the equivalent fixed-dark pairing.
-.db-welcome {
+// ── Welcome header — community greeting ─────────────────────────────
+// Warm amber wash over the community world-map photo: solid enough on the
+// left for the greeting to read, thinning to the right so the photo shows
+// through behind the "latest to join" faces. Text colours are fixed (not
+// the theme tokens) because they sit on a fixed-light wash; dark mode gets
+// its own fixed-dark pairing below.
+.db-hero {
   position: relative;
   z-index: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: $spacing-md;
-  padding: 0.875rem 1.25rem;
-  border: 1px solid rgba(217, 119, 6, 0.18);
+  gap: 1.25rem;
+  padding: 1.35rem 1.5rem;
+  border: 1px solid rgba(217, 119, 6, 0.2);
   border-radius: $_r;
-  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
-  animation: fadeIn 350ms $_t backwards;
   overflow: hidden;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  animation: fadeIn 350ms $_t backwards;
 
   &::before {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background-image: linear-gradient(rgba(253, 246, 228, 0.88), rgba(253, 246, 228, 0.88)), var(--hero-photo);
+    background-image:
+      linear-gradient(100deg, rgba(254, 243, 219, 0.97) 0%, rgba(254, 243, 219, 0.9) 50%, rgba(254, 243, 219, 0.62) 100%),
+      var(--hero-photo);
     background-size: cover;
     background-position: center 38%;
-    background-repeat: no-repeat;
-    background-color: $_card;
+    background-color: #FEF3DB;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 767px) {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 0.75rem 1rem;
+    align-items: stretch;
+    padding: 1.1rem 1rem;
+    gap: 1rem;
   }
 }
 
-:host-context([data-theme='dark']) .db-welcome {
+:host-context([data-theme='dark']) .db-hero {
   border-color: rgba(251, 191, 36, 0.18);
 
   &::before {
-    background-image: linear-gradient(rgba(28, 25, 23, 0.88), rgba(28, 25, 23, 0.88)), var(--hero-photo);
+    background-image:
+      linear-gradient(100deg, rgba(28, 25, 23, 0.96) 0%, rgba(28, 25, 23, 0.9) 50%, rgba(28, 25, 23, 0.7) 100%),
+      var(--hero-photo);
     background-color: $color-dark;
   }
 }
 
-.db-welcome__left {
+.db-hero__main {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 1rem;
   min-width: 0;
-
-  @media (max-width: 400px) {
-    gap: 8px;
-  }
 }
-// Without this the greeting block keeps its full content width and stops the
-// header from shrinking, which the longer translated strings then overflow.
-.db-welcome__text { min-width: 0; }
 
-// Frosted-glass badge — same treatment as the user hero's icon (.hero__icon
-// in user-dashboard.component.scss) so it stays legible sitting directly on
-// the photo wash instead of a flat card.
-.db-welcome__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: $_rs;
+// Admin avatar with a small time-of-day badge (sunrise / sun / moon)
+.db-hero__avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+
+  @media (max-width: 480px) { width: 46px; height: 46px; }
+}
+
+.db-hero__initials {
+  width: 100%;
+  height: 100%;
+  border-radius: $radius-full;
+  background: linear-gradient(140deg, #FBBF24, #D97706);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 4px 14px rgba(120, 53, 15, 0.18);
-
-  @media (max-width: 400px) {
-    width: 34px;
-    height: 34px;
-    font-size: 1rem;
-  }
-}
-
-:host-context([data-theme='dark']) .db-welcome__icon {
-  background: rgba(0, 0, 0, 0.34);
-  border-color: rgba(251, 191, 36, 0.3);
-}
-
-// Fixed (not theme-reactive) — see .db-welcome comment above.
-.db-welcome__title {
   font-family: $font-family-header;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #431407;
-  margin: 0;
-  line-height: 1.3;
+  font-size: 1.2rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 6px 14px rgba(180, 83, 9, 0.25);
 
-  @media (max-width: 400px) {
-    font-size: 1rem;
-  }
+  @media (max-width: 480px) { font-size: 1rem; }
 }
 
-.db-welcome__sub {
-  font-size: 12px;
-  color: #78350f;
-  margin: 2px 0 0;
-}
-
-.db-welcome__status {
+.db-hero__time-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: $radius-full;
+  background: #fff;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.15);
+}
+
+.db-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.db-hero__eyebrow {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #92400E;
+}
+
+.db-hero__role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: $radius-full;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+  color: #78350F;
+}
+
+.db-hero__title {
+  margin: 0;
+  font-family: $font-family-header;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #431407;
+
+  @media (max-width: 480px) { font-size: 1.2rem; }
+}
+
+.db-hero__sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: #78350F;
+}
+
+.db-hero__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.db-hero__pill {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: $radius-full;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(217, 119, 6, 0.2);
+  font-size: 12.5px;
   font-weight: 600;
-  color: #78350f;
-  flex-shrink: 0;
-  padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: $radius-full;
+  color: #431407;
+  text-decoration: none;
+  transition: background 200ms ease, border-color 200ms ease;
 
-  @media (max-width: 640px) {
-    align-self: flex-start;
+  .bi { font-size: 0.85rem; color: #B45309; }
+
+  &:is(a):hover { background: #fff; border-color: rgba(217, 119, 6, 0.45); }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+
+  &--attention {
+    background: #FDE68A;
+    border-color: rgba(180, 83, 9, 0.35);
+    color: #78350F;
+    font-weight: 700;
+
+    &:hover { background: #FCD34D !important; }
+  }
+
+  &--clear {
+    color: #166534;
+    .bi { color: #16A34A; }
   }
 }
 
-:host-context([data-theme='dark']) {
-  .db-welcome__title { color: #FBBF24; }
-  .db-welcome__sub   { color: #D6D3D1; }
-  .db-welcome__status {
-    color: #D6D3D1;
-    background: rgba(0, 0, 0, 0.3);
-    border-color: rgba(251, 191, 36, 0.2);
-  }
-}
-
-.db-welcome__status-dot {
-  width: 7px;
-  height: 7px;
+// Soft "live" dot beside the active-today count
+.db-hero__live {
+  width: 8px;
+  height: 8px;
   border-radius: $radius-full;
-  background: $color-success;
-  box-shadow: 0 0 4px rgba($color-success, 0.5);
+  background: #16A34A;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
   animation: pulse 2s ease-in-out infinite;
 
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 
-// ── Overview cards ──────────────────────────────────────────────
-// Eight metric cards, 4 columns (4 + 4) — kept compact/wide rather than
-// tall so this block's two rows land close to Quick Actions' natural
-// height; .db-overview-row then stretches both columns to match exactly,
-// and align-content: space-between here keeps the last row flush with
-// that shared bottom edge instead of leaving dead space beneath it.
-.ov-grid {
+// Latest-to-join faces, right side
+.db-hero__members {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-decoration: none;
+  transition: background 200ms ease;
+
+  &:hover { background: rgba(255, 255, 255, 0.9); }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 767px) { align-items: flex-start; }
+}
+
+.db-hero__members-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #92400E;
+}
+
+.db-hero__faces {
+  display: flex;
+}
+
+.db-hero__face {
+  width: 34px;
+  height: 34px;
+  margin-left: -10px;
+  border-radius: $radius-full;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #0284C7;
+
+  &:first-child { margin-left: 0; }
+  &:nth-child(2) { background: #7C3AED; }
+  &:nth-child(3) { background: #DB2777; }
+}
+
+.db-hero__members-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: #431407;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Dark mode: fixed light-on-dark text pairing
+:host-context([data-theme='dark']) {
+  .db-hero__eyebrow, .db-hero__members-label { color: #FCD34D; }
+  .db-hero__title, .db-hero__members-note { color: #FEF3C7; }
+  .db-hero__sub { color: #E7E5E4; }
+  .db-hero__role, .db-hero__pill { background: rgba(255, 255, 255, 0.08); border-color: rgba(251, 191, 36, 0.25); color: #FEF3C7; }
+  .db-hero__pill .bi { color: #FCD34D; }
+  .db-hero__pill:is(a):hover { background: rgba(255, 255, 255, 0.14); }
+  .db-hero__pill--attention { background: rgba(251, 191, 36, 0.22); color: #FEF3C7; }
+  .db-hero__pill--clear { color: #86EFAC; .bi { color: #86EFAC; } }
+  .db-hero__members { background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.08); }
+  .db-hero__face { border-color: #1C1917; }
+  .db-hero__initials { box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.9), 0 6px 14px rgba(0, 0, 0, 0.35); }
+  .db-hero__time-badge { background: #292524; }
+}
+
+// ── Platform Overview ───────────────────────────────────────────
+// 2×2 layout: [totals | quick actions] then [needs attention | new
+// members]. Every cell is a flex column whose body grows to fill its grid
+// row, so each side panel ends exactly level with the card group beside it.
+.db-overview {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  align-content: space-between;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  grid-template-areas:
+    'totals qa'
+    'queues side';
+  column-gap: $spacing-lg;
+  row-gap: 1.25rem;
+
+  @media (max-width: 991px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'totals' 'qa' 'queues' 'side';
+  }
+  @media (max-width: 560px) { row-gap: 1rem; }
+}
+
+.ov-area-totals { grid-area: totals; }
+.ov-area-qa     { grid-area: qa; }
+.ov-area-queues { grid-area: queues; }
+.ov-area-side   { grid-area: side; }
+
+.ov-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ov-group__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 22px;
+  margin-bottom: 0.6rem;
+}
+
+.ov-group__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $_muted;
+}
+
+// Sum of every approval queue, beside "Needs attention"
+.ov-group__count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: $radius-full;
+  color: $color-warning-text;
+  background: rgba($_amber-c, 0.14);
+  white-space: nowrap;
+}
+
+.ov-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 0.75rem;
 
-  @media (max-width: 1400px) { grid-template-columns: repeat(3, 1fr); }
-  @media (max-width: 900px)  { grid-template-columns: repeat(2, 1fr); }
-  @media (max-width: 560px)  { gap: 0.6rem; }
+  @media (max-width: 700px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 }
 
+// Compact horizontal card: icon | number over label | status or chevron.
+// The right-hand slot carries the queue status, so the card's width is
+// used instead of leaving a blank strip beside the number.
 .ov-card {
   position: relative;
-  isolation: isolate;
-  background: $_surf;
-  border: 1px solid rgba(15, 23, 42, 0.05);
-  border-radius: 16px;
-  padding: 1.1rem;
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.85rem;
-  min-height: 100px;
-
-  @media (max-width: 560px) {
-    padding: 0.85rem;
-    min-height: 84px;
-    gap: 0.7rem;
-  }
-
-  // Two cards share a row down to the smallest phones (see .ov-grid) —
-  // tighten further so a pair still fits comfortably side by side.
-  @media (max-width: 400px) {
-    padding: 0.65rem;
-    min-height: 76px;
-    gap: 0.55rem;
-    border-radius: 12px;
-  }
-  // Cards are rendered as <a routerLink> when a destination page exists —
-  // reset the browser's default link styling so they still read as cards.
+  column-gap: 0.75rem;
+  min-height: 76px;
+  padding: 0.75rem 0.85rem;
+  background: $_card;
+  border: 1px solid $_border;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
   text-decoration: none;
   color: inherit;
   cursor: pointer;
-  // Soft ambient shadow at rest, not just on hover — a flat card with a
-  // shadow only on interaction reads as "flat until proven otherwise";
-  // a little depth up front is what makes it feel premium rather than static.
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 10px rgba(15, 23, 42, 0.03);
-  transition: box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
 
   &:hover {
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
-    transform: translateY(-3px);
-    border-color: rgba(15, 23, 42, 0.08);
+    border-color: color-mix(in srgb, var(--ov-accent) 40%, transparent);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
 
-    .ov-card__icon { transform: scale(1.08) rotate(-4deg); }
+    .ov-card__go { color: var(--ov-accent); transform: translateX(2px); }
   }
 
   &:focus-visible {
@@ -418,104 +519,81 @@ $_muted:   $color-text-muted;       // was #534434
     outline-offset: 2px;
   }
 
-  // On hover, each tinted card deepens to its own --ov-tint-hover instead
-  // of just lifting — makes the hover state read as belonging to that
-  // specific card's color rather than a generic shared effect.
-  &--accent:hover {
-    background: var(--ov-tint-hover);
+  @media (prefers-reduced-motion: reduce) {
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+    &:hover { transform: none; }
   }
 
-  // Cards with no destination page implemented yet — same look, but
-  // inert: no lift/tint-deepen/icon animation, and a "not yet" cursor.
-  &--disabled {
-    cursor: not-allowed;
+  // The card is a size container: when it gets narrow (2-up on phones),
+  // the status pill drops under the number so the label keeps its width.
+  container-type: inline-size;
+  row-gap: 0.45rem;
 
-    &:hover {
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 10px rgba(15, 23, 42, 0.03);
-      transform: none;
-      border-color: rgba(15, 23, 42, 0.05);
-
-      .ov-card__icon { transform: none; }
-    }
-
-    &.ov-card--accent:hover {
-      background: var(--ov-tint);
-    }
+  @media (max-width: 480px) {
+    column-gap: 0.6rem;
+    padding: 0.7rem;
+    border-radius: 12px;
   }
 
-  // Faint inner top highlight — a one-pixel "sheen" along the top edge,
-  // the same trick glass/premium card UIs use for a subtle embossed feel.
-  &::before {
+  // Amber left rail — "this queue has items waiting"
+  &--pending::before {
     content: '';
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-    pointer-events: none;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: $_amber-c;
   }
 
-  &--accent {
-    background: var(--ov-tint);
-  }
-
-  // Colors are chosen to match what each card *means*, not just to look
-  // distinct: neutral brand hues for plain totals, amber-family "attention"
-  // hues for review/approval queues, orange for flagged content (warning
-  // tier), and red for active emergencies (the one truly urgent, danger-tier
-  // metric — matches the app's existing Emergency post-type color).
-  // --ov-tint is the resting background, --ov-tint-hover is the same hue
-  // a touch stronger for the hover state.
-  &--blue    { --ov-tint: #{rgba($_blue, 0.14)};            --ov-tint-hover: #{rgba($_blue, 0.22)};            --ov-accent: #{$_blue};            --ov-accent-2: #{mix($_blue, #fff, 30%)}; }
-  &--indigo  { --ov-tint: #{rgba($color-indigo-600, 0.14)}; --ov-tint-hover: #{rgba($color-indigo-600, 0.22)}; --ov-accent: #{$color-indigo-600}; --ov-accent-2: #{mix($color-indigo-600, #fff, 30%)}; }
-  &--green   { --ov-tint: #{rgba($_green, 0.14)};           --ov-tint-hover: #{rgba($_green, 0.22)};           --ov-accent: #{$_green};           --ov-accent-2: #{mix($_green, #fff, 30%)}; }
-  &--rose    { --ov-tint: #{rgba($_ov-rose, 0.13)};         --ov-tint-hover: #{rgba($_ov-rose, 0.21)};         --ov-accent: #{$_ov-rose};         --ov-accent-2: #{mix($_ov-rose, #fff, 30%)}; }
-  &--amber   { --ov-tint: #{rgba($_amber-c, 0.16)};         --ov-tint-hover: #{rgba($_amber-c, 0.25)};         --ov-accent: #{$_amber};           --ov-accent-2: #{mix($_amber-c, #fff, 30%)}; }
-  &--purple  { --ov-tint: #{rgba($_purple, 0.13)};          --ov-tint-hover: #{rgba($_purple, 0.21)};          --ov-accent: #{$_purple};          --ov-accent-2: #{mix($_purple, #fff, 30%)}; }
-  &--jade    { --ov-tint: #{rgba($_ov-jade, 0.14)};         --ov-tint-hover: #{rgba($_ov-jade, 0.22)};         --ov-accent: #{$_ov-jade};         --ov-accent-2: #{mix($_ov-jade, #fff, 30%)}; }
-  &--fuchsia { --ov-tint: #{rgba($_ov-fuchsia, 0.13)};      --ov-tint-hover: #{rgba($_ov-fuchsia, 0.21)};      --ov-accent: #{$_ov-fuchsia};      --ov-accent-2: #{mix($_ov-fuchsia, #fff, 30%)}; }
-  &--orange  { --ov-tint: #{rgba($_teal, 0.14)};            --ov-tint-hover: #{rgba($_teal, 0.23)};            --ov-accent: #{$_teal};            --ov-accent-2: #{mix($_teal, #fff, 30%)}; }
-  &--red     { --ov-tint: #{rgba($_red, 0.13)};             --ov-tint-hover: #{rgba($_red, 0.22)};             --ov-accent: #{$_red};             --ov-accent-2: #{mix($_red, #fff, 30%)}; }
-  // Slate — neutral/restrained on purpose: "Blocked Users" is a caution
-  // metric, not an alarm like Emergency Posts, and slate reads as
-  // distinct from every other hue in the grid (incl. Communities' indigo).
-  &--slate   { --ov-tint: #{rgba($color-slate-500, 0.12)};  --ov-tint-hover: #{rgba($color-slate-500, 0.20)};  --ov-accent: #{$color-slate-500};  --ov-accent-2: #{mix($color-slate-500, #fff, 30%)}; }
+  // Per-card hue: --ov-tint is the icon tile background, --ov-accent the
+  // icon/hover colour. Totals use neutral brand hues, queues their own.
+  &--blue    { --ov-tint: #{rgba($_blue, 0.12)};            --ov-accent: #{$_blue}; }
+  &--indigo  { --ov-tint: #{rgba($color-indigo-600, 0.12)}; --ov-accent: #{$color-indigo-600}; }
+  &--green   { --ov-tint: #{rgba($_green, 0.12)};           --ov-accent: #{$_green}; }
+  &--rose    { --ov-tint: #{rgba($_ov-rose, 0.12)};         --ov-accent: #{$_ov-rose}; }
+  &--sky     { --ov-tint: #{rgba($_ov-sky, 0.12)};          --ov-accent: #{$_ov-sky}; }
+  &--orange  { --ov-tint: #{rgba($_ov-orange, 0.12)};       --ov-accent: #{$_ov-orange}; }
+  &--amber   { --ov-tint: #{rgba($_amber-c, 0.16)};         --ov-accent: #{$_amber}; }
+  &--purple  { --ov-tint: #{rgba($_purple, 0.12)};          --ov-accent: #{$_purple}; }
+  &--jade    { --ov-tint: #{rgba($_ov-jade, 0.12)};         --ov-accent: #{$_ov-jade}; }
+  &--fuchsia { --ov-tint: #{rgba($_ov-fuchsia, 0.12)};      --ov-accent: #{$_ov-fuchsia}; }
+  &--cyan    { --ov-tint: #{rgba($_ov-cyan, 0.12)};         --ov-accent: #{$_ov-cyan}; }
 }
 
-// Round accent icon badge, left of the label/value column.
 .ov-card__icon {
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  border-radius: $radius-full;
-  background: linear-gradient(140deg, var(--ov-accent-2), var(--ov-accent));
-  color: #fff;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--ov-tint);
+  color: var(--ov-accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-size: 1rem;
 
-  @media (max-width: 560px) {
-    width: 38px;
-    height: 38px;
-    font-size: 0.95rem;
-  }
-
-  @media (max-width: 400px) {
+  @media (max-width: 480px) {
     width: 32px;
     height: 32px;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
   }
 }
 
 .ov-card__body {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 0.3rem;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.ov-card__value {
+  font-family: $font-family-header;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: $_text;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+
+  @media (max-width: 480px) { font-size: 1.25rem; }
 }
 
 .ov-card__label {
@@ -524,36 +602,270 @@ $_muted:   $color-text-muted;       // was #534434
   color: $_muted;
   line-height: 1.25;
   // Translated labels run far longer than the English originals
-  // ("Users Pending" is 13 characters, "நிலுவையில் உள்ள பயனர்கள்" is 24), so a
-  // single nowrap line cut most of them off mid-word. Two clamped lines keep
-  // the label readable while still giving every card the same height.
+  // ("Posts Pending" is 13 characters, "நிலுவையில் உள்ள இடுகைகள்" is 24), so
+  // two clamped lines keep them readable without uneven card heights.
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
 
-  @media (max-width: 400px) {
-    font-size: 10.5px;
+@container (max-width: 240px) {
+  .ov-card__status { grid-column: 1 / -1; }
+  .ov-card__go { display: none; }
+}
+
+.ov-card__go {
+  font-size: 0.75rem;
+  color: $_muted;
+  transition: transform 200ms ease, color 200ms ease;
+}
+
+// Queue status — text + icon, so the state never relies on colour alone.
+// Uses the theme-aware *-text tokens: plain amber/green at 11px fall below
+// 4.5:1 on a white card.
+.ov-card__status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: $radius-full;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+
+  &--pending { color: $color-warning-text; background: rgba($_amber-c, 0.14); }
+  &--clear   { color: $color-success-text; background: rgba($_green, 0.1); }
+
+  .bi { font-size: 0.8rem; }
+}
+
+.ov-card__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: $radius-full;
+  background: $_amber-c;
+  animation: pulse 2s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+// ── Quick Actions (beside Platform totals) ─────────────────────────
+// Horizontal rows — icon | label | chevron. The rows share the column's
+// height (1fr each), so the list ends level with the totals cards beside it.
+// One card around all the actions, matching New members (.nm-panel)
+.qa-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem;
+  background: $_card;
+  border: 1px solid $_border;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.qa-list {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 0.5rem;
+
+  @media (max-width: 991px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+}
+
+.qa-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 46px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  background: var(--qa-bg);
+  border: 1px solid color-mix(in srgb, var(--qa-color) 14%, transparent);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--qa-color) 38%, transparent);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+
+    .qa-item__chevron { transform: translateX(3px); color: var(--qa-color); }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 480px) {
+    gap: 0.55rem;
+    padding: 0.55rem 0.65rem;
   }
 }
 
-.ov-card__value {
-  font-family: $font-family-header;
-  font-size: 1.75rem;
-  font-weight: 800;
+.qa-item__icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: $_card;
+  color: var(--qa-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.qa-item__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
   color: $_text;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 
-  @media (max-width: 560px) {
-    font-size: 1.4rem;
+  @media (max-width: 480px) { font-size: 12px; }
+}
+
+.qa-item__chevron {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  color: $_muted;
+  transition: transform 200ms ease, color 200ms ease;
+
+  @media (prefers-reduced-motion: reduce) { transition: color 200ms ease; }
+}
+
+// ── New members (beside Needs attention) ──────────────────────────
+.nm-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: $_card;
+  border: 1px solid $_border;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.nm-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.nm-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+  transition: background 200ms ease;
+
+  &:hover { background: $_surf; }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: -2px;
   }
+}
 
-  @media (max-width: 400px) {
-    font-size: 1.15rem;
+.nm-item__avatar {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: $radius-full;
+  background: rgba($_blue, 0.12);
+  color: $_blue;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nm-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nm-item__name,
+.nm-item__meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nm-item__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $_text;
+}
+
+.nm-item__meta {
+  font-size: 11px;
+  color: $_muted;
+}
+
+.nm-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1rem;
+  font-size: 12.5px;
+  color: $_muted;
+  text-align: center;
+
+  .bi { font-size: 1.4rem; color: $color-success-text; }
+}
+
+.nm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.9rem;
+  border-top: 1px solid $_border;
+  font-size: 12px;
+  font-weight: 700;
+  color: $color-warning-text;
+  text-decoration: none;
+  transition: background 200ms ease;
+
+  .bi { transition: transform 200ms ease; }
+
+  &:hover { background: $_surf; }
+  &:hover .bi { transform: translateX(2px); }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: -2px;
   }
 }
 
@@ -566,10 +878,8 @@ $_muted:   $color-text-muted;       // was #534434
   }
 }
 
-// (Platform Composition now uses the unified .comp-card meter system —
-// see below, near .composition-row)
 
-// ── Mid row: Growth Trends + Platform Composition, equal width ─
+// ── Mid row: Growth Trends + Platform at a glance, equal width ─
 .db-mid-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -591,16 +901,9 @@ $_muted:   $color-text-muted;       // was #534434
   // Same quiet depth as the overview cards, so panels and cards read as
   // one consistent, slightly-elevated surface system rather than flat
   // boxes that only look "designed" on hover.
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 6px 16px rgba(15, 23, 42, 0.03);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
-    pointer-events: none;
-  }
+  // One soft shadow, matching the overview cards. (The old inset top
+  // sheen + full-width header rule read as a heavy band across the top.)
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .panel__head {
@@ -611,18 +914,17 @@ $_muted:   $color-text-muted;       // was #534434
   // nowhere to go and pushed out of the panel; allow the pair to stack.
   flex-wrap: wrap;
   gap: 10px;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid $_border;
+  padding: 1.1rem 1.5rem 0.75rem;
 
   @media (max-width: 560px) {
-    padding: 0.85rem 1rem;
+    padding: 0.9rem 1rem 0.6rem;
   }
 }
 
 .panel__title {
   font-family: $font-family-header;
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
   color: $_text;
   margin: 0;
   // Lets the title shrink and wrap instead of holding the head at its
@@ -634,7 +936,7 @@ $_muted:   $color-text-muted;       // was #534434
 .panel__head--chart {
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: 10px;
 }
 
 .panel__head-top {
@@ -735,75 +1037,6 @@ $_muted:   $color-text-muted;       // was #534434
   visibility: hidden;
 }
 
-// ── Quick actions panel ───────────────────────────────────────
-.panel--qa {
-  padding: 1rem 1.5rem;
-  gap: 0.5rem;
-  position: sticky;
-  top: 20px;
-
-  @media (max-width: 991px) {
-    position: static;
-  }
-
-  @media (max-width: 560px) {
-    padding: 0.85rem 1rem;
-  }
-}
-
-.qa-list {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.5rem;
-  // Grows to fill any extra height .panel--qa picks up from being
-  // stretched to match the metrics grid, so the action items stay
-  // centered in the available space instead of pinned to the top.
-  flex: 1;
-}
-
-.qa-item {
-  @include focus-ring;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0.75rem 1rem;
-  border-radius: $_r;
-  border: 1px solid transparent;
-  text-decoration: none;
-  transition: filter $_t;
-  cursor: pointer;
-
-  &:hover { filter: brightness(0.96); }
-}
-
-.qa-item__icon {
-  width: 32px;
-  height: 32px;
-  border-radius: $_rs;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.875rem;
-  flex-shrink: 0;
-}
-
-.qa-item__label {
-  flex: 1;
-  font-weight: 700;
-  font-size: 13px;
-  color: $_text;
-  line-height: 1.2;
-}
-
-.qa-item__chevron {
-  color: $_muted;
-  font-size: 0.625rem;
-  transition: transform $transition-fast $transition-easing;
-}
-
-.qa-item:hover .qa-item__chevron { transform: translateX(3px); }
-
 .business-nav {
   margin-top: 0.5rem;
   padding: 0.75rem;
@@ -875,278 +1108,293 @@ $_muted:   $color-text-muted;       // was #534434
   50%       { opacity: 0.4; }
 }
 
-// ── Recent activities table ───────────────────────────────────
-// min-width: 0 keeps this grid item constrained to its 1fr track — without
-// it, the (intentionally overflow:visible) panel grows to the table's
-// natural content width instead of letting .table-wrap's own
-// overflow-x:auto scroll the table within the track.
-.panel--table { overflow: visible; min-width: 0; }
-
-.table-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.icon-btn {
-  width: 34px; height: 34px;
-  border: 1px solid $_border;
-  background: transparent;
-  border-radius: $_rs;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: $_muted;
-  transition: background $_t;
-
-  &:hover { background: $color-bg-hover; }
-}
-
-.table-wrap { overflow-x: auto; }
-
-.act-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: $font-size-sm;
-
-  thead tr {
-    background: $_surf;
-  }
-
-  thead th {
-    padding: 0.875rem 1.5rem;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    color: $_muted;
-    text-transform: uppercase;
-    white-space: nowrap;
-
-    @media (max-width: 560px) {
-      padding: 0.75rem 1rem;
-    }
-  }
-
-  tbody tr {
-    border-top: 1px solid $_border;
-    transition: background $_t;
-
-    &:hover { background: $_surf; }
-  }
-
-  tbody td {
-    padding: 0.875rem 1.5rem;
-    color: $_text;
-    white-space: nowrap;
-
-    @media (max-width: 560px) {
-      padding: 0.75rem 1rem;
-    }
-  }
-}
-
-.operator-cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.op-avatar {
-  width: 32px; height: 32px;
-  border-radius: $radius-full;
-  background: $color-info-light;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: $_text;
-  flex-shrink: 0;
-}
-
-.action-chip {
-  padding: 3px 8px;
-  background: $color-info-light;
-  border-radius: $radius-xs;
-  font-size: 12px;
-  color: $_text;
-
-  &--danger { background: $color-error-bg; color: $color-error-dark; }
-}
-
-.target-cell { font-weight: 600; }
-
-.ts-cell { color: $_muted !important; }
-
-.text-right { text-align: right !important; }
-
-.status-chip {
-  font-size: 12px;
-  font-weight: 700;
-  color: $_green;
-
-  &--error { color: $_red; }
-}
-
-.panel__table-footer {
-  padding: 1rem;
-  background: $_surf;
-  border-top: 1px solid $_border;
-  display: flex;
-  justify-content: center;
-}
-
-.footer-link {
-  background: none;
-  border: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: $_amber;
-  cursor: pointer;
-
-  &:hover { text-decoration: underline; }
-}
-
-// ── Activity Filter & Pagination ────────────────────────────────
-.activity-filter {
-  display: flex;
-  align-items: center;
-}
-
-.activity-filter__select {
-  padding: 6px 12px;
-  border: 1px solid $_border;
-  border-radius: $_rs;
-  background: $_card;
-  font-size: 12px;
-  font-weight: 500;
-  color: $_text;
-  cursor: pointer;
-  transition: border-color $_t, background $_t;
-  
-  &:hover {
-    border-color: $_amber;
-  }
-  
-  &:focus {
-    outline: none;
-    border-color: $_amber;
-    box-shadow: 0 0 0 2px rgba($_amber, 0.1);
-  }
-}
-
-.activity-empty {
-  padding: 2rem;
-  text-align: center;
-  color: $_muted;
-  font-size: 13px;
-}
-
-// Pagination Container
-.pagination-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  background: $_surf;
-  border-top: 1px solid $_border;
-  border-radius: 0 0 $_r $_r;
-  gap: 1rem;
-
-  @media (max-width: 480px) {
-    padding: 0.85rem 1rem;
-    gap: 0.5rem;
-  }
-}
-
-.pagination-btn {
-  width: 34px;
-  height: 34px;
-  border: 1px solid $_border;
-  background: $_card;
-  border-radius: $_rs;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: $_text;
-  transition: all $_t;
-  font-size: 0.875rem;
-  
-  &:hover:not(:disabled) {
-    background: $_amber;
-    border-color: $_amber;
-    color: #fff;
-  }
-  
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-}
-
-.pagination-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
-}
-
-.pagination-pages {
-  font-size: 12px;
-  color: $_text;
-  font-weight: 500;
-  
-  strong {
-    font-weight: 700;
-    color: $_amber;
-  }
-}
-
-.pagination-dots {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.pagination-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: $radius-full;
-  border: 1px solid $_border;
-  background: transparent;
-  cursor: pointer;
-  transition: all $_t;
-  padding: 0;
-
-  &:hover:not(.active) {
-    border-color: $_amber;
-  }
-
-  &.active {
-    background: $_amber;
-    border-color: $_amber;
-  }
-}
-
-// ── Platform Overview + Quick Actions ──────────────────────────
-// Quick Actions only needs enough width for a short label + icon, so it's
-// capped with minmax rather than taking a flexible share of the row — the
-// metrics grid gets the rest, which is what its 4-column card layout needs
-// to render without cramping. stretch: both columns still end at the same
-// line — the metrics grid is the natural height driver; Quick Actions (a
-// shorter list) stretches to match it, so the two panels finish flush.
-.db-overview-row {
+// ── Recent Activity + Recent Admin Actions ─────────────────────────
+// Side by side on wide screens so neither runs the full page width; both
+// share one feed design (icon/avatar · sentence · type + time) so the
+// bottom of the dashboard reads as a single system.
+.db-bottom-row {
   display: grid;
-  grid-template-columns: 1fr minmax(230px, 280px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: $spacing-lg;
   align-items: stretch;
 
-  @media (max-width: 991px) { grid-template-columns: 1fr; }
-  @media (max-width: 640px) { gap: $spacing-md; }
+  // A lone panel (the other has no data yet) takes the whole row
+  > :only-child { grid-column: 1 / -1; }
+
+  @media (max-width: 1199px) { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 640px)  { gap: $spacing-md; }
+}
+
+.panel--feed { min-width: 0; }
+
+.feed-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.feed-head__sub {
+  margin: 0;
+  font-size: 12px;
+  color: $_muted;
+}
+
+// Type filter chips
+.feed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 1.5rem 0.75rem;
+
+  @media (max-width: 560px) {
+    // one scrollable row on phones instead of three wrapped lines
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0 1rem 0.75rem;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+}
+
+.feed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: $radius-full;
+  border: 1px solid $_border;
+  background: $_card;
+  font-size: 12px;
+  font-weight: 600;
+  color: $_text;
+  cursor: pointer;
+  transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
+
+  &:hover { border-color: color-mix(in srgb, var(--chip-color, #{$_amber-c}) 45%, transparent); }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    background: $color-text-primary;
+    border-color: $color-text-primary;
+    color: $_card;
+
+    .feed-chip__count { background: rgba(255, 255, 255, 0.18); color: inherit; }
+  }
+}
+
+.feed-chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: $radius-full;
+  background: var(--chip-color);
+}
+
+.feed-chip__count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: $radius-full;
+  background: $_surf;
+  font-size: 11px;
+  font-weight: 700;
+  color: $_muted;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+// Feed rows
+.feed-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0 0.75rem 0.5rem;
+
+  @media (max-width: 560px) { padding: 0 0.4rem 0.4rem; }
+}
+
+.feed-day {
+  padding: 0.6rem 0.75rem 0.3rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $_muted;
+}
+
+.feed-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  transition: background 200ms ease;
+
+  &:hover { background: $_surf; }
+}
+
+.feed-item__icon,
+.feed-item__avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feed-item__icon {
+  background: color-mix(in srgb, var(--item-color) 13%, transparent);
+  color: var(--item-color);
+  font-size: 0.9rem;
+}
+
+.feed-item__avatar {
+  border-radius: $radius-full;
+  background: rgba($_amber-c, 0.16);
+  color: $color-warning-text;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.feed-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.feed-item__text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: $_text;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+
+  strong { font-weight: 700; }
+}
+
+.feed-item__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  color: $_muted;
+
+  time { white-space: nowrap; }
+}
+
+.feed-item__type {
+  font-weight: 700;
+  color: var(--item-color);
+  filter: brightness(0.8);
+}
+
+.feed-item__target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+// Admin action verb — tinted by what kind of change it was
+.feed-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--item-color) 12%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  color: $_text;
+  vertical-align: 1px;
+
+  .bi { font-size: 0.75rem; color: var(--item-color); }
+}
+
+.feed-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 13px;
+  color: $_muted;
+}
+
+.feed-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1.5rem;
+  border-top: 1px solid $_border;
+
+  @media (max-width: 560px) { padding: 0.65rem 1rem; }
+}
+
+.feed-footer__range {
+  font-size: 12px;
+  color: $_muted;
+}
+
+.feed-pager {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.feed-pager__btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid $_border;
+  background: $_card;
+  color: $_text;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 200ms ease, background 200ms ease;
+
+  &:hover:not(:disabled) { border-color: $_amber-c; background: $_surf; }
+  &:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+}
+
+.feed-footer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: $color-warning-text;
+  text-decoration: none;
+
+  .bi { transition: transform 200ms ease; }
+  &:hover .bi { transform: translateX(2px); }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 .panel--chart, .panel--composition {
@@ -1183,6 +1431,9 @@ $_s-posts:       $_amber-c; // amber
 
 // ── Line chart ─────────────────────────────────────────────────
 .linechart {
+  // Grows with the panel, so Growth Trends and Platform at a glance
+  // (stretched to one height by .db-mid-row) both end on the same line.
+  flex: 1;
   padding: 1.25rem 1.5rem 0.25rem;
   display: flex;
   flex-direction: column;
@@ -1195,14 +1446,19 @@ $_s-posts:       $_amber-c; // amber
 
 .linechart__plot {
   position: relative;
-  height: 180px;
+  flex: 1;
+  min-height: 180px;
 
   @media (max-width: 560px) {
-    height: 150px;
+    min-height: 150px;
   }
 }
 
+// Absolutely filled so the square viewBox never sets the plot's height —
+// the plot takes whatever height the panel row gives it (min 180px).
 .linechart__svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -1353,239 +1609,116 @@ $_s-posts:       $_amber-c; // amber
   border: 0;
 }
 
-// ── Platform composition — horizontal rows, not portrait cards ──
-// Each row is a breakdown that doesn't exist anywhere in Platform Overview
-// (Overview only has raw totals) — Community Mix and Activity Mix are true
-// partitions with no equivalent above; Events is a time-windowed split of a
-// total that IS shown above, but split by "when", not restating "how many".
-//
-// A 3-across card grid kept losing the fight for width: this panel's real
-// width depends on its sibling (Pending Approvals shares the row with it)
-// and the sidebar's state, so 3 portrait cards either got squeezed/clipped
-// or needed horizontal scrolling. This panel is naturally tall and only
-// moderately wide, so the rows now run WITH that shape instead of against
-// it: one row per breakdown, full panel width, stacked vertically — no
-// scrolling, no fragile column-fit math, every row always fully visible.
-//
-// Row surface is a neutral cool tint shared by all three (not per-row
-// accent-tinted) — only the icon badge, hero number, and bar/dots carry
-// each row's accent color. A deliberate, scoped departure from the app's
-// warm amber/stone palette for this one panel.
-$_comp-bg:     var(--color-comp-bg, #EEF1FB);
-$_comp-border: var(--color-comp-border, #DCE1F5);
-
-.composition-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.25rem 1.5rem;
-
-  @media (min-width: 992px) {
-    flex: 1;
-    justify-content: center;
-  }
-
-  @media (max-width: 560px) {
-    padding: 1rem;
-    gap: 0.65rem;
-  }
-}
-
-.comp-row {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.9rem 1.25rem;
-  background: $_comp-bg;
-  border: 1px solid $_comp-border;
-  border-radius: 14px;
-  flex-shrink: 0;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  transition: box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &:hover { box-shadow: 0 6px 16px rgba(30, 41, 59, 0.08); transform: translateY(-2px); }
-
-  &--community { --accent: #{$color-indigo-600}; --accent-tint: #{rgba($color-indigo-600, 0.14)}; }
-  &--activity  { --accent: #{$_purple};           --accent-tint: #{rgba($_purple, 0.14)}; }
-  &--events    { --accent: #{$_amber};             --accent-tint: #{rgba($_amber-c, 0.16)}; }
-
-  @media (max-width: 560px) {
-    flex-wrap: wrap;
-    padding: 0.75rem 0.9rem;
-    gap: 0.85rem;
-  }
-}
-
-.comp-row__icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--accent-tint);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-
-.comp-row__main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  // Was a hard `width: 118px` measured off the English labels, which forced
-  // the longer translated ones to wrap inside a box that could not grow.
-  // A floor plus content sizing keeps the English layout identical and lets
-  // the column widen only when the text actually needs it.
-  min-width: 118px;
-  flex: 0 1 auto;
-}
-
-.comp-row__label {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: $_muted;
-  margin: 0;
-}
-
-.comp-row__hero {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.comp-row__num {
-  font-family: $font-family-header;
-  font-size: 1.4rem;
-  font-weight: 800;
-  color: var(--accent);
-  line-height: 1;
-}
-
-.comp-row__unit {
-  font-size: 11px;
-  color: $_muted;
-}
-
-.comp-row__divider {
-  width: 1px;
-  align-self: stretch;
-  background: $_comp-border;
-  flex-shrink: 0;
-
-  @media (max-width: 560px) { display: none; }
-}
-
-.comp-row__detail {
+// ── Platform at a glance ───────────────────────────────────────────
+// Six health figures in a 2×3 grid — engagement, events, community size,
+// live listings and open jobs — none of which appear in Platform Overview.
+// The grid grows to fill the panel, and the panel stretches to match
+// Growth Trends beside it (.db-mid-row), so both cards end on one line.
+.gl-grid {
   flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.75rem;
+  padding: 0.25rem 1.5rem 0;
+
+  @media (max-width: 560px) { padding: 0.25rem 1rem 0; gap: 0.6rem; }
+  @media (max-width: 380px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.gl-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid $_border;
+  border-radius: 12px;
+  background: $_card;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--gl-accent) 40%, transparent);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+
+  &--blue   { --gl-accent: #{$_blue};             --gl-tint: #{rgba($_blue, 0.12)}; }
+  &--indigo { --gl-accent: #{$color-indigo-600};  --gl-tint: #{rgba($color-indigo-600, 0.12)}; }
+  &--sky    { --gl-accent: #{$_ov-sky};           --gl-tint: #{rgba($_ov-sky, 0.12)}; }
+  &--violet { --gl-accent: #{$_purple};           --gl-tint: #{rgba($_purple, 0.12)}; }
+  &--rose   { --gl-accent: #{$_ov-rose};          --gl-tint: #{rgba($_ov-rose, 0.12)}; }
+  &--green  { --gl-accent: #{$_green};            --gl-tint: #{rgba($_green, 0.12)}; }
+}
+
+.gl-tile__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
 }
 
-// Meter — track is a lighter tint of the same accent (state reads across the bar)
-.comp-meter {
-  width: 100%;
-  height: 7px;
-  background: var(--accent-tint);
-  border-radius: $radius-full;
-  overflow: hidden;
-  display: flex;
+.gl-tile__icon {
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
-}
-
-.comp-meter__fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: $radius-full;
-  transition: width 0.5s ease;
-}
-
-.comp-meter__seg {
-  height: 100%;
-  transition: width 0.5s ease, flex-grow 0.5s ease;
-}
-
-// Community Mix — non-exclusive flags, shown as inline stats rather than a bar
-.comp-stat-rows {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 1.5rem;
-}
-
-.comp-stat-row {
+  border-radius: 8px;
+  background: var(--gl-tint);
+  color: var(--gl-accent);
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  justify-content: center;
+  font-size: 0.8rem;
 }
 
-.comp-stat-row__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: $radius-full;
-  flex-shrink: 0;
-
-  &--a { background: $color-indigo-600; }
-  &--b { background: $_purple; }
-  &--c { background: $_amber-c; }
-}
-
-.comp-stat-row__label { color: $_text; font-weight: 500; }
-.comp-stat-row__value { font-weight: 700; color: $_text; margin-left: 3px; }
-
-// Activity Mix — segmented bar sized by flex-grow (exact proportions, no rounding drift)
-.comp-meter--mix {
-  height: 7px;
-  gap: 2px;
-  background: transparent;
-  margin-bottom: 8px;
-
-  .comp-meter__seg {
-    border-radius: 3px;
-    cursor: pointer;
-  }
-}
-
-.comp-mix-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 1.25rem;
-}
-
-.comp-mix-legend__item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: $_text;
-
-  b { font-weight: 700; margin-left: 1px; }
-}
-
-.comp-mix-legend__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: $radius-full;
-  flex-shrink: 0;
-}
-
-// Events — "Last 30 days" comparison row above the single-tone meter
-.comp-card__row-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  color: $_text;
-  margin-bottom: 6px;
-
-  strong { font-weight: 700; }
-}
-
-.comp-card__empty {
+.gl-tile__label {
   font-size: 12px;
-  color: $_muted;
-  margin: 6px 0 0;
+  font-weight: 700;
+  color: $_text;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 
-  &--italic { font-style: italic; }
+.gl-tile__value {
+  font-family: $font-family-header;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: $_text;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gl-tile__note {
+  margin: 0;
+  font-size: 11.5px;
+  color: $_muted;
+  line-height: 1.35;
+}
+
+.gl-bar {
+  height: 5px;
+  border-radius: $radius-full;
+  background: $_surf;
+  overflow: hidden;
+}
+
+.gl-bar__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gl-accent);
+  transition: width 400ms ease;
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
 }

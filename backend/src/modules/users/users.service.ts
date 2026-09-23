@@ -522,6 +522,10 @@ export async function getDashboardStats(userId: string, role: string) {
       [{ total: totalJobs }], [{ total: blockedUsers }],
       [{ total: pendingUserVerification }], [{ total: pendingBusinessVerification }],
       [{ total: pendingJobApproval }], [{ total: reportsToReview }], [{ total: communityEmergencyRequests }],
+      [{ total: pendingCommunityApproval }], [{ total: totalStudents }],
+      [{ total: pendingEventApproval }],
+      [{ total: activeToday }], [{ total: activeWeek }], [{ total: activeMonth }],
+      [{ total: pendingStudentVerification }],
       recentUsers, recentPosts, recentBusinesses, recentEvents, recentJobs,
     ] = await Promise.all([
       db('users').count({ total: '*' }),
@@ -537,6 +541,18 @@ export async function getDashboardStats(userId: string, role: string) {
       db('jobs').where({ status: 'PENDING' }).count({ total: '*' }),
       db('reports').where({ status: 'PENDING' }).count({ total: '*' }),
       db('posts').where({ type: 'EMERGENCY', status: 'APPROVED' }).count({ total: '*' }),
+      // PENDING + NEEDS_INFO, matching the Approval page's Community tab badge (communities countPending)
+      db('communities').whereIn('status', ['PENDING', 'NEEDS_INFO']).count({ total: '*' }),
+      // Student Connect registrations (every submitted profile, pending or verified)
+      db('student_profiles').count({ total: '*' }),
+      // Matches the Approval page's Events tab badge (events countPending)
+      db('events').where({ status: 'PENDING' }).count({ total: '*' }),
+      // Active users — last_active_at is refreshed by authenticate() on every signed-in request
+      db('users').where('last_active_at', '>=', db.raw("NOW() - INTERVAL '1 day'")).count({ total: '*' }),
+      db('users').where('last_active_at', '>=', db.raw("NOW() - INTERVAL '7 days'")).count({ total: '*' }),
+      db('users').where('last_active_at', '>=', db.raw("NOW() - INTERVAL '30 days'")).count({ total: '*' }),
+      // Matches the Student Connect verification queue's own count
+      db('student_profiles').where('verification_status', 'pending').count({ total: '*' }),
       db('users').select('id', 'display_name', 'user_name', 'created_at').orderBy('created_at', 'desc').limit(5),
       db('posts as p').join('users as u', 'p.user_id', 'u.id').join('communities as c', 'p.community_id', 'c.id')
         .select('p.id', 'p.type', 'p.status', 'p.created_at', 'u.display_name', 'u.user_name', 'c.name as community_name')
@@ -566,9 +582,20 @@ export async function getDashboardStats(userId: string, role: string) {
       pendingUserVerification: Number(pendingUserVerification),
       pendingBusinessVerification: Number(pendingBusinessVerification),
       pendingJobApproval: Number(pendingJobApproval),
+      pendingCommunityApproval: Number(pendingCommunityApproval),
+      totalStudents: Number(totalStudents),
+      pendingEventApproval: Number(pendingEventApproval),
+      activeToday: Number(activeToday),
+      activeWeek: Number(activeWeek),
+      activeMonth: Number(activeMonth),
+      pendingStudentVerification: Number(pendingStudentVerification),
       reportsToReview: Number(reportsToReview),
       communityEmergencyRequests: Number(communityEmergencyRequests),
       recentActivity: activity,
+      // Admin dashboard's "New members" panel
+      newestUsers: (recentUsers as any[]).slice(0, 3).map((u) => ({
+        id: u.id, displayName: u.display_name, userName: u.user_name, createdAt: u.created_at,
+      })),
     };
   }
 
