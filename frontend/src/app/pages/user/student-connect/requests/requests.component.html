@@ -3,10 +3,12 @@
 } @else {
   <div class="sc-req-columns">
     <div class="sc-req-col">
-      <h3>{{ 'user.studentConnect.requests.received' | translate }}</h3>
+      <h3><i class="bi bi-inbox-fill"></i> {{ 'user.studentConnect.requests.received' | translate }}</h3>
       @for (r of received(); track r.id) {
         <div class="sc-req-card">
-          <div class="sc-avatar">{{ (r.firstName || '?').charAt(0).toUpperCase() }}</div>
+          <span class="sc-av" [class.is-verified]="r.verified">
+          @if (r.photoUrl) { <img [src]="r.photoUrl | imageUrl" alt="" appImageError loading="lazy" /> } @else { {{ (r.firstName || '?').charAt(0).toUpperCase() }} }
+        </span>
           <div class="sc-req-card__body">
             <p class="sc-req-card__name">{{ r.firstName }}</p>
             <p class="sc-req-card__meta">{{ r.course }}</p>
@@ -27,15 +29,21 @@
           </div>
         </div>
       } @empty {
-        <div class="sc-empty-note">{{ 'user.studentConnect.requests.noneReceived' | translate }}</div>
+        <div class="sc-empty">
+          <span class="sc-empty__icon"><i class="bi bi-inbox"></i></span>
+          <b>{{ 'user.studentConnect.requests.noneReceived' | translate }}</b>
+          <p>{{ 'user.studentConnect.requests.emptyReceivedHint' | translate }}</p>
+        </div>
       }
     </div>
 
     <div class="sc-req-col">
-      <h3>{{ 'user.studentConnect.requests.sent' | translate }}</h3>
+      <h3><i class="bi bi-send-fill"></i> {{ 'user.studentConnect.requests.sent' | translate }}</h3>
       @for (r of sent(); track r.id) {
         <div class="sc-req-card">
-          <div class="sc-avatar">{{ (r.firstName || '?').charAt(0).toUpperCase() }}</div>
+          <span class="sc-av" [class.is-verified]="r.verified">
+          @if (r.photoUrl) { <img [src]="r.photoUrl | imageUrl" alt="" appImageError loading="lazy" /> } @else { {{ (r.firstName || '?').charAt(0).toUpperCase() }} }
+        </span>
           <div class="sc-req-card__body">
             <p class="sc-req-card__name">{{ r.firstName }}</p>
             <p class="sc-req-card__meta">{{ r.course }}</p>
@@ -47,7 +55,12 @@
           </div>
         </div>
       } @empty {
-        <div class="sc-empty-note">{{ 'user.studentConnect.requests.noneSent' | translate }}</div>
+        <div class="sc-empty">
+          <span class="sc-empty__icon"><i class="bi bi-send"></i></span>
+          <b>{{ 'user.studentConnect.requests.noneSent' | translate }}</b>
+          <p>{{ 'user.studentConnect.requests.emptySentHint' | translate }}</p>
+          <button type="button" class="sc-btn sc-btn--primary" (click)="discover.emit()"><i class="bi bi-search"></i> {{ 'user.studentConnect.connections.findStudents' | translate }}</button>
+        </div>
       }
     </div>
   </div>

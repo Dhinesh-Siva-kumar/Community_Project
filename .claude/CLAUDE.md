@@ -175,6 +175,11 @@ test      npm test           # ng test (Karma + Jasmine)
   server-only — used by `backend/src/services/geocoding.service.ts` to auto-fill a
   business's `latitude`/`longitude` from its address on create/update).
 
+- **Private uploads:** student verification documents (ID card / enrolment letter) are stored in
+  `backend/private-uploads/student-verification/<userId>/`, **outside** the public `/uploads` static
+  root, and are only streamed by `GET /api/student-connect/verification-document/:userId` to the owner
+  or an ADMIN. Never move them under `uploads/` or link them directly.
+
 ## 10. Glossary / Domain Terms
 - **Community:** a group users join; the primary container for posts/events/members.
 - **Post approval workflow:** user posts can require admin approval before becoming visible

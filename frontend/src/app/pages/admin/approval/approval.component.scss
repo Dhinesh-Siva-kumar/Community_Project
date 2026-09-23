@@ -1612,3 +1612,12 @@
     &__pages { justify-content: center; }
   }
 }
+
+// ── Student verification: proof-of-status document ──
+.pa-proof {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px;
+  border: 1px solid $color-border; border-radius: $radius-md; background: $color-bg-card;
+  > i { font-size: 20px; color: $color-primary-darker; }
+  &__name { flex: 1; min-width: 120px; font-size: $font-size-sm; font-weight: $font-weight-semibold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__none { color: $color-text-muted; font-style: italic; }
+}

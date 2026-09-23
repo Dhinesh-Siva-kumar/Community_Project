@@ -1,189 +1,438 @@
-<div class="sc-gate-wrap">
-  <div class="sc-gate-card">
-    <div class="sc-gate-card__head">
-      <div class="sc-gate-card__eyebrow">
-        {{ 'user.studentConnect.registration.stepOf' | translate: { step: step(), total: 4 } }} ·
-        {{ ('user.studentConnect.registration.step' + step() + '.name') | translate }}
-      </div>
-      <h2 class="sc-gate-card__title">{{ 'user.studentConnect.registration.title' | translate }}</h2>
-      <p class="sc-gate-card__sub">{{ 'user.studentConnect.registration.subtitle' | translate }}</p>
-    </div>
+<div class="rw" [class.rw--edit]="isEdit()" [class.rw--wide]="stage() === 'intro'">
 
-    <div class="sc-gate-card__body">
-      <!-- Stepper -->
-      <div class="sc-stepper">
-        @for (n of [1, 2, 3, 4]; track n) {
-          <div class="sc-stepper__item" [class.sc-stepper__item--active]="step() === n" [class.sc-stepper__item--done]="step() > n">
-            <span class="sc-stepper__circle">
-              @if (step() > n) { <i class="bi bi-check-lg"></i> } @else { {{ n }} }
-            </span>
-            <span class="sc-stepper__label">{{ ('user.studentConnect.registration.step' + n + '.name') | translate }}</span>
-          </div>
-          @if (n < 4) { <div class="sc-stepper__line" [class.sc-stepper__line--done]="step() > n"></div> }
+  <!-- ═══════════════ INTRO ═══════════════ -->
+  @if (stage() === 'intro') {
+    <app-student-connect-landing mode="join" (start)="start()"></app-student-connect-landing>
+  }
+
+  <!-- ═══════════════ FORM ═══════════════ -->
+  @if (stage() === 'form') {
+    <section class="rw-card">
+      <header class="rw-card__head">
+        <div class="rw-card__titles">
+          <span class="rw-card__eyebrow">
+            {{ 'user.studentConnect.registration.stepOf' | translate: { step: step(), total: totalSteps } }} · {{ stepName(step()) | translate }}
+          </span>
+          <h2 class="rw-card__title">
+            {{ (isEdit() ? 'user.studentConnect.registration.editTitle' : 'user.studentConnect.registration.title') | translate }}
+          </h2>
+        </div>
+        @if (isEdit()) {
+          <button type="button" class="rw-icon-btn" (click)="cancelled.emit()" [attr.aria-label]="'common.cancel' | translate">
+            <i class="bi bi-x-lg"></i>
+          </button>
         }
+      </header>
+
+      <!-- Progress -->
+      <div class="rw-progress" role="progressbar" [attr.aria-valuenow]="step()" aria-valuemin="1" [attr.aria-valuemax]="totalSteps">
+        <div class="rw-progress__bar" [style.width.%]="(step() / totalSteps) * 100"></div>
       </div>
 
-      <!-- Step 1: Basic Info -->
-      @if (step() === 1) {
-        <div class="sc-gate-step">
-          <div class="sc-gate-photo">
-            <label class="sc-gate-photo__circle">
-              @if (uploadingPhoto()) {
-                <span class="spinner-border spinner-border-sm"></span>
-              } @else if (photoUrl()) {
-                <img [src]="photoUrl()" alt="" class="sc-gate-photo__img" />
-              } @else {
-                <i class="bi bi-camera"></i>
-              }
-              <input type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
-            </label>
-            <div class="sc-gate-photo__text">
-              <b>{{ 'user.studentConnect.registration.photoLabel' | translate }}</b>
-              <span>{{ 'user.studentConnect.registration.photoHint' | translate }}</span>
+      <nav class="rw-stepper" [attr.aria-label]="'user.studentConnect.registration.stepsLabel' | translate">
+        @for (n of steps; track n) {
+          <button type="button" class="rw-stepper__item"
+            [class.is-active]="step() === n" [class.is-done]="n < step() || (isEdit() && n !== step())"
+            [disabled]="!isEdit() && n > maxReached()" [attr.aria-current]="step() === n ? 'step' : null"
+            (click)="goToStep(n)">
+            <span class="rw-stepper__dot">
+              @if (n < step() && stepValid(n)) { <i class="bi bi-check-lg"></i> } @else { {{ n }} }
+            </span>
+            <span class="rw-stepper__label">{{ stepName(n) | translate }}</span>
+          </button>
+        }
+      </nav>
+
+      <div class="rw-card__body">
+        @if (restoredDraft() && !isEdit()) {
+          <div class="rw-note rw-note--info">
+            <i class="bi bi-arrow-counterclockwise"></i>
+            <span>{{ 'user.studentConnect.registration.draftRestored' | translate }}</span>
+            <button type="button" class="rw-link" (click)="startOver()">{{ 'user.studentConnect.registration.startOver' | translate }}</button>
+          </div>
+        }
+        @if (needsInfoReason(); as reason) {
+          <div class="rw-note rw-note--warn">
+            <i class="bi bi-chat-square-text"></i>
+            <div>
+              <b>{{ 'user.studentConnect.registration.needsInfoTitle' | translate }}</b>
+              <span>“{{ reason }}”</span>
             </div>
           </div>
+        }
 
-          <div class="sc-form-grid">
-            <div class="sc-form-field sc-form-field--span2">
-              <label>{{ 'user.studentConnect.registration.firstName' | translate }} <span class="sc-req">*</span></label>
-              <input type="text" [ngModel]="firstName()" (ngModelChange)="firstName.set($event)" />
-            </div>
-            <div class="sc-form-field">
-              <label>{{ 'user.studentConnect.registration.country' | translate }} <span class="sc-req">*</span></label>
-              <app-searchable-select [options]="countries()" [ngModel]="countryId()" (ngModelChange)="onCountryChange($event)"
-                [placeholder]="'user.studentConnect.registration.countryPlaceholder' | translate"></app-searchable-select>
-            </div>
-            <div class="sc-form-field">
-              <label>{{ 'user.studentConnect.registration.city' | translate }}</label>
-              <input type="text" [ngModel]="cityFreeText()" (ngModelChange)="cityFreeText.set($event)" />
-            </div>
-          </div>
+        <!-- ─────────── Step 1: About you ─────────── -->
+        @if (step() === 1) {
+          <div class="rw-step">
+            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step1.lead' | translate }}</p>
 
-          <div class="sc-gate-nav">
-            <button type="button" class="sc-btn sc-btn--primary" (click)="goToStep(2)" [disabled]="!firstName().trim() || !countryId()">
-              {{ 'user.studentConnect.registration.nextEducation' | translate }}
-            </button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 2: Education -->
-      @if (step() === 2) {
-        <div class="sc-gate-step">
-          <div class="sc-form-grid">
-            <div class="sc-form-field sc-form-field--span2">
-              <label>{{ 'user.studentConnect.registration.university' | translate }}</label>
-              @if (countryId() && universities().length) {
-                <app-searchable-select [options]="universities()" [ngModel]="universityId()" (ngModelChange)="onUniversityChange($event)"
-                  [placeholder]="'user.studentConnect.registration.universityPlaceholder' | translate"></app-searchable-select>
-              } @else {
-                <input type="text" [ngModel]="universityFreeText()" (ngModelChange)="universityFreeText.set($event)"
-                  [placeholder]="'user.studentConnect.registration.universityFreeTextPlaceholder' | translate" />
-              }
-            </div>
-            <div class="sc-form-field">
-              <label>{{ 'user.studentConnect.registration.course' | translate }} <span class="sc-req">*</span></label>
-              <input type="text" [ngModel]="course()" (ngModelChange)="course.set($event)" />
-            </div>
-            <div class="sc-form-field">
-              <label>{{ 'user.studentConnect.registration.studyLevel' | translate }} <span class="sc-req">*</span></label>
-              <select [ngModel]="studyLevel()" (ngModelChange)="studyLevel.set($event)">
-                @for (level of studyLevels; track level) { <option [value]="level">{{ level }}</option> }
-              </select>
-            </div>
-            <div class="sc-form-field sc-form-field--span2">
-              <label>{{ 'user.studentConnect.registration.yearOfStudy' | translate }} <span class="sc-req">*</span></label>
-              <select [ngModel]="yearOfStudy()" (ngModelChange)="yearOfStudy.set($event)">
-                @for (year of yearOptions; track year) { <option [value]="year">{{ year }}</option> }
-              </select>
-            </div>
-          </div>
-
-          <div class="sc-gate-nav">
-            <button type="button" class="sc-btn sc-btn--outline" (click)="goToStep(1)">{{ 'common.back' | translate }}</button>
-            <button type="button" class="sc-btn sc-btn--primary" (click)="goToStep(3)" [disabled]="!course().trim()">
-              {{ 'user.studentConnect.registration.nextLanguages' | translate }}
-            </button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 3: Languages & About -->
-      @if (step() === 3) {
-        <div class="sc-gate-step">
-          <div class="sc-form-grid">
-            <div class="sc-form-field sc-form-field--span2">
-              <label>{{ 'user.studentConnect.registration.languages' | translate }} <span class="sc-req">*</span></label>
-              <div class="sc-chip-picker">
-                @for (lang of languageOptions; track lang) {
-                  <span class="sc-chip" [class.sc-chip--on]="languages().includes(lang)" (click)="toggleLanguage(lang)">{{ lang }}</span>
+            <div class="rw-photo">
+              <label class="rw-photo__circle" [class.has-img]="!!form().photoUrl">
+                @if (uploadingPhoto()) {
+                  <app-inline-spinner size="md"></app-inline-spinner>
+                } @else if (form().photoUrl) {
+                  <img [src]="form().photoUrl | imageUrl" alt="" appImageError />
+                  <span class="rw-photo__edit"><i class="bi bi-camera"></i></span>
+                } @else {
+                  <i class="bi bi-camera"></i>
+                }
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onPhotoSelected($event)"
+                  [attr.aria-label]="'user.studentConnect.registration.photoLabel' | translate" />
+              </label>
+              <div class="rw-photo__text">
+                <b>{{ 'user.studentConnect.registration.photoLabel' | translate }} <em>{{ 'common.optional' | translate }}</em></b>
+                <span>{{ 'user.studentConnect.registration.photoHint' | translate }}</span>
+                @if (form().photoUrl) {
+                  <button type="button" class="rw-link rw-link--danger" (click)="removePhoto()">{{ 'user.studentConnect.registration.removePhoto' | translate }}</button>
                 }
               </div>
             </div>
-            <div class="sc-form-field sc-form-field--span2">
-              <label>{{ 'user.studentConnect.registration.shortIntro' | translate }} <span class="sc-req">*</span></label>
-              <textarea rows="3" [ngModel]="shortIntro()" (ngModelChange)="shortIntro.set($event)"></textarea>
+
+            <div class="rw-grid">
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('firstName')">
+                <label for="rw-first">{{ 'user.studentConnect.registration.firstName' | translate }} <span class="rw-req">*</span></label>
+                <input id="rw-first" type="text" maxlength="100" autocomplete="given-name" [ngModel]="form().firstName"
+                  (ngModelChange)="patch({ firstName: $event })" (keydown.enter)="next()" />
+                <small class="rw-hint">{{ 'user.studentConnect.registration.firstNameHint' | translate }}</small>
+                @if (err('firstName'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+              </div>
+
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('countryId')">
+                <label>{{ 'user.studentConnect.registration.studyCountry' | translate }} <span class="rw-req">*</span></label>
+                <app-searchable-select [options]="countries()" [ngModel]="form().countryId ?? ''" (ngModelChange)="onCountryChange($event)"
+                  [placeholder]="'user.studentConnect.registration.countryPlaceholder' | translate"></app-searchable-select>
+                <small class="rw-hint">{{ 'user.studentConnect.registration.studyCountryHint' | translate }}</small>
+                @if (err('countryId'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+              </div>
+
+              @if (form().countryId && regions().length) {
+                <div class="rw-field">
+                  <label>{{ 'user.studentConnect.registration.region' | translate }}</label>
+                  <app-searchable-select [options]="regions()" [ngModel]="form().regionId ?? ''" (ngModelChange)="onRegionChange($event)"
+                    [placeholder]="'user.studentConnect.registration.regionPlaceholder' | translate"></app-searchable-select>
+                </div>
+              }
+
+              @if (form().countryId) {
+                <div class="rw-field" [class.rw-field--full]="!regions().length" [attr.data-invalid]="!!err('city')">
+                  <label>{{ 'user.studentConnect.registration.city' | translate }}</label>
+                  @if (usingCityList()) {
+                    <app-searchable-select [options]="cities()" [ngModel]="form().cityId ?? ''" (ngModelChange)="onCityChange($event)"
+                      [placeholder]="'user.studentConnect.registration.cityPlaceholder' | translate"></app-searchable-select>
+                    <button type="button" class="rw-link" (click)="setCityManual(true)">{{ 'user.studentConnect.registration.cityNotListed' | translate }}</button>
+                  } @else {
+                    <input type="text" maxlength="150" [ngModel]="form().cityFreeText" (ngModelChange)="patch({ cityFreeText: $event })"
+                      [placeholder]="(loadingCities() ? 'common.loading' : 'user.studentConnect.registration.cityFreePlaceholder') | translate" />
+                    @if (cities().length) {
+                      <button type="button" class="rw-link" (click)="setCityManual(false)">{{ 'user.studentConnect.registration.pickFromList' | translate }}</button>
+                    }
+                  }
+                  @if (err('city'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+                </div>
+              }
             </div>
           </div>
+        }
 
-          <details class="sc-gate-optional">
-            <summary><i class="bi bi-chevron-right"></i> {{ 'user.studentConnect.registration.optionalDetails' | translate }}</summary>
-            <div class="sc-form-grid">
-              <div class="sc-form-field sc-form-field--span2">
-                <label>{{ 'user.studentConnect.registration.previousCountry' | translate }}</label>
-                <app-searchable-select [options]="countries()" [ngModel]="previousCountryId()" (ngModelChange)="onPreviousCountryChange($event)"
-                  [placeholder]="'user.studentConnect.registration.countryPlaceholder' | translate"></app-searchable-select>
+        <!-- ─────────── Step 2: Education ─────────── -->
+        @if (step() === 2) {
+          <div class="rw-step">
+            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step2.lead' | translate }}</p>
+
+            <div class="rw-grid">
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('university')">
+                <label>{{ 'user.studentConnect.registration.university' | translate }}</label>
+                @if (loadingUniversities()) {
+                  <div class="rw-inline-loading"><app-inline-spinner></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+                } @else if (usingUniversityList()) {
+                  <app-searchable-select [options]="universities()" [ngModel]="form().universityId ?? ''" (ngModelChange)="onUniversityChange($event)"
+                    [placeholder]="'user.studentConnect.registration.universityPlaceholder' | translate"></app-searchable-select>
+                  <button type="button" class="rw-link" (click)="setUniversityManual(true)">{{ 'user.studentConnect.registration.universityNotListed' | translate }}</button>
+                } @else {
+                  <input type="text" maxlength="200" [ngModel]="form().universityFreeText" (ngModelChange)="patch({ universityFreeText: $event })"
+                    [placeholder]="'user.studentConnect.registration.universityFreeTextPlaceholder' | translate" />
+                  @if (universities().length) {
+                    <button type="button" class="rw-link" (click)="setUniversityManual(false)">{{ 'user.studentConnect.registration.pickFromList' | translate }}</button>
+                  }
+                }
+                @if (err('university'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
-              <div class="sc-form-field sc-form-field--span2">
-                <label>{{ 'user.studentConnect.registration.academicBackground' | translate }}</label>
-                <textarea rows="2" [ngModel]="academicBackground()" (ngModelChange)="academicBackground.set($event)"></textarea>
+
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('course')">
+                <label for="rw-course">{{ 'user.studentConnect.registration.course' | translate }} <span class="rw-req">*</span></label>
+                <input id="rw-course" type="text" maxlength="150" list="rw-course-list" autocomplete="off"
+                  [ngModel]="form().course" (ngModelChange)="patch({ course: $event })"
+                  [placeholder]="'user.studentConnect.registration.coursePlaceholder' | translate" />
+                <datalist id="rw-course-list">
+                  @for (c of courseSuggestions(); track c) { <option [value]="c"></option> }
+                </datalist>
+                @if (err('course'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
-              <div class="sc-form-field sc-form-field--span2">
-                <label>{{ 'user.studentConnect.registration.areasOfHelp' | translate }}</label>
-                <div class="sc-chip-picker">
-                  @for (item of helpOptions; track item) {
-                    <span class="sc-chip" [class.sc-chip--on]="areasOfHelp().includes(item)" (click)="toggleHelp(item)">{{ item }}</span>
+
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('studyLevel')">
+                <label>{{ 'user.studentConnect.registration.studyLevel' | translate }} <span class="rw-req">*</span></label>
+                <div class="rw-seg" role="radiogroup">
+                  @for (level of studyLevels; track level) {
+                    <button type="button" role="radio" class="rw-seg__opt" [class.is-on]="form().studyLevel === level"
+                      [attr.aria-checked]="form().studyLevel === level" (click)="setStudyLevel(level)">{{ level }}</button>
                   }
                 </div>
+                @if (err('studyLevel'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+              </div>
+
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('yearOfStudy')">
+                <label>{{ 'user.studentConnect.registration.yearOfStudy' | translate }} <span class="rw-req">*</span></label>
+                @if (form().studyLevel) {
+                  <div class="rw-chips" role="radiogroup">
+                    @for (year of yearOptions(); track year) {
+                      <button type="button" role="radio" class="rw-chip" [class.is-on]="form().yearOfStudy === year"
+                        [attr.aria-checked]="form().yearOfStudy === year" (click)="patch({ yearOfStudy: year })">{{ year }}</button>
+                    }
+                  </div>
+                } @else {
+                  <small class="rw-hint">{{ 'user.studentConnect.registration.pickLevelFirst' | translate }}</small>
+                }
+                @if (err('yearOfStudy'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
             </div>
-          </details>
-
-          <div class="sc-gate-nav">
-            <button type="button" class="sc-btn sc-btn--outline" (click)="goToStep(2)">{{ 'common.back' | translate }}</button>
-            <button type="button" class="sc-btn sc-btn--primary" (click)="goToStep(4)" [disabled]="languages().length === 0 || !shortIntro().trim()">
-              {{ 'user.studentConnect.registration.nextReview' | translate }}
-            </button>
           </div>
-        </div>
-      }
+        }
 
-      <!-- Step 4: Review & Submit -->
-      @if (step() === 4) {
-        <div class="sc-gate-step">
-          <dl class="sc-kv-grid">
-            @for (item of reviewItems(); track item.label) {
-              <div><dt>{{ item.label | translate }}</dt><dd>{{ item.value || '—' }}</dd></div>
-            }
-          </dl>
+        <!-- ─────────── Step 3: Your profile ─────────── -->
+        @if (step() === 3) {
+          <div class="rw-step">
+            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step3.lead' | translate }}</p>
 
-          <div class="sc-gate-privacy">
-            <i class="bi bi-shield-lock"></i>
-            <span>{{ 'user.studentConnect.registration.privacyNotice' | translate }}</span>
+            <div class="rw-grid">
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('languages')">
+                <label>{{ 'user.studentConnect.registration.languages' | translate }} <span class="rw-req">*</span></label>
+                <div class="rw-chips">
+                  @for (lang of languageOptions(); track lang) {
+                    <button type="button" class="rw-chip" [class.is-on]="form().languages.includes(lang)"
+                      [attr.aria-pressed]="form().languages.includes(lang)" (click)="toggleLanguage(lang)">
+                      @if (form().languages.includes(lang)) { <i class="bi bi-check-lg"></i> } {{ lang }}
+                    </button>
+                  }
+                </div>
+                @if (form().languages.length < maxLanguages) {
+                  <div class="rw-add">
+                    <input type="text" maxlength="40" [ngModel]="customLanguage()" (ngModelChange)="customLanguage.set($event)"
+                      (keydown.enter)="$event.preventDefault(); addCustomLanguage()"
+                      [placeholder]="'user.studentConnect.registration.addLanguagePlaceholder' | translate" />
+                    <button type="button" class="rw-btn rw-btn--ghost rw-btn--sm" [disabled]="!customLanguage().trim()" (click)="addCustomLanguage()">
+                      <i class="bi bi-plus-lg"></i> {{ 'user.studentConnect.registration.add' | translate }}
+                    </button>
+                  </div>
+                }
+                @if (err('languages'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+              </div>
+
+              <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('shortIntro')">
+                <label for="rw-intro">{{ 'user.studentConnect.registration.shortIntro' | translate }} <span class="rw-req">*</span></label>
+                <textarea id="rw-intro" rows="4" [attr.maxlength]="introMax" [ngModel]="form().shortIntro" (ngModelChange)="patch({ shortIntro: $event })"
+                  [placeholder]="'user.studentConnect.registration.introPlaceholder' | translate"></textarea>
+                <div class="rw-field__meta">
+                  <small class="rw-hint">{{ 'user.studentConnect.registration.introHint' | translate: { min: introMin } }}</small>
+                  <small class="rw-counter" [class.is-low]="introLength() < introMin">{{ introLength() }}/{{ introMax }}</small>
+                </div>
+                @if (err('shortIntro'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate: { min: introMin, max: introMax } }}</small> }
+              </div>
+            </div>
+
+            <details class="rw-optional" [open]="!!(form().previousCountryId || form().academicBackground || form().areasOfHelp.length)">
+              <summary>
+                <i class="bi bi-chevron-right"></i>
+                {{ 'user.studentConnect.registration.optionalDetails' | translate }}
+                <span class="rw-optional__hint">{{ 'user.studentConnect.registration.optionalDetailsHint' | translate }}</span>
+              </summary>
+              <div class="rw-grid">
+                <div class="rw-field rw-field--full">
+                  <label>{{ 'user.studentConnect.registration.previousCountry' | translate }}</label>
+                  <app-searchable-select [options]="countries()" [ngModel]="form().previousCountryId ?? ''"
+                    (ngModelChange)="onPreviousCountryChange($event)"
+                    [placeholder]="'user.studentConnect.registration.previousCountryPlaceholder' | translate"></app-searchable-select>
+                </div>
+                <div class="rw-field rw-field--full">
+                  <label for="rw-bg">{{ 'user.studentConnect.registration.academicBackground' | translate }}</label>
+                  <textarea id="rw-bg" rows="2" maxlength="1000" [ngModel]="form().academicBackground" (ngModelChange)="patch({ academicBackground: $event })"
+                    [placeholder]="'user.studentConnect.registration.academicBackgroundPlaceholder' | translate"></textarea>
+                </div>
+                <div class="rw-field rw-field--full">
+                  <label>{{ 'user.studentConnect.registration.areasOfHelp' | translate }}</label>
+                  <div class="rw-chips">
+                    @for (item of helpOptions; track item) {
+                      <button type="button" class="rw-chip" [class.is-on]="form().areasOfHelp.includes(item)"
+                        [attr.aria-pressed]="form().areasOfHelp.includes(item)" (click)="toggleHelp(item)">{{ item }}</button>
+                    }
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
+        }
 
-          <div class="sc-gate-nav">
-            <button type="button" class="sc-btn sc-btn--outline" (click)="goToStep(3)" [disabled]="submitting()">{{ 'common.back' | translate }}</button>
-            <button type="button" class="sc-btn sc-btn--primary" (click)="submit()" [disabled]="!canSubmit() || submitting()">
-              @if (submitting()) {
-                <span class="spinner-border spinner-border-sm"></span> {{ 'user.studentConnect.registration.submitting' | translate }}
+        <!-- ─────────── Step 4: Verify & submit ─────────── -->
+        @if (step() === 4) {
+          <div class="rw-step">
+            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step4.lead' | translate }}</p>
+
+            <!-- Optional proof of student status -->
+            <div class="rw-verify">
+              <div class="rw-verify__head">
+                <span class="rw-verify__icon"><i class="bi bi-person-vcard"></i></span>
+                <div>
+                  <b>{{ 'user.studentConnect.registration.verify.title' | translate }} <em>{{ 'common.optional' | translate }}</em></b>
+                  <span>{{ 'user.studentConnect.registration.verify.text' | translate }}</span>
+                </div>
+              </div>
+
+              @if (form().verificationDocumentMeta; as doc) {
+                <div class="rw-doc">
+                  <i class="bi" [class.bi-file-earmark-pdf]="!isImageDoc(doc)" [class.bi-file-earmark-image]="isImageDoc(doc)"></i>
+                  <span class="rw-doc__name" [title]="doc.name">{{ doc.name }}</span>
+                  @if (documentIsSaved()) {
+                    <button type="button" class="rw-link" (click)="viewSavedDocument()">{{ 'user.studentConnect.registration.viewDocument' | translate }}</button>
+                  }
+                  <button type="button" class="rw-link rw-link--danger" (click)="removeDocument()">{{ 'user.studentConnect.registration.remove' | translate }}</button>
+                </div>
               } @else {
-                {{ 'user.studentConnect.registration.submit' | translate }}
+                <label class="rw-drop" [class.is-busy]="uploadingDocument()" (dragover)="$event.preventDefault()" (drop)="onDocumentDrop($event)">
+                  @if (uploadingDocument()) {
+                    <app-inline-spinner size="md"></app-inline-spinner>
+                    <span>{{ 'user.studentConnect.registration.verify.uploading' | translate }}</span>
+                  } @else {
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    <span><b>{{ 'user.studentConnect.registration.verify.choose' | translate }}</b> {{ 'user.studentConnect.registration.verify.orDrag' | translate }}</span>
+                    <small>{{ 'user.studentConnect.registration.verify.formats' | translate }}</small>
+                  }
+                  <input type="file" hidden accept="application/pdf,image/jpeg,image/png,image/webp" (change)="onDocumentSelected($event)" />
+                </label>
               }
-            </button>
+              @if (documentError(); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+              <small class="rw-verify__private"><i class="bi bi-lock"></i> {{ 'user.studentConnect.registration.verify.private' | translate }}</small>
+            </div>
+
+            <!-- Review -->
+            <h3 class="rw-review-title">{{ 'user.studentConnect.registration.reviewTitle' | translate }}</h3>
+            <div class="rw-review">
+              <div class="rw-review__card">
+                <div class="rw-review__head">
+                  <b>{{ stepName(1) | translate }}</b>
+                  <button type="button" class="rw-link" (click)="goToStep(1)"><i class="bi bi-pencil"></i> {{ 'common.edit' | translate }}</button>
+                </div>
+                <div class="rw-review__person">
+                  @if (form().photoUrl) {
+                    <img class="rw-review__avatar" [src]="form().photoUrl | imageUrl" alt="" appImageError />
+                  } @else {
+                    <span class="rw-review__avatar rw-review__avatar--initial">{{ (form().firstName || '?').charAt(0) }}</span>
+                  }
+                  <div>
+                    <b>{{ form().firstName || '—' }}</b>
+                    <span>{{ locationLabel() || '—' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rw-review__card">
+                <div class="rw-review__head">
+                  <b>{{ stepName(2) | translate }}</b>
+                  <button type="button" class="rw-link" (click)="goToStep(2)"><i class="bi bi-pencil"></i> {{ 'common.edit' | translate }}</button>
+                </div>
+                <dl class="rw-dl">
+                  <dt>{{ 'user.studentConnect.registration.university' | translate }}</dt><dd>{{ universityLabel() || '—' }}</dd>
+                  <dt>{{ 'user.studentConnect.registration.course' | translate }}</dt><dd>{{ form().course || '—' }}</dd>
+                  <dt>{{ 'user.studentConnect.registration.studyLevel' | translate }}</dt>
+                  <dd>{{ form().studyLevel || '—' }}@if (form().yearOfStudy) { · {{ form().yearOfStudy }} }</dd>
+                </dl>
+              </div>
+
+              <div class="rw-review__card rw-review__card--full">
+                <div class="rw-review__head">
+                  <b>{{ stepName(3) | translate }}</b>
+                  <button type="button" class="rw-link" (click)="goToStep(3)"><i class="bi bi-pencil"></i> {{ 'common.edit' | translate }}</button>
+                </div>
+                <div class="rw-chips rw-chips--static">
+                  @for (l of form().languages; track l) { <span class="rw-chip is-on">{{ l }}</span> }
+                </div>
+                <p class="rw-review__intro">{{ form().shortIntro || '—' }}</p>
+                @if (previousCountryLabel() || form().areasOfHelp.length) {
+                  <dl class="rw-dl">
+                    @if (previousCountryLabel()) {
+                      <dt>{{ 'user.studentConnect.registration.previousCountry' | translate }}</dt><dd>{{ previousCountryLabel() }}</dd>
+                    }
+                    @if (form().areasOfHelp.length) {
+                      <dt>{{ 'user.studentConnect.registration.areasOfHelpShort' | translate }}</dt><dd>{{ form().areasOfHelp.join(', ') }}</dd>
+                    }
+                  </dl>
+                }
+              </div>
+            </div>
+
+            <div class="rw-note rw-note--muted">
+              <i class="bi bi-shield-lock"></i>
+              <span>{{ 'user.studentConnect.registration.privacyNotice' | translate }}</span>
+            </div>
+
+            @if (!isEdit()) {
+              <label class="rw-confirm" [attr.data-invalid]="!!err('confirmed')">
+                <input type="checkbox" class="form-check-input" [checked]="form().confirmed" (change)="patch({ confirmed: !form().confirmed })" />
+                <span>{{ 'user.studentConnect.registration.confirm' | translate }}</span>
+              </label>
+              @if (err('confirmed'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
+            }
           </div>
-        </div>
-      }
-    </div>
-  </div>
+        }
+      </div>
+
+      <!-- Navigation -->
+      <footer class="rw-nav">
+        <button type="button" class="rw-btn rw-btn--ghost" (click)="back()" [disabled]="submitting()">
+          @if (step() === 1 && isEdit()) { {{ 'common.cancel' | translate }} } @else { <i class="bi bi-arrow-left"></i> {{ 'common.back' | translate }} }
+        </button>
+        <span class="rw-nav__spacer"></span>
+        @if (isEdit() && step() < totalSteps) {
+          <button type="button" class="rw-btn rw-btn--ghost" (click)="submit()" [disabled]="submitting() || uploadingDocument() || uploadingPhoto()">
+            {{ 'user.studentConnect.registration.saveNow' | translate }}
+          </button>
+        }
+        @if (step() < totalSteps) {
+          <button type="button" class="rw-btn rw-btn--primary" (click)="next()">
+            {{ 'user.studentConnect.registration.next' | translate }}: {{ stepName(step() + 1) | translate }} <i class="bi bi-arrow-right"></i>
+          </button>
+        } @else {
+          <button type="button" class="rw-btn rw-btn--primary" (click)="submit()" [disabled]="submitting() || uploadingDocument() || uploadingPhoto()">
+            @if (submitting()) {
+              <app-inline-spinner></app-inline-spinner> {{ 'user.studentConnect.registration.submitting' | translate }}
+            } @else if (isEdit()) {
+              <i class="bi bi-check-lg"></i> {{ (needsInfoReason() ? 'user.studentConnect.registration.saveAndResubmit' : 'user.studentConnect.registration.saveChanges') | translate }}
+            } @else {
+              <i class="bi bi-send"></i> {{ 'user.studentConnect.registration.submit' | translate }}
+            }
+          </button>
+        }
+      </footer>
+    </section>
+  }
+
+  <!-- ═══════════════ SUCCESS ═══════════════ -->
+  @if (stage() === 'success') {
+    <section class="rw-success">
+      <div class="rw-success__icon"><i class="bi bi-check-lg"></i></div>
+      <h2>{{ 'user.studentConnect.registration.success.title' | translate: { name: form().firstName } }}</h2>
+      <p>{{ 'user.studentConnect.registration.success.text' | translate }}</p>
+
+      <ol class="rw-track">
+        <li class="is-done"><i class="bi bi-check-circle-fill"></i>
+          <div><b>{{ 'user.studentConnect.registration.success.step1' | translate }}</b><span>{{ 'user.studentConnect.registration.success.step1Sub' | translate }}</span></div></li>
+        <li class="is-current"><i class="bi bi-hourglass-split"></i>
+          <div><b>{{ 'user.studentConnect.registration.success.step2' | translate }}</b><span>{{ 'user.studentConnect.registration.success.step2Sub' | translate }}</span></div></li>
+        <li><i class="bi bi-patch-check"></i>
+          <div><b>{{ 'user.studentConnect.registration.success.step3' | translate }}</b><span>{{ 'user.studentConnect.registration.success.step3Sub' | translate }}</span></div></li>
+      </ol>
+
+      <button type="button" class="rw-btn rw-btn--primary rw-btn--lg" (click)="finish()">
+        {{ 'user.studentConnect.registration.success.cta' | translate }} <i class="bi bi-arrow-right"></i>
+      </button>
+    </section>
+  }
 </div>

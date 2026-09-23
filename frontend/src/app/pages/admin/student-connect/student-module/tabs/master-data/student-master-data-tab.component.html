@@ -1,0 +1,194 @@
+<div class="sm-toolbar">
+  <div class="sm-seg" role="tablist">
+    <button type="button" role="tab" class="sm-seg__btn" [class.active]="section() === 'universities'"
+      [attr.aria-selected]="section() === 'universities'" (click)="setSection('universities')">
+      <i class="bi bi-building"></i> {{ 'admin.students.masterData.universities' | translate }}
+      <span class="sm-seg__count">{{ uniTotal() }}</span>
+    </button>
+    <button type="button" role="tab" class="sm-seg__btn" [class.active]="section() === 'courses'"
+      [attr.aria-selected]="section() === 'courses'" (click)="setSection('courses')">
+      <i class="bi bi-journal-bookmark"></i> {{ 'admin.students.masterData.courses' | translate }}
+      <span class="sm-seg__count">{{ courseTotal() }}</span>
+    </button>
+  </div>
+
+  <div class="sm-search">
+    <i class="bi bi-search"></i>
+    <input type="search" class="sm-search__input"
+      [value]="section() === 'universities' ? uniSearch() : courseSearch()"
+      (input)="onSearchInput($any($event.target).value)"
+      [placeholder]="'admin.students.masterData.searchPlaceholder' | translate"
+      [attr.aria-label]="'admin.students.masterData.searchPlaceholder' | translate" />
+  </div>
+
+  @if (section() === 'universities') {
+    <div class="sm-filter">
+      <app-searchable-select [options]="countryOptions()" [ngModel]="uniCountryId() ?? ''" (ngModelChange)="onUniCountryFilter($event || null)"
+        [placeholder]="'admin.students.filters.allCountries' | translate"></app-searchable-select>
+    </div>
+    @if (uniCountryId()) {
+      <button type="button" class="sm-btn sm-btn--ghost sm-btn--sm" (click)="onUniCountryFilter(null)">
+        <i class="bi bi-x-circle"></i> {{ 'admin.students.filters.clear' | translate }}
+      </button>
+    }
+  }
+
+  <button type="button" class="sm-btn sm-btn--primary sm-toolbar__end"
+    (click)="section() === 'universities' ? openUniForm() : openCourseForm()">
+    <i class="bi bi-plus-lg"></i>
+    {{ (section() === 'universities' ? 'admin.students.masterData.addUniversity' : 'admin.students.masterData.addCourse') | translate }}
+  </button>
+</div>
+
+@if (section() === 'universities') {
+  @if (uniLoading() && universities().length === 0) {
+    <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+  } @else if (universities().length === 0) {
+    <div class="sm-empty"><i class="bi bi-building"></i><p>{{ 'admin.students.masterData.emptyUniversities' | translate }}</p></div>
+  } @else {
+    <div class="sm-table-wrap" [class.sm-table-wrap--busy]="uniLoading()">
+      <table class="sm-table">
+        <thead>
+          <tr>
+            <th>{{ 'admin.students.masterData.name' | translate }}</th>
+            <th>{{ 'admin.students.cols.country' | translate }}</th>
+            <th>{{ 'admin.students.masterData.regionCity' | translate }}</th>
+            <th class="sm-th--num">{{ 'admin.students.masterData.students' | translate }}</th>
+            <th class="sm-th--actions">{{ 'admin.students.cols.actions' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of universities(); track u.id) {
+            <tr>
+              <td class="sm-cell-main">{{ u.name }}</td>
+              <td>{{ u.countryName ?? '—' }}</td>
+              <td>{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
+              <td class="sm-td--num">{{ u.studentCount }}</td>
+              <td class="sm-td--actions">
+                <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openUniForm(u)"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="sm-iab sm-iab--danger" [title]="'common.delete' | translate"
+                  [disabled]="u.studentCount > 0" (click)="requestDelete('universities', u)"><i class="bi bi-trash"></i></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-sm-pager [page]="uniPage()" [pageSize]="pageSize" [total]="uniTotal()" [totalPages]="uniTotalPages()" (pageChange)="goToUniPage($event)"></app-sm-pager>
+  }
+} @else {
+  @if (courseLoading() && courses().length === 0) {
+    <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+  } @else if (courses().length === 0) {
+    <div class="sm-empty"><i class="bi bi-journal-bookmark"></i><p>{{ 'admin.students.masterData.emptyCourses' | translate }}</p></div>
+  } @else {
+    <div class="sm-table-wrap" [class.sm-table-wrap--busy]="courseLoading()">
+      <table class="sm-table">
+        <thead>
+          <tr>
+            <th>{{ 'admin.students.masterData.name' | translate }}</th>
+            <th class="sm-th--num">{{ 'admin.students.masterData.students' | translate }}</th>
+            <th class="sm-th--actions">{{ 'admin.students.cols.actions' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of courses(); track c.id) {
+            <tr>
+              <td class="sm-cell-main">{{ c.name }}</td>
+              <td class="sm-td--num">{{ c.studentCount }}</td>
+              <td class="sm-td--actions">
+                <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openCourseForm(c)"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="sm-iab sm-iab--danger" [title]="'common.delete' | translate" (click)="requestDelete('courses', c)"><i class="bi bi-trash"></i></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-sm-pager [page]="coursePage()" [pageSize]="pageSize" [total]="courseTotal()" [totalPages]="courseTotalPages()" (pageChange)="goToCoursePage($event)"></app-sm-pager>
+  }
+}
+
+<!-- University form -->
+@if (uniForm(); as f) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="uniForm.set(null)">
+    <form class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (ngSubmit)="saveUniversity()">
+      <h2 class="sm-dialog__title">
+        {{ (f.id ? 'admin.students.masterData.editUniversity' : 'admin.students.masterData.addUniversity') | translate }}
+      </h2>
+      <label class="sm-field">
+        <span class="sm-field__label">{{ 'admin.students.masterData.name' | translate }} *</span>
+        <input class="sm-input" name="name" maxlength="200" required [ngModel]="f.name" (ngModelChange)="patchUniForm({ name: $event })" />
+      </label>
+      <div class="sm-field">
+        <span class="sm-field__label">{{ 'admin.students.cols.country' | translate }} *</span>
+        <app-searchable-select name="countryId" [options]="countryOptions()" [ngModel]="f.countryId ?? ''"
+          (ngModelChange)="patchUniForm({ countryId: $event })" [placeholder]="'admin.students.masterData.selectCountry' | translate"></app-searchable-select>
+      </div>
+      <div class="sm-field-row">
+        <div class="sm-field">
+          <span class="sm-field__label">{{ 'admin.approval.label.state' | translate }}</span>
+          <app-searchable-select name="regionId" [options]="regionOptions()" [ngModel]="f.regionId ?? ''"
+            (ngModelChange)="patchUniForm({ regionId: $event || null })" [placeholder]="'admin.students.masterData.optional' | translate"></app-searchable-select>
+        </div>
+        <div class="sm-field">
+          <span class="sm-field__label">{{ 'admin.approval.label.city' | translate }}</span>
+          <app-searchable-select name="cityId" [options]="cityOptions()" [ngModel]="f.cityId ?? ''"
+            (ngModelChange)="patchUniForm({ cityId: $event || null })" [placeholder]="'admin.students.masterData.optional' | translate"></app-searchable-select>
+        </div>
+      </div>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="uniForm.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="submit" class="sm-btn sm-btn--primary" [disabled]="saving() || !f.name.trim() || !f.countryId">
+          @if (saving()) { <app-inline-spinner></app-inline-spinner> }
+          {{ 'common.save' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Course form -->
+@if (courseForm(); as f) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="courseForm.set(null)">
+    <form class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (ngSubmit)="saveCourse()">
+      <h2 class="sm-dialog__title">
+        {{ (f.id ? 'admin.students.masterData.editCourse' : 'admin.students.masterData.addCourse') | translate }}
+      </h2>
+      @if (f.id) {
+        <p class="sm-dialog__text">{{ 'admin.students.masterData.renameCourseNote' | translate }}</p>
+      }
+      <label class="sm-field">
+        <span class="sm-field__label">{{ 'admin.students.masterData.name' | translate }} *</span>
+        <input class="sm-input" name="name" maxlength="200" required [ngModel]="f.name" (ngModelChange)="courseForm.set({ id: f.id, name: $event })" />
+      </label>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="courseForm.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="submit" class="sm-btn sm-btn--primary" [disabled]="saving() || !f.name.trim()">
+          @if (saving()) { <app-inline-spinner></app-inline-spinner> }
+          {{ 'common.save' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Delete confirm -->
+@if (deleteTarget(); as t) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="deleteTarget.set(null)">
+    <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="sm-dialog__title">{{ 'admin.students.masterData.deleteTitle' | translate: { name: t.name } }}</h2>
+      <p class="sm-dialog__text">
+        {{ (t.kind === 'courses' && t.studentCount > 0 ? 'admin.students.masterData.deleteCourseInUse' : 'admin.students.masterData.deleteText')
+          | translate: { count: t.studentCount } }}
+      </p>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="deleteTarget.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="sm-btn sm-btn--danger" [disabled]="saving()" (click)="confirmDelete()">
+          @if (saving()) { <app-inline-spinner></app-inline-spinner> }
+          {{ 'common.delete' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

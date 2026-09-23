@@ -87,9 +87,11 @@
       <button class="ap-bulk-btn ap-bulk-btn--info" [disabled]="bulkProcessing()" (click)="requestBulkRequestInfo()">
         <i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}
       </button>
-      <button class="ap-bulk-btn ap-bulk-btn--reject" [disabled]="bulkProcessing()" (click)="requestBulkReject()">
-        <i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}
-      </button>
+      @if (canReject()) {
+        <button class="ap-bulk-btn ap-bulk-btn--reject" [disabled]="bulkProcessing()" (click)="requestBulkReject()">
+          <i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}
+        </button>
+      }
     </div>
   </div>
 }
@@ -219,9 +221,11 @@
                     <button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                       <i class="bi bi-question-circle"></i>
                     </button>
-                    <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
-                      <i class="bi bi-x-lg"></i>
-                    </button>
+                    @if (canReject()) {
+                      <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
                   }
                 </div>
               </td>
@@ -298,9 +302,11 @@
                       <button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                         <i class="bi bi-question-circle"></i>
                       </button>
-                      <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
-                        <i class="bi bi-x-lg"></i>
-                      </button>
+                      @if (canReject()) {
+                        <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                          <i class="bi bi-x-lg"></i>
+                        </button>
+                      }
                     }
                   </div>
                 }
@@ -600,6 +606,26 @@
           </div>
         }
 
+        @if (activeEntity() === 'students') {
+          <div class="pa-view-section">
+            <div class="pa-view-section-header">
+              <span class="pa-view-section-badge"><i class="bi bi-person-vcard"></i></span>
+              <span class="pa-view-section-title">{{ 'admin.approval.section.proof' | translate }}</span>
+            </div>
+            @if (vi['verificationDocument']; as doc) {
+              <div class="pa-proof">
+                <i class="bi" [class.bi-file-earmark-pdf]="!doc.mimeType?.startsWith('image/')" [class.bi-file-earmark-image]="doc.mimeType?.startsWith('image/')"></i>
+                <span class="pa-proof__name" [title]="doc.name">{{ doc.name }}</span>
+                <button type="button" class="um-btn um-btn--ghost" (click)="openStudentDocument(vi)">
+                  <i class="bi bi-box-arrow-up-right"></i> {{ 'admin.approval.viewDocument' | translate }}
+                </button>
+              </div>
+            } @else {
+              <p class="pa-view-content pa-proof__none">{{ 'admin.approval.noDocument' | translate }}</p>
+            }
+          </div>
+        }
+
         @for (section of itemDetailSections(vi); track section.title) {
           <div class="pa-view-section">
             <div class="pa-view-section-header">
@@ -700,7 +726,9 @@
         } @else {
           <button class="um-btn um-btn--success" (click)="closeViewItem(); requestApprove(vi)"><i class="bi bi-check-lg"></i> {{ 'admin.approval.approve' | translate }}</button>
           <button class="um-btn um-btn--info" (click)="closeViewItem(); requestRequestInfo(vi)"><i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}</button>
-          <button class="um-btn um-btn--danger" (click)="closeViewItem(); requestReject(vi)"><i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}</button>
+          @if (canReject()) {
+            <button class="um-btn um-btn--danger" (click)="closeViewItem(); requestReject(vi)"><i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}</button>
+          }
         }
       </div>
     </div>

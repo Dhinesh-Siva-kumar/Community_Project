@@ -3,7 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, forkJoin, EMPTY } from 'rxjs';
-import { finalize } from 'rxjs/operators';
+import { finalize, map } from 'rxjs/operators';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
@@ -12,6 +12,7 @@ import { BusinessService, PendingBusinessQueryParams } from '../../../core/servi
 import { JobService, PendingJobsQueryParams } from '../../../core/services/job.service';
 import { EventService, PendingEventsQueryParams } from '../../../core/services/event.service';
 import { PostService } from '../../../core/services/post.service';
+import { StudentConnectService, VerificationQueueQueryParams } from '../../../core/services/student-connect.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Country, OpeningHoursJson, PaginatedResponse } from '../../../core/models';
@@ -27,7 +28,7 @@ import { PostVideoComponent } from '../../../shared/components/post-video/post-v
 import { QrCodeComponent } from '../../../shared/components/qr-code/qr-code.component';
 import { LayoutService } from '../../../core/services/layout.service';
 
-export type EntityKey = 'posts' | 'community' | 'business' | 'jobs' | 'events';
+export type EntityKey = 'posts' | 'community' | 'business' | 'jobs' | 'events' | 'students';
 
 export interface PendingItem {
   id: string;
@@ -53,6 +54,7 @@ const ENTITY_TABS: EntityTab[] = [
   { id: 'business',   label: 'admin.approval.label.business',   singular: 'admin.approval.label.business',  icon: 'bi-shop' },
   { id: 'jobs',        label: 'admin.approval.label.jobs',       singular: 'admin.approval.label.job',       icon: 'bi-briefcase' },
   { id: 'events',      label: 'admin.approval.label.events',     singular: 'admin.approval.label.event',     icon: 'bi-calendar-event' },
+  { id: 'students',    label: 'admin.approval.label.students',   singular: 'admin.approval.label.student',   icon: 'bi-mortarboard' },
 ];
 
 @Component({
@@ -68,6 +70,7 @@ export class ApprovalComponent implements OnInit {
   private jobService        = inject(JobService);
   private eventService      = inject(EventService);
   private postService       = inject(PostService);
+  private studentConnectService = inject(StudentConnectService);
   private authService       = inject(AuthService);
   private toast             = inject(ToastService);
   private translate         = inject(TranslateService);
@@ -79,7 +82,7 @@ export class ApprovalComponent implements OnInit {
   readonly entityTabs = ENTITY_TABS;
   activeEntity = signal<EntityKey>('posts');
 
-  pendingCounts = signal<Record<EntityKey, number>>({ posts: 0, community: 0, business: 0, jobs: 0, events: 0 });
+  pendingCounts = signal<Record<EntityKey, number>>({ posts: 0, community: 0, business: 0, jobs: 0, events: 0, students: 0 });
 
   // Data
   items   = signal<PendingItem[]>([]);
@@ -214,6 +217,9 @@ export class ApprovalComponent implements OnInit {
         if (entity === 'posts') {
           const content = item['content'] as string | undefined;
           if (content) fields[`${item.id}:content`] = content;
+        } else if (entity === 'students') {
+          const intro = item['shortIntro'] as string | undefined;
+          if (intro) fields[`${item.id}:description`] = intro;
         } else {
           const description = item['description'] as string | undefined;
           if (description) fields[`${item.id}:description`] = description;
@@ -244,6 +250,7 @@ export class ApprovalComponent implements OnInit {
   /** Read path templates use instead of `itemName()`'s raw computation. */
   displayItemName(item: PendingItem): string {
     const entity = this.activeEntity();
+    if (entity === 'students') return this.itemName(item);
     if (entity === 'posts') {
       const content = (this.translatedItemFields().get(`${item.id}:content`) ?? (item['content'] as string | undefined))?.trim();
       if (!content) return `${item['type'] ?? 'General'} post`;
@@ -259,6 +266,9 @@ export class ApprovalComponent implements OnInit {
   displayItemDescription(item: PendingItem): string {
     if (this.activeEntity() === 'posts') {
       return this.translatedItemFields().get(`${item.id}:content`) ?? (item['content'] ?? '');
+    }
+    if (this.activeEntity() === 'students') {
+      return this.translatedItemFields().get(`${item.id}:description`) ?? (item['shortIntro'] ?? '');
     }
     return this.translatedItemFields().get(`${item.id}:description`) ?? (item['description'] ?? '');
   }
@@ -344,6 +354,7 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.getPendingBusinesses(params as PendingBusinessQueryParams) as Observable<PaginatedResponse<PendingItem>>;
       case 'jobs':        return this.jobService.getPendingJobs(params as PendingJobsQueryParams) as Observable<PaginatedResponse<PendingItem>>;
       case 'events':      return this.eventService.getPendingEvents(params as PendingEventsQueryParams) as Observable<PaginatedResponse<PendingItem>>;
+      case 'students':    return this.fetchPendingStudents(params as VerificationQueueQueryParams);
     }
   }
 
@@ -354,6 +365,7 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.approveBusiness(id);
       case 'jobs':        return this.jobService.approveJob(id);
       case 'events':      return this.eventService.approveEvent(id);
+      case 'students':    return this.studentConnectService.approveVerification(id);
     }
   }
 
@@ -364,6 +376,9 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.rejectBusiness(id, reason);
       case 'jobs':        return this.jobService.rejectJob(id, reason);
       case 'events':      return this.eventService.rejectEvent(id, reason);
+      // No rejected state exists for student verification (canReject() hides
+      // every Reject control on this tab) — it's always "request more info".
+      case 'students':    return this.studentConnectService.requestVerificationInfo(id, reason ?? '');
     }
   }
 
@@ -374,6 +389,7 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.requestMoreInfoBusiness(id, reason);
       case 'jobs':        return this.jobService.requestMoreInfoJob(id, reason);
       case 'events':      return this.eventService.requestMoreInfoEvent(id, reason);
+      case 'students':    return this.studentConnectService.requestVerificationInfo(id, reason);
     }
   }
 
@@ -384,8 +400,35 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.getPendingBusinessesCount();
       case 'jobs':        return this.jobService.getPendingJobsCount();
       case 'events':      return this.eventService.getPendingEventsCount();
+      case 'students':    return this.studentConnectService.getVerificationQueueCount();
     }
   }
+
+  /** Verification is keyed by userId (not the profile id), and the queue
+   * carries the admin's last request as `lastRejectionReason` — reshape the
+   * rows to the `id` / `rejectionReason` names every template path reads. */
+  private fetchPendingStudents(params: VerificationQueueQueryParams): Observable<PaginatedResponse<PendingItem>> {
+    return this.studentConnectService.listVerificationQueue(params).pipe(
+      map((res) => ({
+        ...res,
+        data: res.data.map((row) => ({
+          ...row,
+          profileId: row.id,
+          id: row.userId,
+          rejectionReason: row.lastRejectionReason ?? null,
+        })),
+      })),
+    );
+  }
+
+  /** Opens a student's private proof-of-status document (owner/admin only; audit-logged). */
+  openStudentDocument(item: PendingItem): void {
+    this.studentConnectService.openVerificationDocument(item.id);
+  }
+
+  /** Student verification has no rejected state (STUDENT_CONNECT_SPEC.md §4)
+   * — only approve / request more info. */
+  canReject(): boolean { return this.activeEntity() !== 'students'; }
 
   loadAllPendingCounts(): void {
     forkJoin({
@@ -394,10 +437,11 @@ export class ApprovalComponent implements OnInit {
       business:  this.countObservable('business'),
       jobs:       this.countObservable('jobs'),
       events:     this.countObservable('events'),
+      students:   this.countObservable('students'),
     }).subscribe({
       next: (res) => this.pendingCounts.set({
         posts: res.posts.count, community: res.community.count, business: res.business.count,
-        jobs: res.jobs.count, events: res.events.count,
+        jobs: res.jobs.count, events: res.events.count, students: res.students.count,
       }),
       error: () => {},
     });
@@ -563,6 +607,7 @@ export class ApprovalComponent implements OnInit {
         ? 'admin.approval.visibleToWorldwide'
         : 'admin.approval.visibleToCountryJob');
     }
+    if (entity === 'students') return this.t('admin.approval.studentApproveInfo');
     return this.t('admin.approval.visibleToEveryone');
   }
 
@@ -796,6 +841,10 @@ export class ApprovalComponent implements OnInit {
       if (!content) return `${item['type'] ?? 'General'} post`;
       return content.length > 60 ? content.slice(0, 60) + '…' : content;
     }
+    if (this.activeEntity() === 'students') {
+      const course = item['course'] as string | undefined;
+      return course ? `${item['firstName']} · ${course}` : (item['firstName'] ?? '—');
+    }
     return item['name'] ?? item['title'] ?? '—';
   }
 
@@ -810,6 +859,7 @@ export class ApprovalComponent implements OnInit {
       case 'jobs':       return item['companyLogo'] ?? item['images']?.[0] ?? null;
       case 'events':     return item['images']?.[0] ?? null;
       case 'posts':      return item['images']?.[0] ?? null; // video posts fall back to the player below
+      case 'students':   return item['photoUrl'] ?? item['avatar'] ?? null;
       default:           return null;
     }
   }
@@ -826,6 +876,9 @@ export class ApprovalComponent implements OnInit {
     // the Rules section.
     if (this.activeEntity() === 'community') {
       return item['image'] ? [item['image']] : [];
+    }
+    if (this.activeEntity() === 'students') {
+      return item['photoUrl'] ? [item['photoUrl']] : [];
     }
     return item['images'] ?? [];
   }
@@ -846,6 +899,7 @@ export class ApprovalComponent implements OnInit {
   }
   itemDescription(item: PendingItem): string {
     if (this.activeEntity() === 'posts') return item['content'] ?? '';
+    if (this.activeEntity() === 'students') return item['shortIntro'] ?? '';
     return item['description'] ?? '';
   }
 
@@ -854,6 +908,7 @@ export class ApprovalComponent implements OnInit {
   itemMetaLabel(): string { return this.activeEntity() === 'posts' ? 'Community' : 'Country'; }
   itemMeta(item: PendingItem): string {
     if (this.activeEntity() === 'posts') return item['community']?.name ?? '—';
+    if (this.activeEntity() === 'students') return item['countryName'] ?? '—';
     return item['country'] ?? '—';
   }
 
@@ -1022,6 +1077,32 @@ export class ApprovalComponent implements OnInit {
             { label: 'admin.approval.label.address', value: this.fmt(item['address']) },
             { label: 'admin.approval.label.pincode', value: this.fmt(item['pincode']) },
             { label: 'admin.approval.label.link', value: this.fmt(item['locationLink']) },
+          ]},
+        ];
+
+      case 'students':
+        return [
+          { title: 'admin.approval.section.student', icon: 'bi-person-badge', fields: [
+            { label: 'admin.approval.label.firstName', value: this.fmt(item['firstName']) },
+            { label: 'admin.approval.label.email', value: this.fmt(item['email']) },
+            { label: 'admin.approval.label.languages', value: this.fmtList(item['languages']) },
+          ]},
+          { title: 'admin.approval.section.education', icon: 'bi-mortarboard', fields: [
+            { label: 'admin.approval.label.university', value: this.fmt(item['universityName']) },
+            { label: 'admin.approval.label.course', value: this.fmt(item['course']) },
+            { label: 'admin.approval.label.studyLevel', value: this.fmt(item['studyLevel']) },
+            { label: 'admin.approval.label.yearOfStudy', value: this.fmt(item['yearOfStudy']) },
+            { label: 'admin.approval.label.academicBackground', value: this.fmt(item['academicBackground']) },
+          ]},
+          { title: 'admin.approval.section.location', icon: 'bi-geo-alt', fields: [
+            { label: 'admin.approval.label.country', value: this.fmt(item['countryName']) },
+            { label: 'admin.approval.label.state', value: this.fmt(item['regionName']) },
+            { label: 'admin.approval.label.city', value: this.fmt(item['cityName']) },
+            { label: 'admin.approval.label.previousCountry', value: this.fmt(item['previousCountryName']) },
+          ]},
+          { title: 'admin.approval.section.mentoring', icon: 'bi-people', fields: [
+            { label: 'admin.approval.label.mentorAvailable', value: this.fmtBool(item['mentorAvailable']) },
+            { label: 'admin.approval.label.areasOfHelp', value: this.fmtList(item['areasOfHelp']) },
           ]},
         ];
     }

@@ -15,6 +15,22 @@ import { RelativeTimeService } from '../../../core/services/relative-time.servic
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { finalize } from 'rxjs/operators';
+import { auditActionKey, auditResourceKey, getAuditActionColor, getAuditActionIcon, titleCaseCode } from '../../../core/constants/audit-actions';
+
+type OverviewKey =
+  | 'users' | 'communities' | 'events' | 'jobs' | 'business' | 'students'
+  | 'communityApproval' | 'businessVerification' | 'jobApproval' | 'postApproval' | 'eventApproval'
+  | 'studentVerification';
+
+interface OverviewCard {
+  key: OverviewKey;
+  label: string;
+  icon: string;
+  tone: string;               // .ov-card--<tone> colour modifier
+  route: string;
+  queryParams?: Record<string, string>;
+  queue?: boolean;            // an approval queue — shows an "awaiting review / all clear" status
+}
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -47,14 +63,62 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   communityCounts = signal<CommunityAnalyticsCounts | null>(null);
   today           = signal(new Date());
 
+  // Final overview numbers, straight from the stats payload.
+  overviewTargets = computed<Record<OverviewKey, number>>(() => {
+    const s = this.stats();
+    return {
+      users: s?.totalUsers ?? 0,
+      communities: s?.totalCommunities ?? 0,
+      events: s?.totalEvents ?? 0,
+      jobs: s?.totalJobs ?? 0,
+      business: s?.totalBusinesses ?? 0,
+      students: s?.totalStudents ?? 0,
+      communityApproval: s?.pendingCommunityApproval ?? 0,
+      businessVerification: s?.pendingBusinessVerification ?? 0,
+      jobApproval: s?.pendingJobApproval ?? 0,
+      postApproval: s?.pendingPosts ?? 0,
+      eventApproval: s?.pendingEventApproval ?? 0,
+      studentVerification: s?.pendingStudentVerification ?? 0,
+    };
+  });
+
   // Overview KPI counters animate up from 0 on first load — a small
   // "alive" touch on the numbers that matter most on the page.
-  animatedOverview = signal({
-    users: 0, communities: 0, jobs: 0, business: 0,
-    userVerification: 0, businessVerification: 0, jobApproval: 0, postApproval: 0,
-    reports: 0, emergency: 0, blocked: 0,
+  animatedOverview = signal<Record<OverviewKey, number>>({
+    users: 0, communities: 0, events: 0, jobs: 0, business: 0, students: 0,
+    communityApproval: 0, businessVerification: 0, jobApproval: 0, postApproval: 0, eventApproval: 0,
+    studentVerification: 0,
   });
   private overviewAnimFrame: number | null = null;
+
+  // Platform Overview is split into two groups so the grid reads by meaning:
+  // plain totals first, then the queues an admin actually has to act on.
+  readonly overviewTotals: OverviewCard[] = [
+    { key: 'users',       label: 'admin.dashboard.totalUsers',       icon: 'bi-people-fill',          tone: 'blue',   route: '/admin/user-management' },
+    { key: 'communities', label: 'admin.dashboard.totalCommunities', icon: 'bi-diagram-3-fill',       tone: 'indigo', route: '/admin/community' },
+    { key: 'events',      label: 'admin.dashboard.totalEvents',      icon: 'bi-calendar-event-fill',  tone: 'sky',    route: '/admin/events' },
+    { key: 'jobs',        label: 'admin.dashboard.totalJobs',        icon: 'bi-briefcase-fill',       tone: 'green',  route: '/admin/jobs' },
+    { key: 'business',    label: 'admin.dashboard.totalBusinesses',  icon: 'bi-building',             tone: 'rose',   route: '/admin/business' },
+    { key: 'students',    label: 'admin.dashboard.totalStudents',    icon: 'bi-mortarboard-fill',     tone: 'orange', route: '/admin/students' },
+  ];
+
+  readonly overviewQueues: OverviewCard[] = [
+    { key: 'communityApproval',    label: 'admin.dashboard.communitiesPending', icon: 'bi-people',          tone: 'amber',   route: '/admin/approval', queryParams: { tab: 'community' }, queue: true },
+    { key: 'businessVerification', label: 'admin.dashboard.businessPending',    icon: 'bi-shop',            tone: 'purple',  route: '/admin/approval', queryParams: { tab: 'business' },  queue: true },
+    { key: 'jobApproval',          label: 'admin.dashboard.jobsPending',        icon: 'bi-clipboard-check', tone: 'jade',    route: '/admin/approval', queryParams: { tab: 'jobs' },      queue: true },
+    { key: 'postApproval',         label: 'admin.dashboard.postsPending',       icon: 'bi-hourglass-split', tone: 'fuchsia', route: '/admin/approval', queryParams: { tab: 'posts' },     queue: true },
+    { key: 'eventApproval',        label: 'admin.dashboard.eventsPending',      icon: 'bi-calendar-check',  tone: 'cyan',    route: '/admin/approval', queryParams: { tab: 'events' },    queue: true },
+    { key: 'studentVerification',  label: 'admin.dashboard.studentsPending',    icon: 'bi-mortarboard',     tone: 'orange',  route: '/admin/approval', queryParams: { tab: 'students' }, queue: true },
+  ];
+
+  newestUsers = computed(() => this.stats()?.newestUsers ?? []);
+
+  displayCount(c: OverviewCard): number { return this.animatedOverview()[c.key]; }
+  hasPending(c: OverviewCard): boolean { return !!c.queue && this.overviewTargets()[c.key] > 0; }
+
+  // Sum of every approval queue — shown beside the "Needs attention" heading.
+  pendingTotal = computed(() =>
+    this.overviewQueues.filter(c => c.queue).reduce((sum, c) => sum + this.overviewTargets()[c.key], 0));
 
   // Growth Trends date range
   loadingChart  = signal(false);
@@ -93,11 +157,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return Math.ceil(filtered.length / itemsPerPage);
   });
 
-  // Get unique activity types for filter dropdown
-  activityTypes = computed(() => {
-    const activity = this.stats()?.recentActivity ?? [];
-    const types = new Set(activity.map(a => a.type));
-    return Array.from(types).sort();
+  // Activity types present in the feed, with counts, for the filter chips
+  activityTypeCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const a of this.stats()?.recentActivity ?? []) counts.set(a.type, (counts.get(a.type) ?? 0) + 1);
+    return Array.from(counts, ([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
+  });
+
+  // "Showing 1–6 of 10" for the feed footer
+  activityRange = computed(() => {
+    const total = this.filteredActivity().length;
+    const per = this.activityItemsPerPage();
+    const from = total === 0 ? 0 : (this.activityCurrentPage() - 1) * per + 1;
+    return { from, to: Math.min(from + per - 1, total), total };
   });
 
   // ── Dynamic content translation (Tamil) — recent-activity feed ──
@@ -279,9 +351,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   // direct shortcut to /admin/approval (Posts is its default tab), so that
   // moderation task is still one click away now that Post Approval no
   // longer has its own standalone page.
-  quickActions = [
+  quickActions: { label: string; icon: string; bg: string; color: string; route: string; queryParams?: Record<string, string> }[] = [
     { label: 'admin.dashboard.label.createCommunity',      icon: 'bi-plus-circle',     bg: 'var(--qa-community-bg, #fff3e0)', color: 'var(--activity-pending-post, #855300)', route: '/admin/community'       },
-    { label: 'admin.dashboard.label.reviewPendingPosts',  icon: 'bi-hourglass-split', bg: 'var(--qa-approval-bg, #fdecea)',  color: 'var(--activity-emergency-post, #ba1a1a)', route: '/admin/approval'        },
+    { label: 'admin.dashboard.label.reviewPendingPosts',  icon: 'bi-hourglass-split', bg: 'var(--qa-approval-bg, #fdecea)',  color: 'var(--activity-emergency-post, #ba1a1a)', route: '/admin/approval', queryParams: { tab: 'posts' } },
     { label: 'admin.dashboard.label.manageUsers',          icon: 'bi-person-gear',     bg: 'var(--qa-users-bg, #e6faf3)',     color: 'var(--qa-users-text, #006c49)', route: '/admin/user-management' },
     { label: 'admin.dashboard.label.businessListings',     icon: 'bi-building',        bg: 'var(--qa-business-bg, #e8f0ff)',  color: 'var(--activity-post, #005ac2)', route: '/admin/business'        },
   ];
@@ -324,70 +396,42 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   private animateOverviewCounters(): void {
-    const targets = {
-      users: this.stats()?.totalUsers ?? 0,
-      communities: this.stats()?.totalCommunities ?? 0,
-      jobs: this.stats()?.totalJobs ?? 0,
-      business: this.stats()?.totalBusinesses ?? 0,
-      userVerification: this.stats()?.pendingUserVerification ?? 0,
-      businessVerification: this.stats()?.pendingBusinessVerification ?? 0,
-      jobApproval: this.stats()?.pendingJobApproval ?? 0,
-      postApproval: this.stats()?.pendingPosts ?? 0,
-      reports: this.stats()?.reportsToReview ?? 0,
-      emergency: this.stats()?.communityEmergencyRequests ?? 0,
-      blocked: this.stats()?.blockedUsers ?? 0,
-    };
+    const targets = this.overviewTargets();
+    const keys = Object.keys(targets) as OverviewKey[];
+
+    // Reduced-motion users get the final numbers straight away
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      this.animatedOverview.set(targets);
+      return;
+    }
+
     const duration = 900;
     const start = performance.now();
 
     const tick = (now: number) => {
       const progress = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      this.animatedOverview.set({
-        users: Math.round(targets.users * eased),
-        communities: Math.round(targets.communities * eased),
-        jobs: Math.round(targets.jobs * eased),
-        business: Math.round(targets.business * eased),
-        userVerification: Math.round(targets.userVerification * eased),
-        businessVerification: Math.round(targets.businessVerification * eased),
-        jobApproval: Math.round(targets.jobApproval * eased),
-        postApproval: Math.round(targets.postApproval * eased),
-        reports: Math.round(targets.reports * eased),
-        emergency: Math.round(targets.emergency * eased),
-        blocked: Math.round(targets.blocked * eased),
-      });
+      const frame = { ...targets };
+      for (const k of keys) frame[k] = Math.round(targets[k] * eased);
+      this.animatedOverview.set(frame);
       if (progress < 1) this.overviewAnimFrame = requestAnimationFrame(tick);
     };
 
     this.overviewAnimFrame = requestAnimationFrame(tick);
   }
 
-  // Upcoming's share of (upcoming + last-30-days), for the two-tone events bar
-  eventUpcomingSharePct(): number {
-    const upcoming = this.chartData()?.eventsUpcoming ?? 0;
-    const past = this.chartData()?.eventsPast30d ?? 0;
-    const total = upcoming + past;
-    return total > 0 ? Math.round((upcoming / total) * 100) : 50;
-  }
-
-  // ── Activity mix — breakdown of the Recent Activity feed by type.
-  // Each entry has exactly one type, so unlike business/job active-counts
-  // this is a true partition (shares sum to 100%) — a fair use of a segmented bar.
-  activityMix = computed(() => {
-    const activity = this.stats()?.recentActivity ?? [];
-    const counts = new Map<string, number>();
-    for (const item of activity) counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
-    const total = activity.length;
-    return Array.from(counts.entries())
-      .map(([type, count]) => ({
-        type,
-        label: this.activityLabel(type),
-        color: this.activityColor(type),
-        count,
-        pct: total > 0 ? Math.round((count / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.count - a.count);
+  // ── Platform at a glance ──
+  avgMembersPerCommunity = computed(() => {
+    const c = this.communityCounts();
+    return c && c.total > 0 ? Math.round(c.totalMembers / c.total) : 0;
   });
+  businessActivePct = computed(() => this.pct(this.chartData()?.businessActive, this.chartData()?.businessTotal));
+  jobOpenPct        = computed(() => this.pct(this.chartData()?.jobActive, this.chartData()?.jobTotal));
+  monthlyActivePct  = computed(() => this.pct(this.stats()?.activeMonth, this.stats()?.totalUsers));
+
+  private pct(part = 0, total = 0): number {
+    return total > 0 ? Math.round((part / total) * 100) : 0;
+  }
 
   activityIcon(type: string): string {
     const map: Record<string, string> = {
@@ -413,7 +457,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   activityLabel(type: string): string {
     const map: Record<string, string> = {
-      user: 'Member', pending_post: 'Review', emergency_post: 'Alert',
+      user: 'Member', pending_post: 'Pending post', emergency_post: 'Emergency',
       post: 'Post', business: 'Business', event: 'Event', job: 'Job',
     };
     return map[type] ?? type;
@@ -444,9 +488,30 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return name.split(' ').map((p: string) => p[0]).join('').toUpperCase().slice(0, 2);
   }
 
-  auditActionClass(action: string): 'neutral' | 'danger' {
-    return action.toLowerCase().includes('delete') || action.toLowerCase().includes('block') || action.toLowerCase().includes('lock')
-      ? 'danger' : 'neutral';
+  // Same helpers the Audit Log page uses, so both read identically
+  auditColor(action: string): string { return getAuditActionColor(action); }
+  auditIcon(action: string): string { return getAuditActionIcon(action); }
+
+  auditActionLabel(action: string): string {
+    const key = auditActionKey(action);
+    const text = this.translate.instant(key);
+    return text === key ? titleCaseCode(action) : (text as string);
+  }
+
+  // "Community · Chennai Tamils" — resource type plus its name when the log recorded one
+  auditTarget(log: AuditLog): string {
+    if (!log.resource) return '';
+    const key = auditResourceKey(log.resource);
+    const t = this.translate.instant(key);
+    const resource = t === key ? titleCaseCode(log.resource) : (t as string);
+    const m = (log.metadata ?? {}) as Record<string, unknown>;
+    const name = m['name'] ?? m['title'] ?? m['targetUser'] ?? m['deletedUser'] ?? m['createdUser'];
+    return name ? `${resource} · ${name}` : resource;
+  }
+
+  initials(name?: string | null): string {
+    const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
   }
 
   getTimeAgo(dateStr: string): string {

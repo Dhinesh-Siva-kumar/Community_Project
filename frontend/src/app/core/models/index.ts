@@ -640,13 +640,21 @@ export interface DashboardStats {
   totalBusinesses?: number;
   totalEvents?: number;
   totalJobs?: number;
+  totalStudents?: number;
   blockedUsers?: number;
   pendingUserVerification?: number;
   pendingBusinessVerification?: number;
   pendingJobApproval?: number;
+  pendingCommunityApproval?: number;
+  pendingEventApproval?: number;
+  activeToday?: number;
+  activeWeek?: number;
+  activeMonth?: number;
+  pendingStudentVerification?: number;
   reportsToReview?: number;
   communityEmergencyRequests?: number;
   recentActivity?: { type: string; message: string; createdAt: string }[];
+  newestUsers?: { id: string; displayName: string | null; userName: string | null; createdAt: string }[];
   // User fields (returned by backend for USER role)
   joinedCommunities?: number;
   userPosts?: number;
@@ -798,6 +806,27 @@ export interface StudentProfile {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Joined master-data names (present on the owner's view, search results and public profiles). */
+  regionName?: string | null;
+  cityName?: string | null;
+  /** Owner's own view only (GET /student-connect/me). */
+  universityName?: string | null;
+  countryName?: string | null;
+  previousCountryName?: string | null;
+  /** Attached proof of student status — metadata only; the file is fetched via
+   * StudentConnectService.openVerificationDocument(). Owner/admin views only. */
+  verificationDocument?: StudentVerificationDocument | null;
+}
+
+export interface StudentVerificationDocument {
+  name: string;
+  mimeType: string;
+}
+
+export interface UploadedVerificationDocument extends StudentVerificationDocument {
+  /** Opaque reference sent back on register/update. */
+  document: string;
+  size: number;
 }
 
 /** Search-result / directory shape — adds derived fields the profile row
@@ -827,6 +856,8 @@ export interface StudentConnectionRequest {
   respondedAt?: string | null;
   firstName?: string;
   course?: string;
+  photoUrl?: string | null;
+  verified?: boolean;
 }
 
 export interface StudentConnection {
@@ -837,6 +868,17 @@ export interface StudentConnection {
   otherUserId?: string;
   firstName?: string | null;
   course?: string | null;
+  photoUrl?: string | null;
+  verified?: boolean;
+}
+
+/** Public, aggregate-only counts for the Student Connect landing. */
+export interface StudentConnectShowcase {
+  students: number;
+  verified: number;
+  mentors: number;
+  countries: number;
+  universities: number;
 }
 
 export interface StudentReport {
@@ -861,4 +903,95 @@ export interface StudentChatMessage {
   text: string;
   createdAt: string;
   readAt?: string | null;
+}
+
+// ── Admin — Student Verification (Approval page tab) ──
+export interface StudentVerificationQueueRow extends StudentProfile {
+  /** NEEDS_INFO = admin requested more info; waiting on the student. */
+  status: 'PENDING' | 'NEEDS_INFO';
+  user: { id: string; userName?: string; displayName?: string; avatar?: string | null };
+  displayName: string;
+  avatar: string | null;
+  email?: string | null;
+  universityName: string | null;
+  countryName: string | null;
+  previousCountryName?: string | null;
+  regionName?: string | null;
+  cityName?: string | null;
+}
+
+// ── Admin — Student Module ──
+export type AdminStudentStatus = 'verified' | 'pending' | 'needs_info';
+
+export interface AdminStudentStats {
+  total: number;
+  verified: number;
+  pending: number;
+  needsInfo: number;
+  inactive: number;
+  mentors: number;
+  connections: number;
+  pendingRequests: number;
+  openReports: number;
+  chatThreads: number | null;
+  chatEnabled: boolean;
+  topCountries: { name: string; count: number }[];
+  studyLevels: { name: string; count: number }[];
+}
+
+export interface AdminStudentRow extends StudentProfile {
+  status: AdminStudentStatus;
+  displayName: string | null;
+  userName: string | null;
+  email: string | null;
+  avatar: string | null;
+  universityName: string | null;
+  countryName: string | null;
+}
+
+export interface AdminStudentDetail extends AdminStudentRow {
+  previousCountryName: string | null;
+  regionName: string | null;
+  cityName: string | null;
+  connectionsCount: number;
+  reportsReceivedCount: number;
+  reportsFiledCount: number;
+}
+
+export type StudentReportStatus = 'open' | 'reviewed' | 'dismissed';
+
+export interface AdminStudentReport {
+  id: string;
+  reason: StudentReportReason;
+  status: StudentReportStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  adminNote: string | null;
+  messageId: string | null;
+  messageThreadId: string | null;
+  messagePreview: string | null;
+  reporter: { id: string; displayName: string | null; userName: string | null; avatar: string | null };
+  target: {
+    id: string; displayName: string | null; userName: string | null; avatar: string | null;
+    firstName: string | null; isActive: boolean | null;
+  };
+}
+
+export interface AdminUniversity {
+  id: number;
+  name: string;
+  countryId: number;
+  countryName: string | null;
+  regionId: number | null;
+  regionName: string | null;
+  cityId: number | null;
+  cityName: string | null;
+  studentCount: number;
+}
+
+export interface AdminCourse {
+  id: number;
+  name: string;
+  studentCount: number;
 }

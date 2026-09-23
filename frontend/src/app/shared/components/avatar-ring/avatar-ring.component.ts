@@ -1,4 +1,6 @@
 import { Component, Input } from '@angular/core';
+import { ImageUrlPipe } from '../../pipes/image-url.pipe';
+import { ImageErrorHandlerDirective } from '../../directives/image-error-handler.directive';
 
 /**
  * Verification-state avatar ring used on the Student Connect card and
@@ -9,11 +11,16 @@ import { Component, Input } from '@angular/core';
 @Component({
   selector: 'app-avatar-ring',
   standalone: true,
+  imports: [ImageUrlPipe, ImageErrorHandlerDirective],
   template: `
     <div class="avatar-ring" [class.avatar-ring--verified]="status === 'verified'" [class.avatar-ring--pending]="status !== 'verified'"
       [style.width.px]="size" [style.height.px]="size">
       <div class="avatar-ring__inner" [style.width.px]="innerSize" [style.height.px]="innerSize" [style.font-size.px]="fontSize">
-        {{ initial }}
+        @if (imageUrl) {
+          <img class="avatar-ring__img" [src]="imageUrl | imageUrl" alt="" appImageError />
+        } @else {
+          {{ initial }}
+        }
       </div>
     </div>
   `,
@@ -29,14 +36,17 @@ import { Component, Input } from '@angular/core';
     .avatar-ring__inner {
       border-radius: $radius-full; display: flex; align-items: center; justify-content: center;
       font-family: $font-family-header; font-weight: $font-weight-bold; color: $color-on-primary;
-      background: $gradient-primary; flex-shrink: 0;
+      background: $gradient-primary; flex-shrink: 0; overflow: hidden;
     }
+    .avatar-ring__img { width: 100%; height: 100%; object-fit: cover; }
   `],
 })
 export class AvatarRingComponent {
   @Input({ required: true }) initial!: string;
   @Input({ required: true }) status!: 'verified' | 'pending';
   @Input() size = 54;
+  /** Optional photo; falls back to the initial when absent. */
+  @Input() imageUrl: string | null | undefined = null;
 
   get innerSize(): number {
     return Math.round(this.size * 0.86);
