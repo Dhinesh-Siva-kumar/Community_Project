@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AdminStudentService, AdminStudentsQueryParams } from '../../../../../../core/services/admin-student.service';
 import { MasterDataService } from '../../../../../../core/services/master-data.service';
+import { StudentConnectService } from '../../../../../../core/services/student-connect.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminStudentDetail, AdminStudentRow, AdminStudentStatus, StudyLevel } from '../../../../../../core/models';
 import { SearchableSelectComponent, SelectOption } from '../../../../../../shared/components/searchable-select/searchable-select.component';
@@ -29,6 +30,7 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
   private adminStudentService = inject(AdminStudentService);
   private masterDataService = inject(MasterDataService);
   private toast = inject(ToastService);
+  private studentConnectService = inject(StudentConnectService);
 
   rows = signal<AdminStudentRow[]>([]);
   loading = signal(true);
@@ -177,6 +179,11 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
       next: (d) => { this.detail.set(d); this.detailLoading.set(false); },
       error: () => this.detailLoading.set(false),
     });
+  }
+
+  /** Private proof-of-status document — opened via an authenticated blob fetch. */
+  openDocument(row: AdminStudentRow): void {
+    this.studentConnectService.openVerificationDocument(row.userId);
   }
 
   closeDetail(): void {

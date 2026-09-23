@@ -83,6 +83,7 @@ export type AuditAction =
   | 'MASTER_COURSE_DELETED'
   | 'STUDENT_CHAT_MESSAGE_SENT'
   | 'STUDENT_CHAT_THREAD_VIEWED_BY_ADMIN'
+  | 'STUDENT_DOCUMENT_VIEWED_BY_ADMIN'
   | string;
 
 export async function logAudit(

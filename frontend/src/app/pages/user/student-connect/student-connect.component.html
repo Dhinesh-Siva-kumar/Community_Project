@@ -1,18 +1,70 @@
 @if (!authService.isAuthenticated()) {
-  <app-guest-gate icon="bi-mortarboard" [title]="'user.studentConnect.guestGateTitle' | translate" [message]="'user.studentConnect.guestGateMessage' | translate"></app-guest-gate>
+  <app-student-connect-landing mode="guest"></app-student-connect-landing>
 } @else if (profileState() === 'loading') {
   <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
 } @else if (profileState() === 'unregistered') {
   <app-student-registration-wizard (registered)="onRegistered()"></app-student-registration-wizard>
 } @else {
-  <div class="sc-head">
-    <div>
-      <h1 class="sc-title">{{ 'user.studentConnect.title' | translate }}</h1>
-      <p class="sc-subtitle">{{ 'user.studentConnect.subtitle' | translate }}</p>
+  <header class="sc-hero">
+    <div class="sc-hero__me">
+      <span class="sc-hero__avatar" [class.is-verified]="verification() === 'verified'">
+        @if (myProfile()?.photoUrl) {
+          <img [src]="myProfile()!.photoUrl | imageUrl" alt="" appImageError />
+        } @else {
+          {{ (myProfile()?.firstName || '?').charAt(0) }}
+        }
+      </span>
+      <div class="sc-hero__text">
+        <span class="sc-hero__eyebrow"><i class="bi bi-mortarboard-fill"></i> {{ 'user.studentConnect.title' | translate }}</span>
+        <h1 class="sc-hero__title">{{ 'user.studentConnect.hero.greeting' | translate: { name: myProfile()?.firstName || '' } }}</h1>
+        <p class="sc-hero__sub">{{ 'user.studentConnect.hero.sub' | translate }}</p>
+      </div>
     </div>
-  </div>
+    <div class="sc-hero__side">
+      @switch (verification()) {
+        @case ('verified') {
+          <span class="sc-status sc-status--ok"><i class="bi bi-patch-check-fill"></i> {{ 'user.studentConnect.card.verified' | translate }}</span>
+        }
+        @case ('needs_info') {
+          <button type="button" class="sc-status sc-status--warn" (click)="setTab('myprofile')">
+            <i class="bi bi-exclamation-circle-fill"></i> {{ 'user.studentConnect.hero.actionNeeded' | translate }}
+          </button>
+        }
+        @case ('in_review') {
+          <span class="sc-status sc-status--wait"><i class="bi bi-hourglass-split"></i> {{ 'user.studentConnect.hero.inReview' | translate }}</span>
+        }
+      }
+      @if (requestsBadgeCount() > 0) {
+        <button type="button" class="sc-hero__req" (click)="setTab('requests')">
+          <i class="bi bi-envelope-heart-fill"></i> {{ 'user.studentConnect.hero.newRequests' | translate: { count: requestsBadgeCount() } }}
+        </button>
+      }
+    </div>
+  </header>
 
-  <div class="sc-tabs">
+  @if (verification() === 'needs_info' && activeTab() !== 'myprofile') {
+    <div class="sc-banner sc-banner--warn" role="status">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <div class="sc-banner__text">
+        <b>{{ 'user.studentConnect.banner.needsInfoTitle' | translate }}</b>
+        <span>{{ 'user.studentConnect.banner.needsInfoText' | translate }}</span>
+      </div>
+      <button type="button" class="sc-banner__cta" (click)="setTab('myprofile')">{{ 'user.studentConnect.banner.needsInfoCta' | translate }}</button>
+    </div>
+  } @else if (verification() === 'in_review' && activeTab() !== 'myprofile' && !reviewBannerDismissed()) {
+    <div class="sc-banner sc-banner--info" role="status">
+      <i class="bi bi-hourglass-split"></i>
+      <div class="sc-banner__text">
+        <b>{{ 'user.studentConnect.banner.inReviewTitle' | translate }}</b>
+        <span>{{ 'user.studentConnect.banner.inReviewText' | translate }}</span>
+      </div>
+      <button type="button" class="sc-banner__close" (click)="reviewBannerDismissed.set(true)" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  }
+
+  <nav class="sc-tabs" role="tablist">
     <button type="button" class="sc-tab" [class.sc-tab--active]="activeTab() === 'discover'" (click)="setTab('discover')">
       <i class="bi bi-search"></i> {{ 'user.studentConnect.tabs.discover' | translate }}
     </button>
@@ -34,20 +86,22 @@
     <button type="button" class="sc-tab" [class.sc-tab--active]="activeTab() === 'saved'" (click)="setTab('saved')">
       <i class="bi bi-bookmark"></i> {{ 'user.studentConnect.tabs.saved' | translate }}
     </button>
-  </div>
+  </nav>
 
   @if (viewingProfileUserId(); as userId) {
     <app-student-profile-detail [userId]="userId" (back)="onBackFromProfile()" (openChat)="onOpenChatForUser($event)"></app-student-profile-detail>
   } @else {
     @switch (activeTab()) {
       @case ('discover') {
-        <app-student-discover (viewProfile)="onViewProfile($event)"></app-student-discover>
+        <app-student-discover [myCountryId]="myProfile()?.countryId ?? null" [myCountryName]="myProfile()?.countryName ?? null"
+          (viewProfile)="onViewProfile($event)"></app-student-discover>
       }
       @case ('myprofile') {
-        <app-student-my-profile></app-student-my-profile>
+        <app-student-my-profile (profileChange)="onProfileChange($event)"></app-student-my-profile>
       }
       @case ('requests') {
-        <app-student-requests (connectionAccepted)="setTab('connections')" (pendingCountChanged)="onRequestsPendingCount($event)"></app-student-requests>
+        <app-student-requests (connectionAccepted)="setTab('connections')" (pendingCountChanged)="onRequestsPendingCount($event)"
+          (discover)="setTab('discover')"></app-student-requests>
       }
       @case ('chat') {
         @if (chatEnabled()) {
@@ -55,10 +109,10 @@
         }
       }
       @case ('connections') {
-        <app-student-connections-list mode="connections" (viewProfile)="onViewProfile($event)"></app-student-connections-list>
+        <app-student-connections-list mode="connections" (viewProfile)="onViewProfile($event)" (discover)="setTab('discover')"></app-student-connections-list>
       }
       @case ('saved') {
-        <app-student-connections-list mode="saved" (viewProfile)="onViewProfile($event)"></app-student-connections-list>
+        <app-student-connections-list mode="saved" (viewProfile)="onViewProfile($event)" (discover)="setTab('discover')"></app-student-connections-list>
       }
     }
   }

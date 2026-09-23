@@ -44,3 +44,6 @@ eslint.config.mjs
 tsconfig.build.json
 prisma.config.ts
 test/
+
+# Private (non-public) uploads, e.g. student verification documents
+private-uploads/

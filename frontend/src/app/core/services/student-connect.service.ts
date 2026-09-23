@@ -1,5 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { ApiService } from './api.service';
 import {
   StudentConnectConfig,
@@ -16,6 +18,8 @@ import {
   StudyLevel,
   MentoringType,
   StudentVerificationQueueRow,
+  UploadedVerificationDocument,
+  StudentConnectShowcase,
 } from '../models';
 
 export interface VerificationQueueQueryParams {
@@ -46,12 +50,24 @@ export interface RegisterStudentProfilePayload {
   previousCountryId?: number;
   academicBackground?: string;
   areasOfHelp?: string[];
+  /** Reference returned by uploadVerificationDocument(). */
+  verificationDocument?: string;
 }
 
-export interface UpdateStudentProfilePayload extends Partial<RegisterStudentProfilePayload> {
+/** Nullable fields clear a previously saved value. */
+export type UpdateStudentProfilePayload = Partial<Omit<RegisterStudentProfilePayload,
+  'regionId' | 'cityId' | 'cityFreeText' | 'universityId' | 'universityFreeText' | 'previousCountryId' | 'photoUrl' | 'verificationDocument'>> & {
+  regionId?: number | null;
+  cityId?: number | null;
+  cityFreeText?: string | null;
+  universityId?: number | null;
+  universityFreeText?: string | null;
+  previousCountryId?: number | null;
+  photoUrl?: string | null;
+  verificationDocument?: string | null;
   mentorAvailable?: boolean;
   mentoringType?: MentoringType;
-}
+};
 
 export interface SearchStudentsQueryParams {
   q?: string;
@@ -68,6 +84,7 @@ export interface SearchStudentsQueryParams {
 @Injectable({ providedIn: 'root' })
 export class StudentConnectService {
   private api = inject(ApiService);
+  private http = inject(HttpClient);
 
   /** Which concept (Contact Sharing vs In-App Chat, see STUDENT_CONNECT_SPEC.md
    * §2) the backend currently has active — fetched once and read via the
@@ -82,6 +99,11 @@ export class StudentConnectService {
     );
   }
 
+  /** Public aggregate counts (no personal data) — works for guests too. */
+  getShowcase(): Observable<StudentConnectShowcase> {
+    return this.api.get<StudentConnectShowcase>('/student-connect/showcase');
+  }
+
   // ── Profile ──
   getMyProfile(): Observable<StudentProfile> {
     return this.api.get<StudentProfile>('/student-connect/me');
@@ -93,6 +115,29 @@ export class StudentConnectService {
 
   updateMyProfile(data: UpdateStudentProfilePayload): Observable<StudentProfile> {
     return this.api.patch<StudentProfile>('/student-connect/me', data);
+  }
+
+  // ── Verification document (private: owner / admin only) ──
+  uploadVerificationDocument(file: File): Observable<UploadedVerificationDocument> {
+    return this.api.postWithFile<UploadedVerificationDocument>('/student-connect/verification-document', {}, [{ field: 'file', file }]);
+  }
+
+  /**
+   * Opens a student's verification document in a new tab. It sits behind
+   * auth, so it can't be a plain link: fetch it as a blob (the interceptor
+   * adds the token) and hand the tab an object URL. The tab is opened
+   * synchronously, inside the click, so popup blockers allow it.
+   */
+  openVerificationDocument(userId: string): void {
+    const tab = window.open('', '_blank');
+    this.http.get(`${environment.apiUrl}/student-connect/verification-document/${userId}`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        if (tab) tab.location.href = url; else window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: () => tab?.close(),
+    });
   }
 
   // ── Discover ──

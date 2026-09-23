@@ -247,3 +247,28 @@ export async function adminResolveReport(req: Request, res: Response, next: Next
     res.json(result);
   } catch (err) { next(err); }
 }
+
+// ── Verification document (private) ──
+export async function uploadVerificationDocument(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await studentConnectService.uploadVerificationDocument(req.user!.sub, req.file);
+    res.status(201).json(result);
+  } catch (err) { next(err); }
+}
+
+export async function downloadVerificationDocument(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const doc = await studentConnectService.getVerificationDocumentFile(req.user!, req.params['userId'] as string);
+    res.setHeader('Content-Type', doc.mimeType);
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(doc.name)}`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.sendFile(doc.absPath, (err) => { if (err) next(err); });
+  } catch (err) { next(err); }
+}
+
+export async function getShowcase(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await studentConnectService.getShowcase());
+  } catch (err) { next(err); }
+}

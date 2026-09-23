@@ -806,6 +806,27 @@ export interface StudentProfile {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Joined master-data names (present on the owner's view, search results and public profiles). */
+  regionName?: string | null;
+  cityName?: string | null;
+  /** Owner's own view only (GET /student-connect/me). */
+  universityName?: string | null;
+  countryName?: string | null;
+  previousCountryName?: string | null;
+  /** Attached proof of student status — metadata only; the file is fetched via
+   * StudentConnectService.openVerificationDocument(). Owner/admin views only. */
+  verificationDocument?: StudentVerificationDocument | null;
+}
+
+export interface StudentVerificationDocument {
+  name: string;
+  mimeType: string;
+}
+
+export interface UploadedVerificationDocument extends StudentVerificationDocument {
+  /** Opaque reference sent back on register/update. */
+  document: string;
+  size: number;
 }
 
 /** Search-result / directory shape — adds derived fields the profile row
@@ -835,6 +856,8 @@ export interface StudentConnectionRequest {
   respondedAt?: string | null;
   firstName?: string;
   course?: string;
+  photoUrl?: string | null;
+  verified?: boolean;
 }
 
 export interface StudentConnection {
@@ -845,6 +868,17 @@ export interface StudentConnection {
   otherUserId?: string;
   firstName?: string | null;
   course?: string | null;
+  photoUrl?: string | null;
+  verified?: boolean;
+}
+
+/** Public, aggregate-only counts for the Student Connect landing. */
+export interface StudentConnectShowcase {
+  students: number;
+  verified: number;
+  mentors: number;
+  countries: number;
+  universities: number;
 }
 
 export interface StudentReport {

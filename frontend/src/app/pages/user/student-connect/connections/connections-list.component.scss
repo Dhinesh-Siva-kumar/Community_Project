@@ -3,11 +3,18 @@
 .sc-loading { display: flex; justify-content: center; padding: 40px; color: $color-primary-dark; }
 
 .sc-conn-list { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
-.sc-conn-row { display: flex; align-items: center; gap: 12px; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-md; padding: 12px 14px; box-shadow: $shadow-card-default; cursor: pointer; }
+.sc-conn-row {
+  display: flex; align-items: center; gap: 14px; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg;
+  padding: 12px 16px; box-shadow: $shadow-card-default; cursor: pointer; transition: border-color .15s ease, transform .15s ease;
+  &:hover { border-color: rgba(245, 158, 11, .45); transform: translateX(2px); }
+  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+}
+.sc-conn-row__chev { color: $color-text-secondary; }
+.sc-tick { color: $color-success; font-size: 13px; margin-left: 3px; }
 .sc-avatar { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: $font-family-header; font-weight: 700; font-size: 14px; color: $color-on-primary; background: $gradient-primary; }
 .sc-conn-row__body { flex: 1; min-width: 0; }
-.sc-conn-row__name { font-size: 13.5px; font-weight: 700; color: $color-text-primary; }
-.sc-conn-row__meta { font-size: 11.5px; color: $color-text-muted; }
+.sc-conn-row__name { font-size: 14.5px; font-weight: 800; color: $color-text-primary; }
+.sc-conn-row__meta { font-size: 12.5px; color: $color-text-muted; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .sc-req-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: $radius-full; }
 .sc-req-status--accepted { color: $color-success; background: $color-success-light; }
@@ -17,3 +24,27 @@
 .sc-btn { font-family: inherit; font-weight: 700; font-size: 12.5px; border-radius: $radius-full; padding: 10px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; }
 .sc-btn--sm { padding: 7px 13px; font-size: 11.5px; }
 .sc-btn--outline { background: transparent; color: $color-text-body; border: 1.5px solid $color-border-strong; }
+
+// Avatar with verification ring (solid = verified, dashed = pending)
+.sc-av {
+  width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; overflow: hidden; padding: 2px;
+  display: flex; align-items: center; justify-content: center;
+  background: $gradient-primary; background-clip: content-box; border: 2.5px dashed $color-primary-dark;
+  color: $color-on-primary; font-family: $font-family-header; font-weight: 800; font-size: 17px;
+  &.is-verified { border: 2.5px solid $color-success; }
+  img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+}
+
+// Empty state with a way forward
+.sc-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 36px 20px;
+  border-radius: $radius-xl; background: $color-bg-card; border: 1.5px dashed $color-border-strong;
+  &__icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(251, 191, 36, .14); color: $color-primary-darker; font-size: 24px; margin-bottom: 6px; }
+  b { font-size: 15px; color: $color-text-primary; }
+  p { font-size: 13px; color: $color-text-muted; margin: 0 0 8px; max-width: 340px; line-height: 1.5; }
+}
+.sc-btn--primary { background: $gradient-primary; color: $color-on-primary; box-shadow: $shadow-primary-sm; }
+.sc-btn { min-height: 40px; }
+.sc-btn--sm { min-height: 36px; }
+@media (prefers-reduced-motion: reduce) { .sc-conn-row { transition: none; &:hover { transform: none; } } }

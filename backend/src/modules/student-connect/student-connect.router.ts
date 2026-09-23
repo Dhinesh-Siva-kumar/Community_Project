@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { studentConnectionRequestLimiter, studentChatMessageLimiter } from '../../middleware/rateLimiter';
+import { uploadVerificationDocument } from '../../config/multer';
 import * as ctrl from './student-connect.controller';
 
 const router = Router();
@@ -11,12 +12,18 @@ const router = Router();
 // live; must be reachable before authenticate() so a guest/unregistered
 // visitor's shell can still render the right tab strip.
 router.get('/config', ctrl.getConfig);
+// GET /api/student-connect/showcase — public, aggregate counts only (landing social proof).
+router.get('/showcase', ctrl.getShowcase);
 
 router.use(authenticate);
 
 router.get('/me', ctrl.getMe);
 router.post('/register', ctrl.register);
 router.patch('/me', ctrl.updateMe);
+
+// Optional proof of student status — private storage, owner/admin download only.
+router.post('/verification-document', uploadVerificationDocument.single('file'), ctrl.uploadVerificationDocument);
+router.get('/verification-document/:userId', ctrl.downloadVerificationDocument);
 
 router.get('/search', ctrl.search);
 router.get('/profile/:userId', ctrl.getProfile);

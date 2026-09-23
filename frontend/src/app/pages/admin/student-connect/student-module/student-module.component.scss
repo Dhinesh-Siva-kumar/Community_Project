@@ -703,6 +703,12 @@
     &__text { font-size: $font-size-sm; color: $color-text-primary; white-space: pre-wrap; word-break: break-word; }
   }
 
+  .sm-doc-link {
+    display: inline-flex; align-items: center; gap: 5px; padding: 0; border: none; background: none;
+    color: $color-primary-darker; font-weight: $font-weight-semibold; text-decoration: underline; cursor: pointer;
+    text-align: left; word-break: break-all;
+  }
+
   // ── Mobile ─────────────────────────────────────────────────
   @include media-md-max {
     .sm-header { padding: $spacing-md; }

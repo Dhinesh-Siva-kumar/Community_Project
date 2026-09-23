@@ -169,6 +169,14 @@
           <dt>{{ 'admin.approval.label.mentorAvailable' | translate }}</dt>
           <dd>{{ (d.mentorAvailable ? 'common.yes' : 'common.no') | translate }}</dd>
           <dt>{{ 'admin.students.cols.joined' | translate }}</dt><dd>{{ d.createdAt | date: 'medium' }}</dd>
+          <dt>{{ 'admin.approval.section.proof' | translate }}</dt>
+          <dd>
+            @if (d.verificationDocument; as doc) {
+              <button type="button" class="sm-doc-link" (click)="openDocument(d)"><i class="bi bi-box-arrow-up-right"></i> {{ doc.name }}</button>
+            } @else {
+              <span class="sm-cell-sub">{{ 'admin.approval.noDocument' | translate }}</span>
+            }
+          </dd>
         </dl>
 
         @if (d.shortIntro) {

@@ -8,6 +8,8 @@ import { StudentConnectionRequest } from '../../../../core/models';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../shared/components/inline-spinner/inline-spinner.component';
+import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
+import { ImageErrorHandlerDirective } from '../../../../shared/directives/image-error-handler.directive';
 
 /** Requests tab (STUDENT_CONNECT_SPEC.md §5.5) — Received / Sent columns.
  * No "demo accepts" affordance — that was an artifact-only stand-in for
@@ -15,7 +17,7 @@ import { InlineSpinnerComponent } from '../../../../shared/components/inline-spi
 @Component({
   selector: 'app-student-requests',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, InlineSpinnerComponent],
+  imports: [CommonModule, TranslatePipe, InlineSpinnerComponent, ImageUrlPipe, ImageErrorHandlerDirective],
   templateUrl: './requests.component.html',
   styleUrls: ['./requests.component.scss'],
 })
@@ -27,6 +29,8 @@ export class StudentRequestsComponent implements OnInit {
 
   @Output() connectionAccepted = new EventEmitter<void>();
   @Output() pendingCountChanged = new EventEmitter<number>();
+  /** Empty-state CTA: take the student to Discover. */
+  @Output() discover = new EventEmitter<void>();
 
   received = signal<StudentConnectionRequest[]>([]);
   sent = signal<StudentConnectionRequest[]>([]);

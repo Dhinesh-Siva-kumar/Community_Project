@@ -130,6 +130,15 @@ export const uploadCertificate = multer({
   limits: { fileSize: 10 * MB },
 });
 
+// Student Connect proof of student status (ID card / enrolment letter).
+// Memory storage: the service checks the bytes and writes it to a PRIVATE
+// directory itself — it must never land under the public /uploads root.
+export const uploadVerificationDocument = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
+  limits: { fileSize: 10 * MB, files: 1 },
+});
+
 export const uploadVideo = multer({
   storage: makeStorage('videos'),
   fileFilter: mimeFilter(['video/mp4', 'video/webm', 'video/quicktime']),

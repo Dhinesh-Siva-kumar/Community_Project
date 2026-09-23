@@ -1,9 +1,14 @@
 import type { Knex } from 'knex';
+import { promises as fs } from 'fs';
+import * as path from 'path';
+import { v4 as uuidv4 } from 'uuid';
 import db from '../../config/db';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
+import { UPLOADS_BASE } from '../../services/upload-storage.service';
+import { FileValidationService } from '../../services/file-validation.service';
 import type {
   RegisterStudentProfileDtoType,
   UpdateStudentProfileDtoType,
@@ -31,6 +36,27 @@ export function getConfig() {
     model: env.STUDENT_CONNECT_MODEL,
     chatEnabled: isChatModel(),
     paidMentoringSelectable: isChatModel(),
+  };
+}
+
+/**
+ * Public, aggregate-only social proof for the Student Connect landing
+ * (guests and not-yet-registered members). Counts only — never names,
+ * photos or any per-student data, so it's safe without authentication.
+ */
+export async function getShowcase() {
+  const active = () => db('student_profiles').where('is_active', true);
+  const [students, verified, mentors, countries, universities] = await Promise.all([
+    active().count({ total: '*' }).first(),
+    active().where('verification_status', 'verified').count({ total: '*' }).first(),
+    active().where('mentor_available', true).count({ total: '*' }).first(),
+    active().countDistinct({ total: 'country_id' }).first(),
+    active().whereNotNull('university_id').countDistinct({ total: 'university_id' }).first(),
+  ]) as Array<{ total: string | number } | undefined>;
+  const n = (r: { total: string | number } | undefined) => Number(r?.total ?? 0);
+  return {
+    students: n(students), verified: n(verified), mentors: n(mentors),
+    countries: n(countries), universities: n(universities),
   };
 }
 
@@ -72,7 +98,51 @@ function mapProfileRow(row: Record<string, unknown>) {
     isActive: row['is_active'],
     createdAt: row['created_at'],
     updatedAt: row['updated_at'],
+    // Joined names — present only when the query joined master_states/cities.
+    regionName: row['region_name'] ?? null,
+    cityName: row['city_name'] ?? null,
   };
+}
+
+/** What OTHER students may see: drops the admin's private verification
+ * notes (reason / method). The verification document is never mapped by
+ * mapProfileRow in the first place. */
+function mapPublicProfileRow(row: Record<string, unknown>) {
+  const { lastRejectionReason: _reason, verificationMethod: _method, ...rest } = mapProfileRow(row);
+  return rest;
+}
+
+/** The owner's own view — adds the attached verification document's
+ * metadata (never its storage path) and the joined display names. */
+function mapOwnProfileRow(row: Record<string, unknown>) {
+  return {
+    ...mapProfileRow(row),
+    universityName: row['university_name'] ?? row['university_free_text'] ?? null,
+    countryName: row['country_name'] ?? null,
+    previousCountryName: row['previous_country_name'] ?? null,
+    verificationDocument: documentMeta(row),
+  };
+}
+
+/** Attached verification document's display metadata — never the file path. */
+function documentMeta(row: Record<string, unknown>) {
+  return row['verification_document']
+    ? { name: row['verification_document_name'], mimeType: row['verification_document_mime'] }
+    : null;
+}
+
+/** A profile row with every display name the owner / admin views need. */
+function profileWithNamesQuery() {
+  return db('student_profiles as sp')
+    .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
+    .leftJoin('master_countries as c', 'sp.country_id', 'c.id')
+    .leftJoin('master_countries as prev', 'sp.previous_country_id', 'prev.id')
+    .leftJoin('master_states as st', 'sp.region_id', 'st.id')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
+    .select(
+      'sp.*', 'univ.name as university_name', 'c.name as country_name', 'prev.name as previous_country_name',
+      'st.name as region_name', 'ct.name as city_name',
+    );
 }
 
 function mapConnectionRequestRow(row: Record<string, unknown>) {
@@ -118,14 +188,16 @@ async function areConnected(userA: string, userB: string): Promise<boolean> {
 // (STUDENT_CONNECT_SPEC.md §4); there is no separate status value for it.
 // ============================================================
 export async function getMyProfile(userId: string) {
-  const row = await db('student_profiles').where({ user_id: userId }).first();
+  const row = await profileWithNamesQuery().where('sp.user_id', userId).first();
   if (!row) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
-  return mapProfileRow(row as Record<string, unknown>);
+  return mapOwnProfileRow(row as Record<string, unknown>);
 }
 
 export async function registerProfile(userId: string, dto: RegisterStudentProfileDtoType) {
   const existing = await db('student_profiles').where({ user_id: userId }).first();
   if (existing) throw new AppError(409, 'Student profile already exists', 'STUDENT_PROFILE_ALREADY_EXISTS');
+
+  const document = dto.verificationDocument ? await resolveVerificationDocument(userId, dto.verificationDocument) : null;
 
   const [row] = await db('student_profiles')
     .insert({
@@ -147,11 +219,19 @@ export async function registerProfile(userId: string, dto: RegisterStudentProfil
       academic_background: dto.academicBackground ?? null,
       areas_of_help: dto.areasOfHelp ?? [],
       verification_status: 'pending',
+      verification_method: document ? 'student_id' : 'manual_admin',
+      verification_document: document?.file ?? null,
+      verification_document_name: document?.name ?? null,
+      verification_document_mime: document?.mimeType ?? null,
     })
     .returning('*');
 
-  await logAudit(userId, 'STUDENT_PROFILE_REGISTERED', { course: dto.course, countryId: dto.countryId }, 'student_profiles', row['id'] as string);
-  return mapProfileRow(row as Record<string, unknown>);
+  await logAudit(
+    userId, 'STUDENT_PROFILE_REGISTERED',
+    { course: dto.course, countryId: dto.countryId, withDocument: !!document },
+    'student_profiles', row['id'] as string,
+  );
+  return getMyProfile(userId);
 }
 
 export async function updateMyProfile(userId: string, dto: UpdateStudentProfileDtoType) {
@@ -177,6 +257,18 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
   if (dto.areasOfHelp !== undefined) updates['areas_of_help'] = dto.areasOfHelp;
   if (dto.mentorAvailable !== undefined) updates['mentor_available'] = dto.mentorAvailable;
 
+  if (dto.verificationDocument !== undefined && dto.verificationDocument !== existing['verification_document']) {
+    const document = dto.verificationDocument
+      ? await resolveVerificationDocument(userId, dto.verificationDocument)
+      : null;
+    updates['verification_document'] = document?.file ?? null;
+    updates['verification_document_name'] = document?.name ?? null;
+    updates['verification_document_mime'] = document?.mimeType ?? null;
+    if (existing['verification_status'] !== 'verified') {
+      updates['verification_method'] = document ? 'student_id' : 'manual_admin';
+    }
+  }
+
   // Branch point 3 (plan §1): paid mentoring types are rejected outright
   // under Contact Sharing — not just disabled client-side.
   if (dto.mentoringType !== undefined) {
@@ -186,13 +278,13 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
     updates['mentoring_type'] = dto.mentoringType;
   }
 
-  if (Object.keys(updates).length === 0) return mapProfileRow(existing);
+  if (Object.keys(updates).length === 0) return getMyProfile(userId);
 
   // A pending profile an admin asked more info about is read-only in the
   // admin queue until the student edits it — editing profile content IS the
   // resubmission, so clearing the reason puts it back in the actionable
   // queue. Mentoring toggles alone don't count.
-  const MENTORING_ONLY = new Set(['mentor_available', 'mentoring_type']);
+  const MENTORING_ONLY = new Set(['mentor_available', 'mentoring_type', 'areas_of_help']);
   const editsProfileContent = Object.keys(updates).some((k) => !MENTORING_ONLY.has(k));
   if (existing['verification_status'] === 'pending' && existing['last_rejection_reason'] && editsProfileContent) {
     updates['last_rejection_reason'] = null;
@@ -200,7 +292,7 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
 
   const [row] = await db('student_profiles').where({ user_id: userId }).update(updates).returning('*');
   await logAudit(userId, 'STUDENT_PROFILE_UPDATED', { fields: Object.keys(updates) }, 'student_profiles', row['id'] as string);
-  return mapProfileRow(row as Record<string, unknown>);
+  return getMyProfile(userId);
 }
 
 // ============================================================
@@ -238,7 +330,8 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
     .leftJoin('master_countries as c', 'sp.country_id', 'c.id');
 
   const dataQuery = baseQuery()
-    .select('sp.*', 'univ.name as university_name', 'c.name as country_name')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
+    .select('sp.*', 'univ.name as university_name', 'c.name as country_name', 'ct.name as city_name')
     .orderBy('sp.created_at', 'desc')
     .limit(limit)
     .offset(offset);
@@ -267,7 +360,7 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
   const savedUserIds = new Set((savedRows as Array<Record<string, unknown>>).map((s) => s['saved_user_id'] as string));
 
   const data = (rows as Array<Record<string, unknown>>).map((r) => ({
-    ...mapProfileRow(r),
+    ...mapPublicProfileRow(r),
     universityName: r['university_name'] ?? r['university_free_text'],
     countryName: r['country_name'],
     isConnected: connectedUserIds.has(r['user_id'] as string),
@@ -284,8 +377,9 @@ export async function getPublicProfile(viewerId: string, targetUserId: string) {
   const row = await db('student_profiles as sp')
     .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
     .leftJoin('master_countries as c', 'sp.country_id', 'c.id')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
     .where('sp.user_id', targetUserId)
-    .select('sp.*', 'univ.name as university_name', 'c.name as country_name')
+    .select('sp.*', 'univ.name as university_name', 'c.name as country_name', 'ct.name as city_name')
     .first() as Record<string, unknown> | undefined;
   if (!row) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
 
@@ -293,7 +387,7 @@ export async function getPublicProfile(viewerId: string, targetUserId: string) {
   const isSavedRow = await db('student_saved_profiles').where({ user_id: viewerId, saved_user_id: targetUserId }).first();
 
   const shaped: Record<string, unknown> = {
-    ...mapProfileRow(row),
+    ...mapPublicProfileRow(row),
     universityName: row['university_name'] ?? row['university_free_text'],
     countryName: row['country_name'],
     isConnected: connected,
@@ -359,20 +453,22 @@ export async function listConnectionRequests(userId: string) {
       .join('student_profiles as sp', 'r.from_user_id', 'sp.user_id')
       .where('r.to_user_id', userId)
       .orderBy('r.created_at', 'desc')
-      .select('r.*', 'sp.first_name', 'sp.course'),
+      .select('r.*', 'sp.first_name', 'sp.course', 'sp.photo_url', 'sp.verification_status'),
     db('student_connection_requests as r')
       .join('student_profiles as sp', 'r.to_user_id', 'sp.user_id')
       .where('r.from_user_id', userId)
       .orderBy('r.created_at', 'desc')
-      .select('r.*', 'sp.first_name', 'sp.course'),
+      .select('r.*', 'sp.first_name', 'sp.course', 'sp.photo_url', 'sp.verification_status'),
   ]);
 
   return {
     received: (received as Array<Record<string, unknown>>).map((r) => ({
       ...mapConnectionRequestRow(r), firstName: r['first_name'], course: r['course'],
+      photoUrl: r['photo_url'], verified: r['verification_status'] === 'verified',
     })),
     sent: (sent as Array<Record<string, unknown>>).map((r) => ({
       ...mapConnectionRequestRow(r), firstName: r['first_name'], course: r['course'],
+      photoUrl: r['photo_url'], verified: r['verification_status'] === 'verified',
     })),
   };
 }
@@ -428,7 +524,7 @@ export async function listConnections(userId: string) {
 
   const otherUserIds = rows.map((r) => (r['user_a_id'] === userId ? r['user_b_id'] : r['user_a_id']) as string);
   const profiles = otherUserIds.length
-    ? await db('student_profiles').whereIn('user_id', otherUserIds).select('user_id', 'first_name', 'course')
+    ? await db('student_profiles').whereIn('user_id', otherUserIds).select('user_id', 'first_name', 'course', 'photo_url', 'verification_status')
     : [];
   const profileByUserId = new Map((profiles as Array<Record<string, unknown>>).map((p) => [p['user_id'], p]));
 
@@ -440,6 +536,8 @@ export async function listConnections(userId: string) {
       otherUserId,
       firstName: profile?.['first_name'] ?? null,
       course: profile?.['course'] ?? null,
+      photoUrl: profile?.['photo_url'] ?? null,
+      verified: profile?.['verification_status'] === 'verified',
     };
   });
 }
@@ -468,7 +566,7 @@ export async function listSavedProfiles(userId: string) {
     .where('s.user_id', userId)
     .orderBy('s.created_at', 'desc')
     .select('sp.*');
-  return (rows as Array<Record<string, unknown>>).map((r) => mapProfileRow(r));
+  return (rows as Array<Record<string, unknown>>).map((r) => mapPublicProfileRow(r));
 }
 
 // ============================================================
@@ -680,6 +778,7 @@ export async function listVerificationQueue(query: VerificationQueueQueryDtoType
       previousCountryName: r['previous_country_name'],
       regionName: r['region_name'],
       cityName: r['city_name'] ?? r['city_free_text'],
+      verificationDocument: documentMeta(r),
     })),
     total,
     page,
@@ -797,6 +896,7 @@ function mapAdminStudentRow(r: Record<string, unknown>) {
     avatar: r['avatar'],
     universityName: r['university_name'] ?? r['university_free_text'],
     countryName: r['country_name'],
+    verificationDocument: documentMeta(r),
   };
 }
 
@@ -1021,4 +1121,97 @@ export async function adminResolveReport(reportId: string, adminId: string, dto:
     reportId,
   );
   return { message: 'Report updated' };
+}
+
+// ============================================================
+// Verification document (optional proof of student status).
+// Stored OUTSIDE the public /uploads static root, one folder per user, and
+// only ever streamed back to its owner or an admin — never linked publicly.
+// A small JSON sidecar keeps the original filename / MIME for display.
+// ============================================================
+const VERIFICATION_DOCS_DIR = path.resolve(path.dirname(UPLOADS_BASE), 'private-uploads', 'student-verification');
+
+const DOCUMENT_EXT_BY_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+interface StoredDocument { file: string; name: string; mimeType: string }
+
+function userDocsDir(userId: string): string {
+  // userId is a UUID from the verified JWT, but keep the join traversal-proof anyway.
+  return path.join(VERIFICATION_DOCS_DIR, path.basename(userId));
+}
+
+export async function uploadVerificationDocument(userId: string, file: Express.Multer.File | undefined) {
+  if (!file?.buffer) throw new AppError(400, 'No file uploaded', 'NO_FILE_UPLOADED');
+
+  const ext = DOCUMENT_EXT_BY_MIME[file.mimetype];
+  if (!ext) throw new AppError(400, 'Upload a PDF, JPG, PNG or WebP file', 'STUDENT_DOCUMENT_INVALID_TYPE');
+
+  // Check the bytes, not just the claimed MIME type.
+  if (ext === 'pdf') {
+    if (file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      throw new AppError(400, 'The file is not a valid PDF', 'STUDENT_DOCUMENT_INVALID_TYPE');
+    }
+  } else {
+    const result = await FileValidationService.validateImage(file.buffer, file.mimetype);
+    if (!result.valid) throw new AppError(400, result.error ?? 'Invalid image', 'STUDENT_DOCUMENT_INVALID_TYPE');
+  }
+
+  const dir = userDocsDir(userId);
+  await fs.mkdir(dir, { recursive: true });
+  const filename = `${uuidv4()}.${ext}`;
+  const originalName = path.basename(file.originalname || `document.${ext}`).slice(0, 255);
+
+  await fs.writeFile(path.join(dir, filename), file.buffer);
+  await fs.writeFile(path.join(dir, `${filename}.json`), JSON.stringify({ name: originalName, mimeType: file.mimetype }));
+
+  return { document: filename, name: originalName, mimeType: file.mimetype, size: file.size };
+}
+
+/** Confirms `filename` was uploaded by THIS user (it must exist in their own
+ * folder), so a profile can never reference someone else's document. */
+async function resolveVerificationDocument(userId: string, filename: string): Promise<StoredDocument> {
+  const base = path.basename(filename);
+  const dir = userDocsDir(userId);
+  try {
+    await fs.access(path.join(dir, base));
+    const meta = JSON.parse(await fs.readFile(path.join(dir, `${base}.json`), 'utf8')) as { name?: string; mimeType?: string };
+    return { file: base, name: meta.name ?? base, mimeType: meta.mimeType ?? 'application/octet-stream' };
+  } catch {
+    throw new AppError(400, 'Verification document not found — please upload it again', 'STUDENT_DOCUMENT_NOT_FOUND');
+  }
+}
+
+/** Owner or ADMIN only; everyone else gets a 404 (not 403) so the endpoint
+ * doesn't reveal whether another student attached a document. */
+export async function getVerificationDocumentFile(requester: { sub: string; role: string }, targetUserId: string) {
+  if (requester.sub !== targetUserId && requester.role !== 'ADMIN') {
+    throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
+  }
+
+  const row = await db('student_profiles').where({ user_id: targetUserId })
+    .select('id', 'verification_document', 'verification_document_name', 'verification_document_mime')
+    .first() as Record<string, string | null> | undefined;
+  if (!row?.['verification_document']) throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
+
+  const absPath = path.join(userDocsDir(targetUserId), path.basename(row['verification_document']));
+  try {
+    await fs.access(absPath);
+  } catch {
+    throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
+  }
+
+  if (requester.sub !== targetUserId) {
+    await logAudit(requester.sub, 'STUDENT_DOCUMENT_VIEWED_BY_ADMIN', {}, 'student_profiles', row['id'] as string);
+  }
+
+  return {
+    absPath,
+    name: row['verification_document_name'] ?? 'document',
+    mimeType: row['verification_document_mime'] ?? 'application/octet-stream',
+  };
 }

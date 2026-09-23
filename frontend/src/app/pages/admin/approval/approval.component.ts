@@ -421,6 +421,11 @@ export class ApprovalComponent implements OnInit {
     );
   }
 
+  /** Opens a student's private proof-of-status document (owner/admin only; audit-logged). */
+  openStudentDocument(item: PendingItem): void {
+    this.studentConnectService.openVerificationDocument(item.id);
+  }
+
   /** Student verification has no rejected state (STUDENT_CONNECT_SPEC.md §4)
    * — only approve / request more info. */
   canReject(): boolean { return this.activeEntity() !== 'students'; }

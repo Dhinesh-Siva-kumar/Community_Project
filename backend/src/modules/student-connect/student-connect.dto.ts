@@ -15,30 +15,46 @@ export const REPORT_REASONS = ['spam', 'harassment', 'misleading', 'fake_profile
 // (STUDENT_CONNECT_SPEC.md §5.1). UpdateStudentProfileDto is always
 // derived via .partial(), matching UpdateJobDto = CreateJobDto.partial().
 // ─────────────────────────────────────────────────────────────
+/** Generated name of a file stored by uploadVerificationDocument() — never a
+ * path, so a client can't point the profile at an arbitrary file. */
+export const VERIFICATION_DOCUMENT_RE = /^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
+
 export const RegisterStudentProfileDto = z.object({
-  firstName: z.string().trim().min(1, 'First name is required'),
-  photoUrl: z.string().optional(),
+  firstName: z.string().trim().min(1, 'First name is required').max(100),
+  photoUrl: z.string().max(500).optional(),
 
   countryId: z.coerce.number().int().positive(),
   regionId: z.coerce.number().int().positive().optional(),
   cityId: z.coerce.number().int().positive().optional(),
-  cityFreeText: z.string().trim().optional(),
+  cityFreeText: z.string().trim().max(150).optional(),
 
   universityId: z.coerce.number().int().positive().optional(),
-  universityFreeText: z.string().trim().optional(),
-  course: z.string().trim().min(1, 'Course is required'),
+  universityFreeText: z.string().trim().max(200).optional(),
+  course: z.string().trim().min(1, 'Course is required').max(150),
   studyLevel: z.enum(STUDY_LEVELS),
-  yearOfStudy: z.string().trim().min(1, 'Year of study is required'),
+  yearOfStudy: z.string().trim().min(1, 'Year of study is required').max(30),
 
-  languages: z.array(z.string().trim().min(1)).min(1, 'At least one language is required'),
-  shortIntro: z.string().trim().min(1, 'A short introduction is required'),
+  languages: z.array(z.string().trim().min(1).max(40)).min(1, 'At least one language is required').max(10),
+  shortIntro: z.string().trim().min(1, 'A short introduction is required').max(500),
 
   previousCountryId: z.coerce.number().int().positive().optional(),
-  academicBackground: z.string().trim().optional(),
-  areasOfHelp: z.array(z.string().trim().min(1)).optional().default([]),
+  academicBackground: z.string().trim().max(1000).optional(),
+  areasOfHelp: z.array(z.string().trim().min(1).max(60)).max(12).optional().default([]),
+
+  verificationDocument: z.string().regex(VERIFICATION_DOCUMENT_RE, 'Invalid document reference').optional(),
 });
 
+// Location/university fields accept null on update so a student can clear a
+// previously chosen value (e.g. switch from a listed university to free text).
 export const UpdateStudentProfileDto = RegisterStudentProfileDto.partial().extend({
+  regionId: z.coerce.number().int().positive().nullable().optional(),
+  cityId: z.coerce.number().int().positive().nullable().optional(),
+  cityFreeText: z.string().trim().max(150).nullable().optional(),
+  universityId: z.coerce.number().int().positive().nullable().optional(),
+  universityFreeText: z.string().trim().max(200).nullable().optional(),
+  previousCountryId: z.coerce.number().int().positive().nullable().optional(),
+  photoUrl: z.string().max(500).nullable().optional(),
+  verificationDocument: z.string().regex(VERIFICATION_DOCUMENT_RE, 'Invalid document reference').nullable().optional(),
   mentorAvailable: optionalBool,
   mentoringType: z.enum(MENTORING_TYPES).optional(),
 });

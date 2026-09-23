@@ -695,6 +695,13 @@ frontend/src/app/
     student-connect-registered.guard.ts           → redirects unregistered users to the registration screen (mirrors §4's state machine)
 ```
 
+Registration (as built): intro screen → About you → Education → Your profile → Verify & submit →
+success screen. Prefills from the member's account, autosaves a per-user draft in localStorage,
+uses master states/cities/universities with a "not listed" free-text fallback, suggests
+`master_courses`, and validates inline. An optional proof-of-status document (PDF/JPG/PNG/WebP,
+10 MB) is stored privately and sets `verification_method = 'student_id'`. My Profile reuses the
+same wizard in edit mode; saving content edits on a NEEDS_INFO profile resubmits it.
+
 Admin side (as built):
 - **Verification** is the "Student Verification" tab on the unified Approval page
   (`pages/admin/approval/`, `/admin/approval?tab=students`) — same table/grid, filters, sorting,
