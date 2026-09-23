@@ -640,13 +640,21 @@ export interface DashboardStats {
   totalBusinesses?: number;
   totalEvents?: number;
   totalJobs?: number;
+  totalStudents?: number;
   blockedUsers?: number;
   pendingUserVerification?: number;
   pendingBusinessVerification?: number;
   pendingJobApproval?: number;
+  pendingCommunityApproval?: number;
+  pendingEventApproval?: number;
+  activeToday?: number;
+  activeWeek?: number;
+  activeMonth?: number;
+  pendingStudentVerification?: number;
   reportsToReview?: number;
   communityEmergencyRequests?: number;
   recentActivity?: { type: string; message: string; createdAt: string }[];
+  newestUsers?: { id: string; displayName: string | null; userName: string | null; createdAt: string }[];
   // User fields (returned by backend for USER role)
   joinedCommunities?: number;
   userPosts?: number;

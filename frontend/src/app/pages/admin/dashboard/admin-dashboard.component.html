@@ -1,161 +1,211 @@
-<!-- ── Loading skeleton ───────────────────────────────────────── -->
+<!-- ── Loading skeleton ─────────────────────────────────────────
+     Built on the page's real layout classes (db-overview, ov-grid,
+     qa-list, db-mid-row, db-bottom-row), so every placeholder sits exactly
+     where its section will appear, at every breakpoint. -->
 @if (loading()) {
-  <div class="db-skeleton">
-    <div class="sk-header"></div>
-    <div class="db-bento">
-      @for (_ of [1,2,3,4,5,6,7,8,9,10,11]; track _) { <div class="sk-card"></div> }
+  <div class="db-page db-skeleton" aria-busy="true" [attr.aria-label]="'common.loading' | translate">
+    <div class="sk sk-hero"></div>
+
+    <div class="db-overview">
+      <section class="ov-group ov-area-totals">
+        <div class="sk sk-title"></div>
+        <div class="ov-grid">
+          @for (_ of [1,2,3,4,5,6]; track $index) { <div class="sk sk-card"></div> }
+        </div>
+      </section>
+      <section class="ov-group ov-area-qa">
+        <div class="sk sk-title"></div>
+        <div class="sk sk-fill"></div>
+      </section>
+      <section class="ov-group ov-area-queues">
+        <div class="sk sk-title"></div>
+        <div class="ov-grid">
+          @for (_ of [1,2,3,4,5,6]; track $index) { <div class="sk sk-card"></div> }
+        </div>
+      </section>
+      <section class="ov-group ov-area-side">
+        <div class="sk sk-title"></div>
+        <div class="sk sk-fill"></div>
+      </section>
     </div>
+
     <div class="db-mid-row">
-      <div class="sk-panel"></div>
-      <div class="sk-panel"></div>
+      <div class="sk sk-panel sk-panel--mid"></div>
+      <div class="sk sk-panel sk-panel--mid"></div>
     </div>
-    <div class="sk-panel"></div>
+
+    <div class="db-bottom-row">
+      <div class="sk sk-panel sk-panel--feed"></div>
+      <div class="sk sk-panel sk-panel--feed"></div>
+    </div>
   </div>
 } @else {
 
 <!-- ── Page ──────────────────────────────────────────────────── -->
 <div class="db-page">
 
-  <!-- Welcome header -->
-  <div class="db-welcome" [style.--hero-photo]="'url(' + heroImage + ')'">
-    <div class="db-welcome__left">
-      <span class="db-welcome__icon" [style.color]="getGreetingColor()">
-        <i class="bi" [ngClass]="getGreetingIcon()"></i>
-      </span>
-      <div class="db-welcome__text">
-        <h1 class="db-welcome__title">{{ getGreetingText() }}</h1>
-        <p class="db-welcome__sub">{{ getAdminRole() }} · {{ 'admin.dashboard.todaysSummary' | translate }}</p>
-      </div>
-    </div>
-    <span class="db-welcome__status">
-      <span class="db-welcome__status-dot"></span>
-      {{ 'admin.dashboard.online' | translate }}
-    </span>
-  </div>
-
-  <!-- ── Platform Overview + Quick Actions ───────────────────────
-       Eight metric cards on the left, Quick Actions on the right —
-       both columns stretch to end at the same line (see .db-overview-row). -->
-  <div class="db-overview-row">
-
-    <div class="ov-grid">
-      <!-- Total Users -->
-      <a routerLink="/admin/user-management" class="ov-card ov-card--accent ov-card--blue">
-        <span class="ov-card__icon"><i class="bi bi-people-fill"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.totalUsers' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().users | number }}</div>
-        </div>
-      </a>
-
-      <!-- Total Communities -->
-      <a routerLink="/admin/community" class="ov-card ov-card--accent ov-card--indigo">
-        <span class="ov-card__icon"><i class="bi bi-diagram-3-fill"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.totalCommunities' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().communities | number }}</div>
-        </div>
-      </a>
-
-      <!-- Total Jobs -->
-      <a routerLink="/admin/jobs" class="ov-card ov-card--accent ov-card--green">
-        <span class="ov-card__icon"><i class="bi bi-briefcase-fill"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.totalJobs' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().jobs | number }}</div>
-        </div>
-      </a>
-
-      <!-- Total Businesses -->
-      <a routerLink="/admin/business" class="ov-card ov-card--accent ov-card--rose">
-        <span class="ov-card__icon"><i class="bi bi-building"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.totalBusinesses' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().business | number }}</div>
-        </div>
-      </a>
-
-      <!-- Pending User Verification -->
-      <a routerLink="/admin/user-management" class="ov-card ov-card--accent ov-card--amber">
-        <span class="ov-card__icon"><i class="bi bi-person-badge"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.usersPending' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().userVerification | number }}</div>
-        </div>
-      </a>
-
-      <!-- Pending Business Verification -->
-      <a routerLink="/admin/approval" class="ov-card ov-card--accent ov-card--purple">
-        <span class="ov-card__icon"><i class="bi bi-shop"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.businessPending' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().businessVerification | number }}</div>
-        </div>
-      </a>
-
-      <!-- Pending Job Approval -->
-      <a routerLink="/admin/approval" class="ov-card ov-card--accent ov-card--jade">
-        <span class="ov-card__icon"><i class="bi bi-clipboard-check"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.jobsPending' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().jobApproval | number }}</div>
-        </div>
-      </a>
-
-      <!-- Pending Post Approval -->
-      <a routerLink="/admin/approval" class="ov-card ov-card--accent ov-card--fuchsia">
-        <span class="ov-card__icon"><i class="bi bi-hourglass-split"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.postsPending' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().postApproval | number }}</div>
-        </div>
-      </a>
-
-      <!-- Reports to Review — no admin review page yet -->
-      <div class="ov-card ov-card--accent ov-card--orange ov-card--disabled" [title]="'admin.dashboard.comingSoon' | translate">
-        <span class="ov-card__icon"><i class="bi bi-flag-fill"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.reportsPending' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().reports | number }}</div>
-        </div>
+  <!-- Welcome header — a community-style greeting with today's pulse at a glance -->
+  <section class="db-hero" [style.--hero-photo]="'url(' + heroImage + ')'" aria-labelledby="db-hero-title">
+    <div class="db-hero__main">
+      <div class="db-hero__avatar" aria-hidden="true">
+        <span class="db-hero__initials">{{ getAdminInitials() }}</span>
+        <span class="db-hero__time-badge" [style.color]="getGreetingColor()"><i class="bi" [ngClass]="getGreetingIcon()"></i></span>
       </div>
 
-      <!-- Community Emergency Assistance Requests — no dedicated admin page yet -->
-      <div class="ov-card ov-card--accent ov-card--red ov-card--disabled" [title]="'admin.dashboard.comingSoon' | translate">
-        <span class="ov-card__icon"><i class="bi bi-exclamation-triangle-fill"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.emergencyAssistance' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().emergency | number }}</div>
-        </div>
-      </div>
+      <div class="db-hero__text">
+        <p class="db-hero__eyebrow">
+          <span>{{ today() | date: 'EEEE, d MMMM' }}</span>
+          <span class="db-hero__role"><i class="bi bi-shield-check" aria-hidden="true"></i>{{ 'nav.administrator' | translate }}</span>
+        </p>
+        <h1 class="db-hero__title" id="db-hero-title">{{ getGreetingText() }}</h1>
+        <p class="db-hero__sub">{{ 'admin.dashboard.heroSub' | translate }}</p>
 
-      <!-- Blocked Users -->
-      <a routerLink="/admin/user-management" class="ov-card ov-card--accent ov-card--slate">
-        <span class="ov-card__icon"><i class="bi bi-person-fill-slash"></i></span>
-        <div class="ov-card__body">
-          <span class="ov-card__label">{{ 'admin.dashboard.blockedUsers' | translate }}</span>
-          <div class="ov-card__value">{{ animatedOverview().blocked | number }}</div>
-        </div>
-      </a>
-    </div>
-
-    <!-- Quick Actions -->
-    <div class="panel panel--qa">
-      <h3 class="panel__title">{{ 'admin.dashboard.quickActions' | translate }}</h3>
-      <div class="qa-list">
-        @for (a of quickActions; track a.label) {
-          <a [routerLink]="a.route" class="qa-item" [style.background]="a.bg" [style.border-color]="'color-mix(in srgb, ' + a.color + ' 13%, transparent)'">
-            <div class="qa-item__icon"><i class="bi" [class]="a.icon" [style.color]="a.color"></i></div>
-            <span class="qa-item__label">{{ a.label | translate }}</span>
-            <i class="bi bi-chevron-right qa-item__chevron"></i>
+        <div class="db-hero__pills">
+          <a routerLink="/admin/analytics" class="db-hero__pill">
+            <span class="db-hero__live" aria-hidden="true"></span>
+            {{ 'admin.dashboard.heroActiveToday' | translate: { count: stats()?.activeToday ?? 0 } }}
           </a>
+          @if (pendingTotal() > 0) {
+            <a routerLink="/admin/approval" class="db-hero__pill db-hero__pill--attention">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              {{ 'admin.dashboard.heroAwaiting' | translate: { count: pendingTotal() } }}
+            </a>
+          } @else {
+            <span class="db-hero__pill db-hero__pill--clear">
+              <i class="bi bi-check2-circle" aria-hidden="true"></i>
+              {{ 'admin.dashboard.heroAllCaughtUp' | translate }}
+            </span>
+          }
+          <a routerLink="/admin/events" class="db-hero__pill">
+            <i class="bi bi-calendar-event" aria-hidden="true"></i>
+            {{ 'admin.dashboard.heroUpcomingEvents' | translate: { count: chartData()?.eventsUpcoming ?? 0 } }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Newest members — the community growing, one face at a time -->
+    @if (newestUsers().length > 0) {
+      <a routerLink="/admin/user-management" class="db-hero__members">
+        <span class="db-hero__members-label">{{ 'admin.dashboard.heroLatestToJoin' | translate }}</span>
+        <span class="db-hero__faces" aria-hidden="true">
+          @for (u of newestUsers(); track u.id) {
+            <span class="db-hero__face">{{ initials(u.displayName || u.userName) }}</span>
+          }
+        </span>
+        <span class="db-hero__members-note">
+          {{ 'admin.dashboard.heroJoined' | translate: { name: newestUsers()[0].displayName || newestUsers()[0].userName, time: getTimeAgo(newestUsers()[0].createdAt) } }}
+        </span>
+      </a>
+    }
+  </section>
+
+  <!-- ── Platform Overview ───────────────────────────────────────
+       2×2 layout: totals | quick actions, then needs-attention | new
+       members. Each side panel ends level with the card group beside it
+       (see .db-overview). -->
+  <div class="db-overview">
+
+    <section class="ov-group ov-area-totals" aria-labelledby="ov-totals-title">
+      <header class="ov-group__head">
+        <h2 class="ov-group__title" id="ov-totals-title">{{ 'admin.dashboard.overviewTotals' | translate }}</h2>
+      </header>
+      <div class="ov-grid">
+        @for (c of overviewTotals; track c.key) {
+          <ng-container *ngTemplateOutlet="ovCard; context: { $implicit: c }"></ng-container>
         }
       </div>
-    </div>
+    </section>
+
+    <!-- Quick Actions -->
+    <section class="ov-group ov-area-qa" aria-labelledby="ov-qa-title">
+      <header class="ov-group__head">
+        <h2 class="ov-group__title" id="ov-qa-title">{{ 'admin.dashboard.quickActions' | translate }}</h2>
+      </header>
+      <div class="qa-panel">
+        <div class="qa-list">
+          @for (a of quickActions; track a.label) {
+            <a [routerLink]="a.route" [queryParams]="a.queryParams" class="qa-item" [style.--qa-color]="a.color" [style.--qa-bg]="a.bg">
+              <span class="qa-item__icon" aria-hidden="true"><i class="bi" [ngClass]="a.icon"></i></span>
+              <span class="qa-item__label">{{ a.label | translate }}</span>
+              <i class="bi bi-chevron-right qa-item__chevron" aria-hidden="true"></i>
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="ov-group ov-area-queues" aria-labelledby="ov-queues-title">
+      <header class="ov-group__head">
+        <h2 class="ov-group__title" id="ov-queues-title">{{ 'admin.dashboard.overviewAttention' | translate }}</h2>
+        @if (pendingTotal() > 0) {
+          <span class="ov-group__count">{{ 'admin.dashboard.awaitingReviewCount' | translate: { count: pendingTotal() } }}</span>
+        }
+      </header>
+      <div class="ov-grid">
+        @for (c of overviewQueues; track c.key) {
+          <ng-container *ngTemplateOutlet="ovCard; context: { $implicit: c }"></ng-container>
+        }
+      </div>
+    </section>
+
+    <!-- New members: the latest sign-ups, for a quick welcome / sanity check -->
+    <section class="ov-group ov-area-side" aria-labelledby="ov-members-title">
+      <header class="ov-group__head">
+        <h2 class="ov-group__title" id="ov-members-title">{{ 'admin.dashboard.newMembers' | translate }}</h2>
+      </header>
+      <div class="nm-panel">
+        @if (newestUsers().length > 0) {
+          <ul class="nm-list">
+            @for (u of newestUsers(); track u.id) {
+              <li>
+                <a routerLink="/admin/user-management" class="nm-item">
+                  <span class="nm-item__avatar" aria-hidden="true">{{ initials(u.displayName || u.userName) }}</span>
+                  <span class="nm-item__body">
+                    <span class="nm-item__name">{{ u.displayName || u.userName }}</span>
+                    <span class="nm-item__meta">
+                      @if (u.userName) { &#64;{{ u.userName }} · }{{ 'admin.dashboard.joinedAgo' | translate: { time: getTimeAgo(u.createdAt) } }}
+                    </span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="nm-empty">
+            <i class="bi bi-person-plus" aria-hidden="true"></i>
+            <span>{{ 'admin.dashboard.newMembersEmpty' | translate }}</span>
+          </div>
+        }
+        <a routerLink="/admin/user-management" class="nm-footer">
+          {{ 'admin.dashboard.viewAllUsers' | translate }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+    </section>
+
+    <ng-template #ovCard let-c>
+      <a [routerLink]="c.route" [queryParams]="c.queryParams" class="ov-card ov-card--{{ c.tone }}"
+         [class.ov-card--pending]="hasPending(c)">
+        <span class="ov-card__icon" aria-hidden="true"><i class="bi" [ngClass]="c.icon"></i></span>
+        <span class="ov-card__body">
+          <span class="ov-card__value">{{ displayCount(c) | number }}</span>
+          <span class="ov-card__label">{{ c.label | translate }}</span>
+        </span>
+        @if (c.queue) {
+          @if (hasPending(c)) {
+            <span class="ov-card__status ov-card__status--pending"><span class="ov-card__dot" aria-hidden="true"></span>{{ 'admin.dashboard.review' | translate }}</span>
+          } @else {
+            <span class="ov-card__status ov-card__status--clear"><i class="bi bi-check2" aria-hidden="true"></i>{{ 'admin.dashboard.allClear' | translate }}</span>
+          }
+        } @else {
+          <i class="bi bi-chevron-right ov-card__go" aria-hidden="true"></i>
+        }
+      </a>
+    </ng-template>
 
   </div>
 
-  <!-- ── Growth Trends + Platform Composition ────────────────────
+  <!-- ── Growth Trends + Platform at a glance ────────────────────
        Equal-width columns (see .db-mid-row). -->
   <div class="db-mid-row">
 
@@ -276,235 +326,188 @@
     </table>
   </div>
 
-    <!-- Platform composition: breakdowns that don't overlap the totals above -->
+    <!-- Platform at a glance: six health figures an admin can act on, each linking to its admin page -->
     <div class="panel panel--composition">
       <div class="panel__head">
-        <h3 class="panel__title">{{ 'admin.dashboard.platformComposition' | translate }}</h3>
+        <h3 class="panel__title">{{ 'admin.dashboard.glanceTitle' | translate }}</h3>
       </div>
 
-      <div class="composition-row">
+      <div class="gl-grid">
 
-        <!-- Community Mix — visibility flags aren't mutually exclusive, so shown as stat rows, not a bar -->
-        <div class="comp-row comp-row--community">
-          <span class="comp-row__icon"><i class="bi bi-diagram-3-fill"></i></span>
-          <div class="comp-row__main">
-            <p class="comp-row__label">{{ 'admin.dashboard.communityMix' | translate }}</p>
-            <div class="comp-row__hero">
-              <span class="comp-row__num">{{ communityCounts()?.total ?? 0 }}</span>
-              <span class="comp-row__unit">{{ 'admin.dashboard.communities2' | translate }}</span>
-            </div>
+        <!-- Engagement: who's actually using the platform -->
+        <a routerLink="/admin/analytics" class="gl-tile gl-tile--blue">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-activity"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceActiveToday' | translate }}</span>
           </div>
-          <div class="comp-row__divider"></div>
-          <div class="comp-row__detail comp-stat-rows">
-            <div class="comp-stat-row">
-              <span class="comp-stat-row__dot comp-stat-row__dot--a"></span>
-              <span class="comp-stat-row__label">{{ 'admin.dashboard.global' | translate }}</span>
-              <span class="comp-stat-row__value">{{ communityCounts()?.global ?? 0 }}</span>
-            </div>
-            <div class="comp-stat-row">
-              <span class="comp-stat-row__dot comp-stat-row__dot--b"></span>
-              <span class="comp-stat-row__label">{{ 'admin.dashboard.private' | translate }}</span>
-              <span class="comp-stat-row__value">{{ communityCounts()?.private ?? 0 }}</span>
-            </div>
-            <div class="comp-stat-row">
-              <span class="comp-stat-row__dot comp-stat-row__dot--c"></span>
-              <span class="comp-stat-row__label">{{ 'admin.dashboard.default' | translate }}</span>
-              <span class="comp-stat-row__value">{{ communityCounts()?.default ?? 0 }}</span>
-            </div>
-          </div>
-        </div>
+          <span class="gl-tile__value">{{ stats()?.activeToday ?? 0 | number }}</span>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceActiveWeek' | translate: { count: stats()?.activeWeek ?? 0 } }}</p>
+        </a>
 
-        <!-- Activity Mix — each recent-activity item has exactly one type, so this is a true partition -->
-        <div class="comp-row comp-row--activity">
-          <span class="comp-row__icon"><i class="bi bi-pie-chart-fill"></i></span>
-          <div class="comp-row__main">
-            <p class="comp-row__label">{{ 'admin.dashboard.activityMix' | translate }}</p>
-            <div class="comp-row__hero">
-              <span class="comp-row__num">{{ stats()?.recentActivity?.length ?? 0 }}</span>
-              <span class="comp-row__unit">{{ 'admin.dashboard.events' | translate }}</span>
-            </div>
+        <a routerLink="/admin/analytics" class="gl-tile gl-tile--indigo">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-people-fill"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceMonthlyActive' | translate }}</span>
           </div>
-          <div class="comp-row__divider"></div>
-          <div class="comp-row__detail">
-            @if (activityMix().length > 0) {
-              <div class="comp-meter comp-meter--mix">
-                @for (m of activityMix(); track m.type) {
-                  <div class="comp-meter__seg" [style.flex-grow]="m.count" [style.background]="m.color" [attr.data-tip]="(m.label | translate) + ': ' + m.count"></div>
-                }
-              </div>
-              <div class="comp-mix-legend">
-                @for (m of activityMix().slice(0, 4); track m.type) {
-                  <span class="comp-mix-legend__item">
-                    <span class="comp-mix-legend__dot" [style.background]="m.color"></span>{{ m.label | translate }} <b>{{ m.count }}</b>
-                  </span>
-                }
-              </div>
-            } @else {
-              <p class="comp-card__empty">{{ 'admin.dashboard.noRecentActivityYet' | translate }}</p>
-            }
-          </div>
-        </div>
+          <span class="gl-tile__value">{{ monthlyActivePct() }}%</span>
+          <div class="gl-bar" aria-hidden="true"><div class="gl-bar__fill" [style.width.%]="monthlyActivePct()"></div></div>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceMonthlyActiveNote' | translate: { active: stats()?.activeMonth ?? 0, total: stats()?.totalUsers ?? 0 } }}</p>
+        </a>
 
-        <!-- Events — a time-windowed split, distinct from the all-time "Total Events" count above -->
-        <div class="comp-row comp-row--events">
-          <span class="comp-row__icon"><i class="bi bi-calendar-event-fill"></i></span>
-          <div class="comp-row__main">
-            <p class="comp-row__label">{{ 'admin.dashboard.events2' | translate }}</p>
-            <div class="comp-row__hero">
-              <span class="comp-row__num">{{ chartData()?.eventsUpcoming ?? 0 }}</span>
-              <span class="comp-row__unit">{{ 'admin.dashboard.upcoming' | translate }}</span>
-            </div>
+        <!-- Events: what's coming vs what just happened -->
+        <a routerLink="/admin/events" class="gl-tile gl-tile--sky">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-calendar-event-fill"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceUpcomingEvents' | translate }}</span>
           </div>
-          <div class="comp-row__divider"></div>
-          <div class="comp-row__detail">
-            <div class="comp-card__row-line">
-              <span>{{ 'admin.dashboard.last30Days' | translate }}</span>
-              <strong>{{ chartData()?.eventsPast30d ?? 0 }}</strong>
-            </div>
-            <div class="comp-meter">
-              <div class="comp-meter__fill" [style.width.%]="100 - eventUpcomingSharePct()"></div>
-            </div>
-            @if ((chartData()?.eventsUpcoming ?? 0) === 0 && (chartData()?.eventsPast30d ?? 0) === 0) {
-              <p class="comp-card__empty comp-card__empty--italic">{{ 'admin.dashboard.noActiveEventsScheduled' | translate }}</p>
-            }
+          <span class="gl-tile__value">{{ chartData()?.eventsUpcoming ?? 0 | number }}</span>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceHeld30dNote' | translate: { count: chartData()?.eventsPast30d ?? 0 } }}</p>
+        </a>
+
+        <!-- Communities: how big they typically are -->
+        <a routerLink="/admin/community" class="gl-tile gl-tile--violet">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceAvgCommunity' | translate }}</span>
           </div>
-        </div>
+          <span class="gl-tile__value">{{ avgMembersPerCommunity() | number }}</span>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceAvgCommunityNote' | translate: { count: communityCounts()?.total ?? 0 } }}</p>
+        </a>
+
+        <!-- Listings that are live vs switched off -->
+        <a routerLink="/admin/business" class="gl-tile gl-tile--rose">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceActiveBusinesses' | translate }}</span>
+          </div>
+          <span class="gl-tile__value">{{ businessActivePct() }}%</span>
+          <div class="gl-bar" aria-hidden="true"><div class="gl-bar__fill" [style.width.%]="businessActivePct()"></div></div>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceBusinessActive' | translate: { active: chartData()?.businessActive ?? 0, total: chartData()?.businessTotal ?? 0 } }}</p>
+        </a>
+
+        <a routerLink="/admin/jobs" class="gl-tile gl-tile--green">
+          <div class="gl-tile__head">
+            <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-briefcase-fill"></i></span>
+            <span class="gl-tile__label">{{ 'admin.dashboard.glanceOpenJobs' | translate }}</span>
+          </div>
+          <span class="gl-tile__value">{{ jobOpenPct() }}%</span>
+          <div class="gl-bar" aria-hidden="true"><div class="gl-bar__fill" [style.width.%]="jobOpenPct()"></div></div>
+          <p class="gl-tile__note">{{ 'admin.dashboard.glanceJobsOpen' | translate: { active: chartData()?.jobActive ?? 0, total: chartData()?.jobTotal ?? 0 } }}</p>
+        </a>
 
       </div>
     </div>
 
   </div><!-- /.db-mid-row -->
 
-  <!-- ── Recent Activities ──────────────────────────────────────── -->
-  @if ((stats()?.recentActivity?.length ?? 0) > 0) {
-    <div class="panel panel--table">
-      <div class="panel__head">
-        <h3 class="panel__title">{{ 'admin.dashboard.recentActivity' | translate }}</h3>
-        <!-- Filter Dropdown -->
-        <div class="activity-filter">
-          <select class="activity-filter__select" #filterSelect (change)="setActivityFilter(filterSelect.value)" [value]="activitySelectedFilter()">
-            <option value="all">{{ 'admin.dashboard.allActivities' | translate }}</option>
-            @for (type of activityTypes(); track type) {
-              <option [value]="type">{{ activityLabel(type) }}</option>
-            }
-          </select>
-        </div>
-      </div>
+  <!-- ── Recent Activity + Recent Admin Actions — side by side on wide screens (see .db-bottom-row) -->
+  <div class="db-bottom-row">
 
-      <div class="activity-list">
-        @if (paginatedActivity().length > 0) {
-          @for (item of paginatedActivity(); track item.createdAt; let i = $index) {
+    <!-- Recent Activity: what members did on the platform -->
+    @if ((stats()?.recentActivity?.length ?? 0) > 0) {
+      <section class="panel panel--feed" aria-labelledby="feed-activity-title">
+        <div class="panel__head">
+          <div class="feed-head">
+            <h3 class="panel__title" id="feed-activity-title">{{ 'admin.dashboard.recentActivity' | translate }}</h3>
+            <p class="feed-head__sub">{{ 'admin.dashboard.recentActivitySub' | translate }}</p>
+          </div>
+        </div>
+
+        <!-- Type filter — one tap, every option visible, with its count -->
+        <div class="feed-filters" role="group" [attr.aria-label]="'admin.dashboard.filterActivity' | translate">
+          <button type="button" class="feed-chip" [class.is-active]="activitySelectedFilter() === 'all'"
+                  [attr.aria-pressed]="activitySelectedFilter() === 'all'" (click)="setActivityFilter('all')">
+            {{ 'admin.dashboard.allActivities' | translate }} <span class="feed-chip__count">{{ stats()?.recentActivity?.length ?? 0 }}</span>
+          </button>
+          @for (t of activityTypeCounts(); track t.type) {
+            <button type="button" class="feed-chip" [class.is-active]="activitySelectedFilter() === t.type"
+                    [attr.aria-pressed]="activitySelectedFilter() === t.type" (click)="setActivityFilter(t.type)"
+                    [style.--chip-color]="activityColor(t.type)">
+              <span class="feed-chip__dot" aria-hidden="true"></span>{{ activityLabel(t.type) }} <span class="feed-chip__count">{{ t.count }}</span>
+            </button>
+          }
+        </div>
+
+        <ul class="feed-list">
+          @for (item of paginatedActivity(); track item.createdAt + item.message; let i = $index) {
             @if (isNewActivityDay(i)) {
-              <div class="activity-day-label">{{ activityDayLabel(item.createdAt) }}</div>
+              <li class="feed-day">{{ activityDayLabel(item.createdAt) }}</li>
             }
-            <div class="activity-item">
-              <div class="activity-icon" [style.border-color]="activityColor(item.type)">
-                <i class="bi" [class]="activityIcon(item.type)" [style.color]="activityColor(item.type)"></i>
-              </div>
-              <div class="activity-content">
-                <p class="activity-message">
+            <li class="feed-item" [style.--item-color]="activityColor(item.type)">
+              <span class="feed-item__icon" aria-hidden="true"><i class="bi" [ngClass]="activityIcon(item.type)"></i></span>
+              <div class="feed-item__body">
+                <p class="feed-item__text">
                   {{ displayActivityMessage(item) }}
                   @if (language.isTamil() && isTranslatingActivity()) {
                     <app-inline-spinner [label]="'common.translating' | translate" />
                   }
                 </p>
-                <span class="activity-time">{{ getTimeAgo(item.createdAt) }}</span>
+                <span class="feed-item__meta">
+                  <span class="feed-item__type">{{ activityLabel(item.type) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <time [attr.datetime]="item.createdAt" [title]="formatTs(item.createdAt)">{{ getTimeAgo(item.createdAt) }}</time>
+                </span>
               </div>
-              <span class="activity-badge" [style.background]="'color-mix(in srgb, ' + activityColor(item.type) + ' 14%, transparent)'" [style.color]="activityColor(item.type)" [style.border-color]="'color-mix(in srgb, ' + activityColor(item.type) + ' 33%, transparent)'">
-                {{ activityLabel(item.type) }}
-              </span>
-            </div>
+            </li>
+          } @empty {
+            <li class="feed-empty">{{ 'admin.dashboard.noActivitiesFoundSelectedFilter' | translate }}</li>
           }
-        } @else {
-          <div class="activity-empty">
-            <p>{{ 'admin.dashboard.noActivitiesFoundSelectedFilter' | translate }}</p>
+        </ul>
+
+        @if (activityTotalPages() > 1) {
+          <div class="feed-footer">
+            <span class="feed-footer__range">{{ 'admin.dashboard.showingRange' | translate: activityRange() }}</span>
+            <div class="feed-pager">
+              <button type="button" class="feed-pager__btn" (click)="goToActivityPreviousPage()" [disabled]="activityCurrentPage() === 1"
+                      [attr.aria-label]="'admin.dashboard.previousPage' | translate"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+              <button type="button" class="feed-pager__btn" (click)="goToActivityNextPage()" [disabled]="activityCurrentPage() === activityTotalPages()"
+                      [attr.aria-label]="'admin.dashboard.nextPage' | translate"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            </div>
           </div>
         }
-      </div>
+      </section>
+    }
 
-      <!-- Pagination Controls -->
-      @if (activityTotalPages() > 1) {
-        <div class="pagination-container">
-          <button 
-            class="pagination-btn" 
-            (click)="goToActivityPreviousPage()" 
-            [disabled]="activityCurrentPage() === 1"
-            type="button"
-            [attr.aria-label]="'admin.dashboard.previousPage' | translate">
-            <i class="bi bi-chevron-left"></i>
-          </button>
-
-          <div class="pagination-info">
-            <span class="pagination-pages">
-              {{ 'admin.dashboard.page' | translate }} <strong>{{ activityCurrentPage() }}</strong> {{ 'admin.dashboard.of' | translate }} <strong>{{ activityTotalPages() }}</strong>
-            </span>
-            <div class="pagination-dots">
-              @for (pageNum of getPageNumbers(); track pageNum) {
-                <button 
-                  class="pagination-dot" 
-                  [class.active]="pageNum === activityCurrentPage()"
-                  (click)="goToActivityPage(pageNum)"
-                  [attr.aria-label]="'admin.dashboard.goToPage' | translate: { page: pageNum }"
-                  type="button">
-                </button>
-              }
-            </div>
+    <!-- Recent Admin Actions: what admins changed, in plain words -->
+    @if (auditLogs().length > 0) {
+      <section class="panel panel--feed" aria-labelledby="feed-audit-title">
+        <div class="panel__head">
+          <div class="feed-head">
+            <h3 class="panel__title" id="feed-audit-title">{{ 'admin.dashboard.recentAdminActions' | translate }}</h3>
+            <p class="feed-head__sub">{{ 'admin.dashboard.recentAdminActionsSub' | translate }}</p>
           </div>
-
-          <button 
-            class="pagination-btn" 
-            (click)="goToActivityNextPage()" 
-            [disabled]="activityCurrentPage() === activityTotalPages()"
-            type="button"
-            [attr.aria-label]="'admin.dashboard.nextPage' | translate">
-            <i class="bi bi-chevron-right"></i>
-          </button>
         </div>
-      }
-    </div>
-  }
 
-  <!-- ── Audit Log Table ────────────────────────────────────────── -->
-  @if (auditLogs().length > 0) {
-    <div class="panel panel--table">
-      <div class="panel__head">
-        <h3 class="panel__title">{{ 'admin.dashboard.recentAdminActions' | translate }}</h3>
-        <div class="table-actions">
-          <button class="icon-btn" type="button" [attr.aria-label]="'admin.dashboard.download' | translate"><i class="bi bi-download"></i></button>
+        <ul class="feed-list">
+          @for (log of auditLogs(); track log.id) {
+            <li class="feed-item feed-item--audit" [style.--item-color]="auditColor(log.action)">
+              <span class="feed-item__avatar" aria-hidden="true">{{ auditInitials(log) }}</span>
+              <div class="feed-item__body">
+                <p class="feed-item__text">
+                  <strong>{{ log.actor?.displayName || log.actor?.userName || ('admin.dashboard.system' | translate) }}</strong>
+                  <span class="feed-action"><i class="bi" [ngClass]="auditIcon(log.action)" aria-hidden="true"></i>{{ auditActionLabel(log.action) }}</span>
+                </p>
+                <span class="feed-item__meta">
+                  @if (auditTarget(log); as target) {
+                    <span class="feed-item__target">{{ target }}</span>
+                    <span aria-hidden="true">·</span>
+                  }
+                  <time [attr.datetime]="log.createdAt" [title]="formatTs(log.createdAt)">{{ getTimeAgo(log.createdAt) }}</time>
+                </span>
+              </div>
+            </li>
+          }
+        </ul>
+
+        <div class="feed-footer">
+          <a routerLink="/admin/audit-log" class="feed-footer__link">
+            {{ 'admin.dashboard.viewFullAuditLog' | translate }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </a>
         </div>
-      </div>
-      <div class="table-wrap">
-        <table class="act-table">
-          <thead>
-            <tr>
-              <th>{{ 'admin.dashboard.operator' | translate }}</th>
-              <th>{{ 'admin.dashboard.action' | translate }}</th>
-              <th>{{ 'admin.dashboard.target' | translate }}</th>
-              <th>{{ 'admin.dashboard.timestamp' | translate }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (log of auditLogs(); track log.id) {
-              <tr>
-                <td>
-                  <div class="operator-cell">
-                    <div class="op-avatar">{{ auditInitials(log) }}</div>
-                    <span>{{ log.actor?.displayName || log.actor?.userName || 'System' }}</span>
-                  </div>
-                </td>
-                <td><span class="action-chip" [class.action-chip--danger]="auditActionClass(log.action) === 'danger'">{{ log.action }}</span></td>
-                <td class="target-cell">{{ log.resource }}{{ log.resourceId ? ' #' + log.resourceId.slice(0,8) : '' }}</td>
-                <td class="ts-cell">{{ formatTs(log.createdAt) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <div class="panel__table-footer">
-        <a routerLink="/admin/user-management" class="footer-link">{{ 'admin.dashboard.viewCompleteLogHistory' | translate }}</a>
-      </div>
-    </div>
-  }
+      </section>
+    }
+
+  </div>
 
 </div><!-- /.db-page -->
 }
