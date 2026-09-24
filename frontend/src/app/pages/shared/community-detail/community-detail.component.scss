@@ -3143,7 +3143,8 @@
   color: $color-stone-800;
   line-height: 1.55;
 
-  li { margin-bottom: 4px; }
+  // Multi-line rules keep their line breaks.
+  li { margin-bottom: 4px; white-space: pre-line; overflow-wrap: anywhere; }
   li:last-child { margin-bottom: 0; }
 }
 .cd-info-grid--about .cd-info-row--status .cd-info-icon i { color: var(--cd-16a34a, #16a34a); }

@@ -109,7 +109,9 @@ export async function create(data: CreateCommunityDtoType, adminId: string) {
   // selected category so existing single-category filtering/sorting/joins
   // keep working off interest_ids as the source of truth.
   const isHub = data.community_type === 'HUB';
-  const interestIds = isHub ? [] : data.interest_ids;
+  // "Non Categories" stores no category at all (same as a Hub).
+  const { no_category: noCategory, ...fields } = data;
+  const interestIds = isHub || noCategory ? [] : data.interest_ids;
   const primaryInterestId = interestIds[0] ?? null;
 
   // Non-admins never choose which tabs their community offers — every
@@ -117,7 +119,7 @@ export async function create(data: CreateCommunityDtoType, adminId: string) {
   const communityModes = isAutoApproved ? data.community_modes : ['ENQUIRE' as const];
 
   const [community] = await db('communities')
-    .insert({ ...data, community_modes: communityModes, interest_id: primaryInterestId, interest_ids: interestIds, created_by_id: adminId, status })
+    .insert({ ...fields, community_modes: communityModes, interest_id: primaryInterestId, interest_ids: interestIds, created_by_id: adminId, status })
     .returning('*');
 
   // The creator is always a member of their own community, so they show up
@@ -800,6 +802,8 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
   }
 
   const updateData: Record<string, unknown> = { ...data };
+  // Request-only flag, not a column.
+  delete updateData['no_category'];
 
   // Hub communities carry no category — clear it whenever the effective
   // type (this update, or whatever it already was) is Hub, regardless of
@@ -818,7 +822,14 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
     if (effectiveCountryId) {
       await assertNoDuplicateHubForCountry(effectiveCountryId, effectiveCountryName, id);
     }
+  } else if (data.no_category) {
+    // "Non Categories" — clear any existing category.
+    updateData['interest_ids'] = [];
+    updateData['interest_id'] = null;
   } else if (data.interest_ids !== undefined) {
+    if ((data.interest_ids as number[]).length === 0) {
+      throw new AppError(400, 'Please select at least one category, or choose Non Categories', 'COMMUNITY_CATEGORY_REQUIRED');
+    }
     updateData['interest_id'] = (data.interest_ids as number[])[0] ?? null;
   }
 

@@ -987,6 +987,8 @@
     font-size: $font-size-sm;
     color: $color-stone-800;
     word-break: break-word;
+    // Keeps line breaks in multi-line values (e.g. numbered community rules).
+    white-space: pre-line;
   }
 }
 

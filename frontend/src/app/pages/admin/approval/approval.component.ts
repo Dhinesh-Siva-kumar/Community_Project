@@ -241,7 +241,7 @@ export class ApprovalComponent implements OnInit {
           }
           if (entity === 'community') {
             const rules = item['rules'] as string[] | undefined;
-            if (Array.isArray(rules) && rules.length) fields[`${item.id}:rules`] = rules.join(', ');
+            if (Array.isArray(rules) && rules.length) fields[`${item.id}:rules`] = this.numberRules(rules);
           }
         }
         const rejectionReason = item['rejectionReason'] as string | undefined;
@@ -294,7 +294,12 @@ export class ApprovalComponent implements OnInit {
   private displayRules(item: PendingItem): string {
     const rules = item['rules'] as string[] | undefined;
     if (!Array.isArray(rules) || rules.length === 0) return '—';
-    return this.translatedItemFields().get(`${item.id}:rules`) ?? rules.join(', ');
+    return this.translatedItemFields().get(`${item.id}:rules`) ?? this.numberRules(rules);
+  }
+
+  /** "1. …\n2. …" — one rule per line, each keeping its own line breaks (rendered with white-space: pre-line). */
+  private numberRules(rules: string[]): string {
+    return rules.map((r, i) => `${i + 1}. ${r}`).join('\n');
   }
 
   ngOnInit(): void {

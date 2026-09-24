@@ -441,10 +441,14 @@
     width: 100%;
   }
 
+  // Rules are multi-line now (numbered list + textarea), so the inline icon
+  // would float over the list — the Rules section header already shows it.
+  > .cm-input-icon { display: none; }
+
   ::ng-deep .tag-input-host {
     width: 100%;
     min-height: 48px;
-    padding: 0 14px 0 40px;
+    padding: 10px 14px;
     border: 1.5px solid $color-border;
     border-radius: 10px;
     background: $color-bg-page;
