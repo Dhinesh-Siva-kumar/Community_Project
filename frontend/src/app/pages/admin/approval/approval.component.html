@@ -15,6 +15,11 @@
       @if (pendingCounts()[tab.id]) {
         <span class="ap-tab-count">{{ pendingCounts()[tab.id] }}</span>
       }
+      @if (tab.id === 'business' && criticalPendingCount()) {
+        <span class="ap-tab-count ap-tab-count--critical" [title]="'admin.approval.criticalPendingCount' | translate: { count: criticalPendingCount() }">
+          <i class="bi bi-exclamation-diamond-fill"></i> {{ criticalPendingCount() }}
+        </span>
+      }
     </button>
   }
 </div>
@@ -46,6 +51,14 @@
       <div class="jb-select-wrap">
         <app-searchable-select [options]="defaultFilterOptions" [ngModel]="filterIsDefault()"
           (ngModelChange)="filterIsDefault.set($event); applyFilters()" [placeholder]="'admin.approval.allDefault' | translate" [attr.aria-label]="'admin.approval.filterByDefaultStatus' | translate">
+        </app-searchable-select>
+      </div>
+    }
+
+    @if (activeEntity() === 'business') {
+      <div class="jb-select-wrap">
+        <app-searchable-select [options]="criticalFilterOptions" [ngModel]="filterCritical()"
+          (ngModelChange)="filterCritical.set($event); applyFilters()" [placeholder]="'admin.approval.allPriorities' | translate" [attr.aria-label]="'admin.approval.filterByPriority' | translate">
         </app-searchable-select>
       </div>
     }
@@ -168,7 +181,7 @@
         </thead>
         <tbody>
           @for (item of items(); track item.id) {
-            <tr class="um-row" role="button" tabindex="0"
+            <tr class="um-row" role="button" tabindex="0" [class.pa-row--critical]="isCriticalItem(item)"
               (click)="viewItem(item)" (keydown.enter)="viewItem(item)"
               [attr.aria-label]="'View ' + displayItemName(item)">
               <td class="um-td" (click)="$event.stopPropagation()">
@@ -185,6 +198,9 @@
                   }
                   <div class="um-user-info">
                     <span class="um-user-name">{{ displayItemName(item) }}</span>
+                    @if (isCriticalItem(item)) {
+                      <span class="pa-critical-badge" [title]="'admin.approval.criticalHint' | translate"><i class="bi bi-exclamation-diamond-fill"></i> {{ 'admin.approval.critical' | translate }}</span>
+                    }
                   </div>
                 </div>
               </td>
@@ -239,7 +255,7 @@
     <div class="um-grid-scroll">
       <div class="um-grid">
         @for (item of items(); track item.id; let ii = $index) {
-          <article class="um-g-card um-g-card--enter" [style.animation-delay]="(ii * 30) + 'ms'"
+          <article class="um-g-card um-g-card--enter" [class.pa-card--critical]="isCriticalItem(item)" [style.animation-delay]="(ii * 30) + 'ms'"
             (click)="viewItem(item)" (keydown.enter)="viewItem(item)" tabindex="0"
             [attr.aria-label]="'View ' + displayItemName(item)">
 
@@ -252,6 +268,9 @@
                 }
                 <div class="um-g-id">
                   <h3 class="um-g-name">{{ displayItemName(item) }}</h3>
+                  @if (isCriticalItem(item)) {
+                    <span class="pa-critical-badge" [title]="'admin.approval.criticalHint' | translate"><i class="bi bi-exclamation-diamond-fill"></i> {{ 'admin.approval.critical' | translate }}</span>
+                  }
                   <span class="um-g-handle">{{ itemSubmitter(item)?.displayName ?? itemSubmitter(item)?.userName ?? '—' }}</span>
                 </div>
               </div>
@@ -577,6 +596,13 @@
               </p>
             </div>
           </div>
+
+          @if (isCriticalItem(vi)) {
+            <div class="pa-view-critical">
+              <i class="bi bi-exclamation-diamond-fill"></i>
+              <span><strong>{{ 'admin.approval.critical' | translate }}</strong> — {{ 'admin.approval.criticalViewNote' | translate: { category: vi['category']?.name ?? '' } }}</span>
+            </div>
+          }
 
           @if (vi['status'] === 'REJECTED' && vi['rejectionReason']) {
             <div class="pa-view-rejection">

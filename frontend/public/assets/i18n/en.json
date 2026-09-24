@@ -1719,11 +1719,30 @@
     "searchableSelect": {
       "searchOptions": "Search options"
     },
+    "communityCreateConfirm": {
+      "title": "Confirm Community",
+      "subtitle": "One quick check before you continue",
+      "question": "Is this a genuine community for people to connect, discuss, support or participate around a common interest?",
+      "ackLabel": "Yes, this is a genuine community",
+      "note": "If you are looking for a job or promoting a business, please use the relevant Tamilya section instead.",
+      "adminConfirmPre": "Are you sure you want to create",
+      "adminConfirmPost": "?",
+      "continue": "Continue"
+    },
     "communityForm": {
       "editTitle": "Edit Community",
       "createTitle": "Create Community",
       "editSubtitle": "Update the details of this community",
       "createSubtitle": "Fill in the details to launch a new community",
+      "guide": {
+        "title": "What is a Community?",
+        "body": "A Community is for people connecting around a common interest, location, support group, discussion or activity.",
+        "elseHeading": "Looking for something else?",
+        "jobsQuestion": "Looking for a job?",
+        "jobsAction": "Go to Jobs",
+        "businessQuestion": "Want to promote your business?",
+        "businessAction": "Go to Business"
+      },
       "basicInformation": "Basic Information",
       "settings": "Settings",
       "nameLabel": "Community Name",
@@ -3866,7 +3885,9 @@
         "name": "Name",
         "created": "Created",
         "businesses": "Businesses",
-        "displayOrder": "Display Order"
+        "displayOrder": "Display Order",
+        "critical": "Critical",
+        "normal": "Normal"
       },
       "businessesAcrossEveryCategory": "businesses across every category",
       "filter": {
@@ -3885,6 +3906,50 @@
         "city": "City",
         "categories": "Categories",
         "selectCountryFirst": "Select a single country to filter by state or city."
+      },
+      "categoryCritical": "Critical",
+      "filterByCriticalCategories": "Filter by critical categories",
+      "categoryPriority": "Approval Priority",
+      "categoryCriticalHint": "Businesses in a critical category are listed first and highlighted on the Approval page, so admins review them sooner.",
+      "catModal": {
+        "addTitle": "Add Category",
+        "editTitle": "Edit Category",
+        "addSubtitle": "Group similar businesses so people can find them easily",
+        "editSubtitle": "Editing “{{name}}”",
+        "usedBy": "Used by {{count}} businesses",
+        "sectionBasics": "Basic details",
+        "sectionIcon": "Icon",
+        "sectionSettings": "Visibility & priority",
+        "nameHint": "Use a short, clear name people will recognise, e.g. “Tamil Grocery”.",
+        "nameRequired": "Category name is required.",
+        "nameMin": "Use at least 2 characters.",
+        "nameMax": "Use 100 characters or fewer.",
+        "descHint": "Shown on the category card to help people pick the right category.",
+        "iconLabel": "Category icon",
+        "iconChange": "Change",
+        "iconHint": "Pick an icon that represents this kind of business.",
+        "statusLabel": "Status",
+        "statusActiveDesc": "Visible — businesses can choose this category.",
+        "statusInactiveDesc": "Hidden — new businesses can’t choose this category.",
+        "statusInactiveUsedNote": "{{count}} existing businesses will keep this category.",
+        "priorityOnDesc": "Listed first and highlighted on the Approval page.",
+        "priorityOffDesc": "Reviewed in the normal order on the Approval page.",
+        "orderDecrease": "Decrease display order",
+        "orderIncrease": "Increase display order",
+        "previewLabel": "Live preview",
+        "previewHint": "This is how the category card will look to admins.",
+        "previewName": "Category name",
+        "businessesCount": "{{count}} businesses",
+        "fixErrors": "Fix {{count}} highlighted field(s) to continue.",
+        "noChanges": "No changes to save yet.",
+        "enterHint": "to save",
+        "discardQuestion": "Discard your unsaved changes?",
+        "keepEditing": "Keep editing",
+        "discard": "Discard",
+        "save": "Save Changes",
+        "create": "Create Category",
+        "saving": "Saving…",
+        "creating": "Creating…"
       }
     },
     "jobs": {
@@ -4129,7 +4194,25 @@
         "k10Yrs": "10 yrs",
         "k15Yrs": "15+ yrs"
       },
-      "shiftSuffix": "{{shift}} Shift"
+      "shiftSuffix": "{{shift}} Shift",
+      "owner": {
+        "title": "Job Owner / Posted By",
+        "postedBy": "Posted By",
+        "userId": "User ID",
+        "email": "Email",
+        "phone": "Phone",
+        "admin": "Admin",
+        "blocked": "Blocked",
+        "inactive": "Inactive",
+        "notProvided": "Not provided",
+        "unavailable": "Unavailable",
+        "loadFailed": "Couldn’t load the owner’s account details.",
+        "copyId": "Copy user ID",
+        "idCopied": "User ID copied",
+        "idCopyFailed": "Couldn’t copy the user ID",
+        "note": "This is the account that created the job — not the employer or company entered in the job form.",
+        "viewProfile": "View User Profile"
+      }
     },
     "events": {
       "searchEventsByTitleLocation": "Search events by title, location...",
@@ -4533,7 +4616,15 @@
       "approveItems": "Approve {{count}} item(s)",
       "rejectItems": "Reject {{count}} item(s)",
       "itemsCount": "{{count}} item(s)",
-      "entityApproval": "{{entity}} Approval"
+      "entityApproval": "{{entity}} Approval",
+      "allPriorities": "All Priorities",
+      "criticalOnly": "Critical only",
+      "nonCritical": "Non-critical",
+      "filterByPriority": "Filter by priority",
+      "critical": "Critical",
+      "criticalHint": "This business is in a critical category — review it with priority",
+      "criticalPendingCount": "{{count}} critical pending",
+      "criticalViewNote": "\"{{category}}\" is a critical category. Please review this submission with priority."
     },
     "analytics": {
       "fromDate": "From date",
@@ -4798,8 +4889,61 @@
         "passwordResetSuccessfully": "Password reset successfully",
         "failedResetPassword": "Failed to reset password",
         "userDeactivated": "User deactivated",
-        "failedDeleteUser": "Failed to delete user"
-      }
+        "failedDeleteUser": "Failed to delete user",
+        "copied": "{{label}} copied",
+        "copyFailed": "Couldn’t copy {{label}}",
+        "userTrusted": "User marked as trusted",
+        "trustRemoved": "Trust removed",
+        "userBlocked": "User blocked",
+        "userUnblocked": "User unblocked"
+      },
+      "completion": {
+        "title": "Profile Completion Breakdown",
+        "summary": "{{done}} of {{total}} complete",
+        "complete": "Complete",
+        "incomplete": "Incomplete",
+        "weightNote": "Each of these {{total}} fields counts equally towards the percentage — the same list the user sees on their Profile page."
+      },
+      "closeHint": "Close (Esc)",
+      "loadFailed": "Couldn’t load this user’s details.",
+      "username": "Username",
+      "copyUsername": "Copy username",
+      "onlineNow": "Active in the last 15 minutes",
+      "lastActive": "Last active {{when}}",
+      "lastActiveLabel": "Last active",
+      "neverActive": "No recorded activity yet",
+      "neverActiveShort": "Never",
+      "stats": {
+        "posts": "Posts",
+        "comments": "Comments",
+        "communities": "Communities"
+      },
+      "notProvided": "Not provided",
+      "copyValue": "Copy {{label}}",
+      "copy": "Copy",
+      "whatsapp": "WhatsApp",
+      "locationAndWork": "Location & Work",
+      "adminProtected": "This is an admin account — it can’t be blocked or deactivated from here.",
+      "trustOnDesc": "Marked as trusted — highlighted to other members.",
+      "trustOffDesc": "Mark this user as trusted on the platform.",
+      "removeTrust": "Remove Trust",
+      "markTrusted": "Mark Trusted",
+      "newPassword": "New password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "passwordRule": "At least 8 characters ({{count}} entered)",
+      "generate": "Generate",
+      "setPassword": "Set Password",
+      "dangerZone": "Danger zone",
+      "accountBlocked": "Account Blocked",
+      "accountActive": "Account Access",
+      "blockedDesc": "This user can’t log in or post content.",
+      "activeDesc": "User has full access to the platform.",
+      "blockUser": "Block User",
+      "unblockUser": "Unblock User",
+      "confirmBlock": "Block {{name}}? They won’t be able to log in or post until unblocked.",
+      "deactivate": "Deactivate",
+      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content."
     },
     "addUser": {
       "eGJohnSmith": "e.g. John Smith",
@@ -5128,5 +5272,17 @@
     "shortDays": "{{count}}d",
     "shortWeeks": "{{count}}w",
     "today": "Today"
+  },
+  "profileCompletion": {
+    "fields": {
+      "name": "Display Name",
+      "avatar": "Profile Photo",
+      "country": "Country",
+      "state": "Region / State",
+      "city": "City",
+      "bio": "Bio",
+      "phone": "Phone Number",
+      "email": "Email"
+    }
   }
 }

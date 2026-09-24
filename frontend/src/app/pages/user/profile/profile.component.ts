@@ -31,6 +31,7 @@ import { PostVideoComponent } from '../../../shared/components/post-video/post-v
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { finalize } from 'rxjs/operators';
+import { toProfileCompletionView } from '../../../shared/utils/profile-completion';
 
 /** Country-aware postal code validator — mirrors business-form-modal.component.ts's. */
 function postalCodeValidator(regex: string | null): ValidatorFn {
@@ -203,22 +204,9 @@ export class UserProfileComponent implements OnInit {
     return '#DC2626';                 // $color-danger
   });
 
-  completionItems = computed(() => {
-    const u = this.user();
-    if (!u) return [];
-    return [
-      { label: 'user.profile.checklist.username',    done: !!u.userName },
-      { label: 'user.profile.checklist.displayName', done: !!u.displayName },
-      { label: 'user.profile.checklist.email',       done: !!u.email },
-      { label: 'user.profile.checklist.phone',       done: !!u.phoneNo },
-      { label: 'user.profile.checklist.photo',       done: !!u.avatar },
-      { label: 'user.profile.checklist.bio',         done: !!u.bio },
-      { label: 'user.profile.checklist.location',    done: !!u.location },
-      { label: 'user.profile.checklist.pincode',     done: !!u.pincode },
-      { label: 'user.profile.checklist.interests',   done: u.interests.length > 0 },
-      { label: 'user.profile.checklist.category',    done: !!u.professionalCategory },
-    ];
-  });
+  /** Same fields (and the same backend definition) as the percentage above
+   * and the Admin → User Details breakdown — see shared/utils/profile-completion. */
+  completionItems = computed(() => toProfileCompletionView(this.user()?.profileCompletionBreakdown));
 
   completedItems = computed(() => this.completionItems().filter(i => i.done));
   pendingItems    = computed(() => this.completionItems().filter(i => !i.done));

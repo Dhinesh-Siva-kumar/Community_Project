@@ -16,6 +16,7 @@ import { ProfileProgressComponent } from '../../../shared/components/profile-pro
 import { TranslatePipe } from '@ngx-translate/core';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
+import { toProfileCompletionView } from '../../../shared/utils/profile-completion';
 
 /** Country-aware postal code validator — mirrors business-form-modal.component.ts's. */
 function postalCodeValidator(regex: string | null): ValidatorFn {
@@ -121,22 +122,9 @@ export class AdminProfileComponent implements OnInit {
     return '#DC2626';                 // $color-danger
   });
 
-  completionItems = computed(() => {
-    const u = this.user();
-    if (!u) return [];
-    return [
-      { label: 'admin.profile.label.username',              done: !!u.userName },
-      { label: 'admin.profile.label.displayName',          done: !!u.displayName },
-      { label: 'admin.profile.label.email',                 done: !!u.email },
-      { label: 'admin.profile.label.phoneNumber',          done: !!u.phoneNo },
-      { label: 'admin.profile.label.profilePhoto',         done: !!u.avatar },
-      { label: 'admin.profile.label.bio',                   done: !!u.bio },
-      { label: 'admin.profile.label.location',              done: !!u.location },
-      { label: 'admin.profile.label.pincode',               done: !!u.pincode },
-      { label: 'admin.profile.label.interests',             done: u.interests.length > 0 },
-      { label: 'admin.profile.label.professionalCategory', done: !!u.professionalCategory },
-    ];
-  });
+  /** Same fields (and the same backend definition) as the percentage above
+   * and the Admin → User Details breakdown — see shared/utils/profile-completion. */
+  completionItems = computed(() => toProfileCompletionView(this.user()?.profileCompletionBreakdown));
 
   completedItems = computed(() => this.completionItems().filter(i => i.done));
   pendingItems    = computed(() => this.completionItems().filter(i => !i.done));

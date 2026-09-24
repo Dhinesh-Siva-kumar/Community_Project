@@ -1621,3 +1621,66 @@
   &__name { flex: 1; min-width: 120px; font-size: $font-size-sm; font-weight: $font-weight-semibold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__none { color: $color-text-muted; font-style: italic; }
 }
+
+// ── Critical business categories ─────────────────────────────
+// A business whose category an admin flagged Critical is listed first on
+// the Business tab (backend ordering) and highlighted here. Red tints use
+// low-alpha rgba plus the theme-reactive error/danger tokens so they read
+// on both the light and dark backgrounds.
+.ap-tab-count--critical,
+.ap-tab.active .ap-tab-count--critical {
+  gap: 3px;
+  margin-left: 2px;
+  background: $color-error-bg;
+  color: $color-danger-text;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+
+  .bi { font-size: 9px; }
+}
+
+.pa-critical-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: $radius-full;
+  background: $color-error-bg;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: $color-danger-text;
+  font-size: 10.5px;
+  font-weight: $font-weight-bold;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  .bi { font-size: 10px; }
+}
+
+.um-row.pa-row--critical {
+  background: rgba(220, 38, 38, 0.05);
+
+  .um-td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
+  &:hover { background: rgba(220, 38, 38, 0.09); }
+}
+
+.um-g-card.pa-card--critical {
+  border-color: rgba(220, 38, 38, 0.45);
+  box-shadow: $shadow-2, inset 0 3px 0 #dc2626;
+}
+
+.pa-view-critical {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: $radius-md;
+  background: $color-error-bg;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: $color-danger-text;
+  font-size: $font-size-sm;
+  line-height: 1.5;
+
+  .bi { flex-shrink: 0; margin-top: 2px; }
+}

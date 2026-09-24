@@ -17,6 +17,7 @@ import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { enumLabelKey } from '../../../shared/constants/enum-labels';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { LayoutService } from '../../../core/services/layout.service';
+import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 
 type ConfirmActionType = 'block' | 'unblock' | 'trust' | 'untrust' | 'delete';
 
@@ -29,7 +30,7 @@ const VIEW_STORAGE_KEY = 'admin-user-management:viewMode';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, DatePipe, FormsModule,
-    AddUserDrawerComponent, UserDetailDrawerComponent, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe],
+    AddUserDrawerComponent, UserDetailDrawerComponent, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe, ImageUrlPipe],
   templateUrl: './user-management.component.html',
   styleUrls: ['./user-management.component.scss'],
 })
@@ -456,6 +457,8 @@ export class UserManagementComponent implements OnInit {
 
   onUserUpdated(updated: User): void {
     this.users.update((list) => list.map((u) => u.id === updated.id ? updated : u));
+    // A changed photo deserves a fresh load attempt.
+    this.avatarFailed.update((s) => { const n = new Set(s); n.delete(updated.id); return n; });
   }
 
   // ── Export ────────────────────────────────────────────────────────────────
@@ -555,6 +558,13 @@ export class UserManagementComponent implements OnInit {
     'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
     'linear-gradient(135deg, #0D9488 0%, #0F766E 100%)',
   ];
+
+  /** Users whose photo failed to load (e.g. the file was removed) — they fall back to the initials avatar instead of a broken image. */
+  avatarFailed = signal<ReadonlySet<string>>(new Set());
+
+  onAvatarError(userId: string): void {
+    this.avatarFailed.update((s) => new Set(s).add(userId));
+  }
 
   getAvatarGradient(user: User): string {
     const name = user.displayName ?? user.userName ?? '?';

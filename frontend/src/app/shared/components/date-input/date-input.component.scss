@@ -68,9 +68,9 @@
   @include transition-quick(all);
 
   &:hover:not(:disabled):not(.di-day--selected) {
-    background: $color-amber-50;
-    border-color: rgba($color-primary, 0.35);
-    color: $color-primary-darker;
+    background: $jbf-soft-bg;
+    border-color: $jbf-soft-border;
+    color: $jbf-soft-text;
   }
 
   &:focus-visible {

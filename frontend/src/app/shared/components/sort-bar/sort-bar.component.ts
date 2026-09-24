@@ -53,7 +53,7 @@ export interface SortChange {
     .sb-label {
       font-size: 12px;
       font-weight: 600;
-      color: var(--sb-muted, #78716c);
+      color: var(--sb-muted, var(--color-text-muted, #78716c));
       margin-right: 2px;
     }
 
@@ -63,9 +63,9 @@ export interface SortChange {
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      border: 1.5px solid var(--sb-border, #e7e5e4);
+      border: 1.5px solid var(--sb-border, var(--color-border, #e7e5e4));
       background: transparent;
-      color: var(--sb-text, #57534e);
+      color: var(--sb-text, var(--color-stone-600, #57534e));
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
@@ -73,14 +73,14 @@ export interface SortChange {
 
       &:hover {
         border-color: var(--sb-accent, #f59e0b);
-        color: var(--sb-accent-text, #92400e);
+        color: var(--sb-accent-text, var(--cd-92400e, #92400e));
       }
     }
 
     .sb-field-active {
-      background: var(--sb-accent-bg, #fffbeb);
+      background: var(--sb-accent-bg, var(--cd-fffbeb, #fffbeb));
       border-color: var(--sb-accent, #f59e0b);
-      color: var(--sb-accent-text, #92400e);
+      color: var(--sb-accent-text, var(--cd-92400e, #92400e));
     }
 
     .sb-field-icon { font-size: 11px; opacity: 0.85; }

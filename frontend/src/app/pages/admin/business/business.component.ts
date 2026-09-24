@@ -199,6 +199,12 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
   iconPickerOpen = signal(false);
   iconSearch = signal('');
 
+  // Add/Edit Category modal UX state
+  /** Set on a Save attempt — reveals every field error and the footer summary. */
+  catSubmitAttempted = signal(false);
+  /** Inline "Discard unsaved changes?" bar, shown instead of silently closing a dirty form. */
+  catConfirmDiscard = signal(false);
+
   readonly ALL_ICONS = [
     'bi-shop','bi-cup-hot','bi-building','bi-hospital','bi-house',
     'bi-cart','bi-bag','bi-bank','bi-briefcase','bi-truck',
@@ -401,6 +407,9 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
   inactiveCategoriesCount = computed(() =>
     this.categories().filter((c) => c.isActive === false).length
   );
+  criticalCategoriesCount = computed(() =>
+    this.categories().filter((c) => c.isCritical === true).length
+  );
 
   // ── Category view controls ───────────────────────────────────
   catSearch   = signal('');
@@ -411,10 +420,10 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
    * exactly one card is ever selected at a time (radio-button behaviour)
    * instead of the "Businesses"/"Avg per Category" cards living on a
    * separate, independently-toggleable axis from "Empty Categories". */
-  catFilter = signal<'all' | 'nonEmpty' | 'empty' | 'aboveAvg' | 'inactive'>('all');
+  catFilter = signal<'all' | 'nonEmpty' | 'empty' | 'aboveAvg' | 'inactive' | 'critical'>('all');
 
   /** Toggles off back to 'all' on a repeat click of the same filter. */
-  setCatFilter(value: 'all' | 'nonEmpty' | 'empty' | 'aboveAvg' | 'inactive'): void {
+  setCatFilter(value: 'all' | 'nonEmpty' | 'empty' | 'aboveAvg' | 'inactive' | 'critical'): void {
     this.catFilter.set(this.catFilter() === value ? 'all' : value);
     this.catPage.set(1);
   }
@@ -521,6 +530,7 @@ export class AdminBusinessComponent implements OnInit, OnDestroy, CanComponentDe
     if (catFilter === 'nonEmpty') list = list.filter(c => (c._count?.businesses ?? 0) > 0);
     if (catFilter === 'aboveAvg') { const avg = this.avgBusinessesPerCategory(); list = list.filter(c => (c._count?.businesses ?? 0) >= avg); }
     if (catFilter === 'inactive') list = list.filter(c => c.isActive === false);
+    if (catFilter === 'critical') list = list.filter(c => c.isCritical === true);
     const dir = this.catSortDir() === 'asc' ? 1 : -1;
     switch (this.catSortBy()) {
       case 'count': list = [...list].sort((a,b) => dir * ((a._count?.businesses??0) - (b._count?.businesses??0))); break;
@@ -687,6 +697,8 @@ getCategoryAccent(icon?: string): string {
       description: ['', [Validators.maxLength(300)]],
       isActive: [true],
       displayOrder: [0],
+      // Critical categories get priority on the Admin Approval page.
+      isCritical: [false],
     });
   }
 
@@ -1131,8 +1143,11 @@ getCategoryAccent(icon?: string): string {
     this.iconSearch.set('');
     // reset() nulls every control not listed here — isActive/displayOrder
     // included, since the backend types them as boolean/number, never null.
-    this.categoryForm.reset({ name: '', icon: 'bi-shop', description: '', isActive: true, displayOrder: 0 });
+    this.categoryForm.reset({ name: '', icon: 'bi-shop', description: '', isActive: true, displayOrder: 0, isCritical: false });
+    this.catSubmitAttempted.set(false);
+    this.catConfirmDiscard.set(false);
     this.showAddCategoryModal.set(true);
+    this.focusCategoryField('#catName');
   }
 
   openEditCategory(event: Event, cat: BusinessCategory): void {
@@ -1143,8 +1158,15 @@ getCategoryAccent(icon?: string): string {
     this.categoryForm.patchValue({
       name: cat.name, icon: cat.icon ?? 'bi-shop', description: (cat as any).description ?? '',
       isActive: cat.isActive !== false, displayOrder: cat.displayOrder ?? 0,
+      isCritical: cat.isCritical === true,
     });
+    // patchValue() leaves the form pristine — "no changes yet" is judged against this state.
+    this.categoryForm.markAsPristine();
+    this.categoryForm.markAsUntouched();
+    this.catSubmitAttempted.set(false);
+    this.catConfirmDiscard.set(false);
     this.showAddCategoryModal.set(true);
+    this.focusCategoryField('#catName');
   }
 
   /** Instant, fully-reversible toggle — a disabled category stays fully
@@ -1167,17 +1189,86 @@ getCategoryAccent(icon?: string): string {
   }
 
   selectCategoryIcon(icon: string): void {
-    this.categoryForm.get('icon')!.setValue(icon);
+    const ctrl = this.categoryForm.get('icon')!;
+    ctrl.setValue(icon);
+    // setValue() from code doesn't count as a user edit — mark it so the
+    // unsaved-changes guard and "no changes" check see the new icon.
+    ctrl.markAsDirty();
+    ctrl.markAsTouched();
     this.iconPickerOpen.set(false);
+    this.focusCategoryField('.cat-icon-trigger');
+  }
+
+  /** Opens the picker with its search box focused and the current icon scrolled into view. */
+  toggleIconPicker(): void {
+    const open = !this.iconPickerOpen();
+    this.iconPickerOpen.set(open);
+    if (!open) return;
+    setTimeout(() => {
+      document.querySelector<HTMLInputElement>('.cm-modal .cat-icon-picker__search')?.focus();
+      document.querySelector('.cm-modal .cat-icon-card--selected')?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  /** −/+ stepper for Display Order (the bare number input's spinner is tiny on touch). */
+  stepDisplayOrder(delta: number): void {
+    const ctrl = this.categoryForm.get('displayOrder')!;
+    ctrl.setValue((Number(ctrl.value) || 0) + delta);
+    ctrl.markAsDirty();
+  }
+
+  /** Validation messages shown in the footer after a failed Save attempt. */
+  categoryInvalidCount(): number {
+    return ['name', 'description', 'icon'].filter((k) => this.categoryForm.get(k)?.invalid).length;
+  }
+
+  /** Save is pointless on an untouched edit — the footer explains why it's disabled. */
+  categoryUnchanged(): boolean {
+    return !!this.editingCategory() && this.categoryForm.pristine;
+  }
+
+  /** Backdrop click / X / Cancel / Escape: close straight away when nothing
+   * was typed, otherwise ask before throwing the admin's edits away. */
+  requestCloseCategory(): void {
+    if (this.submitting()) return;
+    if (this.categoryForm.dirty && !this.catConfirmDiscard()) {
+      this.catConfirmDiscard.set(true);
+      return;
+    }
+    this.closeAddCategory();
   }
 
   closeAddCategory(): void {
     this.showAddCategoryModal.set(false);
     this.editingCategory.set(null);
+    this.iconPickerOpen.set(false);
+    this.catSubmitAttempted.set(false);
+    this.catConfirmDiscard.set(false);
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onCategoryModalEscape(event: KeyboardEvent): void {
+    if (!this.showAddCategoryModal() || this.lightboxOpen()) return;
+    event.preventDefault();
+    // First Escape closes an open icon picker; the next one closes the modal.
+    if (this.iconPickerOpen()) { this.iconPickerOpen.set(false); return; }
+    this.requestCloseCategory();
+  }
+
+  private focusCategoryField(selector: string): void {
+    setTimeout(() => document.querySelector<HTMLElement>(`.cm-modal ${selector}`)?.focus());
   }
 
   submitCategory(): void {
-    if (this.categoryForm.invalid) { this.categoryForm.markAllAsTouched(); return; }
+    if (this.submitting() || this.categoryUnchanged()) return;
+    this.catConfirmDiscard.set(false);
+    if (this.categoryForm.invalid) {
+      // Don't silently block — reveal every error and jump to the first one.
+      this.catSubmitAttempted.set(true);
+      this.categoryForm.markAllAsTouched();
+      this.focusCategoryField('.jb-input--error, .cat-icon-trigger--error');
+      return;
+    }
     this.submitting.set(true);
     const editing = this.editingCategory();
 

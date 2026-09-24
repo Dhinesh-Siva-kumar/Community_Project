@@ -64,6 +64,8 @@ export interface PendingBusinessQueryParams {
   dateTo?:   string;
   sortBy?:   'joined' | 'name';
   sortDir?:  'asc' | 'desc';
+  /** true → only critical-category submissions; false → only the rest. */
+  critical?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -128,8 +130,9 @@ export class BusinessService {
     return this.api.get<PaginatedResponse<Business>>('/business/pending', clean);
   }
 
-  getPendingBusinessesCount(): Observable<{ count: number }> {
-    return this.api.get<{ count: number }>('/business/pending-count');
+  /** `critical` — how many of the pending submissions are in a critical category. */
+  getPendingBusinessesCount(): Observable<{ count: number; critical?: number }> {
+    return this.api.get<{ count: number; critical?: number }>('/business/pending-count');
   }
 
   /**

@@ -1,0 +1,266 @@
+@use '../../../../assets/styles/index' as *;
+
+// ═══════════════════════════════════════════════════════════════
+// Create-Community confirmation — same chrome as the Community form
+// modal (dark amber header, .au-footer + .au-btn), stacked just above
+// it since it opens on top of that form. Body colours use the
+// theme-reactive tokens so it reads well in light and dark themes.
+// ═══════════════════════════════════════════════════════════════
+.au-backdrop.ccc-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: $z-modal + 5;
+}
+
+.au-modal.ccc-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(480px, calc(100vw - 32px));
+  max-height: 92dvh;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  z-index: $z-modal + 6;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 32px 64px rgba(28, 25, 23, 0.3), 0 0 0 1px $color-border;
+}
+
+// ── Header (always dark, like the form modal's) ──────────────
+.au-header.ccc-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #1c1917 0%, #292524 50%, #3d2400 80%, #fbbf24 160%);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: $radius-xl $radius-xl 0 0;
+}
+
+.au-header__cover-shapes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shape {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.08;
+
+  &--1 { width: 180px; height: 180px; background: $color-primary; top: -72px; right: 48px; }
+  &--2 { width: 88px; height: 88px; background: $white; bottom: -34px; right: 130px; }
+}
+
+.au-header__icon.ccc-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: $radius-md;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1.5px solid rgba(251, 191, 36, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-primary;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.au-header__text.ccc-header-inner {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.au-header__title.ccc-title {
+  font-family: $font-family-header;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $white;
+  margin: 0;
+}
+
+.au-header__sub.ccc-subtitle {
+  font-size: $font-size-sm;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 0;
+}
+
+.au-close.ccc-close-btn {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: $radius-sm;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.78);
+  transition: all 0.15s ease;
+
+  &:hover { background: rgba(220, 38, 38, 0.7); border-color: transparent; color: $white; }
+}
+
+// ── Body ─────────────────────────────────────────────────────
+.au-body.ccc-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+
+.ccc-question {
+  font-size: 0.95rem;
+  font-weight: $font-weight-semibold;
+  line-height: 1.5;
+  color: $color-text-primary;
+  margin: 0;
+
+  strong { color: $jbf-soft-text; }
+}
+
+// Custom checkbox row — the real <input> stays focusable/clickable
+// (visually hidden) so keyboard and screen readers work as usual.
+.ccc-ack {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1.5px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-page;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover { border-color: $jbf-hover-border; }
+
+  &--checked {
+    border-color: $jbf-hover-border;
+    background: $jbf-soft-bg;
+  }
+}
+
+.ccc-ack-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+
+  &:focus-visible + .ccc-ack-box {
+    outline: 2px solid $jbf-focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.ccc-ack-box {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 2px solid $color-border-strong;
+  background: $color-bg-card;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+
+  i { font-size: 0.85rem; color: $color-on-primary; opacity: 0; transition: opacity 0.15s ease; }
+
+  .ccc-ack--checked & {
+    background: $color-primary;
+    border-color: $color-primary;
+
+    i { opacity: 1; }
+  }
+}
+
+.ccc-ack-label {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-body;
+}
+
+.ccc-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: $radius-md;
+  background: $jbf-soft-bg;
+  border: 1px solid $jbf-soft-border;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: $color-text-body;
+
+  i { color: $jbf-soft-text; font-size: 0.85rem; margin-top: 2px; flex-shrink: 0; }
+}
+
+// ── Footer ───────────────────────────────────────────────────
+.au-footer.ccc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid $color-border;
+  background: $color-bg-page;
+  flex-shrink: 0;
+  border-radius: 0 0 $radius-xl $radius-xl;
+}
+
+.au-btn.ccc-btn-cancel,
+.au-btn.ccc-btn-continue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.au-btn.ccc-btn-cancel {
+  background: transparent;
+  border-color: $color-border;
+  color: $color-text-muted;
+
+  &:hover { border-color: $color-primary; color: $jbf-soft-text; background: $jbf-soft-bg; }
+}
+
+.au-btn.ccc-btn-continue {
+  background: $color-primary;
+  border-color: $color-primary;
+  color: $color-on-primary;
+  box-shadow: $shadow-primary-sm;
+
+  &:not(:disabled):hover { background: $color-primary-dark; border-color: $color-primary-dark; box-shadow: $shadow-primary-md; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+}
+
+@include media-sm-max {
+  .au-footer.ccc-footer {
+    .au-btn { flex: 1; }
+  }
+}
