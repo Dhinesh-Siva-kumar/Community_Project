@@ -239,6 +239,8 @@ export interface CommunityRequest {
   interest_id?: number;
   /** Up to 3 category ids — the multi-select source of truth for Individual communities; empty for Hub. */
   interest_ids?: number[];
+  /** "Non Categories" — deliberately no category (interest_ids is then []). */
+  no_category?: boolean;
   country?: string;
   country_id?: number;
   is_private?: boolean;

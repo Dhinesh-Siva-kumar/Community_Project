@@ -174,11 +174,15 @@
                 }
                 <div class="uc-spot-name-group">
                   <h3 class="uc-spot-name">{{ community.name }}</h3>
-                  <span class="uc-spot-category">
-                    <i class="bi {{ categoryIcon(community.category_name) }}"></i>
-                    {{ community.category_name || 'Community' }}
-                    @if (community.location) { · {{ community.location }} }
-                  </span>
+                  @if (community.category_name) {
+                    <span class="uc-spot-category">
+                      <i class="bi {{ categoryIcon(community.category_name) }}"></i>
+                      {{ community.category_name }}
+                      @if (community.location) { · {{ community.location }} }
+                    </span>
+                  } @else if (community.location) {
+                    <span class="uc-spot-category"><i class="bi bi-geo-alt-fill"></i> {{ community.location }}</span>
+                  }
                 </div>
               </div>
 
@@ -394,7 +398,9 @@
               <div class="uc-g-top-row">
                 <div class="uc-g-title-group">
                   <h3 class="uc-g-name">{{ community.name }}</h3>
-                  <span class="uc-g-category"><i class="bi {{ categoryIcon(community.category_name) }}"></i> {{ community.category_name || 'Community' }}</span>
+                  @if (community.category_name) {
+                    <span class="uc-g-category"><i class="bi {{ categoryIcon(community.category_name) }}"></i> {{ community.category_name }}</span>
+                  }
                 </div>
               </div>
 

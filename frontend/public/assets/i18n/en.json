@@ -1629,7 +1629,8 @@
     },
     "tagInput": {
       "placeholder": "Type a skill and press Enter…",
-      "remove": "Remove {{tag}}"
+      "remove": "Remove {{tag}}",
+      "multilineHint": "Enter to add · Shift+Enter for a new line"
     },
     "rulesInput": {
       "label": "Community Rules",
@@ -1798,7 +1799,8 @@
       },
       "modeAria": "Community mode",
       "defaultAria": "Default community",
-      "visibilityAria": "Visibility"
+      "visibilityAria": "Visibility",
+      "noCategory": "Non Categories (all topics)"
     },
     "businessForm": {
       "fieldsMarkedPre": "Fields marked",
@@ -3687,7 +3689,8 @@
       "chipTo": "To {{date}}",
       "visibilityPrivate": "Private",
       "visibilityGlobal": "Global",
-      "visibilityDefault": "Default"
+      "visibilityDefault": "Default",
+      "noCategory": "Non Categories (all topics)"
     },
     "business": {
       "searchCategories": "Search categories…",

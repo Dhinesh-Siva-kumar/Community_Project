@@ -1629,7 +1629,8 @@
     },
     "tagInput": {
       "placeholder": "ஒரு திறனைத் தட்டச்சு செய்து Enter அழுத்தவும்…",
-      "remove": "{{tag}} நீக்கு"
+      "remove": "{{tag}} நீக்கு",
+      "multilineHint": "சேர்க்க Enter · புதிய வரிக்கு Shift+Enter"
     },
     "rulesInput": {
       "label": "சமூக விதிகள்",
@@ -1798,7 +1799,8 @@
       },
       "modeAria": "சமூக முறை",
       "defaultAria": "இயல்புநிலைச் சமூகம்",
-      "visibilityAria": "தெரிவுநிலை"
+      "visibilityAria": "தெரிவுநிலை",
+      "noCategory": "வகையில்லாதவை (அனைத்துத் தலைப்புகளும்)"
     },
     "businessForm": {
       "fieldsMarkedPre": "குறிக்கப்பட்ட புலங்கள்",
@@ -4292,7 +4294,8 @@
       "chipTo": "{{date}} வரை",
       "visibilityPrivate": "தனிப்பட்டது",
       "visibilityGlobal": "உலகளாவியது",
-      "visibilityDefault": "இயல்புநிலை"
+      "visibilityDefault": "இயல்புநிலை",
+      "noCategory": "வகையில்லாதவை (அனைத்துத் தலைப்புகளும்)"
     },
     "events": {
       "searchEventsByTitleLocation": "தலைப்பு, இருப்பிடத்தால் நிகழ்வுகளைத் தேடு...",

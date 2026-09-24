@@ -428,10 +428,12 @@
 
               <!-- Meta — category · country · date -->
               <div class="cc-meta">
-                <span class="cc-meta-item">
-                  <i class="bi {{ categoryIcon(community.category_name) }}"></i>
-                  {{ community.category_name || 'Uncategorized' }}
-                </span>
+                @if (community.category_name) {
+                  <span class="cc-meta-item">
+                    <i class="bi {{ categoryIcon(community.category_name) }}"></i>
+                    {{ community.category_name }}
+                  </span>
+                }
                 <span class="cc-meta-item">
                   <i class="bi bi-geo-alt-fill"></i>
                   {{ community.country || 'Not Specified' }}
@@ -652,7 +654,7 @@
                     <span class="um-badge um-badge--trusted"><i class="bi bi-star-fill"></i> {{ 'admin.community.default' | translate }}</span>
                   }
                 </td>
-                <td class="um-td d-none d-md-table-cell"><span class="um-td-text">{{ community.category_name || 'Uncategorized' }}</span></td>
+                <td class="um-td d-none d-md-table-cell"><span class="um-td-text">{{ community.category_name || '—' }}</span></td>
                 <td class="um-td d-none d-lg-table-cell"><span class="um-td-text">{{ community.country || 'Not Specified' }}</span></td>
                 <td class="um-td">
                   @if (community.is_private) {
