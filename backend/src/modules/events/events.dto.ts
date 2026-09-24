@@ -29,6 +29,34 @@ function httpUrlSchema(maxLen: number) {
   );
 }
 
+/**
+ * Optional free-text field. The form sends untouched optional fields as
+ * null (Angular's FormGroup.reset() nulls every control it isn't given a
+ * value for) or '' (multipart), and bare z.string().optional() rejects both
+ * ("Expected string, received null" / a blank end time failing its HH:mm
+ * regex). Blank/whitespace-only becomes null: "no value" on create, "clear
+ * it" on update; omitted stays undefined ("leave unchanged").
+ */
+function optionalText<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess(
+    (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? null : v),
+    schema.nullable().optional(),
+  );
+}
+
+/**
+ * Optional geography id (master-data country/state/city). A form with no
+ * selection submits null (JSON) or '' (multipart); plain z.coerce.number()
+ * would turn either into 0 and fail .positive() — "Number must be greater
+ * than 0" — even though the field is optional. Blank values become null:
+ * "no value" on create, "clear it" on update. Omitted stays undefined
+ * ("leave unchanged").
+ */
+const optionalGeoId = z.preprocess(
+  (v) => (v === '' || v === null || v === 'null' || v === 'undefined' ? null : v),
+  z.coerce.number().int().positive().nullable().optional(),
+);
+
 // Plain object schema (no .refine() yet) so UpdateEventDto can still call
 // .partial() on it below — ZodEffects (what .refine() returns) has no
 // .partial() method, so the refine has to be layered on separately for
@@ -46,11 +74,14 @@ export const EventFieldsShape = z.object({
   // HH:mm only, so downstream date-math (events.service.ts's
   // EVENT_START_INSTANT_SQL) never has to guess a format.
   eventTime: z.string().regex(TIME_REGEX, 'Start time must be in HH:mm format'),
-  eventEndTime: z.string().regex(TIME_REGEX, 'End time must be in HH:mm format').optional(),
-  address: z.string().optional(),
-  pincode: z.string().optional(),
-  location: z.string().optional(),
-  country: z.string().optional(),
+  eventEndTime: optionalText(z.string().regex(TIME_REGEX, 'End time must be in HH:mm format')),
+  // Required for Offline/Hybrid — enforced by the service's
+  // assertModeRequirements() against the effective mode, not here.
+  address: optionalText(z.string().trim().max(200, 'Address must be at most 200 characters')),
+  pincode: optionalText(z.string().trim().max(12, 'Pincode must be at most 12 characters')),
+  // "Venue" in the form.
+  location: optionalText(z.string().trim().max(150, 'Venue must be at most 150 characters')),
+  country: optionalText(z.string().trim().max(100)),
   eventCategory: z.string().min(1, 'Event category is required'), // Added
   // Validated against the real IANA tz database (not just "non-empty") —
   // a bogus zone would otherwise silently break the timezone-aware
@@ -74,12 +105,12 @@ export const EventFieldsShape = z.object({
   // Id-based country, from the geography master data — used for the
   // visibility gate below. Optional so existing callers that only send the
   // free-text `country` above keep working.
-  countryId: z.coerce.number().int().positive().optional(),
+  countryId: optionalGeoId,
   // Id-based state/city (geography master data) — same optional/back-compat
   // reasoning as countryId; the free-text location/pincode columns above
   // remain the display copy.
-  stateId: z.coerce.number().int().positive().optional(),
-  cityId: z.coerce.number().int().positive().optional(),
+  stateId: optionalGeoId,
+  cityId: optionalGeoId,
   // Visibility scope. Deliberately .optional() and NOT .default('COUNTRY'):
   // UpdateEventDto below is CreateEventDto.partial(), which does not strip a
   // ZodDefault — an update that omitted this field would parse to
