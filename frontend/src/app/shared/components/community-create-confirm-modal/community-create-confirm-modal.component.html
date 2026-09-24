@@ -1,0 +1,55 @@
+@if (open) {
+  <div class="au-backdrop ccc-backdrop" (click)="cancel()"></div>
+  <div class="au-modal ccc-modal" appScrollLock role="alertdialog" aria-modal="true" aria-labelledby="createCommunityConfirmTitle" (click)="$event.stopPropagation()">
+
+    <div class="au-header ccc-header">
+      <div class="au-header__cover-shapes" aria-hidden="true">
+        <span class="shape shape--1"></span>
+        <span class="shape shape--2"></span>
+      </div>
+      <div class="au-header__icon ccc-icon">
+        <i class="bi bi-people-fill"></i>
+      </div>
+      <div class="au-header__text ccc-header-inner">
+        <h5 class="au-header__title ccc-title" id="createCommunityConfirmTitle">{{ 'components.communityCreateConfirm.title' | translate }}</h5>
+        <p class="au-header__sub ccc-subtitle">{{ 'components.communityCreateConfirm.subtitle' | translate }}</p>
+      </div>
+      <button type="button" class="au-close ccc-close-btn" (click)="cancel()" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="au-body ccc-body">
+      @if (requireAck) {
+        <p class="ccc-question">{{ 'components.communityCreateConfirm.question' | translate }}</p>
+
+        <label class="ccc-ack" [class.ccc-ack--checked]="acknowledged()">
+          <input type="checkbox" class="ccc-ack-input" [checked]="acknowledged()" (change)="onAckChange($event)" />
+          <span class="ccc-ack-box" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+          <span class="ccc-ack-label">{{ 'components.communityCreateConfirm.ackLabel' | translate }}</span>
+        </label>
+
+        <div class="ccc-note" role="note">
+          <i class="bi bi-info-circle-fill"></i>
+          <span>{{ 'components.communityCreateConfirm.note' | translate }}</span>
+        </div>
+      } @else {
+        <p class="ccc-question">
+          {{ 'components.communityCreateConfirm.adminConfirmPre' | translate }}
+          @if (communityName) { <strong>"{{ communityName }}"</strong> }{{ 'components.communityCreateConfirm.adminConfirmPost' | translate }}
+        </p>
+      }
+    </div>
+
+    <div class="au-footer ccc-footer">
+      <button type="button" class="au-btn ccc-btn-cancel" (click)="cancel()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="button" class="au-btn ccc-btn-continue" (click)="confirm()" [disabled]="requireAck && !acknowledged()">
+        <i class="bi bi-check-lg"></i>
+        {{ 'components.communityCreateConfirm.continue' | translate }}
+      </button>
+    </div>
+
+  </div>
+}

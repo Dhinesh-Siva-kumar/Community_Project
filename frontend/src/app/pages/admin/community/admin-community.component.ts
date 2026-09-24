@@ -27,6 +27,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
+import { CommunityCreateConfirmModalComponent } from '../../../shared/components/community-create-confirm-modal/community-create-confirm-modal.component';
 import { finalize } from 'rxjs/operators';
 
 // Remembers the last page viewed across navigations (e.g. list → detail → back).
@@ -61,7 +62,7 @@ function minLengthTrimmed(min: number) {
 @Component({
   selector: 'app-admin-community',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent, InfiniteScrollDirective],
+  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent, InfiniteScrollDirective, CommunityCreateConfirmModalComponent],
   templateUrl: './admin-community.component.html',
   styleUrls: ['./admin-community.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -188,6 +189,8 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
   hasMore            = computed(() => this.currentPage() < this.totalPages());
   submitting         = signal(false);
   showModal          = signal(false);
+  /** Plain confirm shown before creating (not editing) a community. */
+  createConfirmOpen  = signal(false);
   editingCommunity   = signal<Community | null>(null);
   selectedImage      = signal<File | null>(null);
   communityToDelete  = signal<Community | null>(null);
@@ -800,6 +803,7 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
 
   closeModal(): void {
     this.showModal.set(false);
+    this.createConfirmOpen.set(false);
     this.editingCommunity.set(null);
     this.communityForm.reset();
     this.formSubmitAttempted.set(false);
@@ -834,6 +838,26 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // New communities get a plain confirmation first — edits save directly.
+    if (!this.isEditing()) {
+      this.createConfirmOpen.set(true);
+      return;
+    }
+
+    this.performSubmit();
+  }
+
+  onCreateConfirmed(): void {
+    this.createConfirmOpen.set(false);
+    this.performSubmit();
+  }
+
+  onCreateCancelled(): void {
+    this.createConfirmOpen.set(false);
+  }
+
+  private performSubmit(): void {
+    const formData = this.communityForm.value;
     this.submitting.set(true);
     const file = this.selectedImage();
 

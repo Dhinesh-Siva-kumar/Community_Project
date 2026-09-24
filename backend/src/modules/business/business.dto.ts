@@ -79,6 +79,9 @@ export const CreateBusinessCategoryDto = z.object({
   // tiebreaker used everywhere — reads as plain alphabetical until an
   // admin explicitly reorders categories.
   displayOrder: z.coerce.number().int().optional(),
+  // Businesses submitted under a critical category are prioritised and
+  // highlighted on the Admin Approval page's Business tab.
+  isCritical: z.boolean().optional(),
 });
 
 export const UpdateBusinessCategoryDto = CreateBusinessCategoryDto.partial();
@@ -213,6 +216,8 @@ export const ListPendingBusinessQueryDto = z.object({
   dateTo:   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dateTo must be YYYY-MM-DD').optional(),
   sortBy:   z.enum(['joined', 'name', 'submitter', 'country']).default('joined'),
   sortDir:  z.enum(['asc', 'desc']).default('desc'),
+  // true → only businesses in a critical category; false → only the rest.
+  critical: boolParam,
 });
 
 export const RejectBusinessDto = z.object({

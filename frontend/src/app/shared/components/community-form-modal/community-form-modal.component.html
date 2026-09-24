@@ -26,6 +26,38 @@
     <div class="au-body cm-modal-body">
       <form [formGroup]="communityForm" (ngSubmit)="submitForm()" class="au-form cm-form">
 
+        <!-- ── Purpose guidance — steers users who really want Jobs/Business away from creating a Community ── -->
+        @if (!isEditing() && !isAdminUser()) {
+          <div class="cm-guide" role="note">
+            <div class="cm-guide-head">
+              <span class="cm-guide-icon"><i class="bi bi-lightbulb-fill"></i></span>
+              <div>
+                <div class="cm-guide-title">{{ 'components.communityForm.guide.title' | translate }}</div>
+                <p class="cm-guide-body">{{ 'components.communityForm.guide.body' | translate }}</p>
+              </div>
+            </div>
+            <div class="cm-guide-else">{{ 'components.communityForm.guide.elseHeading' | translate }}</div>
+            <div class="cm-guide-links">
+              <button type="button" class="cm-guide-link" (click)="goTo('/user/jobs')">
+                <i class="bi bi-briefcase-fill cm-guide-link-icon"></i>
+                <span class="cm-guide-link-text">
+                  <span class="cm-guide-link-q">{{ 'components.communityForm.guide.jobsQuestion' | translate }}</span>
+                  <span class="cm-guide-link-action">{{ 'components.communityForm.guide.jobsAction' | translate }}</span>
+                </span>
+                <i class="bi bi-arrow-right cm-guide-link-arrow"></i>
+              </button>
+              <button type="button" class="cm-guide-link" (click)="goTo('/user/business')">
+                <i class="bi bi-shop cm-guide-link-icon"></i>
+                <span class="cm-guide-link-text">
+                  <span class="cm-guide-link-q">{{ 'components.communityForm.guide.businessQuestion' | translate }}</span>
+                  <span class="cm-guide-link-action">{{ 'components.communityForm.guide.businessAction' | translate }}</span>
+                </span>
+                <i class="bi bi-arrow-right cm-guide-link-arrow"></i>
+              </button>
+            </div>
+          </div>
+        }
+
         <!-- ── SECTION 1: Basic Information ── -->
         <div class="cm-section">
           <div class="cm-section-header">
@@ -289,4 +321,12 @@
     </div>
 
   </div>
+
+  <app-community-create-confirm-modal
+    [open]="confirmOpen()"
+    [requireAck]="!isAdminUser()"
+    [communityName]="f['communityName'].value?.trim() ?? ''"
+    (confirmed)="onCreateConfirmed()"
+    (cancelled)="onCreateCancelled()">
+  </app-community-create-confirm-modal>
 }

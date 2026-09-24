@@ -228,6 +228,7 @@ export class AuthService {
       isBlocked:           raw.isBlocked  ?? raw.is_blocked  ?? false,
       isActive:            raw.isActive   ?? raw.is_active   ?? true,
       profileCompletion:   raw.profileCompletion ?? raw.profile_completion ?? 0,
+      profileCompletionBreakdown: raw.profileCompletionBreakdown ?? undefined,
       createdAt:           raw.createdAt  || raw.created_at  || '',
       updatedAt:           raw.updatedAt  || raw.updated_at  || '',
     };

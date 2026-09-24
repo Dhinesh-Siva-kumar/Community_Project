@@ -15,6 +15,7 @@ import { CheckboxGroupComponent, CheckboxOption } from '../checkbox-group/checkb
 import { ToggleComponent } from '../toggle/toggle.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { CommunityRulesInputComponent } from '../community-rules-input/community-rules-input.component';
+import { CommunityCreateConfirmModalComponent } from '../community-create-confirm-modal/community-create-confirm-modal.component';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { FORM_DATA_FIELD_NAMES } from '../../../core/constants/upload.constants';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -55,7 +56,7 @@ function minLengthTrimmed(min: number) {
 @Component({
   selector: 'app-community-form-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, FileUploadComponent, CommunityRulesInputComponent, ImageUrlPipe, TranslatePipe, ScrollLockDirective],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, FileUploadComponent, CommunityRulesInputComponent, CommunityCreateConfirmModalComponent, ImageUrlPipe, TranslatePipe, ScrollLockDirective],
   templateUrl: './community-form-modal.component.html',
   styleUrls: ['./community-form-modal.component.scss'],
 })
@@ -80,6 +81,8 @@ export class CommunityFormModalComponent implements OnChanges {
   selectedImage = signal<File | null>(null);
   /** Set from the backend's HUB_COMMUNITY_ALREADY_EXISTS_FOR_COUNTRY error — shown inline in the modal. */
   hubCountryConflict = signal<string | null>(null);
+  /** Pre-create confirmation popup (see CommunityCreateConfirmModalComponent). */
+  confirmOpen = signal(false);
 
   /** Suppresses the communityType side effects (see initForm) while programmatically loading form data (create reset / edit load). */
   private suppressTypeSideEffects = false;
@@ -235,6 +238,7 @@ export class CommunityFormModalComponent implements OnChanges {
 
   private resetForCreate(): void {
     this.editingCommunity.set(null);
+    this.confirmOpen.set(false);
     this.communityForm.reset();
     this.formSubmitAttempted.set(false);
 
@@ -289,6 +293,12 @@ export class CommunityFormModalComponent implements OnChanges {
     this.closed.emit();
   }
 
+  /** Purpose-guidance redirect — close the modal and send the user to the module they actually need. */
+  goTo(path: string): void {
+    this.closed.emit();
+    this.router.navigate([path]);
+  }
+
   submitForm(): void {
     // Guests get the full form for engagement, but the button reads
     // "Register to Continue" — send them to sign up instead of saving.
@@ -318,6 +328,27 @@ export class CommunityFormModalComponent implements OnChanges {
       return;
     }
 
+    // New communities go through a confirmation first (users must tick
+    // "genuine community"; admins get a plain confirm) — edits save directly.
+    if (!this.isEditing()) {
+      this.confirmOpen.set(true);
+      return;
+    }
+
+    this.performSubmit();
+  }
+
+  onCreateConfirmed(): void {
+    this.confirmOpen.set(false);
+    this.performSubmit();
+  }
+
+  onCreateCancelled(): void {
+    this.confirmOpen.set(false);
+  }
+
+  private performSubmit(): void {
+    const formData = this.communityForm.value;
     this.submitting.set(true);
     const file = this.selectedImage();
 

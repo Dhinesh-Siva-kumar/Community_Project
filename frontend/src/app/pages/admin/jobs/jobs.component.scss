@@ -2333,3 +2333,215 @@ a{color:$color-info;text-decoration:none;&:hover{text-decoration:underline;}}} }
     i { color: $color-primary; }
   }
 }
+
+// ── Job Owner / Posted By (admin detail popup) ───────────────
+// The account that created the job — shown for moderation. Theme-reactive
+// tokens so it reads in both light and dark themes.
+.jbd-owner { margin-bottom: $spacing-lg; }
+
+.jbd-owner__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-page;
+}
+
+.jbd-owner__identity { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.jbd-owner__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid $color-bg-card;
+  box-shadow: 0 0 0 1px $color-border;
+
+  &--initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: $jbf-soft-bg;
+    color: $jbf-soft-text;
+    font-family: $font-family-header;
+    font-weight: $font-weight-bold;
+    font-size: 1.1rem;
+  }
+}
+
+.jbd-owner__names { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.jbd-owner__label { font-size: 10.5px; font-weight: $font-weight-semibold; text-transform: uppercase; letter-spacing: 0.06em; color: $color-text-muted; }
+.jbd-owner__name  { font-size: $font-size-base; font-weight: $font-weight-bold; color: $color-text-primary; overflow-wrap: anywhere; }
+.jbd-owner__handle { font-size: $font-size-xs; color: $color-text-muted; }
+
+.jbd-owner__pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.jbd-owner__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: $radius-full;
+  font-size: 11px;
+  font-weight: $font-weight-bold;
+
+  &--admin    { background: $jbf-soft-bg; color: $jbf-soft-text; border: 1px solid $jbf-soft-border; }
+  &--blocked  { background: $color-error-bg; color: $color-danger-text; border: 1px solid rgba(220, 38, 38, 0.3); }
+  &--inactive { background: $color-stone-100; color: $color-text-muted; border: 1px solid $color-border; }
+}
+
+.jbd-owner__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.jbd-owner__row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: $font-weight-semibold;
+    color: $color-text-muted;
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    font-size: $font-size-sm;
+    color: $color-text-body;
+  }
+}
+
+.jbd-owner__id {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: $color-text-body;
+  background: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jbd-owner__copy {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background: transparent;
+  color: $color-text-muted;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover { color: $jbf-soft-text; border-color: $jbf-hover-border; background: $jbf-soft-bg; }
+  &:focus-visible { outline: 2px solid $jbf-focus-ring; outline-offset: 1px; }
+}
+
+.jbd-owner__link {
+  color: $color-info-text;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  &:hover { text-decoration: underline; }
+}
+
+.jbd-owner__empty { color: $color-text-secondary; font-style: italic; font-size: $font-size-xs; }
+
+.jbd-owner__skeleton {
+  display: block;
+  width: 70%;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, $color-stone-100 25%, $color-bg-hover 50%, $color-stone-100 75%);
+  background-size: 200% 100%;
+  animation: jbdOwnerShimmer 1.2s linear infinite;
+}
+
+@keyframes jbdOwnerShimmer { to { background-position: -200% 0; } }
+
+.jbd-owner__error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: $font-size-xs;
+  color: $color-danger-text;
+}
+
+.jbd-owner__retry {
+  border: none;
+  background: none;
+  padding: 0;
+  color: $color-info-text;
+  font-weight: $font-weight-semibold;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.jbd-owner__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.jbd-owner__note {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: $color-text-muted;
+  .bi { margin-top: 1px; flex-shrink: 0; }
+}
+
+.jbd-owner__view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1.5px solid $jbf-hover-border;
+  background: $jbf-soft-bg;
+  color: $jbf-soft-text;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover { background: $color-primary; border-color: $color-primary; color: $color-on-primary; }
+  &:focus-visible { outline: 2px solid $jbf-focus-ring; outline-offset: 2px; }
+}
+
+@include media-sm-max {
+  .jbd-owner__view-btn { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jbd-owner__skeleton { animation: none; }
+}

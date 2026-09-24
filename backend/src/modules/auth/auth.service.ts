@@ -6,6 +6,7 @@ import { generateTokenPair, verifyRefreshToken, JwtPayload } from '../../service
 import { requestOtpDelivery, verifyOtp, getUserIdByPhone, isOtpVerified, clearOtp, isDeliveryConfigured } from '../../services/otp.service';
 import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
+import { calculateProfileCompletion, getProfileCompletionBreakdown } from '../users/profile-completion';
 import { env } from '../../config/env';
 import type {
   RegisterDtoType,
@@ -30,6 +31,9 @@ interface UserRow {
   role_level: number;
   country_id: number | null;
   country: string;
+  state_id?: number | null;
+  state?: string | null;
+  city_id?: number | null;
   location: string | null;
   pincode: string | null;
   interests: string[];
@@ -89,7 +93,9 @@ function toClientUser(user: UserRow, roleLevel?: number): object {
     isTrusted:            user.is_trusted,
     isBlocked:            user.is_blocked,
     isActive:             user.is_active,
-    profileCompletion:    user.profile_completion,
+    // Derived from the live row, not the stored column (see profile-completion.ts).
+    profileCompletion:    calculateProfileCompletion(user),
+    profileCompletionBreakdown: getProfileCompletionBreakdown(user),
     createdAt:            String(user.created_at),
     updatedAt:            String(user.updated_at),
   };
@@ -142,6 +148,10 @@ export async function register(dto: RegisterDtoType) {
       role_level:   1,
     })
     .returning('*');
+  // Phone, country and email are known at sign-up — store the real starting
+  // percentage instead of leaving the column at its default 0.
+  await db('users').where({ id: (user as UserRow).id })
+    .update({ profile_completion: calculateProfileCompletion(user as UserRow) });
 
   const tokens = generateTokenPair(toJwtPayload(user as UserRow));
 

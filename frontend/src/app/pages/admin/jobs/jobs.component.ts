@@ -2,14 +2,15 @@ import {
   Component, OnInit, OnDestroy, HostListener, ViewChild, inject, signal, computed, effect
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 import { JobService, JobsQueryParams } from '../../../core/services/job.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { MasterDataService, MasterState, MasterCity } from '../../../core/services/master-data.service';
-import { Country, Job, PaginatedResponse, VisibilityType } from '../../../core/models';
+import { Country, Job, PaginatedResponse, UserDetail, VisibilityType } from '../../../core/models';
+import { UserService } from '../../../core/services/user.service';
 import { SelectOption, SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
@@ -74,6 +75,8 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   protected layoutService   = inject(LayoutService);
   private toast             = inject(ToastService);
   private masterDataService = inject(MasterDataService);
+  private userService       = inject(UserService);
+  private router            = inject(Router);
   private destroy$          = new Subject<void>();
 
   // ── Dynamic content translation (Tamil) — job titles/descriptions ──
@@ -370,8 +373,58 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   // ─── Table-row detail popup ──────────────────────────────────
   detailJob = signal<Job | null>(null);
 
-  openDetail(job: Job): void { this.detailJob.set(job); }
-  closeDetail(): void { this.detailJob.set(null); }
+  // ── Job Owner / Posted By ────────────────────────────────────
+  // Always the authenticated account that created the job (jobs.user_id) —
+  // never the employer/company typed into the form. The list row already
+  // carries the owner's name; the admin user endpoint adds email, phone and
+  // account status for moderation.
+  jobOwner        = signal<UserDetail | null>(null);
+  jobOwnerLoading = signal(false);
+  jobOwnerError   = signal(false);
+
+  openDetail(job: Job): void {
+    this.detailJob.set(job);
+    this.loadJobOwner(job);
+  }
+
+  closeDetail(): void {
+    this.detailJob.set(null);
+    this.jobOwner.set(null);
+    this.jobOwnerError.set(false);
+  }
+
+  /** The creator's user id — the flat column, or the joined user as a fallback. */
+  jobOwnerId(job: Job): string | null {
+    return job.userId ?? job.user?.id ?? null;
+  }
+
+  loadJobOwner(job: Job): void {
+    const ownerId = this.jobOwnerId(job);
+    this.jobOwner.set(null);
+    this.jobOwnerError.set(false);
+    if (!ownerId) { this.jobOwnerError.set(true); return; }
+    this.jobOwnerLoading.set(true);
+    this.userService.getUserById(ownerId)
+      .pipe(finalize(() => this.jobOwnerLoading.set(false)))
+      .subscribe({
+        // Ignore a late response for a popup that was closed or switched jobs.
+        next: (owner) => { if (this.jobOwnerId(this.detailJob() ?? job) === ownerId) this.jobOwner.set(owner); },
+        error: () => this.jobOwnerError.set(true),
+      });
+  }
+
+  copyOwnerId(id: string, event: Event): void {
+    event.stopPropagation();
+    navigator.clipboard.writeText(id)
+      .then(() => this.toast.success('admin.jobs.owner.idCopied'))
+      .catch(() => this.toast.error('admin.jobs.owner.idCopyFailed'));
+  }
+
+  /** Opens the owner's User Details drawer in Admin → User Management. */
+  viewOwnerProfile(id: string): void {
+    this.closeDetail();
+    this.router.navigate(['/admin/user-management'], { queryParams: { userId: id } });
+  }
 
   editFromDetail(job: Job, event: Event): void {
     this.closeDetail();

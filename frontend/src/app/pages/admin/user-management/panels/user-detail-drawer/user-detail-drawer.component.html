@@ -1,10 +1,10 @@
 <div class="ud-backdrop" appScrollLock (click)="close.emit()"></div>
 
-<aside class="ud-drawer" role="dialog" [attr.aria-label]="'admin.userDetail.userDetails' | translate">
+<aside class="ud-drawer" role="dialog" aria-modal="true" aria-labelledby="udTitle">
 
   <!-- ══════════ SKELETON ══════════ -->
   @if (loading()) {
-    <div class="ud-skeleton">
+    <div class="ud-skeleton" aria-busy="true" [attr.aria-label]="'admin.userDetail.userDetails' | translate">
       <div class="ud-sk__cover"></div>
       <div class="ud-sk__body">
         <div class="ud-sk__avatar"></div>
@@ -15,412 +15,514 @@
           <div class="ud-sk__pill"></div>
         </div>
       </div>
-      <div class="ud-sk__tabs">
-        @for (_ of [1,2,3]; track _) { <div class="ud-sk__tab"></div> }
+      <div class="ud-sk__stats">
+        @for (_ of [1,2,3]; track $index) { <div class="ud-sk__stat"></div> }
       </div>
       <div class="ud-sk__content">
-        @for (_ of [1,2,3,4]; track _) {
-          <div class="ud-sk__card"></div>
-        }
+        @for (_ of [1,2,3]; track $index) { <div class="ud-sk__card"></div> }
       </div>
+    </div>
+  }
+
+  <!-- ══════════ LOAD ERROR ══════════ -->
+  @if (!loading() && loadError()) {
+    <div class="ud-error">
+      <button class="ud-close ud-close--plain" (click)="close.emit()" [attr.aria-label]="'admin.userDetail.closeDrawer' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+      <i class="bi bi-person-exclamation ud-error__icon" aria-hidden="true"></i>
+      <p class="ud-error__text" id="udTitle">{{ 'admin.userDetail.loadFailed' | translate }}</p>
+      <button type="button" class="ud-btn ud-btn--primary" (click)="loadUser()">
+        <i class="bi bi-arrow-clockwise"></i> {{ 'common.retry' | translate }}
+      </button>
     </div>
   }
 
   <!-- ══════════ LOADED ══════════ -->
   @if (!loading() && user(); as u) {
+    <div class="ud-scroll">
 
-    <!-- Cover + Close -->
-    <div class="ud-cover">
-      <div class="ud-cover__gradient"></div>
-      <button class="ud-close" (click)="close.emit()" [attr.aria-label]="'admin.userDetail.closeDrawer' | translate">
-        <i class="bi bi-x-lg"></i>
-      </button>
-    </div>
-
-    <!-- Profile identity block -->
-    <div class="ud-identity">
-      <div class="ud-identity__avatar-wrap">
-        @if (u.avatar) {
-          <img [src]="u.avatar | imageUrl" class="ud-avatar" alt="{{ u.displayName }}" />
-        } @else {
-          <div class="ud-avatar ud-avatar--initials">{{ getInitials(u) }}</div>
-        }
-        <!-- Online indicator (active users) -->
-        @if (u.isActive && !u.isBlocked) {
-          <span class="ud-online-dot" [title]="'admin.userDetail.activeAccount' | translate"></span>
-        }
+      <!-- Cover + Close -->
+      <div class="ud-cover">
+        <button class="ud-close" (click)="close.emit()" [attr.aria-label]="'admin.userDetail.closeDrawer' | translate" [title]="'admin.userDetail.closeHint' | translate">
+          <i class="bi bi-x-lg"></i>
+        </button>
       </div>
 
-      <div class="ud-identity__meta">
-        <h4 class="ud-identity__name">{{ u.displayName }}</h4>
-        <p class="ud-identity__handle">&#64;{{ u.userName }}</p>
-        <div class="ud-identity__badges">
-          <span class="ud-pill"
-            [class.ud-pill--admin]="u.role === 'ADMIN'"
-            [class.ud-pill--user]="u.role === 'USER'">
-            <i class="bi" [class.bi-shield-fill-check]="u.role === 'ADMIN'" [class.bi-person-fill]="u.role === 'USER'"></i>
-            {{ u.role | enumLabel:'role' }}
-          </span>
-          <span class="ud-pill"
-            [class.ud-pill--active]="!u.isBlocked && u.isActive"
-            [class.ud-pill--blocked]="u.isBlocked"
-            [class.ud-pill--inactive]="!u.isBlocked && !u.isActive">
-            <i class="bi"
-              [class.bi-check-circle-fill]="!u.isBlocked && u.isActive"
-              [class.bi-slash-circle-fill]="u.isBlocked"
-              [class.bi-dash-circle-fill]="!u.isBlocked && !u.isActive">
-            </i>
-            {{ getStatusLabel(u) }}
-          </span>
-          @if (u.isTrusted) {
-            <span class="ud-pill ud-pill--trusted">
-              <i class="bi bi-star-fill"></i> {{ 'admin.userDetail.trusted' | translate }}
-            </span>
+      <!-- Identity -->
+      <div class="ud-identity">
+        <div class="ud-identity__avatar-wrap">
+          @if (u.avatar) {
+            <img [src]="u.avatar | imageUrl" class="ud-avatar" [alt]="u.displayName" />
+          } @else {
+            <div class="ud-avatar ud-avatar--initials" aria-hidden="true">{{ getInitials(u) }}</div>
+          }
+          @if (isOnline(u) && !u.isBlocked) {
+            <span class="ud-online-dot" [title]="'admin.userDetail.onlineNow' | translate"></span>
           }
         </div>
-      </div>
-    </div>
 
-    <!-- Profile completion bar -->
-    <div class="ud-completion">
-      <div class="ud-completion__header">
-        <span class="ud-completion__label">{{ 'admin.userDetail.profileCompletion' | translate }}</span>
-        <span class="ud-completion__pct"
-          [class.ud-completion__pct--low]="u.profileCompletion < 40"
-          [class.ud-completion__pct--mid]="u.profileCompletion >= 40 && u.profileCompletion < 80"
-          [class.ud-completion__pct--high]="u.profileCompletion >= 80">
-          {{ u.profileCompletion }}%
-        </span>
-      </div>
-      <div class="ud-completion__track">
-        <div class="ud-completion__fill"
-          [style.width.%]="u.profileCompletion"
-          [class.ud-completion__fill--low]="u.profileCompletion < 40"
-          [class.ud-completion__fill--mid]="u.profileCompletion >= 40 && u.profileCompletion < 80"
-          [class.ud-completion__fill--high]="u.profileCompletion >= 80">
-        </div>
-      </div>
-    </div>
-
-    <!-- Tabs -->
-    <div class="ud-tabs" role="tablist">
-      <button class="ud-tab" role="tab"
-        [class.ud-tab--active]="activeTab() === 'overview'"
-        (click)="selectTab('overview')">
-        <i class="bi bi-person-lines-fill"></i>
-        <span>{{ 'admin.userDetail.overview' | translate }}</span>
-      </button>
-      <button class="ud-tab" role="tab"
-        [class.ud-tab--active]="activeTab() === 'activity'"
-        (click)="selectTab('activity')">
-        <i class="bi bi-clock-history"></i>
-        <span>{{ 'admin.userDetail.activityLog' | translate }}</span>
-      </button>
-      <button class="ud-tab" role="tab"
-        [class.ud-tab--active]="activeTab() === 'actions'"
-        (click)="selectTab('actions')">
-        <i class="bi bi-sliders"></i>
-        <span>{{ 'common.actions' | translate }}</span>
-      </button>
-    </div>
-
-    <!-- Tab content -->
-    <div class="ud-body">
-
-      <!-- ──────────── OVERVIEW ──────────── -->
-      @if (activeTab() === 'overview') {
-        <div class="ud-section-label">{{ 'admin.userDetail.contactInformation' | translate }}</div>
-
-        <div class="ud-info-grid">
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#6366f1;--bg:#eef2ff">
-              <i class="bi bi-envelope-fill"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.email' | translate }}</span>
-              <span class="ud-info-tile__val">{{ u.email || '—' }}</span>
-            </div>
-          </div>
-
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#0ea5e9;--bg:#e0f2fe">
-              <i class="bi bi-telephone-fill"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.phone' | translate }}</span>
-              <span class="ud-info-tile__val">{{ u.phoneNo || '—' }}</span>
-            </div>
-          </div>
-
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#f59e0b;--bg:#fffbeb">
-              <i class="bi bi-geo-alt-fill"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.location' | translate }}</span>
-              <span class="ud-info-tile__val">
-                {{ u.location ? (u.location + ', ' + u.country) : (u.country || '—') }}
+        <div class="ud-identity__meta">
+          <h2 class="ud-identity__name" id="udTitle">{{ u.displayName }}</h2>
+          <button type="button" class="ud-identity__handle" (click)="copy('@' + u.userName, 'admin.userDetail.username')"
+            [title]="'admin.userDetail.copyUsername' | translate">
+            &#64;{{ u.userName }} <i class="bi bi-copy" aria-hidden="true"></i>
+          </button>
+          <div class="ud-identity__badges">
+            <span class="ud-pill" [class.ud-pill--admin]="u.role === 'ADMIN'" [class.ud-pill--user]="u.role === 'USER'">
+              <i class="bi" [class.bi-shield-fill-check]="u.role === 'ADMIN'" [class.bi-person-fill]="u.role === 'USER'" aria-hidden="true"></i>
+              {{ u.role | enumLabel:'role' }}
+            </span>
+            <span class="ud-pill"
+              [class.ud-pill--active]="!u.isBlocked && u.isActive"
+              [class.ud-pill--blocked]="u.isBlocked"
+              [class.ud-pill--inactive]="!u.isBlocked && !u.isActive">
+              <i class="bi" aria-hidden="true"
+                [class.bi-check-circle-fill]="!u.isBlocked && u.isActive"
+                [class.bi-slash-circle-fill]="u.isBlocked"
+                [class.bi-dash-circle-fill]="!u.isBlocked && !u.isActive"></i>
+              {{ getStatusLabel(u) }}
+            </span>
+            @if (u.isTrusted) {
+              <span class="ud-pill ud-pill--trusted">
+                <i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'admin.userDetail.trusted' | translate }}
               </span>
-            </div>
-          </div>
-
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#8b5cf6;--bg:#f3e8ff">
-              <i class="bi bi-briefcase-fill"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.professionalCategory' | translate }}</span>
-              <span class="ud-info-tile__val">{{ u.professionalCategory || '—' }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="ud-section-label" style="margin-top:20px">{{ 'admin.userDetail.accountInformation' | translate }}</div>
-
-        <div class="ud-info-grid">
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#22c55e;--bg:#dcfce7">
-              <i class="bi bi-calendar-check-fill"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.memberSince' | translate }}</span>
-              <span class="ud-info-tile__val">{{ u.createdAt | date:'d MMMM yyyy' }}</span>
-            </div>
-          </div>
-
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#f97316;--bg:#fff7ed">
-              <i class="bi bi-arrow-repeat"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.lastUpdated' | translate }}</span>
-              <span class="ud-info-tile__val">{{ u.updatedAt | date:'d MMM yyyy' }}</span>
-            </div>
-          </div>
-
-          <div class="ud-info-tile">
-            <div class="ud-info-tile__icon" style="--c:#64748b;--bg:#f1f5f9">
-              <i class="bi bi-fingerprint"></i>
-            </div>
-            <div class="ud-info-tile__content">
-              <span class="ud-info-tile__key">{{ 'admin.userDetail.userId' | translate }}</span>
-              <span class="ud-info-tile__val ud-info-tile__val--mono">{{ u.id | slice:0:18 }}…</span>
-            </div>
-          </div>
-        </div>
-
-        @if (u.bio) {
-          <div class="ud-bio-card">
-            <i class="bi bi-quote ud-bio-card__icon"></i>
-            <p class="ud-bio-card__text">
-              {{ displayBio() }}
-              @if (language.isTamil() && isTranslatingBio()) {
-                <app-inline-spinner [label]="'common.translating' | translate" />
-              }
-            </p>
-          </div>
-        }
-
-        @if (u.interests && u.interests.length > 0) {
-          <div class="ud-section-label" style="margin-top:20px">{{ 'admin.userDetail.interests' | translate }}</div>
-          <div class="ud-chips">
-            @for (tag of u.interests; track tag) {
-              <span class="ud-chip">{{ tag }}</span>
             }
           </div>
-        }
-      }
+          <p class="ud-identity__seen">
+            <i class="bi bi-activity" aria-hidden="true"></i>
+            @if (u.lastActiveAt) {
+              <span [title]="u.lastActiveAt | date:'d MMM yyyy, h:mm a'">
+                {{ 'admin.userDetail.lastActive' | translate: { when: relativeTime(u.lastActiveAt) } }}
+              </span>
+            } @else {
+              <span>{{ 'admin.userDetail.neverActive' | translate }}</span>
+            }
+          </p>
+        </div>
+      </div>
 
-      <!-- ──────────── ACTIVITY LOG ──────────── -->
-      @if (activeTab() === 'activity') {
-        @if (auditLoading()) {
-          <div class="ud-log-skeleton">
-            @for (_ of [1,2,3,4]; track $index) { <div class="ud-log-skel-row"></div> }
+      <!-- Stat strip -->
+      <div class="ud-stats">
+        @for (s of stats(); track s.key) {
+          <div class="ud-stat">
+            <i class="bi {{ s.icon }} ud-stat__icon" aria-hidden="true"></i>
+            <span class="ud-stat__value">{{ s.value }}</span>
+            <span class="ud-stat__label">{{ 'admin.userDetail.stats.' + s.key | translate }}</span>
           </div>
-        } @else if (auditLogs().length === 0) {
-          <div class="ud-log-empty">
-            <i class="bi bi-clock-history"></i>
-            <p>{{ 'admin.userDetail.noRecordedActivityUserYet' | translate }}</p>
-          </div>
-        } @else {
-          <div class="ud-timeline">
-            @for (log of auditLogs(); track log.id; let last = $last) {
-              <div class="ud-tl-item">
-                <div class="ud-tl-item__rail">
-                  <span class="ud-tl-item__dot" [style.background]="getActionColor(log.action)"></span>
-                  @if (!last) { <span class="ud-tl-item__line"></span> }
+        }
+      </div>
+
+      <!-- Tabs (sticky) -->
+      <div class="ud-tabs" role="tablist" [attr.aria-label]="'admin.userDetail.userDetails' | translate">
+        @for (tab of tabs; track tab; let i = $index) {
+          <button type="button" class="ud-tab" role="tab"
+            [id]="'ud-tab-' + tab" [attr.aria-controls]="'ud-panel-' + tab"
+            [attr.aria-selected]="activeTab() === tab" [attr.tabindex]="activeTab() === tab ? 0 : -1"
+            [class.ud-tab--active]="activeTab() === tab"
+            (click)="selectTab(tab)" (keydown)="onTabKeydown($event, i)">
+            <i class="bi {{ tabIcon(tab) }}" aria-hidden="true"></i>
+            <span>{{ tabLabel(tab) | translate }}</span>
+            @if (tab === 'activity' && auditTotal() > 0) {
+              <span class="ud-tab__count">{{ auditTotal() }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      <div class="ud-body" role="tabpanel" [id]="'ud-panel-' + activeTab()" [attr.aria-labelledby]="'ud-tab-' + activeTab()">
+
+        <!-- ──────────── OVERVIEW ──────────── -->
+        @if (activeTab() === 'overview') {
+
+          <!-- Profile completion -->
+          <section class="ud-card ud-completion">
+            <div class="ud-completion__header">
+              <span class="ud-card__title">{{ 'admin.userDetail.profileCompletion' | translate }}</span>
+              <span class="ud-completion__pct"
+                [class.ud-completion__pct--low]="u.profileCompletion < 40"
+                [class.ud-completion__pct--mid]="u.profileCompletion >= 40 && u.profileCompletion < 80"
+                [class.ud-completion__pct--high]="u.profileCompletion >= 80">
+                {{ u.profileCompletion }}%
+              </span>
+            </div>
+            <div class="ud-completion__track" role="progressbar" [attr.aria-valuenow]="u.profileCompletion" aria-valuemin="0" aria-valuemax="100"
+              [attr.aria-label]="'admin.userDetail.profileCompletion' | translate">
+              <div class="ud-completion__fill"
+                [style.width.%]="u.profileCompletion"
+                [class.ud-completion__fill--low]="u.profileCompletion < 40"
+                [class.ud-completion__fill--mid]="u.profileCompletion >= 40 && u.profileCompletion < 80"
+                [class.ud-completion__fill--high]="u.profileCompletion >= 80">
+              </div>
+            </div>
+
+            @if (completionItems().length) {
+              <button type="button" class="ud-breakdown__toggle"
+                [attr.aria-expanded]="showCompletionBreakdown()" aria-controls="udBreakdownList"
+                (click)="showCompletionBreakdown.set(!showCompletionBreakdown())">
+                <span class="ud-breakdown__title">{{ 'admin.userDetail.completion.title' | translate }}</span>
+                <span class="ud-breakdown__summary">
+                  {{ 'admin.userDetail.completion.summary' | translate: { done: completionDoneCount(), total: completionItems().length } }}
+                </span>
+                <i class="bi bi-chevron-down ud-breakdown__chevron" [class.ud-breakdown__chevron--open]="showCompletionBreakdown()" aria-hidden="true"></i>
+              </button>
+
+              @if (showCompletionBreakdown()) {
+                <ul class="ud-breakdown__list" id="udBreakdownList">
+                  @for (item of completionItems(); track item.field) {
+                    <li class="ud-breakdown__item" [class.ud-breakdown__item--done]="item.complete">
+                      <i class="bi {{ item.icon }} ud-breakdown__field-icon" aria-hidden="true"></i>
+                      <span class="ud-breakdown__label">{{ item.label | translate }}</span>
+                      <span class="ud-breakdown__status">
+                        <i class="bi" [class.bi-check-circle-fill]="item.complete" [class.bi-x-circle]="!item.complete" aria-hidden="true"></i>
+                        {{ (item.complete ? 'admin.userDetail.completion.complete' : 'admin.userDetail.completion.incomplete') | translate }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+                <p class="ud-breakdown__note">
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                  {{ 'admin.userDetail.completion.weightNote' | translate: { total: completionItems().length } }}
+                </p>
+              }
+            }
+          </section>
+
+          <!-- Contact -->
+          <section class="ud-card">
+            <h3 class="ud-card__title"><i class="bi bi-person-rolodex" aria-hidden="true"></i> {{ 'admin.userDetail.contactInformation' | translate }}</h3>
+            <dl class="ud-rows">
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--info"><i class="bi bi-envelope-fill"></i></span>{{ 'admin.userDetail.email' | translate }}</dt>
+                <dd>
+                  @if (u.email) {
+                    <a class="ud-row__link" href="mailto:{{ u.email }}">{{ u.email }}</a>
+                    <button type="button" class="ud-icon-btn" (click)="copy(u.email, 'admin.userDetail.email')" [attr.aria-label]="'admin.userDetail.copyValue' | translate: { label: ('admin.userDetail.email' | translate) }"><i class="bi bi-copy"></i></button>
+                  } @else {
+                    <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span>
+                  }
+                </dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--sky"><i class="bi bi-telephone-fill"></i></span>{{ 'admin.userDetail.phone' | translate }}</dt>
+                <dd>
+                  @if (u.phoneNo) {
+                    <a class="ud-row__link" href="tel:{{ u.phoneNo }}">{{ u.phoneNo }}</a>
+                    <button type="button" class="ud-icon-btn" (click)="copy(u.phoneNo, 'admin.userDetail.phone')" [attr.aria-label]="'admin.userDetail.copyValue' | translate: { label: ('admin.userDetail.phone' | translate) }"><i class="bi bi-copy"></i></button>
+                  } @else {
+                    <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span>
+                  }
+                </dd>
+              </div>
+              @if (u.whatsappNo && u.whatsappNo !== u.phoneNo) {
+                <div class="ud-row">
+                  <dt><span class="ud-ico ud-ico--success"><i class="bi bi-whatsapp"></i></span>WhatsApp</dt>
+                  <dd>
+                    <span>{{ u.whatsappNo }}</span>
+                    <button type="button" class="ud-icon-btn" (click)="copy(u.whatsappNo, 'admin.userDetail.whatsapp')" [attr.aria-label]="'admin.userDetail.copyValue' | translate: { label: 'WhatsApp' }"><i class="bi bi-copy"></i></button>
+                  </dd>
                 </div>
-                <div class="ud-tl-item__card">
-                  <div class="ud-tl-item__head">
-                    <span class="ud-tl-item__icon"
-                      [style.background]="getActionColor(log.action) + '1a'"
-                      [style.color]="getActionColor(log.action)">
-                      <i class="bi" [ngClass]="getActionIcon(log.action)"></i>
-                    </span>
-                    <div class="ud-tl-item__titlewrap">
-                      <span class="ud-tl-item__title">{{ formatAction(log.action) }}</span>
-                      @if (getAuditDesc(log)) {
-                        <p class="ud-tl-item__desc">{{ getAuditDesc(log) }}</p>
+              }
+            </dl>
+          </section>
+
+          <!-- Location & work -->
+          <section class="ud-card">
+            <h3 class="ud-card__title"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ 'admin.userDetail.locationAndWork' | translate }}</h3>
+            <dl class="ud-rows">
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--amber"><i class="bi bi-globe2"></i></span>{{ 'profileCompletion.fields.country' | translate }}</dt>
+                <dd>@if (u.country) { <span>{{ u.country }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--amber"><i class="bi bi-map"></i></span>{{ 'profileCompletion.fields.state' | translate }}</dt>
+                <dd>@if (u.state) { <span>{{ u.state }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--amber"><i class="bi bi-geo-alt-fill"></i></span>{{ 'profileCompletion.fields.city' | translate }}</dt>
+                <dd>@if (u.location) { <span>{{ u.location }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--violet"><i class="bi bi-briefcase-fill"></i></span>{{ 'admin.userDetail.professionalCategory' | translate }}</dt>
+                <dd>
+                  @if (u.professionalCategory || u.occupation) {
+                    <span>{{ u.professionalCategory || u.occupation }}@if (u.company) { · {{ u.company }} }</span>
+                  } @else {
+                    <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          @if (u.bio) {
+            <section class="ud-card ud-bio">
+              <h3 class="ud-card__title"><i class="bi bi-card-text" aria-hidden="true"></i> {{ 'profileCompletion.fields.bio' | translate }}</h3>
+              <p class="ud-bio__text">
+                {{ displayBio() }}
+                @if (language.isTamil() && isTranslatingBio()) {
+                  <app-inline-spinner [label]="'common.translating' | translate" />
+                }
+              </p>
+            </section>
+          }
+
+          @if (u.interests && u.interests.length > 0) {
+            <section class="ud-card">
+              <h3 class="ud-card__title"><i class="bi bi-heart" aria-hidden="true"></i> {{ 'admin.userDetail.interests' | translate }}</h3>
+              <div class="ud-chips">
+                @for (tag of u.interests; track tag) { <span class="ud-chip">{{ tag }}</span> }
+              </div>
+            </section>
+          }
+
+          <!-- Account -->
+          <section class="ud-card">
+            <h3 class="ud-card__title"><i class="bi bi-person-badge" aria-hidden="true"></i> {{ 'admin.userDetail.accountInformation' | translate }}</h3>
+            <dl class="ud-rows">
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--success"><i class="bi bi-calendar-check-fill"></i></span>{{ 'admin.userDetail.memberSince' | translate }}</dt>
+                <dd><span [title]="u.createdAt | date:'d MMM yyyy, h:mm a'">{{ u.createdAt | date:'d MMM yyyy' }} <span class="ud-row__sub">({{ relativeTime(u.createdAt) }})</span></span></dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--sky"><i class="bi bi-activity"></i></span>{{ 'admin.userDetail.lastActiveLabel' | translate }}</dt>
+                <dd>
+                  @if (u.lastActiveAt) {
+                    <span [title]="u.lastActiveAt | date:'d MMM yyyy, h:mm a'">{{ relativeTime(u.lastActiveAt) }}</span>
+                  } @else {
+                    <span class="ud-row__empty">{{ 'admin.userDetail.neverActiveShort' | translate }}</span>
+                  }
+                </dd>
+              </div>
+              <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--muted"><i class="bi bi-arrow-repeat"></i></span>{{ 'admin.userDetail.lastUpdated' | translate }}</dt>
+                <dd><span [title]="u.updatedAt | date:'d MMM yyyy, h:mm a'">{{ u.updatedAt | date:'d MMM yyyy' }}</span></dd>
+              </div>
+              <div class="ud-row ud-row--stack">
+                <dt><span class="ud-ico ud-ico--muted"><i class="bi bi-fingerprint"></i></span>{{ 'admin.userDetail.userId' | translate }}</dt>
+                <dd>
+                  <code class="ud-row__mono">{{ u.id }}</code>
+                  <button type="button" class="ud-icon-btn" (click)="copy(u.id, 'admin.userDetail.userId')" [attr.aria-label]="'admin.userDetail.copyValue' | translate: { label: ('admin.userDetail.userId' | translate) }"><i class="bi bi-copy"></i></button>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        }
+
+        <!-- ──────────── ACTIVITY LOG ──────────── -->
+        @if (activeTab() === 'activity') {
+          @if (auditLoading()) {
+            <div class="ud-log-skeleton" aria-busy="true">
+              @for (_ of [1,2,3,4]; track $index) { <div class="ud-log-skel-row"></div> }
+            </div>
+          } @else if (auditLogs().length === 0) {
+            <div class="ud-log-empty">
+              <i class="bi bi-clock-history" aria-hidden="true"></i>
+              <p>{{ 'admin.userDetail.noRecordedActivityUserYet' | translate }}</p>
+            </div>
+          } @else {
+            <ol class="ud-timeline">
+              @for (log of auditLogs(); track log.id; let last = $last) {
+                <li class="ud-tl-item">
+                  <div class="ud-tl-item__rail" aria-hidden="true">
+                    <span class="ud-tl-item__dot" [style.background]="getActionColor(log.action)"></span>
+                    @if (!last) { <span class="ud-tl-item__line"></span> }
+                  </div>
+                  <div class="ud-tl-item__card">
+                    <div class="ud-tl-item__head">
+                      <span class="ud-tl-item__icon" aria-hidden="true"
+                        [style.background]="getActionColor(log.action) + '26'"
+                        [style.color]="getActionColor(log.action)">
+                        <i class="bi" [ngClass]="getActionIcon(log.action)"></i>
+                      </span>
+                      <div class="ud-tl-item__titlewrap">
+                        <span class="ud-tl-item__title">{{ formatAction(log.action) }}</span>
+                        @if (getAuditDesc(log)) {
+                          <p class="ud-tl-item__desc">{{ getAuditDesc(log) }}</p>
+                        }
+                      </div>
+                    </div>
+                    <div class="ud-tl-item__foot">
+                      <span class="ud-tl-item__time" [title]="log.createdAt | date:'d MMM yyyy, h:mm a'">
+                        <i class="bi bi-clock" aria-hidden="true"></i>{{ relativeTime(log.createdAt) }}
+                      </span>
+                      @if (log.actor) {
+                        <span class="ud-tl-item__actor">
+                          <i class="bi bi-person-fill" aria-hidden="true"></i>{{ log.actor.displayName }}
+                        </span>
                       }
                     </div>
                   </div>
-                  <div class="ud-tl-item__foot">
-                    <span class="ud-tl-item__time">
-                      <i class="bi bi-clock"></i>{{ log.createdAt | date:'d MMM yyyy, h:mm a' }}
-                    </span>
-                    @if (log.actor) {
-                      <span class="ud-tl-item__actor">
-                        <i class="bi bi-person-fill"></i>{{ log.actor.displayName }}
-                      </span>
-                    }
-                  </div>
+                </li>
+              }
+            </ol>
+
+            @if (auditTotalPages() > 1) {
+              <div class="ud-log-pagination">
+                <button class="ud-pg-btn" [disabled]="auditPage() === 1" (click)="goToAuditPage(auditPage() - 1)" [attr.aria-label]="'common.previous' | translate">
+                  <i class="bi bi-chevron-left"></i>
+                </button>
+                <span class="ud-log-pagination__label">{{ 'common.pageOf' | translate: { page: auditPage(), total: auditTotalPages() } }}</span>
+                <button class="ud-pg-btn" [disabled]="auditPage() === auditTotalPages()" (click)="goToAuditPage(auditPage() + 1)" [attr.aria-label]="'common.next' | translate">
+                  <i class="bi bi-chevron-right"></i>
+                </button>
+              </div>
+            }
+          }
+        }
+
+        <!-- ──────────── ACTIONS ──────────── -->
+        @if (activeTab() === 'actions') {
+
+          @if (isAdminAccount()) {
+            <p class="ud-notice"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> {{ 'admin.userDetail.adminProtected' | translate }}</p>
+          }
+
+          <!-- Trust -->
+          <div class="ud-action-card" [class.ud-action-card--trusted]="u.isTrusted">
+            <div class="ud-action-card__left">
+              <span class="ud-ico ud-ico--lg ud-ico--warning"><i class="bi bi-star-fill"></i></span>
+              <div>
+                <p class="ud-action-card__title">{{ 'admin.userDetail.trustStatus' | translate }}</p>
+                <p class="ud-action-card__desc">{{ (u.isTrusted ? 'admin.userDetail.trustOnDesc' : 'admin.userDetail.trustOffDesc') | translate }}</p>
+              </div>
+            </div>
+            <button class="ud-btn" [class.ud-btn--warning]="!u.isTrusted" [class.ud-btn--ghost]="u.isTrusted"
+              [disabled]="working() === 'trust'" (click)="toggleTrust()">
+              @if (working() === 'trust') {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              } @else {
+                <i class="bi" [class.bi-star-fill]="!u.isTrusted" [class.bi-star]="u.isTrusted" aria-hidden="true"></i>
+              }
+              {{ (u.isTrusted ? 'admin.userDetail.removeTrust' : 'admin.userDetail.markTrusted') | translate }}
+            </button>
+          </div>
+
+          <!-- Reset password -->
+          <div class="ud-action-card">
+            <div class="ud-action-card__left">
+              <span class="ud-ico ud-ico--lg ud-ico--sky"><i class="bi bi-key-fill"></i></span>
+              <div>
+                <p class="ud-action-card__title">{{ 'admin.userDetail.resetPassword' | translate }}</p>
+                <p class="ud-action-card__desc">{{ 'admin.userDetail.setNewPasswordUser' | translate }}</p>
+              </div>
+            </div>
+
+            @if (!showResetPw()) {
+              <button class="ud-btn ud-btn--ghost" (click)="openResetPassword()">
+                <i class="bi bi-key" aria-hidden="true"></i> {{ 'common.reset' | translate }}
+              </button>
+            } @else {
+              <form class="ud-pw" (ngSubmit)="resetPassword()">
+                <label class="ud-pw__label" for="udNewPassword">{{ 'admin.userDetail.newPassword' | translate }}</label>
+                <div class="ud-pw__field">
+                  <input id="udNewPassword" name="udNewPassword" class="ud-action-input" autocomplete="new-password"
+                    [type]="showPassword() ? 'text' : 'password'"
+                    [placeholder]="'admin.userDetail.newPasswordMin8Chars' | translate"
+                    [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)"
+                    aria-describedby="udPwHelp" />
+                  <button type="button" class="ud-icon-btn ud-pw__eye" (click)="showPassword.set(!showPassword())"
+                    [attr.aria-label]="(showPassword() ? 'admin.userDetail.hidePassword' : 'admin.userDetail.showPassword') | translate"
+                    [attr.aria-pressed]="showPassword()">
+                    <i class="bi" [class.bi-eye]="!showPassword()" [class.bi-eye-slash]="showPassword()"></i>
+                  </button>
+                </div>
+                <p id="udPwHelp" class="ud-pw__help" [class.ud-pw__help--ok]="newPassword().length >= 8">
+                  <i class="bi" [class.bi-check-circle-fill]="newPassword().length >= 8" [class.bi-info-circle]="newPassword().length < 8" aria-hidden="true"></i>
+                  {{ 'admin.userDetail.passwordRule' | translate: { count: newPassword().length } }}
+                </p>
+                <div class="ud-pw__btns">
+                  <button type="button" class="ud-btn ud-btn--ghost" (click)="generatePassword()">
+                    <i class="bi bi-magic" aria-hidden="true"></i> {{ 'admin.userDetail.generate' | translate }}
+                  </button>
+                  @if (newPassword()) {
+                    <button type="button" class="ud-btn ud-btn--ghost" (click)="copy(newPassword(), 'admin.userDetail.newPassword')">
+                      <i class="bi bi-copy" aria-hidden="true"></i> {{ 'admin.userDetail.copy' | translate }}
+                    </button>
+                  }
+                  <span class="ud-pw__spacer"></span>
+                  <button type="button" class="ud-btn ud-btn--ghost" (click)="cancelResetPassword()" [disabled]="working() === 'reset'">
+                    {{ 'common.cancel' | translate }}
+                  </button>
+                  <button type="submit" class="ud-btn ud-btn--primary" [disabled]="newPassword().length < 8 || working() === 'reset'">
+                    @if (working() === 'reset') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
+                    {{ 'admin.userDetail.setPassword' | translate }}
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+
+          <!-- Danger zone -->
+          <h3 class="ud-danger-title"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> {{ 'admin.userDetail.dangerZone' | translate }}</h3>
+
+          <!-- Block / Unblock -->
+          <div class="ud-action-card" [class.ud-action-card--blocked]="u.isBlocked">
+            <div class="ud-action-card__left">
+              <span class="ud-ico ud-ico--lg" [class.ud-ico--danger]="u.isBlocked" [class.ud-ico--muted]="!u.isBlocked">
+                <i class="bi" [class.bi-lock-fill]="u.isBlocked" [class.bi-unlock-fill]="!u.isBlocked"></i>
+              </span>
+              <div>
+                <p class="ud-action-card__title">{{ (u.isBlocked ? 'admin.userDetail.accountBlocked' : 'admin.userDetail.accountActive') | translate }}</p>
+                <p class="ud-action-card__desc">{{ (u.isBlocked ? 'admin.userDetail.blockedDesc' : 'admin.userDetail.activeDesc') | translate }}</p>
+              </div>
+            </div>
+            @if (confirming() !== 'block') {
+              <button class="ud-btn" [class.ud-btn--success]="u.isBlocked" [class.ud-btn--danger]="!u.isBlocked"
+                [disabled]="working() === 'block' || (isAdminAccount() && !u.isBlocked)" (click)="requestBlockToggle()">
+                @if (working() === 'block') {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="bi" [class.bi-unlock-fill]="u.isBlocked" [class.bi-lock-fill]="!u.isBlocked" aria-hidden="true"></i>
+                }
+                {{ (u.isBlocked ? 'admin.userDetail.unblockUser' : 'admin.userDetail.blockUser') | translate }}
+              </button>
+            } @else {
+              <div class="ud-confirm" role="alert">
+                <p class="ud-confirm__text">{{ 'admin.userDetail.confirmBlock' | translate: { name: u.displayName } }}</p>
+                <div class="ud-confirm__btns">
+                  <button type="button" class="ud-btn ud-btn--ghost" (click)="confirming.set(null)">{{ 'common.cancel' | translate }}</button>
+                  <button type="button" class="ud-btn ud-btn--solid-danger" (click)="toggleBlock()">
+                    <i class="bi bi-lock-fill" aria-hidden="true"></i> {{ 'admin.userDetail.blockUser' | translate }}
+                  </button>
                 </div>
               </div>
             }
           </div>
 
-          @if (auditTotalPages() > 1) {
-            <div class="ud-log-pagination">
-              <button class="ud-pg-btn" [disabled]="auditPage() === 1" (click)="goToAuditPage(auditPage() - 1)">
-                <i class="bi bi-chevron-left"></i>
-              </button>
-              <span class="ud-log-pagination__label">{{ 'common.pageOf' | translate: { page: auditPage(), total: auditTotalPages() } }}</span>
-              <button class="ud-pg-btn" [disabled]="auditPage() === auditTotalPages()" (click)="goToAuditPage(auditPage() + 1)">
-                <i class="bi bi-chevron-right"></i>
-              </button>
-            </div>
-          }
-        }
-      }
-
-      <!-- ──────────── ACTIONS ──────────── -->
-      @if (activeTab() === 'actions') {
-
-        <!-- Trust / Untrust -->
-        <div class="ud-action-card"
-          [class.ud-action-card--active]="u.isTrusted">
-          <div class="ud-action-card__left">
-            <div class="ud-action-card__icon" style="--c:#f59e0b;--bg:#fffbeb">
-              <i class="bi bi-star-fill"></i>
-            </div>
-            <div>
-              <p class="ud-action-card__title">{{ 'admin.userDetail.trustStatus' | translate }}</p>
-              <p class="ud-action-card__desc">
-                {{ u.isTrusted ? 'User is marked as trusted — highlighted to others' : 'Mark this user as trusted on the platform' }}
-              </p>
-            </div>
-          </div>
-          <button class="ud-btn"
-            [class.ud-btn--warning]="!u.isTrusted"
-            [class.ud-btn--ghost]="u.isTrusted"
-            [disabled]="working() === 'trust'"
-            (click)="toggleTrust()">
-            @if (working() === 'trust') {
-              <span class="spinner-border spinner-border-sm"></span>
-            } @else {
-              <i class="bi" [class.bi-star-fill]="!u.isTrusted" [class.bi-star]="u.isTrusted"></i>
-              {{ u.isTrusted ? 'Remove Trust' : 'Mark Trusted' }}
-            }
-          </button>
-        </div>
-
-        <!-- Block / Unblock -->
-        <div class="ud-action-card"
-          [class.ud-action-card--danger]="u.isBlocked">
-          <div class="ud-action-card__left">
-            <div class="ud-action-card__icon"
-              [style]="u.isBlocked ? '--c:#dc2626;--bg:#fef2f2' : '--c:#64748b;--bg:#f1f5f9'">
-              <i class="bi" [class.bi-lock-fill]="!u.isBlocked" [class.bi-unlock-fill]="u.isBlocked"></i>
-            </div>
-            <div>
-              <p class="ud-action-card__title">
-                {{ u.isBlocked ? 'Account Blocked' : 'Account Active' }}
-              </p>
-              <p class="ud-action-card__desc">
-                {{ u.isBlocked ? 'This user cannot log in or post content' : 'User has full access to the platform' }}
-              </p>
-            </div>
-          </div>
-          <button class="ud-btn"
-            [class.ud-btn--success]="u.isBlocked"
-            [class.ud-btn--danger]="!u.isBlocked"
-            [disabled]="working() === 'block'"
-            (click)="toggleBlock()">
-            @if (working() === 'block') {
-              <span class="spinner-border spinner-border-sm"></span>
-            } @else {
-              <i class="bi" [class.bi-unlock-fill]="u.isBlocked" [class.bi-lock-fill]="!u.isBlocked"></i>
-              {{ u.isBlocked ? 'Unblock User' : 'Block User' }}
-            }
-          </button>
-        </div>
-
-        <!-- Reset Password -->
-        <div class="ud-action-card">
-          <div class="ud-action-card__left">
-            <div class="ud-action-card__icon" style="--c:#0ea5e9;--bg:#e0f2fe">
-              <i class="bi bi-key-fill"></i>
-            </div>
-            <div>
-              <p class="ud-action-card__title">{{ 'admin.userDetail.resetPassword' | translate }}</p>
-              <p class="ud-action-card__desc">{{ 'admin.userDetail.setNewPasswordUser' | translate }}</p>
-            </div>
-          </div>
-
-          @if (!showResetPw()) {
-            <button class="ud-btn ud-btn--ghost" (click)="showResetPw.set(true)">
-              <i class="bi bi-key"></i> {{ 'common.reset' | translate }}
-            </button>
-          } @else {
-            <div class="ud-pw-row">
-              <input type="password" class="ud-action-input"
-                [placeholder]="'admin.userDetail.newPasswordMin8Chars' | translate"
-                [(ngModel)]="newPassword" [ngModelOptions]="{standalone: true}" />
-              <div class="ud-pw-btns">
-                <button class="ud-btn ud-btn--primary"
-                  [disabled]="newPassword().length < 8 || working() === 'reset'"
-                  (click)="resetPassword()">
-                  @if (working() === 'reset') {
-                    <span class="spinner-border spinner-border-sm"></span>
-                  } @else {
-                    Set
-                  }
-                </button>
-                <button class="ud-btn ud-btn--ghost" (click)="showResetPw.set(false)">
-                  {{ 'common.cancel' | translate }}
-                </button>
+          <!-- Deactivate -->
+          <div class="ud-action-card ud-action-card--delete">
+            <div class="ud-action-card__left">
+              <span class="ud-ico ud-ico--lg ud-ico--danger"><i class="bi bi-person-x-fill"></i></span>
+              <div>
+                <p class="ud-action-card__title ud-action-card__title--danger">{{ 'admin.userDetail.deactivateAccount' | translate }}</p>
+                <p class="ud-action-card__desc">{{ 'admin.userDetail.disablesLoginHidesAllContent' | translate }}</p>
               </div>
             </div>
-          }
-        </div>
-
-        <!-- Delete -->
-        <div class="ud-action-card ud-action-card--delete">
-          <div class="ud-action-card__left">
-            <div class="ud-action-card__icon" style="--c:#dc2626;--bg:#fef2f2">
-              <i class="bi bi-person-x-fill"></i>
-            </div>
-            <div>
-              <p class="ud-action-card__title ud-action-card__title--danger">
-                {{ 'admin.userDetail.deactivateAccount' | translate }}
-              </p>
-              <p class="ud-action-card__desc">
-                {{ 'admin.userDetail.disablesLoginHidesAllContent' | translate }}
-              </p>
-            </div>
-          </div>
-          <button class="ud-btn ud-btn--danger-outline"
-            [disabled]="working() === 'delete'"
-            (click)="deleteUser()">
-            @if (working() === 'delete') {
-              <span class="spinner-border spinner-border-sm"></span>
+            @if (confirming() !== 'deactivate') {
+              <button class="ud-btn ud-btn--danger-outline" [disabled]="working() === 'delete' || isAdminAccount()"
+                (click)="confirming.set('deactivate')">
+                @if (working() === 'delete') {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="bi bi-person-x" aria-hidden="true"></i>
+                }
+                {{ 'admin.userDetail.deactivate' | translate }}
+              </button>
             } @else {
-              <i class="bi bi-trash3-fill"></i> Deactivate
+              <div class="ud-confirm" role="alert">
+                <p class="ud-confirm__text">{{ 'admin.userDetail.confirmDeactivate' | translate: { name: u.displayName } }}</p>
+                <div class="ud-confirm__btns">
+                  <button type="button" class="ud-btn ud-btn--ghost" (click)="confirming.set(null)">{{ 'common.cancel' | translate }}</button>
+                  <button type="button" class="ud-btn ud-btn--solid-danger" (click)="deleteUser()">
+                    <i class="bi bi-person-x-fill" aria-hidden="true"></i> {{ 'admin.userDetail.deactivate' | translate }}
+                  </button>
+                </div>
+              </div>
             }
-          </button>
-        </div>
-
-      }
+          </div>
+        }
+      </div>
     </div>
   }
 </aside>

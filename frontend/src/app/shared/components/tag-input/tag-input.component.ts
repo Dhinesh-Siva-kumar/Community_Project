@@ -81,19 +81,19 @@ import { TranslatePipe } from '@ngx-translate/core';
       gap: 6px;
       min-height: 42px;
       padding: 6px 10px;
-      border: 1.5px solid #E7E5E4;
+      border: 1.5px solid var(--th-dropdown-border, #E7E5E4);
       border-radius: 12px;
-      background: #fff;
+      background: var(--th-dropdown-bg, #fff);
       cursor: text;
       transition: border-color 150ms ease, box-shadow 150ms ease;
 
       &--focus {
-        border-color: #FBBF24;
+        border-color: var(--th-primary, #FBBF24);
         box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
       }
 
       &--disabled {
-        background: #F5F5F4;
+        background: var(--color-bg-hover-light, #F5F5F4);
         cursor: not-allowed;
         opacity: 0.65;
       }
@@ -105,10 +105,10 @@ import { TranslatePipe } from '@ngx-translate/core';
         outline: none;
         background: transparent;
         font-size: 0.875rem;
-        color: #292524;
+        color: var(--color-text-primary, #292524);
         padding: 2px 0;
 
-        &::placeholder { color: #A8A29E; }
+        &::placeholder { color: var(--th-placeholder-color, #A8A29E); }
         &:disabled { cursor: not-allowed; }
       }
     }
@@ -118,12 +118,12 @@ import { TranslatePipe } from '@ngx-translate/core';
       align-items: center;
       gap: 4px;
       padding: 3px 8px 3px 10px;
-      background: #FEF3C7;
-      border: 1px solid #FDE68A;
+      background: var(--th-chip-bg, #FEF3C7);
+      border: 1px solid var(--th-chip-border, #FDE68A);
       border-radius: 9999px;
       font-size: 0.8125rem;
       font-weight: 500;
-      color: #92400E;
+      color: var(--th-chip-color, #92400E);
       white-space: nowrap;
       animation: tagIn 150ms ease;
 
@@ -138,7 +138,7 @@ import { TranslatePipe } from '@ngx-translate/core';
         border: none;
         background: rgba(146, 64, 14, 0.15);
         border-radius: 50%;
-        color: #92400E;
+        color: var(--th-chip-color, #92400E);
         font-size: 0.65rem;
         cursor: pointer;
         padding: 0;
@@ -151,7 +151,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     .tag-input-hint {
       margin-top: 4px;
       font-size: 0.75rem;
-      color: #A8A29E;
+      color: var(--th-placeholder-color, #A8A29E);
     }
 
     .tag-input-clear-all {
@@ -159,7 +159,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       background: none;
       padding: 0;
       font-size: 0.75rem;
-      color: #DC2626;
+      color: var(--color-danger, #DC2626);
       cursor: pointer;
       text-decoration: underline;
       text-underline-offset: 2px;

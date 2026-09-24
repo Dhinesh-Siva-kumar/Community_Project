@@ -22,24 +22,26 @@
   overflow: hidden;
   position: relative;
 
+  // Theme-aware tints (see $jbf-* in _colors.scss) — the previous fixed
+  // near-white Bootstrap-blue fills turned the zone bright in dark mode.
   &:hover {
-    border-color: #6ea8fe;
-    background-color: #f8f9ff;
+    border-color: $jbf-hover-border;
+    background-color: $jbf-soft-bg;
   }
 
   &.fu-zone--drag {
-    border-color: #0d6efd;
-    background-color: #e8f0fe;
+    border-color: $jbf-active-border;
+    background-color: $jbf-stat-active-bg;
   }
 
   &.fu-zone--error {
-    border-color: #dc3545;
-    background-color: #fff5f5;
+    border-color: $danger;
+    background-color: rgba($color-danger, 0.08);
   }
 
   &.fu-zone--busy {
     cursor: progress;
-    border-color: #6ea8fe;
+    border-color: $jbf-hover-border;
   }
 }
 
@@ -205,8 +207,8 @@
   transition: border-color 0.15s, color 0.15s;
 
   &:hover {
-    border-color: #6ea8fe;
-    color: #0d6efd;
+    border-color: $jbf-hover-border;
+    color: $jbf-soft-text;
   }
 }
 

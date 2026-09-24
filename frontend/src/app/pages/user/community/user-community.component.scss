@@ -156,7 +156,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 
   i { font-size: 15px; }
 
-  &:hover { background: rgba($color-stone-900, 0.04); }
+  &:hover:not(.active) { background: $color-bg-hover; color: $color-text-primary; }
 
   &.active {
     // Was a fixed $color-dark/$color-white pair — near-invisible in dark
@@ -165,8 +165,9 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
     // inverse-polarity pairs (see _colors.scss), so swapping to them keeps
     // an unchanged look in light mode while staying a real high-contrast
     // "pressed" pill once the page itself goes dark.
-    background: $color-text-primary;
-    color: $color-bg-page;
+    background: var(--seg-active-bg, #1C1917);
+    color: var(--seg-active-fg, #FFFFFF);
+    box-shadow: 0 1px 3px rgba(28, 25, 23, 0.18);
   }
 }
 
@@ -891,7 +892,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   &:hover, &:focus-visible {
     transform: translateY(-3px);
     box-shadow: 0 12px 22px rgba(15, 23, 42, 0.12), 0 4px 10px rgba($color-primary, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-    border-color: $color-amber-200;
+    border-color: $jbf-hover-border;
     outline: none;
 
     .uc-g-cover-bg { transform: scale(1.04); }
@@ -1089,7 +1090,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   &:hover, &:focus-visible {
     transform: translateY(-2px);
     box-shadow: 0 8px 16px rgba(15, 23, 42, 0.09), 0 2px 8px rgba($color-primary, 0.1);
-    border-color: $color-amber-200;
+    border-color: $jbf-hover-border;
     outline: none;
   }
 
@@ -1303,7 +1304,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   transition: background $_transition;
 
   &:hover, &:focus-visible { background: $color-bg-light; outline: none; }
-  &:focus-visible { box-shadow: inset 0 0 0 1.5px $color-amber-200; }
+  &:focus-visible { box-shadow: inset 0 0 0 1.5px $jbf-focus-ring; }
 }
 .uc-post-row + .uc-post-row { border-top: 1px solid $color-stone-100; }
 
@@ -1395,7 +1396,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 
   i { font-size: 11px; }
 
-  &:hover { background: $color-primary-light; color: $color-primary-darker; border-color: $color-amber-200; }
+  &:hover { background: $color-primary-light; color: $color-primary-darker; border-color: $jbf-hover-border; }
 }
 
 // ============================================================
@@ -1682,7 +1683,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
   border-radius: $radius-full; border: 1.5px solid $color-border;
   background: $color-bg-card; color: $color-text-muted; cursor: pointer;
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
-  &:hover, &:focus-visible { background: $color-bg-page; color: $color-text-body; border-color: $color-amber-200; }
+  &:hover, &:focus-visible { background: $color-bg-page; color: $color-text-body; border-color: $jbf-hover-border; }
 
   // On-image variant (grid cover) — needs contrast against an arbitrary photo.
   &--on-image {

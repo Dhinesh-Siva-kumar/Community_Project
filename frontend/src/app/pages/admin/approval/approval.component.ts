@@ -112,9 +112,21 @@ export class ApprovalComponent implements OnInit {
     { value: 'false', label: 'admin.approval.nonDefault' },
   ];
 
+  // Business-only filter — a category an admin flagged Critical (see Admin
+  // Business → category form). Critical submissions are always listed first
+  // and highlighted; this narrows the list to (or away from) them.
+  filterCritical = signal<'true' | 'false' | ''>('');
+  readonly criticalFilterOptions: SelectOption[] = [
+    { value: '',      label: 'admin.approval.allPriorities' },
+    { value: 'true',  label: 'admin.approval.criticalOnly' },
+    { value: 'false', label: 'admin.approval.nonCritical' },
+  ];
+  /** Pending businesses in a critical category — drives the Business tab's red badge. */
+  criticalPendingCount = signal(0);
+
   hasActiveFilters = computed(() =>
     !!(this.filterSearch() || this.filterCountry() || this.filterDateFrom() || this.filterDateTo()
-      || this.filterVisibility() || this.filterIsDefault())
+      || this.filterVisibility() || this.filterIsDefault() || this.filterCritical())
   );
 
   // Pagination
@@ -331,9 +343,15 @@ export class ApprovalComponent implements OnInit {
     this.filterDateTo.set('');
     this.filterVisibility.set('');
     this.filterIsDefault.set('');
+    this.filterCritical.set('');
     this.sortBy.set('joined');
     this.sortDir.set('desc');
     this.loadPending();
+  }
+
+  /** Business in an admin-flagged critical category — prioritised and highlighted. */
+  isCriticalItem(item: PendingItem): boolean {
+    return this.activeEntity() === 'business' && (item['isCritical'] === true || item['category']?.isCritical === true);
   }
 
   currentTab(): EntityTab {
@@ -393,7 +411,7 @@ export class ApprovalComponent implements OnInit {
     }
   }
 
-  private countObservable(key: EntityKey): Observable<{ count: number }> {
+  private countObservable(key: EntityKey): Observable<{ count: number; critical?: number }> {
     switch (key) {
       case 'posts':      return this.postService.getPendingCount();
       case 'community':  return this.communityService.getPendingCommunitiesCount();
@@ -439,10 +457,13 @@ export class ApprovalComponent implements OnInit {
       events:     this.countObservable('events'),
       students:   this.countObservable('students'),
     }).subscribe({
-      next: (res) => this.pendingCounts.set({
-        posts: res.posts.count, community: res.community.count, business: res.business.count,
-        jobs: res.jobs.count, events: res.events.count, students: res.students.count,
-      }),
+      next: (res) => {
+        this.pendingCounts.set({
+          posts: res.posts.count, community: res.community.count, business: res.business.count,
+          jobs: res.jobs.count, events: res.events.count, students: res.students.count,
+        });
+        this.criticalPendingCount.set(res.business.critical ?? 0);
+      },
       error: () => {},
     });
   }
@@ -450,7 +471,10 @@ export class ApprovalComponent implements OnInit {
   private refreshCountForActiveEntity(): void {
     const key = this.activeEntity();
     this.countObservable(key).subscribe({
-      next: (res) => this.pendingCounts.update(c => ({ ...c, [key]: res.count })),
+      next: (res) => {
+        this.pendingCounts.update(c => ({ ...c, [key]: res.count }));
+        if (key === 'business') this.criticalPendingCount.set(res.critical ?? 0);
+      },
       error: () => {},
     });
   }
@@ -473,6 +497,9 @@ export class ApprovalComponent implements OnInit {
     if (this.activeEntity() === 'community') {
       if (this.filterVisibility()) params['visibility'] = this.filterVisibility();
       if (this.filterIsDefault()) params['is_default'] = this.filterIsDefault() === 'true';
+    }
+    if (this.activeEntity() === 'business' && this.filterCritical()) {
+      params['critical'] = this.filterCritical() === 'true';
     }
     this.fetchPending(params).subscribe({
       next: (res: PaginatedResponse<PendingItem>) => {
@@ -504,6 +531,7 @@ export class ApprovalComponent implements OnInit {
     this.filterDateTo.set('');
     this.filterVisibility.set('');
     this.filterIsDefault.set('');
+    this.filterCritical.set('');
     this.applyFilters();
   }
 

@@ -1106,6 +1106,98 @@
     </div>
 
     <div class="au-body cm-modal-body">
+      <!-- Job Owner / Posted By — the account that created this job (jobs.user_id),
+           not the employer/company entered in the form. -->
+      @if (jobOwnerId(job); as ownerId) {
+        <div class="jbd-section jbd-owner">
+          <div class="jbd-section__header"><i class="bi bi-person-badge-fill"></i><span>{{ 'admin.jobs.owner.title' | translate }}</span></div>
+
+          <div class="jbd-owner__card">
+            <div class="jbd-owner__identity">
+              @if (jobOwner()?.avatar ?? job.user?.avatar; as avatar) {
+                <img [src]="avatar | imageUrl" class="jbd-owner__avatar" alt="" appImageError />
+              } @else {
+                <div class="jbd-owner__avatar jbd-owner__avatar--initials" aria-hidden="true">
+                  {{ ((jobOwner()?.displayName ?? job.user?.displayName ?? job.user?.userName ?? '?') | slice:0:1).toUpperCase() }}
+                </div>
+              }
+              <div class="jbd-owner__names">
+                <span class="jbd-owner__label">{{ 'admin.jobs.owner.postedBy' | translate }}</span>
+                <span class="jbd-owner__name">{{ jobOwner()?.displayName ?? job.user?.displayName ?? job.user?.userName ?? '—' }}</span>
+                @if (jobOwner()?.userName ?? job.user?.userName; as uname) {
+                  <span class="jbd-owner__handle">&#64;{{ uname }}</span>
+                }
+              </div>
+              @if (jobOwner(); as o) {
+                <div class="jbd-owner__pills">
+                  @if (o.role === 'ADMIN') { <span class="jbd-owner__pill jbd-owner__pill--admin"><i class="bi bi-shield-fill-check"></i> {{ 'admin.jobs.owner.admin' | translate }}</span> }
+                  @if (o.isBlocked) {
+                    <span class="jbd-owner__pill jbd-owner__pill--blocked"><i class="bi bi-slash-circle"></i> {{ 'admin.jobs.owner.blocked' | translate }}</span>
+                  } @else if (!o.isActive) {
+                    <span class="jbd-owner__pill jbd-owner__pill--inactive"><i class="bi bi-pause-circle"></i> {{ 'admin.jobs.owner.inactive' | translate }}</span>
+                  }
+                </div>
+              }
+            </div>
+
+            <dl class="jbd-owner__details">
+              <div class="jbd-owner__row">
+                <dt><i class="bi bi-hash"></i> {{ 'admin.jobs.owner.userId' | translate }}</dt>
+                <dd>
+                  <code class="jbd-owner__id">{{ ownerId }}</code>
+                  <button type="button" class="jbd-owner__copy" (click)="copyOwnerId(ownerId, $event)"
+                    [attr.aria-label]="'admin.jobs.owner.copyId' | translate" [title]="'admin.jobs.owner.copyId' | translate">
+                    <i class="bi bi-copy"></i>
+                  </button>
+                </dd>
+              </div>
+              <div class="jbd-owner__row">
+                <dt><i class="bi bi-envelope"></i> {{ 'admin.jobs.owner.email' | translate }}</dt>
+                <dd>
+                  @if (jobOwnerLoading()) {
+                    <span class="jbd-owner__skeleton" aria-hidden="true"></span>
+                  } @else {
+                    @if (jobOwner()?.email; as email) {
+                      <a href="mailto:{{ email }}" class="jbd-owner__link" (click)="onEmailClick(email, $event)">{{ email }}</a>
+                    } @else {
+                      <span class="jbd-owner__empty">{{ (jobOwnerError() ? 'admin.jobs.owner.unavailable' : 'admin.jobs.owner.notProvided') | translate }}</span>
+                    }
+                  }
+                </dd>
+              </div>
+              <div class="jbd-owner__row">
+                <dt><i class="bi bi-telephone"></i> {{ 'admin.jobs.owner.phone' | translate }}</dt>
+                <dd>
+                  @if (jobOwnerLoading()) {
+                    <span class="jbd-owner__skeleton" aria-hidden="true"></span>
+                  } @else {
+                    @if (jobOwner()?.phoneNo; as phone) {
+                      <a href="tel:{{ phone }}" class="jbd-owner__link" (click)="onPhoneClick(phone, $event)">{{ phone }}</a>
+                    } @else {
+                      <span class="jbd-owner__empty">{{ (jobOwnerError() ? 'admin.jobs.owner.unavailable' : 'admin.jobs.owner.notProvided') | translate }}</span>
+                    }
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            @if (jobOwnerError()) {
+              <p class="jbd-owner__error" role="alert">
+                <i class="bi bi-exclamation-circle"></i> {{ 'admin.jobs.owner.loadFailed' | translate }}
+                <button type="button" class="jbd-owner__retry" (click)="loadJobOwner(job)">{{ 'common.retry' | translate }}</button>
+              </p>
+            }
+
+            <div class="jbd-owner__footer">
+              <p class="jbd-owner__note"><i class="bi bi-info-circle"></i> {{ 'admin.jobs.owner.note' | translate }}</p>
+              <button type="button" class="jbd-owner__view-btn" (click)="viewOwnerProfile(ownerId)">
+                <i class="bi bi-person-lines-fill"></i> {{ 'admin.jobs.owner.viewProfile' | translate }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
       <ng-container *ngTemplateOutlet="jobDetailSections; context: { job: job }"></ng-container>
     </div>
 

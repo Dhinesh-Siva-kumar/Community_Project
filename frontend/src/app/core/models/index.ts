@@ -121,11 +121,24 @@ export interface User {
   isBlocked: boolean;
   isActive: boolean;
   profileCompletion: number;
+  /** Per-field Complete/Incomplete list the percentage above is derived from
+   * (backend: users/profile-completion.ts). */
+  profileCompletionBreakdown?: ProfileCompletionItem[];
   createdAt: string;
   updatedAt: string;
 }
 
+export type ProfileCompletionField =
+  | 'name' | 'avatar' | 'country' | 'state' | 'city' | 'bio' | 'phone' | 'email';
+
+export interface ProfileCompletionItem {
+  field: ProfileCompletionField;
+  complete: boolean;
+}
+
 export interface UserDetail extends User {
+  /** Last authenticated request (ISO), or null if never recorded. Admin detail only. */
+  lastActiveAt?: string | null;
   activity: {
     posts:       number;
     comments:    number;
@@ -371,6 +384,9 @@ export interface BusinessCategory {
   isActive?: boolean;
   /** Lower sorts first — respected wherever categories are listed or filtered. */
   displayOrder?: number;
+  /** Admin-flagged: businesses in this category are prioritised and
+   * highlighted on the Admin Approval page's Business tab. */
+  isCritical?: boolean;
   _count?: {
     businesses: number;
   };

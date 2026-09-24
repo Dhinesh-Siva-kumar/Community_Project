@@ -765,6 +765,16 @@ html[lang='ta'] {
   --cd-0369a1: #0369a1; // sky-700 icon (created)
   --cd-0e7490: #0e7490; // cyan-700 icon (updated)
   --cd-9333ea: #9333ea; // purple-600 icon (owner username)
+  --cd-047857: #047857; // emerald-700 text (Hub badge)
+  --cd-3730a3: #3730a3; // indigo-800 text (Private visibility badge)
+  // 1px top "glass" highlight on raised cards/tabs — crisp white on light
+  // surfaces, but a bright hairline on dark ones, so it fades out there.
+  --cd-inset-hl: rgba(255, 255, 255, 0.95);
+  // Selected button of a segmented toggle (e.g. Table / Grid view) — a dark
+  // "pressed" pill on light surfaces; brand amber on dark ones, where an
+  // inverted near-white pill glared.
+  --seg-active-bg: #1C1917;
+  --seg-active-fg: #FFFFFF;
 
   // ── Business pages' filter surfaces — the shared `jb-*` family used by the
   // Admin and User Business pages: the clickable count/stat cards, the
@@ -1024,6 +1034,11 @@ html[lang='ta'] {
   --cd-0369a1: #7dd3fc; // sky-300 (was sky-700 icon)
   --cd-0e7490: #67e8f9; // cyan-300 (was cyan-700 icon)
   --cd-9333ea: #d8b4fe; // purple-300 (was purple-600 icon)
+  --cd-047857: #6ee7b7; // emerald-300 (was emerald-700 text)
+  --cd-3730a3: #a5b4fc; // indigo-300 (was indigo-800 text)
+  --cd-inset-hl: rgba(255, 255, 255, 0.04);
+  --seg-active-bg: #FBBF24;
+  --seg-active-fg: #1C1917;
 
   // ── Business pages' filter surfaces — dark equivalents (see the light
   // block for what each one drives). White/near-white surfaces become the
