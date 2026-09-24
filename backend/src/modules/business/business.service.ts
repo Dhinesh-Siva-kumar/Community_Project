@@ -520,12 +520,12 @@ export async function approve(id: string, adminId: string) {
   const business = await db('businesses').where({ id }).first() as Record<string, unknown> | undefined;
   if (!business) throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
 
-  if (business['status'] === 'APPROVED') return findOne(id);
+  if (business['status'] === 'APPROVED') return findOne(id, adminId);
 
   await db('businesses').where({ id }).update({ status: 'APPROVED' });
   await notificationsService.create(business['user_id'] as string, 'BUSINESS_APPROVED', `Your business "${business['name']}" has been approved.`, id, undefined, { name: business['name'] });
   await logAudit(adminId, 'BUSINESS_APPROVED', { previousStatus: business['status'], name: business['name'] }, 'businesses', id);
-  return findOne(id);
+  return findOne(id, adminId);
 }
 
 // Rejecting permanently deletes the submission — there is no lingering
@@ -556,7 +556,7 @@ export async function requestMoreInfo(id: string, adminId: string, reason: strin
   const message = `More information is needed for your business "${business['name']}": ${reason}`;
   await notificationsService.create(business['user_id'] as string, 'BUSINESS_NEEDS_INFO', message, id);
   await logAudit(adminId, 'BUSINESS_NEEDS_INFO', { previousStatus: business['status'], reason, name: business['name'] }, 'businesses', id);
-  return findOne(id);
+  return findOne(id, adminId);
 }
 
 export async function update(id: string, data: UpdateBusinessDtoType, userId: string) {
@@ -677,7 +677,7 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
 
   await logAudit(userId, 'BUSINESS_UPDATED', { byAdmin, fields: Object.keys(updateData) }, 'businesses', id);
 
-  return findOne(id);
+  return findOne(id, userId);
 }
 
 export async function deleteBusiness(id: string, userId: string) {

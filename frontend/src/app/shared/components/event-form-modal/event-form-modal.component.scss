@@ -217,6 +217,7 @@
 .cm-label { font-size: $font-size-sm; font-weight: $font-weight-semibold; color: $color-text-body; }
 .cm-label-row { display: flex; align-items: center; justify-content: space-between; }
 .cm-required { color: $color-danger; margin-left: 2px; }
+.cm-optional { color: $color-text-muted; font-size: $font-size-xs; font-weight: $font-weight-normal; margin-left: 4px; }
 .cm-char-count { font-size: $font-size-xs; color: $color-text-muted; font-variant-numeric: tabular-nums; }
 .cm-char-count--over { color: $color-danger; font-weight: $font-weight-semibold; }
 

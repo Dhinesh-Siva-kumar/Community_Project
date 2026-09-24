@@ -2937,7 +2937,9 @@
       "searchEventsByTitleDescription": "Search events by title or description…",
       "describeEventAgendaPurposeHighlights": "Describe your event — agenda, purpose, highlights…",
       "loadingMoreEvents": "Loading more events…",
-      "subtitle": "{{count}} events · Discover what's happening in your community."
+      "subtitle": "{{count}} events · Discover what's happening in your community.",
+      "countryOptionalWorldwide": "(optional for Worldwide)",
+      "countryRequiredForCountryBased": "Select a country — a Country Based event is shown to users in that country. Or choose Worldwide."
     },
     "jobs": {
       "sortNewest": "Sort: Newest",

@@ -423,14 +423,26 @@
                Visibility scoping below, not just the physical address block
                (also drives the State/City cascade above and the country-based
                default Time Zone). -->
-          <div class="cm-field-group">
-            <label class="cm-label">{{ 'user.events.country' | translate }}</label>
+          <div class="cm-field-group" [class.cm-field-group--error]="(f['countryId'].touched || formSubmitAttempted()) && f['countryId'].invalid">
+            <label class="cm-label">
+              {{ 'user.events.country' | translate }}
+              @if (eventForm.get('visibilityType')?.value === 'WORLDWIDE') {
+                <span class="cm-optional">{{ 'user.events.countryOptionalWorldwide' | translate }}</span>
+              } @else {
+                <span class="cm-required">*</span>
+              }
+            </label>
             <app-searchable-select
               formControlName="countryId"
               [options]="countryOptions()"
               [placeholder]="'user.events.selectCountry' | translate"
               (ngModelChange)="onCountryChange($event)"
             ></app-searchable-select>
+            @if ((f['countryId'].touched || formSubmitAttempted()) && f['countryId'].invalid) {
+              <div class="cm-error-msg">
+                <i class="bi bi-exclamation-circle me-1"></i>{{ 'user.events.countryRequiredForCountryBased' | translate }}
+              </div>
+            }
           </div>
 
           <!-- Visibility Type — who the event is listed for. Events-owned

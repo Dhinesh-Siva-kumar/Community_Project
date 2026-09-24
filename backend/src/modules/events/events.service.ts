@@ -129,6 +129,25 @@ function assertModeRequirements(mode: string, address: string | null | undefined
   }
 }
 
+/** Master-data country name for an id — the display/back-compat `country` column. */
+async function resolveCountryName(countryId: number | null | undefined): Promise<string | null> {
+  if (!countryId) return null;
+  const row = await db('master_countries').where({ id: countryId }).first('name') as { name: string } | undefined;
+  if (!row) throw new AppError(400, 'Selected country was not found', 'EVENT_COUNTRY_NOT_FOUND');
+  return row.name;
+}
+
+/**
+ * A Country Based event is listed only to users in the event's country, so
+ * it must have one — otherwise nobody (but its owner) could ever see it.
+ * Worldwide events may leave the country empty.
+ */
+function assertCountryForVisibility(visibility: string, hasCountry: boolean): void {
+  if (visibility === 'COUNTRY' && !hasCountry) {
+    throw new AppError(400, 'Select a country for a Country Based event, or make it Worldwide', 'EVENT_COUNTRY_REQUIRED');
+  }
+}
+
 export async function create(data: CreateEventDtoType, userId: string) {
   await assertActiveEventCategory(data.eventCategory);
 
@@ -142,6 +161,13 @@ export async function create(data: CreateEventDtoType, userId: string) {
   const stateId = mode === 'Online' ? null : (data.stateId ?? null);
   const cityId = mode === 'Online' ? null : (data.cityId ?? null);
   assertModeRequirements(mode, address, data.locationLink ?? null);
+
+  // The name always follows the selected country id (server-resolved);
+  // legacy callers that only send free text keep working. No silent
+  // 'United Kingdom' fallback any more — an event with no country stores ''.
+  const countryName = (await resolveCountryName(data.countryId)) ?? (data.country?.trim() || '');
+  const visibility = data.visibilityType ?? 'COUNTRY';
+  assertCountryForVisibility(visibility, !!data.countryId || !!countryName);
 
   if (await isEventStartInPast(data.eventDate, data.eventTime, data.timezone)) {
     throw new AppError(400, 'Event date/time must be in the future', 'EVENT_DATE_IN_PAST');
@@ -166,11 +192,11 @@ export async function create(data: CreateEventDtoType, userId: string) {
       address,
       pincode,
       location,
-      country: data.country ?? 'United Kingdom',
+      country: countryName,
       country_id: data.countryId ?? null,
       state_id: stateId,
       city_id: cityId,
-      visibility_type: data.visibilityType ?? 'COUNTRY',
+      visibility_type: visibility,
       booking_url: data.bookingUrl ?? null,
       user_id: userId,
       status,
@@ -705,12 +731,12 @@ export async function approve(id: string, adminId: string) {
   const event = await db('events').where({ id }).first() as Record<string, unknown> | undefined;
   if (!event) throw new AppError(404, 'Event not found', 'EVENT_FOUND');
 
-  if (event['status'] === 'APPROVED') return findOne(id);
+  if (event['status'] === 'APPROVED') return findOne(id, adminId, 'ADMIN');
 
   await db('events').where({ id }).update({ status: 'APPROVED' });
   await notificationsService.create(event['user_id'] as string, 'EVENT_APPROVED', `Your event "${event['title']}" has been approved.`, id, undefined, { name: event['title'] });
   await logAudit(adminId, 'EVENT_APPROVED', { previousStatus: event['status'], title: event['title'] }, 'events', id);
-  return findOne(id);
+  return findOne(id, adminId, 'ADMIN');
 }
 
 // Rejecting is a status change, not a delete — the record, its images, and
@@ -726,7 +752,7 @@ export async function reject(id: string, adminId: string, reason: string) {
   // Same idempotency guard as approve() above — a retried request (network
   // hiccup, double-click) must not re-notify the creator or write a second
   // audit entry for a rejection that already happened.
-  if (event['status'] === 'REJECTED') return findOne(id);
+  if (event['status'] === 'REJECTED') return findOne(id, adminId, 'ADMIN');
 
   await db('events').where({ id }).update({ status: 'REJECTED', rejection_reason: reason });
 
@@ -734,7 +760,7 @@ export async function reject(id: string, adminId: string, reason: string) {
   await notificationsService.create(event['user_id'] as string, 'EVENT_REJECTED', message, id, undefined, { name: event['title'], reason });
   await logAudit(adminId, 'EVENT_REJECTED', { previousStatus: event['status'], reason, title: event['title'] }, 'events', id);
 
-  return findOne(id);
+  return findOne(id, adminId, 'ADMIN');
 }
 
 export async function requestMoreInfo(id: string, adminId: string, reason: string) {
@@ -745,7 +771,7 @@ export async function requestMoreInfo(id: string, adminId: string, reason: strin
   const message = `More information is needed for your event "${event['title']}": ${reason}`;
   await notificationsService.create(event['user_id'] as string, 'EVENT_NEEDS_INFO', message, id);
   await logAudit(adminId, 'EVENT_NEEDS_INFO', { previousStatus: event['status'], reason, title: event['title'] }, 'events', id);
-  return findOne(id);
+  return findOne(id, adminId, 'ADMIN');
 }
 
 export async function update(id: string, data: UpdateEventDtoType, userId: string) {
@@ -781,8 +807,11 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
   if (data.address !== undefined) updateData['address'] = data.address;
   if (data.pincode !== undefined) updateData['pincode'] = data.pincode;
   if (data.location !== undefined) updateData['location'] = data.location;
-  if (data.country !== undefined) updateData['country'] = data.country;
-  if (data.countryId !== undefined) updateData['country_id'] = data.countryId;
+  if (data.country !== undefined) updateData['country'] = data.country ?? '';
+  if (data.countryId !== undefined) {
+    updateData['country_id'] = data.countryId;
+    updateData['country'] = (await resolveCountryName(data.countryId)) ?? '';
+  }
   if (data.stateId !== undefined) updateData['state_id'] = data.stateId;
   if (data.cityId !== undefined) updateData['city_id'] = data.cityId;
   if (data.visibilityType !== undefined) updateData['visibility_type'] = data.visibilityType;
@@ -809,6 +838,12 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
   }
 
   assertModeRequirements(effMode, effAddress, effLocationLink);
+
+  // Country Based needs a country — judged on the values that would actually be saved.
+  const effVisibility = data.visibilityType ?? (event['visibility_type'] as string);
+  const effCountryId = updateData['country_id'] !== undefined ? updateData['country_id'] : event['country_id'];
+  const effCountry = updateData['country'] !== undefined ? updateData['country'] : event['country'];
+  assertCountryForVisibility(effVisibility, !!effCountryId || (typeof effCountry === 'string' && effCountry.trim() !== ''));
 
   // Only re-check "in the past" when the date/time/timezone is actually
   // changing, and only reject moving a currently-upcoming event into the
@@ -865,7 +900,10 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
 
   await logAudit(userId, 'EVENT_UPDATED', { byAdmin, fields: Object.keys(updateData) }, 'events', id);
 
-  return findOne(id);
+  // Re-read AS the caller (owner, or admin). A bare findOne(id) is treated as a
+  // logged-out guest, who may only see WORLDWIDE events — so saving any
+  // Country Based event succeeded but then answered 404 "Event not found".
+  return findOne(id, userId, byAdmin ? 'ADMIN' : undefined);
 }
 
 export async function deleteEvent(id: string, userId: string) {
