@@ -6,7 +6,32 @@ import { z } from 'zod';
 const optionalEmail = z.string().email().optional().or(z.literal(''));
 const optionalUrl   = z.string().url().optional().or(z.literal(''));
 const optionalInt   = z.coerce.number().int().min(0).optional();
-const optionalBool  = z.coerce.boolean().optional();
+// z.coerce.boolean() runs `Boolean(value)`, so a literal string "false"
+// (which multipart/form-data always sends — FormData has no real boolean
+// type) coerces to `true`. Multer/busboy route text fields through
+// `append-field`, which produces a *string*, never a JS boolean, whenever a
+// job is submitted with a logo/image attached (multipart) — so unchecking a
+// toggle like Referral Available silently flipped back to true. This only
+// treats the false-ish strings multipart/JSON can actually send as false.
+const optionalBool = z.preprocess((v) => {
+  if (typeof v === 'string') {
+    if (['false', '0', ''].includes(v.toLowerCase())) return false;
+    if (['true', '1'].includes(v.toLowerCase())) return true;
+  }
+  return v;
+}, z.boolean().optional());
+// Same multipart quirk as above, for array fields: `append-field` (used by
+// multer to parse multipart text fields) stores a *lone* repeated-key field
+// as a bare scalar and only promotes it to an array from the second
+// occurrence onward. A job submitted with a logo/image attached (which
+// forces multipart instead of JSON) and exactly one skill tag or one
+// working day therefore arrived here as a plain string, failing
+// z.array(z.string()) with "Expected array, received string" even though
+// the field was filled in correctly.
+const stringArray = z.preprocess(
+  (v) => (typeof v === 'string' ? [v] : v),
+  z.array(z.string()).optional(),
+);
 
 // ─────────────────────────────────────────────────────────────
 // CreateJobDto
@@ -79,7 +104,7 @@ export const CreateJobDto = z.object({
   // ── Schedule ─────────────────────────────────────────────────
   workStartTime: z.string().optional(),
   workEndTime:   z.string().optional(),
-  workingDays:   z.array(z.string()).optional(),
+  workingDays:   stringArray,
 
   // ── Contact ──────────────────────────────────────────────────
   contactPerson:  z.string().optional(),
@@ -88,7 +113,7 @@ export const CreateJobDto = z.object({
   applicationUrl: optionalUrl,
 
   // ── Content ──────────────────────────────────────────────────
-  skills: z.array(z.string()).optional(),
+  skills: stringArray,
   // Note: description is declared above in the legacy fields block —
   // it now serves as the general/summary job description field.
   responsibilities: z.string().optional(),
