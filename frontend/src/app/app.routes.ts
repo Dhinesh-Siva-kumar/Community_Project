@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { userGuard } from './core/guards/user.guard';
 import { guestGuard } from './core/guards/guest.guard';
@@ -119,11 +120,17 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'student-connect/verification-queue',
+        path: 'students',
         loadComponent: () =>
-          import('./pages/admin/student-connect/verification-queue/verification-queue.component').then(
-            (m) => m.VerificationQueueComponent
+          import('./pages/admin/student-connect/student-module/student-module.component').then(
+            (m) => m.StudentModuleComponent
           ),
+      },
+      // Student Verification is a tab on the Approval page now — keep the
+      // old URL working for bookmarks / existing links.
+      {
+        path: 'student-connect/verification-queue',
+        redirectTo: () => inject(Router).createUrlTree(['/admin/approval'], { queryParams: { tab: 'students' } }),
       },
       {
         path: 'user-management',

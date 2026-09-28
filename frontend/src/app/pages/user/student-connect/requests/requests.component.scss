@@ -4,14 +4,14 @@
 
 .sc-req-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 @media (max-width: 800px) { .sc-req-columns { grid-template-columns: 1fr; } }
-.sc-req-col h3 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: $color-text-muted; margin: 0 0 12px; }
+.sc-req-col h3 { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: $color-text-muted; margin: 0 0 12px; i { color: $color-primary-darker; } }
 
-.sc-req-card { background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-md; padding: 14px; display: flex; gap: 12px; margin-bottom: 10px; box-shadow: $shadow-card-default; }
+.sc-req-card { background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg; padding: 16px; display: flex; gap: 14px; margin-bottom: 12px; box-shadow: $shadow-card-default; }
 .sc-avatar { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: $font-family-header; font-weight: 700; font-size: 13px; color: $color-on-primary; background: $gradient-primary; }
 .sc-req-card__body { flex: 1; min-width: 0; }
-.sc-req-card__name { font-size: 13.5px; font-weight: 700; color: $color-text-primary; margin: 0 0 2px; }
+.sc-req-card__name { font-size: 14.5px; font-weight: 800; color: $color-text-primary; margin: 0 0 2px; }
 .sc-req-card__meta { font-size: 11.5px; color: $color-text-muted; margin: 0 0 8px; }
-.sc-req-card__msg { font-size: 12.5px; color: $color-text-body; background: $color-bg-page; border-radius: $radius-sm; padding: 8px 10px; margin: 0 0 10px; line-height: 1.5; }
+.sc-req-card__msg { position: relative; font-size: 13px; color: $color-text-body; background: $color-bg-page; border-radius: 4px $radius-md $radius-md $radius-md; padding: 10px 12px; margin: 4px 0 12px; line-height: 1.55; border-left: 3px solid rgba(245, 158, 11, .5); }
 .sc-req-card__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .sc-req-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: $radius-full; }
@@ -24,3 +24,26 @@
 .sc-btn--sm { padding: 7px 13px; font-size: 11.5px; }
 .sc-btn--primary { background: $gradient-primary; color: $color-on-primary; box-shadow: $shadow-primary-sm; }
 .sc-btn--danger-outline { background: transparent; color: $color-danger; border: 1.5px solid rgba(220,38,38,.35); }
+
+// Avatar with verification ring (solid = verified, dashed = pending)
+.sc-av {
+  width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; overflow: hidden; padding: 2px;
+  display: flex; align-items: center; justify-content: center;
+  background: $gradient-primary; background-clip: content-box; border: 2.5px dashed $color-primary-dark;
+  color: $color-on-primary; font-family: $font-family-header; font-weight: 800; font-size: 17px;
+  &.is-verified { border: 2.5px solid $color-success; }
+  img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+}
+
+// Empty state with a way forward
+.sc-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 36px 20px;
+  border-radius: $radius-xl; background: $color-bg-card; border: 1.5px dashed $color-border-strong;
+  &__icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(251, 191, 36, .14); color: $color-primary-darker; font-size: 24px; margin-bottom: 6px; }
+  b { font-size: 15px; color: $color-text-primary; }
+  p { font-size: 13px; color: $color-text-muted; margin: 0 0 8px; max-width: 340px; line-height: 1.5; }
+}
+.sc-btn--primary { background: $gradient-primary; color: $color-on-primary; box-shadow: $shadow-primary-sm; }
+.sc-btn { min-height: 40px; }
+.sc-btn--sm { min-height: 36px; }

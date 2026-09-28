@@ -1,0 +1,25 @@
+<div class="sm-page">
+  <header class="sm-header">
+    <div class="sm-header__left">
+      <h1 class="sm-header__title"><i class="bi bi-mortarboard"></i> {{ 'admin.students.title' | translate }}</h1>
+      <p class="sm-header__sub">{{ 'admin.students.subtitle' | translate }}</p>
+    </div>
+  </header>
+
+  <nav class="sm-tabs" role="tablist" [attr.aria-label]="'admin.students.title' | translate">
+    @for (tab of tabs; track tab.id) {
+      <button type="button" role="tab" class="sm-tab" [class.active]="activeTab() === tab.id"
+        [attr.aria-selected]="activeTab() === tab.id" (click)="selectTab(tab.id)">
+        <i class="bi {{ tab.icon }}"></i>
+        <span>{{ tab.label | translate }}</span>
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('overview')    { <app-student-overview-tab (navigate)="selectTab($event)"></app-student-overview-tab> }
+    @case ('directory')   { <app-student-directory-tab></app-student-directory-tab> }
+    @case ('reports')     { <app-student-reports-tab></app-student-reports-tab> }
+    @case ('master-data') { <app-student-master-data-tab></app-student-master-data-tab> }
+  }
+</div>

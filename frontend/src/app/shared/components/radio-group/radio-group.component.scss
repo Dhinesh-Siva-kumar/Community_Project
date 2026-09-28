@@ -41,8 +41,8 @@
 
   &:hover:not(:disabled):not(.rg-opt--active) {
     border-color: $color-primary;
-    background: $color-amber-50;
-    color: $color-primary-darker;
+    background: $jbf-soft-bg;
+    color: $jbf-soft-text;
   }
 
   &:focus-visible {

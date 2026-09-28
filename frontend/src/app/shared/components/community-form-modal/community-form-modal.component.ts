@@ -15,11 +15,13 @@ import { CheckboxGroupComponent, CheckboxOption } from '../checkbox-group/checkb
 import { ToggleComponent } from '../toggle/toggle.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { CommunityRulesInputComponent } from '../community-rules-input/community-rules-input.component';
+import { CommunityCreateConfirmModalComponent } from '../community-create-confirm-modal/community-create-confirm-modal.component';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { FORM_DATA_FIELD_NAMES } from '../../../core/constants/upload.constants';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
 import { getCategoryIcon } from '../../utils/category-icons';
+import { noCategoryOption, normalizeCategorySelection, toCategoryPayload, fromStoredCategories } from '../../utils/community-category';
 
 /** Fails when the trimmed value is empty (catches whitespace-only strings). */
 function noWhitespace(control: AbstractControl): ValidationErrors | null {
@@ -55,7 +57,7 @@ function minLengthTrimmed(min: number) {
 @Component({
   selector: 'app-community-form-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, FileUploadComponent, CommunityRulesInputComponent, ImageUrlPipe, TranslatePipe, ScrollLockDirective],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, FileUploadComponent, CommunityRulesInputComponent, CommunityCreateConfirmModalComponent, ImageUrlPipe, TranslatePipe, ScrollLockDirective],
   templateUrl: './community-form-modal.component.html',
   styleUrls: ['./community-form-modal.component.scss'],
 })
@@ -80,6 +82,8 @@ export class CommunityFormModalComponent implements OnChanges {
   selectedImage = signal<File | null>(null);
   /** Set from the backend's HUB_COMMUNITY_ALREADY_EXISTS_FOR_COUNTRY error — shown inline in the modal. */
   hubCountryConflict = signal<string | null>(null);
+  /** Pre-create confirmation popup (see CommunityCreateConfirmModalComponent). */
+  confirmOpen = signal(false);
 
   /** Suppresses the communityType side effects (see initForm) while programmatically loading form data (create reset / edit load). */
   private suppressTypeSideEffects = false;
@@ -204,6 +208,16 @@ export class CommunityFormModalComponent implements OnChanges {
     // Clear a stale "Hub already exists for this country" error as soon as
     // the admin changes anything — the previous check no longer applies.
     this.communityForm.valueChanges.subscribe(() => this.hubCountryConflict.set(null));
+
+    // "Non Categories" is exclusive with real categories (see community-category.ts).
+    let prevInterests: number[] = [];
+    this.communityForm.get('interests')?.valueChanges.subscribe((next: number[] | null) => {
+      const normalized = normalizeCategorySelection(prevInterests, next ?? []);
+      prevInterests = normalized;
+      if (normalized.length !== (next ?? []).length || normalized.some((v, i) => v !== Number((next ?? [])[i]))) {
+        this.communityForm.get('interests')?.setValue(normalized, { emitEvent: false });
+      }
+    });
   }
 
   private loadCountriesIfNeeded(): void {
@@ -227,7 +241,10 @@ export class CommunityFormModalComponent implements OnChanges {
     this.authService.getInterests().subscribe({
       next: (res: any) => {
         this.interests = res.data ?? res ?? [];
-        this.interestOptions = this.interests.map((i) => ({ value: i.interest_id, label: i.interest_name, icon: getCategoryIcon(i.interest_name) }));
+        this.interestOptions = [
+          noCategoryOption('components.communityForm.noCategory'),
+          ...this.interests.map((i) => ({ value: i.interest_id, label: i.interest_name, icon: getCategoryIcon(i.interest_name) })),
+        ];
       },
       error: () => this.toast.error('components.communityForm.toast.categoriesFailed'),
     });
@@ -235,6 +252,7 @@ export class CommunityFormModalComponent implements OnChanges {
 
   private resetForCreate(): void {
     this.editingCommunity.set(null);
+    this.confirmOpen.set(false);
     this.communityForm.reset();
     this.formSubmitAttempted.set(false);
 
@@ -269,7 +287,7 @@ export class CommunityFormModalComponent implements OnChanges {
     this.communityForm.patchValue({
       communityName: community.name,
       description:   community.description ?? '',
-      interests:     c['interest_ids'] ?? (c['interest_id'] ? [c['interest_id']] : []),
+      interests:     fromStoredCategories(c['interest_ids'] ?? (c['interest_id'] ? [c['interest_id']] : []), c['community_type']),
       countryId:     c['country_id'] ?? null,
       visibility:    c['is_private'] ? 'private' : c['is_global'] ? 'global' : '',
       isDefault:     c['is_default'] ?? false,
@@ -287,6 +305,12 @@ export class CommunityFormModalComponent implements OnChanges {
 
   requestClose(): void {
     this.closed.emit();
+  }
+
+  /** Purpose-guidance redirect — close the modal and send the user to the module they actually need. */
+  goTo(path: string): void {
+    this.closed.emit();
+    this.router.navigate([path]);
   }
 
   submitForm(): void {
@@ -318,6 +342,27 @@ export class CommunityFormModalComponent implements OnChanges {
       return;
     }
 
+    // New communities go through a confirmation first (users must tick
+    // "genuine community"; admins get a plain confirm) — edits save directly.
+    if (!this.isEditing()) {
+      this.confirmOpen.set(true);
+      return;
+    }
+
+    this.performSubmit();
+  }
+
+  onCreateConfirmed(): void {
+    this.confirmOpen.set(false);
+    this.performSubmit();
+  }
+
+  onCreateCancelled(): void {
+    this.confirmOpen.set(false);
+  }
+
+  private performSubmit(): void {
+    const formData = this.communityForm.value;
     this.submitting.set(true);
     const file = this.selectedImage();
 
@@ -379,13 +424,14 @@ export class CommunityFormModalComponent implements OnChanges {
     const communityType = admin ? (form.communityType ?? 'INDIVIDUAL') : 'INDIVIDUAL';
     // Hub communities carry no category at all, regardless of what's left
     // in the (hidden) field from before the type was switched.
-    const interestIds: number[] = communityType === 'HUB' ? [] : (form.interests ?? []);
+    const category = communityType === 'HUB' ? { interest_ids: [], no_category: false } : toCategoryPayload(form.interests);
 
     return {
       name:        form.communityName,
       description: form.description || undefined,
       image,
-      interest_ids: interestIds,
+      interest_ids: category.interest_ids,
+      no_category: category.no_category,
       country:     selectedCountry?.name,
       country_id:  form.countryId || undefined,
       is_private:  form.visibility === 'private',

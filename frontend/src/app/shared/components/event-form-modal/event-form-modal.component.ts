@@ -292,6 +292,45 @@ export class EventFormModalComponent implements OnChanges, OnDestroy {
       this.resurrectedForEventId = evt.id;
       this.resurrectEventLocation(evt);
     });
+
+    // New events start in the user's own profile country (still editable) —
+    // retried once the master country list arrives if it wasn't loaded yet.
+    effect(() => {
+      this.countries();
+      this.tryPrefillCountry();
+    });
+  }
+
+  /** Set by resetForCreate(); consumed by tryPrefillCountry(). */
+  private prefillCountryPending = signal(false);
+
+  private tryPrefillCountry(): void {
+    if (!this.prefillCountryPending() || this.editingEvent() || !this.countries().length) return;
+    this.prefillCountryPending.set(false);
+    const ctrl = this.eventForm.get('countryId');
+    const id = this.authService.currentUser()?.countryId;
+    if (!ctrl || ctrl.value || !id || !this.countries().some((c) => c.id === id)) return;
+    ctrl.setValue(id);
+    // (ngModelChange) only fires for UI edits — run the cascade/timezone logic explicitly.
+    this.onCountryChange(id);
+  }
+
+  /** Country is required only for a Country Based event (it's listed to that
+   * country's users); a Worldwide event may leave it empty. Mirrors the
+   * backend's EVENT_COUNTRY_REQUIRED rule. */
+  private applyCountryValidator(visibility: string | null | undefined): void {
+    const ctrl = this.eventForm.get('countryId');
+    if (!ctrl) return;
+    ctrl.setValidators(visibility === 'WORLDWIDE' ? null : Validators.required);
+    ctrl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** Blank geography → '' (not null/undefined) so it survives both the JSON
+   * and multipart request paths: the backend reads '' as "no value" on
+   * create and "clear it" on edit, instead of silently keeping a stale id. */
+  private geoIdOrBlank(value: unknown): number | '' {
+    const n = Number(value);
+    return value !== null && value !== undefined && value !== '' && Number.isInteger(n) && n > 0 ? n : '';
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -340,6 +379,9 @@ export class EventFormModalComponent implements OnChanges, OnDestroy {
     }, { validators: endTimeValidator });
 
     this.applyModeValidators(this.eventForm.get('eventMode')!.value);
+    this.applyCountryValidator(this.eventForm.get('visibilityType')!.value);
+    this.eventForm.get('visibilityType')!.valueChanges.pipe(takeUntil(this.destroy$))
+      .subscribe((v) => this.applyCountryValidator(v));
     this.eventForm.get('eventMode')!.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((mode) => {
       this.applyModeValidators(mode);
       // Online events never carry physical-location data (matches the
@@ -575,7 +617,16 @@ export class EventFormModalComponent implements OnChanges, OnDestroy {
   private resetForCreate(): void {
     this.editingEvent.set(null);
     this.resurrectedForEventId = null;
-    this.eventForm.reset({ timezone: 'Asia/Kolkata', eventMode: 'Offline', pincode: this.userPincode(), visibilityType: 'COUNTRY' });
+    // Every text control gets an explicit '' — FormGroup.reset() would
+    // otherwise set any control it isn't given to null.
+    this.eventForm.reset({
+      title: '', description: '', eventCategory: '', eventDate: '', eventTime: '', eventEndTime: '',
+      timezone: 'Asia/Kolkata', eventMode: 'Offline', address: '', locationLink: '',
+      pincode: this.userPincode(), location: '', countryId: null, division1Id: null, division2Id: null,
+      cityId: null, visibilityType: 'COUNTRY', bookingUrl: '',
+    });
+    this.prefillCountryPending.set(true);
+    this.tryPrefillCountry();
     this.formSubmitAttempted.set(false);
     this.selectedImage.set(null);
     this.existingImage.set(null);
@@ -686,7 +737,18 @@ export class EventFormModalComponent implements OnChanges, OnDestroy {
     // division1Id/division2Id are form-internal (drive the cascade UI, not
     // stored directly) — resolve to the single leaf `stateId` the backend
     // expects, same as job-form-modal's buildJobPayload().
-    raw['stateId'] = this.getLeafDivisionId() ?? undefined;
+    raw['countryId'] = this.geoIdOrBlank(raw['countryId']);
+    raw['stateId'] = this.geoIdOrBlank(this.getLeafDivisionId());
+    raw['cityId'] = this.geoIdOrBlank(raw['cityId']);
+    if (!raw['countryId']) raw['country'] = '';
+
+    // null/undefined → '' for every field: the multipart path (used when an
+    // image is attached) silently drops nulls, which would turn "clear this
+    // optional field" into "leave it unchanged" on edit. The backend reads
+    // '' as "no value" / "clear it" (events.dto.ts optionalText/optionalGeoId).
+    for (const key of Object.keys(raw)) {
+      if (raw[key] === null || raw[key] === undefined) raw[key] = '';
+    }
     delete raw['division1Id'];
     delete raw['division2Id'];
 

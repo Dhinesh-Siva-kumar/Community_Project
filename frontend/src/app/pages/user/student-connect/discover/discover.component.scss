@@ -59,7 +59,7 @@
   &--active { background: rgba(251,191,36,.14); border-color: rgba(251,191,36,.4); color: $color-primary-darker; }
 }
 
-.sc-result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.sc-result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 @media (max-width: 1000px) { .sc-result-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 680px) { .sc-result-grid { grid-template-columns: 1fr; } }
 
@@ -72,3 +72,68 @@
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none;
 }
 .sc-btn--outline { background: transparent; color: $color-text-body; border: 1.5px solid $color-border-strong; }
+
+// ── Search panel polish ───────────────────────────────────────
+.sc-filter-panel { border-radius: $radius-xl; padding: 16px 18px; box-shadow: $shadow-card-default; }
+.sc-search-wrap input { min-height: 46px; font-size: 14.5px; border-radius: $radius-md; }
+.sc-advanced-toggle { min-height: 46px; border-radius: $radius-md; }
+
+// Quick filters: horizontally scrollable on phones instead of wrapping into a wall
+.sc-quick {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;
+  scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+
+  &__chip {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px;
+    border-radius: $radius-full; border: 1.5px solid $color-border; background: $color-bg-card; color: $color-text-body;
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
+    i { color: $color-primary-darker; }
+    &:hover:not(.is-on) { border-color: $color-primary; }
+    &.is-on { background: $color-text-primary; border-color: $color-text-primary; color: $color-bg-card; i { color: $color-primary; } }
+    &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+  }
+}
+
+.sc-results-head { min-height: 20px; margin: -6px 2px 12px; font-size: 13px; font-weight: 700; color: $color-text-muted; }
+
+// ── Skeletons (same footprint as the card, so no layout jump) ──
+.sc-skel {
+  position: relative; overflow: hidden; height: 318px; padding: 0 20px; border-radius: $radius-xl;
+  background: $color-bg-card; border: 1px solid $color-border;
+
+  &__band { position: absolute; inset: 0 0 auto 0; height: 62px; background: $color-bg-light; }
+  &__avatar { position: relative; width: 72px; height: 72px; margin-top: 26px; border-radius: 50%; background: $color-border; border: 4px solid $color-bg-card; }
+  &__line { height: 12px; margin-top: 12px; border-radius: 6px; background: $color-bg-light; width: 70%;
+    &--lg { height: 18px; width: 50%; margin-top: 16px; }
+    &--sm { width: 85%; }
+  }
+  &::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
+    animation: sc-shimmer 1.3s infinite;
+  }
+}
+@keyframes sc-shimmer { to { transform: translateX(100%); } }
+
+// ── Empty state ───────────────────────────────────────────────
+.sc-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 48px 20px;
+  border-radius: $radius-xl; background: $color-bg-card; border: 1.5px dashed $color-border-strong;
+  &__icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(251, 191, 36, .14); color: $color-primary-darker; font-size: 27px; margin-bottom: 6px; }
+  h3 { font-size: 17px; font-weight: 800; color: $color-text-primary; margin: 0; }
+  p { font-size: 13.5px; color: $color-text-muted; margin: 0 0 8px; max-width: 380px; line-height: 1.55; }
+}
+
+.sc-btn--primary { background: $gradient-primary; color: $color-on-primary; box-shadow: $shadow-primary-sm; min-height: 44px; }
+.sc-btn--outline { min-height: 44px; }
+
+@include media-sm-max {
+  .sc-advanced-toggle__label { display: none; }
+  .sc-search-wrap { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-skel::after { animation: none; }
+}

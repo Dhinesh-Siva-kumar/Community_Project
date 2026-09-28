@@ -1,0 +1,168 @@
+<div class="scl">
+
+  <!-- ── Hero ── -->
+  <section class="scl-hero">
+    <div class="scl-hero__glow" aria-hidden="true"></div>
+    <div class="scl-hero__content">
+      <span class="scl-eyebrow"><i class="bi bi-mortarboard-fill"></i> {{ 'user.studentConnect.landing.eyebrow' | translate }}</span>
+      <h1 class="scl-hero__title">{{ 'user.studentConnect.landing.title' | translate }}</h1>
+      <p class="scl-hero__lead">{{ 'user.studentConnect.landing.lead' | translate }}</p>
+
+      <div class="scl-hero__cta">
+        @if (mode() === 'join') {
+          <button type="button" class="scl-btn scl-btn--primary" (click)="onStart()">
+            {{ 'user.studentConnect.landing.ctaJoin' | translate }} <i class="bi bi-arrow-right"></i>
+          </button>
+          <span class="scl-hero__meta"><i class="bi bi-clock"></i> {{ 'user.studentConnect.landing.ctaMeta' | translate }}</span>
+        } @else {
+          <a class="scl-btn scl-btn--primary" routerLink="/auth/register" [queryParams]="{ returnUrl: router.url }">
+            {{ 'user.studentConnect.landing.ctaGuest' | translate }} <i class="bi bi-arrow-right"></i>
+          </a>
+          <a class="scl-btn scl-btn--ghost" routerLink="/auth/login" [queryParams]="{ returnUrl: router.url }">
+            {{ 'user.studentConnect.landing.ctaLogin' | translate }}
+          </a>
+        }
+      </div>
+
+      <ul class="scl-trust">
+        <li><i class="bi bi-patch-check-fill"></i> {{ 'user.studentConnect.landing.trust1' | translate }}</li>
+        <li><i class="bi bi-lock-fill"></i> {{ 'user.studentConnect.landing.trust2' | translate }}</li>
+        <li><i class="bi bi-gift-fill"></i> {{ 'user.studentConnect.landing.trust3' | translate }}</li>
+      </ul>
+    </div>
+
+    <!-- Decorative "profile card" stack — illustrates what they'll get, no real data. -->
+    <div class="scl-hero__art" aria-hidden="true">
+      <div class="scl-mock scl-mock--back">
+        <span class="scl-mock__avatar scl-mock__avatar--b">K</span>
+        <span class="scl-mock__lines"><i></i><i></i></span>
+      </div>
+      <div class="scl-mock scl-mock--front">
+        <div class="scl-mock__head">
+          <span class="scl-mock__avatar">A</span>
+          <span class="scl-mock__lines"><i></i><i></i></span>
+          <span class="scl-mock__tick"><i class="bi bi-patch-check-fill"></i></span>
+        </div>
+        <span class="scl-mock__chips"><b></b><b></b><b></b></span>
+        <span class="scl-mock__btn"></span>
+      </div>
+      <span class="scl-float scl-float--1"><i class="bi bi-chat-heart-fill"></i></span>
+      <span class="scl-float scl-float--2"><i class="bi bi-globe2"></i></span>
+    </div>
+  </section>
+
+  <!-- ── Social proof ── -->
+  @if (showcase(); as s) {
+    @if (showNumbers()) {
+      <section class="scl-stats" [attr.aria-label]="'user.studentConnect.landing.statsLabel' | translate">
+        <div class="scl-stat"><b>{{ s.students | number }}</b><span>{{ 'user.studentConnect.landing.statStudents' | translate }}</span></div>
+        <div class="scl-stat"><b>{{ s.verified | number }}</b><span>{{ 'user.studentConnect.landing.statVerified' | translate }}</span></div>
+        <div class="scl-stat"><b>{{ s.countries | number }}</b><span>{{ 'user.studentConnect.landing.statCountries' | translate }}</span></div>
+        <div class="scl-stat"><b>{{ s.mentors | number }}</b><span>{{ 'user.studentConnect.landing.statMentors' | translate }}</span></div>
+      </section>
+    } @else {
+      <section class="scl-early">
+        <span class="scl-early__icon"><i class="bi bi-rocket-takeoff-fill"></i></span>
+        <div>
+          <b>{{ 'user.studentConnect.landing.earlyTitle' | translate }}</b>
+          <span>{{ 'user.studentConnect.landing.earlyText' | translate }}</span>
+        </div>
+      </section>
+    }
+  }
+
+  @if (showPreview()) {
+    <section class="scl-section">
+      <div class="scl-section__head">
+        <h2>{{ 'user.studentConnect.landing.previewTitle' | translate }}</h2>
+        <p>{{ 'user.studentConnect.landing.previewText' | translate }}</p>
+      </div>
+      <div class="scl-people">
+        @for (p of preview(); track p.userId) {
+          <button type="button" class="scl-person" (click)="onStart()">
+            <span class="scl-person__avatar" [class.is-verified]="p.verificationStatus === 'verified'">
+              @if (p.photoUrl) {
+                <img [src]="p.photoUrl | imageUrl" [alt]="p.firstName" appImageError loading="lazy" />
+              } @else {
+                {{ initial(p) }}
+              }
+            </span>
+            <span class="scl-person__name">
+              {{ p.firstName }}
+              @if (p.verificationStatus === 'verified') { <i class="bi bi-patch-check-fill" [attr.aria-label]="'user.studentConnect.card.verified' | translate"></i> }
+            </span>
+            <span class="scl-person__course">{{ p.course }}</span>
+            <span class="scl-person__where"><i class="bi bi-geo-alt"></i> {{ p.universityName || p.countryName }}</span>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ── Benefits ── -->
+  <section class="scl-section">
+    <div class="scl-section__head">
+      <h2>{{ 'user.studentConnect.landing.benefitsTitle' | translate }}</h2>
+    </div>
+    <div class="scl-benefits">
+      <article class="scl-benefit scl-benefit--amber">
+        <span class="scl-benefit__icon"><i class="bi bi-search-heart"></i></span>
+        <h3>{{ 'user.studentConnect.landing.b1Title' | translate }}</h3>
+        <p>{{ 'user.studentConnect.landing.b1Text' | translate }}</p>
+      </article>
+      <article class="scl-benefit scl-benefit--sky">
+        <span class="scl-benefit__icon"><i class="bi bi-people-fill"></i></span>
+        <h3>{{ 'user.studentConnect.landing.b2Title' | translate }}</h3>
+        <p>{{ 'user.studentConnect.landing.b2Text' | translate }}</p>
+      </article>
+      <article class="scl-benefit scl-benefit--green">
+        <span class="scl-benefit__icon"><i class="bi bi-shield-check"></i></span>
+        <h3>{{ 'user.studentConnect.landing.b3Title' | translate }}</h3>
+        <p>{{ 'user.studentConnect.landing.b3Text' | translate }}</p>
+      </article>
+      <article class="scl-benefit scl-benefit--violet">
+        <span class="scl-benefit__icon"><i class="bi bi-stars"></i></span>
+        <h3>{{ 'user.studentConnect.landing.b4Title' | translate }}</h3>
+        <p>{{ 'user.studentConnect.landing.b4Text' | translate }}</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ── How it works ── -->
+  <section class="scl-section">
+    <div class="scl-section__head">
+      <h2>{{ 'user.studentConnect.landing.howTitle' | translate }}</h2>
+    </div>
+    <ol class="scl-steps">
+      <li>
+        <span class="scl-steps__num">1</span>
+        <div><b>{{ 'user.studentConnect.landing.s1Title' | translate }}</b><span>{{ 'user.studentConnect.landing.s1Text' | translate }}</span></div>
+      </li>
+      <li>
+        <span class="scl-steps__num">2</span>
+        <div><b>{{ 'user.studentConnect.landing.s2Title' | translate }}</b><span>{{ 'user.studentConnect.landing.s2Text' | translate }}</span></div>
+      </li>
+      <li>
+        <span class="scl-steps__num">3</span>
+        <div><b>{{ 'user.studentConnect.landing.s3Title' | translate }}</b><span>{{ 'user.studentConnect.landing.s3Text' | translate }}</span></div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ── Final CTA ── -->
+  <section class="scl-final">
+    <div>
+      <h2>{{ 'user.studentConnect.landing.finalTitle' | translate }}</h2>
+      <p><i class="bi bi-shield-lock"></i> {{ 'user.studentConnect.landing.privacy' | translate }}</p>
+    </div>
+    @if (mode() === 'join') {
+      <button type="button" class="scl-btn scl-btn--dark" (click)="onStart()">
+        {{ 'user.studentConnect.landing.ctaJoin' | translate }} <i class="bi bi-arrow-right"></i>
+      </button>
+    } @else {
+      <a class="scl-btn scl-btn--dark" routerLink="/auth/register" [queryParams]="{ returnUrl: router.url }">
+        {{ 'user.studentConnect.landing.ctaGuest' | translate }} <i class="bi bi-arrow-right"></i>
+      </a>
+    }
+  </section>
+</div>

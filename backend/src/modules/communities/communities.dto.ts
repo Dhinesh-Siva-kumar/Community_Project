@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 // ── Community rules — a short free-text list, each entered one at a time ──────
 const rulesSchema = z
-  .array(z.string().trim().min(1).max(150, 'Each rule must be at most 150 characters'))
+  // Rules may span several lines (line breaks are kept as typed/pasted).
+  .array(z.string().trim().min(1).max(500, 'Each rule must be at most 500 characters'))
   .max(20, 'A community can have at most 20 rules')
   .optional()
   .default([]);
@@ -18,6 +19,10 @@ const communityFields = z.object({
   // Individual communities can carry up to 3 categories; Hub communities
   // carry none (cleared server-side regardless of what's sent — see service).
   interest_ids: z.array(z.number().int().positive()).max(3, 'You can select up to 3 categories').optional(),
+  // "Non Categories" — an Individual community for everything, deliberately
+  // without a category (stored as an empty interest_ids). Explicit so an
+  // accidentally-empty category list is still rejected.
+  no_category: z.boolean().optional(),
   country: z.string().optional(),
   country_id: z.number().int().positive().optional(),
   is_private: z.boolean().optional().default(false),
@@ -55,6 +60,7 @@ export const CreateCommunityDto = z
     // enforced below via .refine, since it depends on community_type.
     interest_id: z.number().int().positive().optional(),
     interest_ids: z.array(z.number().int().positive()).max(3, 'You can select up to 3 categories').optional().default([]),
+    no_category: z.boolean().optional().default(false),
     country: z
       .string({ required_error: 'Please select a country' })
       .min(1, 'Please select a country'),
@@ -82,8 +88,8 @@ export const CreateCommunityDto = z
     message: 'Please select a visibility option (Private or Global)',
     path: ['visibility'],
   })
-  .refine((data) => data.community_type === 'HUB' || data.interest_ids.length > 0, {
-    message: 'Please select at least one category',
+  .refine((data) => data.community_type === 'HUB' || data.no_category || data.interest_ids.length > 0, {
+    message: 'Please select at least one category, or choose Non Categories',
     path: ['interest_ids'],
   })
   .refine((data) => data.community_type === 'HUB' || !!data.image, {

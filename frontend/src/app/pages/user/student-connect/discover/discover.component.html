@@ -3,13 +3,38 @@
     <div class="sc-search-wrap">
       <i class="bi bi-search sc-search-wrap__icon"></i>
       <input type="search" [ngModel]="searchQuery()" (ngModelChange)="onSearchInput($event)"
-        [placeholder]="'user.studentConnect.discover.searchPlaceholder' | translate" autocomplete="off" />
+        [placeholder]="'user.studentConnect.discover.searchPlaceholder' | translate"
+        [attr.aria-label]="'user.studentConnect.discover.searchPlaceholder' | translate" autocomplete="off" />
     </div>
-    <button type="button" class="sc-advanced-toggle" [class.sc-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()">
+    <button type="button" class="sc-advanced-toggle" [class.sc-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()"
+      [attr.aria-expanded]="showAdvancedFilters()">
       <i class="bi bi-sliders"></i>
-      {{ 'user.studentConnect.discover.advancedFilters' | translate }}
+      <span class="sc-advanced-toggle__label">{{ 'user.studentConnect.discover.advancedFilters' | translate }}</span>
       @if (activeFilterChips().length > 0) { <span class="sc-advanced-count">{{ activeFilterChips().length }}</span> }
     </button>
+  </div>
+
+  <!-- One-tap quick filters: the most common intents without opening the drawer -->
+  <div class="sc-quick" role="group" [attr.aria-label]="'user.studentConnect.discover.quickFilters' | translate">
+    @if (myCountryId()) {
+      <button type="button" class="sc-quick__chip" [class.is-on]="isMyCountry()" [attr.aria-pressed]="isMyCountry()" (click)="toggleMyCountry()">
+        <i class="bi bi-geo-alt-fill"></i>
+        {{ 'user.studentConnect.discover.inMyCountry' | translate: { country: myCountryName() || '' } }}
+      </button>
+    }
+    <button type="button" class="sc-quick__chip" [class.is-on]="verifiedOnly()" [attr.aria-pressed]="verifiedOnly()" (click)="toggleVerifiedOnly()">
+      <i class="bi bi-patch-check-fill"></i> {{ 'user.studentConnect.discover.verifiedOnly' | translate }}
+    </button>
+    <button type="button" class="sc-quick__chip" [class.is-on]="mentorOnly()" [attr.aria-pressed]="mentorOnly()" (click)="toggleMentorOnly()">
+      <i class="bi bi-people-fill"></i> {{ 'user.studentConnect.discover.mentorAvailable' | translate }}
+    </button>
+    <button type="button" class="sc-quick__chip" [class.is-on]="freeOnly()" [attr.aria-pressed]="freeOnly()" (click)="toggleFreeOnly()">
+      <i class="bi bi-chat-heart-fill"></i> {{ 'user.studentConnect.discover.freeChat' | translate }}
+    </button>
+    @for (level of studyLevels; track level) {
+      <button type="button" class="sc-quick__chip" [class.is-on]="studyLevel() === level" [attr.aria-pressed]="studyLevel() === level"
+        (click)="setStudyLevel(studyLevel() === level ? '' : level)">{{ level }}</button>
+    }
   </div>
 
   @if (activeFilterChips().length > 0) {
@@ -92,22 +117,47 @@
   </aside>
 }
 
-<div class="sc-result-grid">
-  @for (profile of results(); track profile.userId) {
-    <app-student-card [profile]="profile" (viewProfile)="onViewProfile($event)" (toggleSave)="onToggleSave($event)"></app-student-card>
-  } @empty {
-    @if (!loading()) {
-      <div class="sc-empty-note">{{ 'user.studentConnect.discover.noResults' | translate }}</div>
-    }
+<div class="sc-results-head" aria-live="polite">
+  @if (!firstLoad()) {
+    <span>{{ 'user.studentConnect.discover.resultCount' | translate: { count: total() } }}</span>
   }
 </div>
 
-@if (loading()) {
-  <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
-}
-
-@if (page() < totalPages() && !loading()) {
-  <div class="sc-load-more">
-    <button type="button" class="sc-btn sc-btn--outline" (click)="loadMore()">{{ 'user.studentConnect.discover.loadMore' | translate }}</button>
+@if (firstLoad()) {
+  <div class="sc-result-grid" aria-busy="true">
+    @for (s of skeletons; track s) {
+      <div class="sc-skel" aria-hidden="true">
+        <div class="sc-skel__band"></div>
+        <div class="sc-skel__avatar"></div>
+        <div class="sc-skel__line sc-skel__line--lg"></div>
+        <div class="sc-skel__line"></div>
+        <div class="sc-skel__line sc-skel__line--sm"></div>
+        <div class="sc-skel__line sc-skel__line--sm"></div>
+      </div>
+    }
   </div>
+} @else if (results().length === 0) {
+  <div class="sc-empty">
+    <span class="sc-empty__icon"><i class="bi bi-binoculars"></i></span>
+    <h3>{{ (hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredTitle' : 'user.studentConnect.discover.emptyTitle') | translate }}</h3>
+    <p>{{ (hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredText' : 'user.studentConnect.discover.emptyText') | translate }}</p>
+    @if (hasAnyFilter()) {
+      <button type="button" class="sc-btn sc-btn--primary" (click)="resetAll()"><i class="bi bi-arrow-counterclockwise"></i> {{ 'user.studentConnect.discover.resetSearch' | translate }}</button>
+    }
+  </div>
+} @else {
+  <div class="sc-result-grid">
+    @for (profile of results(); track profile.userId) {
+      <app-student-card [profile]="profile" (viewProfile)="onViewProfile($event)" (toggleSave)="onToggleSave($event)"></app-student-card>
+    }
+  </div>
+
+  @if (page() < totalPages()) {
+    <div class="sc-load-more">
+      <button type="button" class="sc-btn sc-btn--outline" (click)="loadMore()" [disabled]="loading()">
+        @if (loading()) { <span class="spinner-border spinner-border-sm"></span> }
+        {{ 'user.studentConnect.discover.loadMore' | translate }}
+      </button>
+    </div>
+  }
 }

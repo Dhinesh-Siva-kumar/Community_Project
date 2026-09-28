@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, EventEmitter, Output, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, EventEmitter, Output, inject, input, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -39,6 +39,13 @@ export class StudentDiscoverComponent implements OnInit, OnDestroy {
 
   @Output() viewProfile = new EventEmitter<string>();
 
+  /** The viewer's own study country — powers the "Students in my country" quick filter. */
+  myCountryId = input<number | null>(null);
+  myCountryName = input<string | null>(null);
+
+  /** Placeholder cards shown while the first page loads (reserves layout, no jump). */
+  readonly skeletons = [1, 2, 3, 4, 5, 6];
+
   readonly studyLevels = STUDY_LEVELS;
   readonly languageOptions = LANGUAGE_OPTIONS;
 
@@ -55,6 +62,12 @@ export class StudentDiscoverComponent implements OnInit, OnDestroy {
   loading = signal(false);
   page = signal(1);
   totalPages = signal(1);
+  total = signal(0);
+  /** First page of the current query is loading — show skeletons instead of stale cards. */
+  firstLoad = computed(() => this.loading() && this.page() <= 1 && this.results().length === 0);
+
+  isMyCountry = computed(() => !!this.myCountryId() && this.countryId() === this.myCountryId());
+  hasAnyFilter = computed(() => this.activeFilterChips().length > 0 || !!this.searchQuery().trim());
 
   countries = signal<SelectOption[]>([]);
 
@@ -124,6 +137,19 @@ export class StudentDiscoverComponent implements OnInit, OnDestroy {
     this.loadResults(1);
   }
 
+  toggleMyCountry(): void {
+    const mine = this.myCountryId();
+    if (!mine) return;
+    this.countryId.set(this.countryId() === mine ? null : mine);
+    this.loadResults(1);
+  }
+
+  /** Empty-state reset: clears the search box as well as every filter. */
+  resetAll(): void {
+    this.searchQuery.set('');
+    this.clearAllFilters();
+  }
+
   toggleAdvancedFilters(): void {
     this.showAdvancedFilters.update((v) => !v);
   }
@@ -156,6 +182,7 @@ export class StudentDiscoverComponent implements OnInit, OnDestroy {
 
   loadResults(page: number): void {
     this.loading.set(true);
+    if (page === 1) { this.page.set(1); this.results.set([]); }
     this.studentConnectService.search({
       q: this.searchQuery() || undefined,
       countryId: this.countryId() ?? undefined,
@@ -171,6 +198,7 @@ export class StudentDiscoverComponent implements OnInit, OnDestroy {
         this.results.set(page === 1 ? res.data : [...this.results(), ...res.data]);
         this.page.set(res.page);
         this.totalPages.set(res.totalPages);
+        this.total.set(res.total);
         this.loading.set(false);
       },
       error: () => {

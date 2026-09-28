@@ -1,0 +1,97 @@
+@if (loading()) {
+  <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+} @else if (loadFailed()) {
+  <div class="sm-empty">
+    <i class="bi bi-exclamation-triangle"></i>
+    <p>{{ 'admin.students.loadFailed' | translate }}</p>
+    <button type="button" class="sm-btn sm-btn--ghost" (click)="load()"><i class="bi bi-arrow-clockwise"></i> {{ 'common.retry' | translate }}</button>
+  </div>
+} @else {
+@if (stats(); as s) {
+  <!-- Action callouts: the two queues an admin has to work through -->
+  <div class="sm-callouts">
+    <a class="sm-callout sm-callout--amber" routerLink="/admin/approval" [queryParams]="{ tab: 'students' }">
+      <span class="sm-callout__icon"><i class="bi bi-patch-question"></i></span>
+      <span class="sm-callout__body">
+        <strong>{{ 'admin.students.overview.pendingCallout' | translate: { count: s.pending } }}</strong>
+        <small>{{ 'admin.students.overview.pendingCalloutSub' | translate }}</small>
+      </span>
+      <i class="bi bi-chevron-right sm-callout__chev"></i>
+    </a>
+    <button type="button" class="sm-callout sm-callout--rose" (click)="navigate.emit('reports')">
+      <span class="sm-callout__icon"><i class="bi bi-flag"></i></span>
+      <span class="sm-callout__body">
+        <strong>{{ 'admin.students.overview.reportsCallout' | translate: { count: s.openReports } }}</strong>
+        <small>{{ 'admin.students.overview.reportsCalloutSub' | translate }}</small>
+      </span>
+      <i class="bi bi-chevron-right sm-callout__chev"></i>
+    </button>
+  </div>
+
+  <div class="sm-stats">
+    @for (card of cards; track card.key) {
+      <div class="sm-stat sm-stat--{{ card.tone }}">
+        <span class="sm-stat__icon"><i class="bi {{ card.icon }}"></i></span>
+        <span class="sm-stat__value">{{ value(card) | number }}</span>
+        <span class="sm-stat__label">{{ card.label | translate }}</span>
+      </div>
+    }
+    @if (chatCard(); as card) {
+      <div class="sm-stat sm-stat--{{ card.tone }}">
+        <span class="sm-stat__icon"><i class="bi {{ card.icon }}"></i></span>
+        <span class="sm-stat__value">{{ value(card) | number }}</span>
+        <span class="sm-stat__label">{{ card.label | translate }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="sm-panels">
+    <section class="sm-panel">
+      <h2 class="sm-panel__title">{{ 'admin.students.overview.verificationRate' | translate }}</h2>
+      <div class="sm-meter" role="img" [attr.aria-label]="verifiedPct() + '%'">
+        <div class="sm-meter__fill" [style.width.%]="verifiedPct()"></div>
+      </div>
+      <p class="sm-panel__note">
+        {{ 'admin.students.overview.verificationRateNote' | translate: { verified: s.verified, total: s.total, pct: verifiedPct() } }}
+      </p>
+      <button type="button" class="sm-btn sm-btn--ghost sm-btn--sm" (click)="navigate.emit('directory')">
+        <i class="bi bi-person-lines-fill"></i> {{ 'admin.students.overview.openDirectory' | translate }}
+      </button>
+    </section>
+
+    <section class="sm-panel">
+      <h2 class="sm-panel__title">{{ 'admin.students.overview.topCountries' | translate }}</h2>
+      @if (s.topCountries.length) {
+        <ul class="sm-bars">
+          @for (c of s.topCountries; track c.name) {
+            <li class="sm-bars__row">
+              <span class="sm-bars__label">{{ c.name }}</span>
+              <span class="sm-bars__track"><span class="sm-bars__fill" [style.width.%]="pct(c.count, maxCountry())"></span></span>
+              <span class="sm-bars__count">{{ c.count }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="sm-panel__note">{{ 'admin.students.overview.noData' | translate }}</p>
+      }
+    </section>
+
+    <section class="sm-panel">
+      <h2 class="sm-panel__title">{{ 'admin.students.overview.studyLevels' | translate }}</h2>
+      @if (s.studyLevels.length) {
+        <ul class="sm-bars">
+          @for (l of s.studyLevels; track l.name) {
+            <li class="sm-bars__row">
+              <span class="sm-bars__label">{{ l.name }}</span>
+              <span class="sm-bars__track"><span class="sm-bars__fill" [style.width.%]="pct(l.count, maxLevel())"></span></span>
+              <span class="sm-bars__count">{{ l.count }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="sm-panel__note">{{ 'admin.students.overview.noData' | translate }}</p>
+      }
+    </section>
+  </div>
+}
+}

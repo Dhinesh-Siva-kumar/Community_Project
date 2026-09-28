@@ -32,9 +32,10 @@ import { TranslatePipe } from '@ngx-translate/core';
       [formControl]="control"
       [placeholder]="'components.rulesInput.placeholder' | translate"
       itemLabel="rule"
-      [maxLength]="150"
+      [maxLength]="500"
       [commitOnComma]="false"
       [spellcheck]="true"
+      [multiline]="true"
     ></app-tag-input>
   `,
 })

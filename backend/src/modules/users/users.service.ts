@@ -7,6 +7,7 @@ import { env } from '../../config/env';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
 import { validateAddressHierarchy, getDivisionChain } from '../geography/geography.service';
 import * as notificationsService from '../notifications/notifications.service';
+import { calculateProfileCompletion, getProfileCompletionBreakdown } from './profile-completion';
 import type {
   UpdateUserDtoType,
   AdminCreateUserDtoType,
@@ -49,6 +50,7 @@ interface UserRow {
   is_blocked: boolean;
   is_active: boolean;
   profile_completion: number;
+  last_active_at?: Date | null;
   created_at: Date;
   updated_at: Date;
   password: string;
@@ -97,26 +99,12 @@ function toClientUser(user: UserRow) {
     isTrusted:            user.is_trusted,
     isBlocked:            user.is_blocked,
     isActive:             user.is_active,
-    profileCompletion:    user.profile_completion,
+    // Derived from the live row, not the stored column (see profile-completion.ts).
+    profileCompletion:    calculateProfileCompletion(user),
+    profileCompletionBreakdown: getProfileCompletionBreakdown(user),
     createdAt:            String(user.created_at),
     updatedAt:            String(user.updated_at),
   };
-}
-
-// Kept in sync with the dashboard's "Complete Your Profile" checklist
-// (user-dashboard.component.ts profileItems) — profile photo, country,
-// city, profession/student status, interests, bio.
-function calculateProfileCompletion(user: UserRow): number {
-  const fields = [
-    user.avatar,
-    user.country_id,
-    user.city_id,
-    user.occupation_type,
-    user.interests && user.interests.length > 0 ? 'filled' : null,
-    user.bio,
-  ];
-  const filled = fields.filter((f) => f !== null && f !== undefined && f !== '').length;
-  return Math.round((filled / fields.length) * 100);
 }
 
 // ---------------------------------------------------------------------------
@@ -289,7 +277,7 @@ export async function getUsers(options: GetUsersOptions) {
 
   const query = db('users').select(
     'id', 'email', 'user_name', 'display_name', 'phone_no', 'avatar',
-    'role', 'role_level', 'country_id', 'country', 'location', 'pincode',
+    'role', 'role_level', 'country_id', 'country', 'state_id', 'state', 'city_id', 'location', 'pincode',
     'interests', 'professional_category', 'occupation', 'company', 'website', 'linkedin_url', 'bio', 'is_trusted', 'is_blocked',
     'is_active', 'profile_completion', 'created_at', 'updated_at',
   );
@@ -339,6 +327,8 @@ export async function getUserById(userId: string) {
 
   return {
     ...toClientUser(user),
+    // Admin-only: refreshed (at most every 5 min) by the authenticate middleware.
+    lastActiveAt: user.last_active_at ? new Date(user.last_active_at).toISOString() : null,
     activity: {
       posts:       Number(posts),
       comments:    Number(comments),
@@ -379,6 +369,8 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
     country:      countryName,
     is_active:    true,
   }).returning('*');
+  await db('users').where({ id: (user as UserRow).id })
+    .update({ profile_completion: calculateProfileCompletion(user as UserRow) });
 
   await logAudit(adminId, 'USER_CREATED', { createdUser: data.userName, role: 'USER' }, 'users', (user as UserRow).id);
 

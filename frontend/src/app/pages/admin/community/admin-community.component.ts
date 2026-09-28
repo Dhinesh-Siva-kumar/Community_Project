@@ -23,10 +23,12 @@ import { SortBarComponent, SortField, SortChange, SortDir } from '../../../share
 import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { getCategoryIcon } from '../../../shared/utils/category-icons';
+import { noCategoryOption, normalizeCategorySelection, toCategoryPayload, fromStoredCategories } from '../../../shared/utils/community-category';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
+import { CommunityCreateConfirmModalComponent } from '../../../shared/components/community-create-confirm-modal/community-create-confirm-modal.component';
 import { finalize } from 'rxjs/operators';
 
 // Remembers the last page viewed across navigations (e.g. list → detail → back).
@@ -61,7 +63,7 @@ function minLengthTrimmed(min: number) {
 @Component({
   selector: 'app-admin-community',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent, InfiniteScrollDirective],
+  imports: [DateInputComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, SearchableSelectComponent, MultiSelectComponent, RadioGroupComponent, CheckboxGroupComponent, ToggleComponent, ImageUrlPipe, FileUploadComponent, CommunityRulesInputComponent, SortBarComponent, TranslatePipe, ScrollLockDirective, InlineSpinnerComponent, InfiniteScrollDirective, CommunityCreateConfirmModalComponent],
   templateUrl: './admin-community.component.html',
   styleUrls: ['./admin-community.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -188,6 +190,8 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
   hasMore            = computed(() => this.currentPage() < this.totalPages());
   submitting         = signal(false);
   showModal          = signal(false);
+  /** Plain confirm shown before creating (not editing) a community. */
+  createConfirmOpen  = signal(false);
   editingCommunity   = signal<Community | null>(null);
   selectedImage      = signal<File | null>(null);
   communityToDelete  = signal<Community | null>(null);
@@ -387,6 +391,16 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
     // the `else` branch below and silently wipe out any Emergency/Enquire
     // modes the admin had just checked, resetting communityModes to
     // ['HELP'] alone.
+    // "Non Categories" is exclusive with real categories (see community-category.ts).
+    let prevInterests: number[] = [];
+    this.communityForm.get('interests')?.valueChanges.subscribe((next: number[] | null) => {
+      const normalized = normalizeCategorySelection(prevInterests, next ?? []);
+      prevInterests = normalized;
+      if (normalized.length !== (next ?? []).length || normalized.some((v, i) => v !== Number((next ?? [])[i]))) {
+        this.communityForm.get('interests')?.setValue(normalized, { emitEvent: false });
+      }
+    });
+
     this.communityForm.get('communityType')?.valueChanges.pipe(distinctUntilChanged()).subscribe((type) => {
       const interestsControl = this.communityForm.get('interests');
       const isDefaultControl = this.communityForm.get('isDefault');
@@ -452,11 +466,14 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
     this.authService.getInterests().subscribe({
       next: (res) => {
         this.interests = res.data;
-        this.interestOptions = this.interests.map((i) => ({
-          value: i.interest_id,
-          label: i.interest_name,
-          icon: getCategoryIcon(i.interest_name),
-        }));
+        this.interestOptions = [
+          noCategoryOption('admin.community.noCategory'),
+          ...this.interests.map((i) => ({
+            value: i.interest_id,
+            label: i.interest_name,
+            icon: getCategoryIcon(i.interest_name),
+          })),
+        ];
         this.filterCategoryOptions = this.interests.map((i) => ({
           value: i.interest_name,
           label: i.interest_name,
@@ -785,7 +802,7 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
     this.communityForm.patchValue({
       communityName: community.name,
       description:   community.description ?? '',
-      interests:     c['interest_ids'] ?? (c['interest_id'] ? [c['interest_id']] : []),
+      interests:     fromStoredCategories(c['interest_ids'] ?? (c['interest_id'] ? [c['interest_id']] : []), c['community_type']),
       countryId:     c['country_id'] ?? null,
       visibility:    c['is_private'] ? 'private' : c['is_global'] ? 'global' : '',
       isDefault:     c['is_default'] ?? false,
@@ -800,6 +817,7 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
 
   closeModal(): void {
     this.showModal.set(false);
+    this.createConfirmOpen.set(false);
     this.editingCommunity.set(null);
     this.communityForm.reset();
     this.formSubmitAttempted.set(false);
@@ -834,6 +852,26 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // New communities get a plain confirmation first — edits save directly.
+    if (!this.isEditing()) {
+      this.createConfirmOpen.set(true);
+      return;
+    }
+
+    this.performSubmit();
+  }
+
+  onCreateConfirmed(): void {
+    this.createConfirmOpen.set(false);
+    this.performSubmit();
+  }
+
+  onCreateCancelled(): void {
+    this.createConfirmOpen.set(false);
+  }
+
+  private performSubmit(): void {
+    const formData = this.communityForm.value;
     this.submitting.set(true);
     const file = this.selectedImage();
 
@@ -960,13 +998,14 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
 
     // Hub communities carry no category at all, regardless of what's left
     // in the (hidden) field from before the type was switched.
-    const interestIds: number[] = form.communityType === 'HUB' ? [] : (form.interests ?? []);
+    const category = form.communityType === 'HUB' ? { interest_ids: [] as number[], no_category: false } : toCategoryPayload(form.interests);
 
     return {
       name:        form.communityName,
       description: form.description || undefined,
       image,
-      interest_ids: interestIds,
+      interest_ids: category.interest_ids,
+      no_category: category.no_category,
       country:     selectedCountry?.name,
       country_id:  form.countryId   || undefined,
       is_private:  form.visibility === 'private',

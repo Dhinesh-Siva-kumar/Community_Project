@@ -29,11 +29,17 @@ function toCategoryColumns(data: CreateBusinessCategoryDtoType | UpdateBusinessC
   if (data.description !== undefined) cols['description'] = data.description;
   if (data.isActive !== undefined) cols['is_active'] = data.isActive;
   if (data.displayOrder !== undefined) cols['display_order'] = data.displayOrder;
+  if (data.isCritical !== undefined) cols['is_critical'] = data.isCritical;
   return cols;
 }
 
 function mapCategory(c: Record<string, unknown>): Record<string, unknown> {
-  return { ...c, isActive: c['is_active'] ?? true, displayOrder: c['display_order'] ?? 0 };
+  return {
+    ...c,
+    isActive: c['is_active'] ?? true,
+    displayOrder: c['display_order'] ?? 0,
+    isCritical: c['is_critical'] ?? false,
+  };
 }
 
 export async function createCategory(data: CreateBusinessCategoryDtoType, adminId: string) {
@@ -407,8 +413,16 @@ export async function findOne(id: string, viewerId?: string) {
 }
 
 export async function countPending() {
-  const [{ count }] = await db('businesses').where({ status: 'PENDING' }).count({ count: '*' });
-  return { count: Number(count) };
+  const [[{ count }], [{ critical }]] = await Promise.all([
+    db('businesses').where({ status: 'PENDING' }).count({ count: '*' }),
+    db('businesses as b')
+      .join('business_categories as bc', 'b.category_id', 'bc.id')
+      .where('b.status', 'PENDING')
+      .andWhere('bc.is_critical', true)
+      .count({ critical: '*' }),
+  ]);
+  // `critical` — pending submissions in an admin-flagged critical category.
+  return { count: Number(count), critical: Number(critical) };
 }
 
 export interface FindPendingBusinessOptions {
@@ -420,10 +434,12 @@ export interface FindPendingBusinessOptions {
   dateTo?:   string;
   sortBy?:  'joined' | 'name' | 'submitter' | 'country';
   sortDir?: 'asc' | 'desc';
+  /** true → only critical-category submissions; false → only the rest. */
+  critical?: boolean;
 }
 
 export async function findPendingOnly(options: FindPendingBusinessOptions) {
-  const { page, limit, search, country, dateFrom, dateTo, sortBy = 'joined', sortDir = 'desc' } = options;
+  const { page, limit, search, country, dateFrom, dateTo, sortBy = 'joined', sortDir = 'desc', critical } = options;
   const offset = (page - 1) * limit;
 
   // Same joins and field shape as findAll()/findOne() — the Admin Approval
@@ -439,11 +455,13 @@ export async function findPendingOnly(options: FindPendingBusinessOptions) {
     .where('b.status', 'PENDING')
     .select(
       'b.*', 'u.id as uid', 'u.user_name', 'u.display_name', 'u.email as user_email', 'u.avatar',
-      'bc.id as cat_id', 'bc.name as cat_name', 'bc.icon as cat_icon',
+      'bc.id as cat_id', 'bc.name as cat_name', 'bc.icon as cat_icon', 'bc.is_critical as cat_is_critical',
       'mc.name as geo_country_name', 'ms.name as geo_state_name', 'mci.name as geo_city_name',
     );
 
-  const countQuery = db('businesses as b').where('b.status', 'PENDING');
+  const countQuery = db('businesses as b')
+    .join('business_categories as bc', 'b.category_id', 'bc.id')
+    .where('b.status', 'PENDING');
 
   // Same single-definition treatment as findAll — the pending list only ever
   // needs this four-filter subset.
@@ -456,6 +474,7 @@ export async function findPendingOnly(options: FindPendingBusinessOptions) {
     if (country) qb.andWhereILike('b.country', `%${country}%`);
     if (dateFrom) qb.andWhere('b.created_at', '>=', dateFrom);
     if (dateTo) qb.andWhere('b.created_at', '<=', `${dateTo}T23:59:59.999Z`);
+    if (critical !== undefined) qb.andWhere('bc.is_critical', critical);
   }
 
   const sortColumn = sortBy === 'name' ? 'b.name'
@@ -463,7 +482,9 @@ export async function findPendingOnly(options: FindPendingBusinessOptions) {
     : sortBy === 'country' ? 'b.country'
     : 'b.created_at';
   const [businesses, [{ total }]] = await Promise.all([
-    query.orderBy(sortColumn, sortDir).limit(limit).offset(offset),
+    // Critical-category submissions always come first (higher review
+    // priority); the admin's chosen sort applies within each group.
+    query.orderBy([{ column: 'bc.is_critical', order: 'desc' }, { column: sortColumn, order: sortDir }]).limit(limit).offset(offset),
     countQuery.count({ total: '*' }),
   ]);
 
@@ -488,7 +509,8 @@ export async function findPendingOnly(options: FindPendingBusinessOptions) {
     stateName:    b['geo_state_name'],
     cityName:     b['geo_city_name'],
     user: { id: b['uid'], userName: b['user_name'], displayName: b['display_name'], email: b['user_email'], avatar: b['avatar'] },
-    category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'] },
+    isCritical:   b['cat_is_critical'] === true,
+    category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'], isCritical: b['cat_is_critical'] === true },
   }));
 
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
@@ -498,12 +520,12 @@ export async function approve(id: string, adminId: string) {
   const business = await db('businesses').where({ id }).first() as Record<string, unknown> | undefined;
   if (!business) throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
 
-  if (business['status'] === 'APPROVED') return findOne(id);
+  if (business['status'] === 'APPROVED') return findOne(id, adminId);
 
   await db('businesses').where({ id }).update({ status: 'APPROVED' });
   await notificationsService.create(business['user_id'] as string, 'BUSINESS_APPROVED', `Your business "${business['name']}" has been approved.`, id, undefined, { name: business['name'] });
   await logAudit(adminId, 'BUSINESS_APPROVED', { previousStatus: business['status'], name: business['name'] }, 'businesses', id);
-  return findOne(id);
+  return findOne(id, adminId);
 }
 
 // Rejecting permanently deletes the submission — there is no lingering
@@ -534,7 +556,7 @@ export async function requestMoreInfo(id: string, adminId: string, reason: strin
   const message = `More information is needed for your business "${business['name']}": ${reason}`;
   await notificationsService.create(business['user_id'] as string, 'BUSINESS_NEEDS_INFO', message, id);
   await logAudit(adminId, 'BUSINESS_NEEDS_INFO', { previousStatus: business['status'], reason, name: business['name'] }, 'businesses', id);
-  return findOne(id);
+  return findOne(id, adminId);
 }
 
 export async function update(id: string, data: UpdateBusinessDtoType, userId: string) {
@@ -655,7 +677,7 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
 
   await logAudit(userId, 'BUSINESS_UPDATED', { byAdmin, fields: Object.keys(updateData) }, 'businesses', id);
 
-  return findOne(id);
+  return findOne(id, userId);
 }
 
 export async function deleteBusiness(id: string, userId: string) {

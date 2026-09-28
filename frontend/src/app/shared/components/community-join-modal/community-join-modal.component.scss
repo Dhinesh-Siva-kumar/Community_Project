@@ -156,7 +156,7 @@
     line-height: 1.5;
   }
 
-  &--rules li { color: $color-text-primary; }
+  &--rules li { color: $color-text-primary; white-space: pre-line; overflow-wrap: anywhere; }
 }
 
 .cm-join-agree {

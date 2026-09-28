@@ -26,12 +26,12 @@
 
       <div class="sc-profile-card__inner">
         <div class="sc-profile-header">
-          <app-avatar-ring [initial]="initial" [status]="p.verificationStatus === 'verified' ? 'verified' : 'pending'" [size]="90"></app-avatar-ring>
+          <app-avatar-ring [initial]="initial" [imageUrl]="p.photoUrl" [status]="p.verificationStatus === 'verified' ? 'verified' : 'pending'" [size]="90"></app-avatar-ring>
           <div class="sc-profile-header__text">
             <span class="sc-profile-header__ref">{{ 'user.studentConnect.profile.studentId' | translate }} · {{ p.userId.slice(0, 8).toUpperCase() }}</span>
             <h3>{{ p.firstName }}</h3>
             <div class="sc-profile-header__meta">{{ p.course }} · {{ p.universityName }}</div>
-            <div class="sc-profile-header__meta">{{ p.cityFreeText }}<span *ngIf="p.cityFreeText && p.countryName">, </span>{{ p.countryName }}</div>
+            <div class="sc-profile-header__meta">{{ p.cityName || p.cityFreeText }}<span *ngIf="(p.cityName || p.cityFreeText) && p.countryName">, </span>{{ p.countryName }}</div>
             <span class="sc-badge" [class.sc-badge--verified]="p.verificationStatus === 'verified'">
               <i class="bi" [class.bi-patch-check-fill]="p.verificationStatus === 'verified'" [class.bi-clock-history]="p.verificationStatus !== 'verified'"></i>
               {{ (p.verificationStatus === 'verified' ? 'user.studentConnect.card.verified' : 'user.studentConnect.card.pending') | translate }}

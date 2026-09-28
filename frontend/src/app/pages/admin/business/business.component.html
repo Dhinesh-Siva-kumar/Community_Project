@@ -70,6 +70,14 @@
             <span class="admin-stat-card__label">{{ 'admin.business.label.inactive' | translate }}</span>
           </div>
         </button>
+        <button type="button" class="admin-stat-card admin-stat-card--btn" [class.admin-stat-card--active]="catFilter() === 'critical'"
+          (click)="setCatFilter('critical')" [attr.aria-label]="'admin.business.filterByCriticalCategories' | translate">
+          <div class="admin-stat-card__icon admin-stat-card__icon--critical"><i class="bi bi-exclamation-diamond-fill"></i></div>
+          <div class="admin-stat-card__body">
+            <span class="admin-stat-card__value">{{ criticalCategoriesCount() }}</span>
+            <span class="admin-stat-card__label">{{ 'admin.business.label.critical' | translate }}</span>
+          </div>
+        </button>
       </div>
     }
 
@@ -165,6 +173,9 @@
               <div class="biz-cat-card__main">
                 <h3 class="biz-cat-card__name">
                   {{ cat.name }}
+                  @if (cat.isCritical) {
+                    <span class="biz-cat-card__critical-badge"><i class="bi bi-exclamation-diamond-fill"></i> {{ 'admin.business.categoryCritical' | translate }}</span>
+                  }
                   @if (cat.isActive === false) {
                     <span class="biz-cat-card__inactive-badge">{{ 'admin.business.categoryInactive' | translate }}</span>
                   }
@@ -307,6 +318,9 @@
                   </td>
                   <td class="um-td">
                     <span class="um-user-name">{{ cat.name }}</span>
+                    @if (cat.isCritical) {
+                      <span class="biz-cat-card__critical-badge"><i class="bi bi-exclamation-diamond-fill"></i> {{ 'admin.business.categoryCritical' | translate }}</span>
+                    }
                     @if (cat.isActive === false) {
                       <span class="biz-cat-card__inactive-badge">{{ 'admin.business.categoryInactive' | translate }}</span>
                     }
@@ -1267,8 +1281,8 @@
 
 <!-- ==================== ADD / EDIT CATEGORY MODAL ==================== -->
 @if (showAddCategoryModal()) {
-  <div class="au-backdrop" (click)="closeAddCategory()"></div>
-  <div class="au-modal cm-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="catModalTitle" (click)="$event.stopPropagation()">
+  <div class="au-backdrop" (click)="requestCloseCategory()"></div>
+  <div class="au-modal cm-modal cat-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="catModalTitle" aria-describedby="catModalSub" (click)="$event.stopPropagation()">
 
     <!-- Modal Header -->
     <div class="au-header cm-modal-header">
@@ -1280,148 +1294,277 @@
         <i class="bi" [ngClass]="editingCategory() ? 'bi-pencil-fill' : 'bi-tags-fill'"></i>
       </div>
       <div class="au-header__text cm-modal-header-inner">
-        <h5 class="au-header__title cm-modal-title" id="catModalTitle">{{ editingCategory() ? 'Edit Category' : 'Add Category' }}</h5>
-        <p class="au-header__sub cm-modal-subtitle">{{ 'admin.business.fieldsMarked' | translate }} <span class="text-danger">*</span> {{ 'admin.business.required' | translate }}</p>
+        <h5 class="au-header__title cm-modal-title" id="catModalTitle">
+          {{ (editingCategory() ? 'admin.business.catModal.editTitle' : 'admin.business.catModal.addTitle') | translate }}
+        </h5>
+        <p class="au-header__sub cm-modal-subtitle" id="catModalSub">
+          @if (editingCategory(); as ec) {
+            {{ 'admin.business.catModal.editSubtitle' | translate: { name: ec.name } }}
+            <span class="cat-modal__usage"><i class="bi bi-shop"></i> {{ 'admin.business.catModal.usedBy' | translate: { count: ec._count?.businesses ?? 0 } }}</span>
+          } @else {
+            {{ 'admin.business.catModal.addSubtitle' | translate }}
+          }
+        </p>
       </div>
-      <button type="button" class="au-close cm-close-btn" (click)="closeAddCategory()" [attr.aria-label]="'common.close' | translate">
+      <button type="button" class="au-close cm-close-btn" (click)="requestCloseCategory()" [disabled]="submitting()" [attr.aria-label]="'common.close' | translate">
         <i class="bi bi-x-lg"></i>
       </button>
     </div>
 
     <!-- Modal Body -->
     <div class="au-body cm-modal-body">
-      <form [formGroup]="categoryForm" novalidate>
-        <div class="row g-3">
+      <form id="catForm" [formGroup]="categoryForm" (ngSubmit)="submitCategory()" novalidate>
+        <div class="row g-4 cat-modal__layout">
 
-          <!-- Left: fields + icon picker -->
-          <div class="col-md-8">
-
-            <!-- Name -->
-            <div class="jb-form-section">
-              <div class="jb-form-section__header">
-                <div class="jb-form-section__badge"><i class="bi bi-type"></i></div>
-                <div><span class="jb-form-section__num">01</span><span class="jb-form-section__name">{{ 'admin.business.categoryInformation' | translate }}</span></div>
-              </div>
-              <div class="row g-3">
-                <div class="col-12">
-                  <label class="jb-label" for="catName">{{ 'admin.business.categoryName' | translate }} <span class="text-danger">*</span></label>
-                  <input id="catName" type="text" class="jb-input" formControlName="name" [placeholder]="'admin.business.eGCoffeeShop' | translate" maxlength="100"
-                    [class.jb-input--error]="categoryForm.get('name')?.invalid && categoryForm.get('name')?.touched" />
-                  @if (categoryForm.get('name')?.invalid && categoryForm.get('name')?.touched) {
-                    <span class="jb-field-error">
-                      <i class="bi bi-exclamation-circle"></i>
-                      @if (categoryForm.get('name')?.errors?.['required']) {
-                        Category name is required
-                      } @else if (categoryForm.get('name')?.errors?.['minlength']) {
-                        Minimum 2 characters required
-                      } @else if (categoryForm.get('name')?.errors?.['maxlength']) {
-                        Maximum 100 characters allowed
-                      }
-                    </span>
-                  }
+          <!-- Live preview — first on mobile (compact), sticky right column on desktop -->
+          <div class="col-12 col-md-4 order-first order-md-last">
+            <div class="cat-preview">
+              <p class="cat-preview__label"><i class="bi bi-eye"></i> {{ 'admin.business.catModal.previewLabel' | translate }}</p>
+              <div class="cat-preview-card" [class.cat-preview-card--inactive]="!categoryForm.get('isActive')?.value" [class.cat-preview-card--critical]="categoryForm.get('isCritical')?.value">
+                <div class="cat-preview-card__icon">
+                  <i class="bi" [ngClass]="categoryForm.get('icon')?.value || 'bi-tags'"></i>
                 </div>
-                <div class="col-12">
-                  <label class="jb-label" for="catDesc">{{ 'admin.business.description' | translate }} <span class="jb-optional">{{ 'common.optionalParen' | translate }}</span></label>
-                  <div class="jb-textarea-wrap">
-                    <textarea id="catDesc" class="jb-input jb-input--textarea" formControlName="description" rows="2"
-                      [placeholder]="'admin.business.briefDescription' | translate" maxlength="300"
-                      [class.jb-input--error]="categoryForm.get('description')?.invalid && categoryForm.get('description')?.touched"></textarea>
-                    <span class="jb-char-count jb-char-count--overlay">{{ categoryForm.get('description')?.value?.length ?? 0 }}/300</span>
-                  </div>
-                  @if (categoryForm.get('description')?.invalid && categoryForm.get('description')?.touched) {
-                    <span class="jb-field-error"><i class="bi bi-exclamation-circle"></i> {{ 'admin.business.maximum300CharactersAllowed' | translate }}</span>
-                  }
-                </div>
-                <div class="col-12 col-sm-6">
-                  <label class="jb-label" for="catOrder">{{ 'admin.business.displayOrder' | translate }}</label>
-                  <input id="catOrder" type="number" class="jb-input" formControlName="displayOrder" step="1" />
-                  <span class="jb-field-hint"><i class="bi bi-info-circle"></i> {{ 'admin.business.displayOrderHint' | translate }}</span>
-                </div>
-                <div class="col-12 col-sm-6">
-                  <label class="jb-label">{{ 'admin.business.categoryStatus' | translate }}</label>
-                  <div class="cm-default-row">
-                    <div class="cm-default-label">
-                      <i class="bi" [ngClass]="categoryForm.get('isActive')?.value ? 'bi-check-circle-fill' : 'bi-dash-circle-fill'"></i>
-                      <span>{{ categoryForm.get('isActive')?.value ? ('admin.business.label.active' | translate) : ('admin.business.label.inactive' | translate) }}</span>
-                      <span class="cm-default-hint">{{ 'admin.business.categoryStatusHint' | translate }}</span>
-                    </div>
-                    <app-toggle formControlName="isActive" [ariaLabel]="'admin.business.categoryStatus' | translate"></app-toggle>
-                  </div>
-                </div>
-                <div class="col-12">
-                  <label class="jb-label">{{ 'admin.business.bootstrapIcon' | translate }} <span class="text-danger">*</span></label>
-                  <button type="button" class="cat-icon-trigger w-100"
-                    [class.cat-icon-trigger--error]="categoryForm.get('icon')?.invalid && categoryForm.get('icon')?.touched"
-                    (click)="iconPickerOpen.set(!iconPickerOpen())">
-                    @if (categoryForm.get('icon')?.value) {
-                      <i class="bi {{ categoryForm.get('icon')?.value }} cat-icon-trigger__preview"></i>
-                      <span class="cat-icon-trigger__name">{{ categoryForm.get('icon')?.value }}</span>
+                <div class="cat-preview-card__main">
+                  <span class="cat-preview-card__name" [class.cat-preview-card__name--placeholder]="!categoryForm.get('name')?.value?.trim()">
+                    {{ categoryForm.get('name')?.value?.trim() || ('admin.business.catModal.previewName' | translate) }}
+                  </span>
+                  <span class="cat-preview-card__count">
+                    @if ((editingCategory()?._count?.businesses ?? 0) > 0) {
+                      {{ 'admin.business.catModal.businessesCount' | translate: { count: editingCategory()!._count!.businesses } }}
                     } @else {
-                      <i class="bi bi-grid cat-icon-trigger__placeholder-icon"></i>
-                      <span class="cat-icon-trigger__placeholder-text">{{ 'admin.business.chooseIcon' | translate }}</span>
+                      {{ 'admin.business.noBusinessesYet' | translate }}
                     }
-                    <i class="bi bi-chevron-down ms-auto cat-icon-trigger__chevron" [class.rotated]="iconPickerOpen()"></i>
-                  </button>
-                  @if (categoryForm.get('icon')?.invalid && categoryForm.get('icon')?.touched) {
-                    <span class="jb-field-error"><i class="bi bi-exclamation-circle"></i> {{ 'admin.business.pleaseSelectIcon' | translate }}</span>
+                  </span>
+                  @if (categoryForm.get('isCritical')?.value || !categoryForm.get('isActive')?.value) {
+                    <div class="cat-preview-card__badges">
+                      @if (categoryForm.get('isCritical')?.value) {
+                        <span class="biz-cat-card__critical-badge"><i class="bi bi-exclamation-diamond-fill"></i> {{ 'admin.business.categoryCritical' | translate }}</span>
+                      }
+                      @if (!categoryForm.get('isActive')?.value) {
+                        <span class="biz-cat-card__inactive-badge">{{ 'admin.business.categoryInactive' | translate }}</span>
+                      }
+                    </div>
                   }
                 </div>
-                @if (iconPickerOpen()) {
-                  <div class="col-12">
-                    <div class="cat-icon-picker">
-                      <div class="cat-icon-picker__search-wrap">
-                        <i class="bi bi-search cat-icon-picker__search-icon"></i>
-                        <input type="search" class="cat-icon-picker__search" [placeholder]="'admin.business.searchIcons' | translate"
-                          [value]="iconSearch()" (input)="iconSearch.set($any($event.target).value)" autocomplete="off" />
-                      </div>
-                      <div class="cat-icon-picker__grid">
-                        @for (icon of filteredIcons(); track icon) {
-                          <button type="button" class="cat-icon-card"
-                            [class.cat-icon-card--selected]="categoryForm.get('icon')?.value === icon"
-                            (click)="selectCategoryIcon(icon)" [title]="icon.replace('bi-', '')">
-                            <i class="bi {{ icon }}"></i>
-                            <span class="cat-icon-card__name">{{ icon.replace('bi-', '') }}</span>
-                          </button>
-                        }
-                        @if (filteredIcons().length === 0) {
-                          <p class="text-muted small text-center w-100 py-3">{{ 'admin.business.noIconsFound' | translate }}</p>
-                        }
-                      </div>
-                    </div>
-                  </div>
+                @if (categoryForm.get('description')?.value?.trim()) {
+                  <p class="cat-preview-card__desc">{{ categoryForm.get('description')?.value }}</p>
                 }
               </div>
+              <p class="cat-preview__hint">{{ 'admin.business.catModal.previewHint' | translate }}</p>
             </div>
           </div>
 
-          <!-- Right: live preview -->
-          <div class="col-md-4 d-flex flex-column align-items-center pt-4">
-            <p class="jb-preview-label">{{ 'admin.business.preview' | translate }}</p>
-            <div class="cat-preview-card">
-              <div class="cat-preview-card__icon">
-                <i class="bi" [ngClass]="categoryForm.get('icon')?.value || 'bi-tags'"></i>
+          <!-- Form -->
+          <div class="col-12 col-md-8">
+
+            <!-- 01 · Basic details -->
+            <section class="jb-form-section cat-modal__section" aria-labelledby="catSecBasics">
+              <div class="jb-form-section__header">
+                <div class="jb-form-section__badge"><i class="bi bi-type"></i></div>
+                <div id="catSecBasics"><span class="jb-form-section__num">01</span><span class="jb-form-section__name">{{ 'admin.business.catModal.sectionBasics' | translate }}</span></div>
               </div>
-              <span class="cat-preview-card__name">{{ categoryForm.get('name')?.value || 'Category' }}</span>
-            </div>
-          </div>
 
+              <div class="cat-field">
+                <div class="jb-label-row">
+                  <label class="jb-label" for="catName">{{ 'admin.business.categoryName' | translate }} <span class="text-danger" aria-hidden="true">*</span></label>
+                  <span class="jb-char-count" aria-hidden="true">{{ categoryForm.get('name')?.value?.length ?? 0 }}/100</span>
+                </div>
+                <input id="catName" type="text" class="jb-input" formControlName="name" maxlength="100" autocomplete="off" required
+                  [placeholder]="'admin.business.eGCoffeeShop' | translate"
+                  [attr.aria-invalid]="categoryForm.get('name')?.invalid && categoryForm.get('name')?.touched"
+                  aria-describedby="catNameHelp"
+                  [class.jb-input--error]="categoryForm.get('name')?.invalid && categoryForm.get('name')?.touched" />
+                <div id="catNameHelp">
+                  @if (categoryForm.get('name')?.invalid && categoryForm.get('name')?.touched) {
+                    <span class="jb-field-error" role="alert">
+                      <i class="bi bi-exclamation-circle"></i>
+                      @if (categoryForm.get('name')?.errors?.['required']) {
+                        {{ 'admin.business.catModal.nameRequired' | translate }}
+                      } @else if (categoryForm.get('name')?.errors?.['minlength']) {
+                        {{ 'admin.business.catModal.nameMin' | translate }}
+                      } @else {
+                        {{ 'admin.business.catModal.nameMax' | translate }}
+                      }
+                    </span>
+                  } @else {
+                    <span class="jb-field-hint"><i class="bi bi-lightbulb"></i> {{ 'admin.business.catModal.nameHint' | translate }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="cat-field">
+                <div class="jb-label-row">
+                  <label class="jb-label" for="catDesc">{{ 'admin.business.description' | translate }} <span class="jb-optional">{{ 'common.optionalParen' | translate }}</span></label>
+                  <span class="jb-char-count" aria-hidden="true">{{ categoryForm.get('description')?.value?.length ?? 0 }}/300</span>
+                </div>
+                <textarea id="catDesc" class="jb-input jb-input--textarea" formControlName="description" rows="3" maxlength="300"
+                  [placeholder]="'admin.business.briefDescription' | translate" aria-describedby="catDescHelp"
+                  [class.jb-input--error]="categoryForm.get('description')?.invalid && categoryForm.get('description')?.touched"></textarea>
+                <div id="catDescHelp">
+                  @if (categoryForm.get('description')?.invalid && categoryForm.get('description')?.touched) {
+                    <span class="jb-field-error" role="alert"><i class="bi bi-exclamation-circle"></i> {{ 'admin.business.maximum300CharactersAllowed' | translate }}</span>
+                  } @else {
+                    <span class="jb-field-hint"><i class="bi bi-info-circle"></i> {{ 'admin.business.catModal.descHint' | translate }}</span>
+                  }
+                </div>
+              </div>
+            </section>
+
+            <!-- 02 · Icon -->
+            <section class="jb-form-section cat-modal__section" aria-labelledby="catSecIcon">
+              <div class="jb-form-section__header">
+                <div class="jb-form-section__badge"><i class="bi bi-palette"></i></div>
+                <div id="catSecIcon"><span class="jb-form-section__num">02</span><span class="jb-form-section__name">{{ 'admin.business.catModal.sectionIcon' | translate }}</span></div>
+              </div>
+
+              <label class="jb-label" for="catIconTrigger">{{ 'admin.business.catModal.iconLabel' | translate }} <span class="text-danger" aria-hidden="true">*</span></label>
+              <button type="button" id="catIconTrigger" class="cat-icon-trigger w-100"
+                [class.cat-icon-trigger--error]="categoryForm.get('icon')?.invalid && categoryForm.get('icon')?.touched"
+                [attr.aria-expanded]="iconPickerOpen()" aria-controls="catIconPicker"
+                (click)="toggleIconPicker()">
+                @if (categoryForm.get('icon')?.value) {
+                  <span class="cat-icon-trigger__swatch"><i class="bi {{ categoryForm.get('icon')?.value }}"></i></span>
+                  <span class="cat-icon-trigger__name">{{ categoryForm.get('icon')?.value.replace('bi-', '') }}</span>
+                  <span class="cat-icon-trigger__change">{{ 'admin.business.catModal.iconChange' | translate }}</span>
+                } @else {
+                  <i class="bi bi-grid cat-icon-trigger__placeholder-icon"></i>
+                  <span class="cat-icon-trigger__placeholder-text">{{ 'admin.business.chooseIcon' | translate }}</span>
+                }
+                <i class="bi bi-chevron-down cat-icon-trigger__chevron" [class.rotated]="iconPickerOpen()"></i>
+              </button>
+              @if (categoryForm.get('icon')?.invalid && categoryForm.get('icon')?.touched) {
+                <span class="jb-field-error" role="alert"><i class="bi bi-exclamation-circle"></i> {{ 'admin.business.pleaseSelectIcon' | translate }}</span>
+              } @else if (!iconPickerOpen()) {
+                <span class="jb-field-hint"><i class="bi bi-info-circle"></i> {{ 'admin.business.catModal.iconHint' | translate }}</span>
+              }
+
+              @if (iconPickerOpen()) {
+                <div class="cat-icon-picker" id="catIconPicker">
+                  <div class="cat-icon-picker__search-wrap">
+                    <i class="bi bi-search cat-icon-picker__search-icon" aria-hidden="true"></i>
+                    <input type="search" class="cat-icon-picker__search" [placeholder]="'admin.business.searchIcons' | translate"
+                      [attr.aria-label]="'admin.business.searchIcons' | translate"
+                      [value]="iconSearch()" (input)="iconSearch.set($any($event.target).value)" (keydown.enter)="$event.preventDefault()" autocomplete="off" />
+                    <span class="cat-icon-picker__count" aria-live="polite">{{ filteredIcons().length }}</span>
+                  </div>
+                  <div class="cat-icon-picker__grid" role="listbox" [attr.aria-label]="'admin.business.catModal.iconLabel' | translate">
+                    @for (icon of filteredIcons(); track icon) {
+                      <button type="button" class="cat-icon-card" role="option"
+                        [class.cat-icon-card--selected]="categoryForm.get('icon')?.value === icon"
+                        [attr.aria-selected]="categoryForm.get('icon')?.value === icon"
+                        [attr.aria-label]="icon.replace('bi-', '')"
+                        (click)="selectCategoryIcon(icon)" [title]="icon.replace('bi-', '')">
+                        <i class="bi {{ icon }}" aria-hidden="true"></i>
+                        <span class="cat-icon-card__name">{{ icon.replace('bi-', '') }}</span>
+                      </button>
+                    }
+                    @if (filteredIcons().length === 0) {
+                      <p class="cat-icon-picker__empty">
+                        <i class="bi bi-search"></i> {{ 'admin.business.noIconsFound' | translate }}
+                      </p>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+
+            <!-- 03 · Visibility & priority -->
+            <section class="jb-form-section cat-modal__section" aria-labelledby="catSecSettings">
+              <div class="jb-form-section__header">
+                <div class="jb-form-section__badge"><i class="bi bi-sliders"></i></div>
+                <div id="catSecSettings"><span class="jb-form-section__num">03</span><span class="jb-form-section__name">{{ 'admin.business.catModal.sectionSettings' | translate }}</span></div>
+              </div>
+
+              <!-- Status -->
+              <div class="cat-setting" [class.cat-setting--off]="!categoryForm.get('isActive')?.value">
+                <span class="cat-setting__icon" aria-hidden="true">
+                  <i class="bi" [ngClass]="categoryForm.get('isActive')?.value ? 'bi-eye-fill' : 'bi-eye-slash-fill'"></i>
+                </span>
+                <div class="cat-setting__text">
+                  <span class="cat-setting__title" id="catStatusTitle">
+                    {{ 'admin.business.catModal.statusLabel' | translate }}
+                    <span class="cat-setting__state">{{ categoryForm.get('isActive')?.value ? ('admin.business.label.active' | translate) : ('admin.business.label.inactive' | translate) }}</span>
+                  </span>
+                  <span class="cat-setting__desc">
+                    {{ (categoryForm.get('isActive')?.value ? 'admin.business.catModal.statusActiveDesc' : 'admin.business.catModal.statusInactiveDesc') | translate }}
+                  </span>
+                  @if (!categoryForm.get('isActive')?.value && (editingCategory()?._count?.businesses ?? 0) > 0) {
+                    <span class="cat-setting__note"><i class="bi bi-info-circle-fill"></i> {{ 'admin.business.catModal.statusInactiveUsedNote' | translate: { count: editingCategory()!._count!.businesses } }}</span>
+                  }
+                </div>
+                <app-toggle formControlName="isActive" [ariaLabel]="'admin.business.catModal.statusLabel' | translate"></app-toggle>
+              </div>
+
+              <!-- Priority -->
+              <div class="cat-setting" [class.cat-setting--critical]="categoryForm.get('isCritical')?.value" [class.cat-setting--neutral]="!categoryForm.get('isCritical')?.value">
+                <span class="cat-setting__icon" aria-hidden="true">
+                  <i class="bi" [ngClass]="categoryForm.get('isCritical')?.value ? 'bi-exclamation-diamond-fill' : 'bi-diamond'"></i>
+                </span>
+                <div class="cat-setting__text">
+                  <span class="cat-setting__title">
+                    {{ 'admin.business.categoryPriority' | translate }}
+                    <span class="cat-setting__state">{{ categoryForm.get('isCritical')?.value ? ('admin.business.label.critical' | translate) : ('admin.business.label.normal' | translate) }}</span>
+                  </span>
+                  <span class="cat-setting__desc">
+                    {{ (categoryForm.get('isCritical')?.value ? 'admin.business.catModal.priorityOnDesc' : 'admin.business.catModal.priorityOffDesc') | translate }}
+                  </span>
+                </div>
+                <app-toggle formControlName="isCritical" [ariaLabel]="'admin.business.categoryPriority' | translate"></app-toggle>
+              </div>
+
+              <!-- Display order -->
+              <div class="cat-setting cat-setting--order">
+                <span class="cat-setting__icon" aria-hidden="true"><i class="bi bi-sort-numeric-down"></i></span>
+                <div class="cat-setting__text">
+                  <label class="cat-setting__title" for="catOrder">{{ 'admin.business.displayOrder' | translate }}</label>
+                  <span class="cat-setting__desc">{{ 'admin.business.displayOrderHint' | translate }}</span>
+                </div>
+                <div class="cat-stepper">
+                  <button type="button" class="cat-stepper__btn" (click)="stepDisplayOrder(-1)" [attr.aria-label]="'admin.business.catModal.orderDecrease' | translate"><i class="bi bi-dash-lg"></i></button>
+                  <input id="catOrder" type="number" class="cat-stepper__input" formControlName="displayOrder" step="1" inputmode="numeric" />
+                  <button type="button" class="cat-stepper__btn" (click)="stepDisplayOrder(1)" [attr.aria-label]="'admin.business.catModal.orderIncrease' | translate"><i class="bi bi-plus-lg"></i></button>
+                </div>
+              </div>
+            </section>
+
+          </div>
         </div>
       </form>
     </div>
 
     <!-- Modal Footer -->
-    <div class="au-footer cm-modal-footer">
-      <button type="button" class="au-btn au-btn--ghost cm-btn-cancel" (click)="closeAddCategory()">{{ 'common.cancel' | translate }}</button>
-      <button type="button" class="au-btn au-btn--primary cm-btn-submit"
-        [disabled]="categoryForm.invalid || submitting()" (click)="submitCategory()">
-        @if (submitting()) {
-          <span class="spinner-border spinner-border-sm me-1"></span>
-          {{ editingCategory() ? 'Saving...' : 'Creating...' }}
-        } @else {
-          <i class="bi me-1" [ngClass]="editingCategory() ? 'bi-check-lg' : 'bi-plus-lg'"></i>
-          {{ editingCategory() ? 'Save Changes' : 'Create Category' }}
-        }
-      </button>
+    <div class="au-footer cm-modal-footer cat-modal__footer">
+      @if (catConfirmDiscard()) {
+        <div class="cat-discard" role="alert">
+          <span class="cat-discard__text"><i class="bi bi-exclamation-triangle-fill"></i> {{ 'admin.business.catModal.discardQuestion' | translate }}</span>
+          <div class="cat-discard__actions">
+            <button type="button" class="au-btn au-btn--ghost cm-btn-cancel" (click)="catConfirmDiscard.set(false)">{{ 'admin.business.catModal.keepEditing' | translate }}</button>
+            <button type="button" class="au-btn cat-discard__btn" (click)="closeAddCategory()">{{ 'admin.business.catModal.discard' | translate }}</button>
+          </div>
+        </div>
+      } @else {
+        <p class="cat-modal__status" aria-live="polite">
+          @if (catSubmitAttempted() && categoryInvalidCount() > 0) {
+            <span class="cat-modal__status--error"><i class="bi bi-exclamation-circle-fill"></i> {{ 'admin.business.catModal.fixErrors' | translate: { count: categoryInvalidCount() } }}</span>
+          } @else if (categoryUnchanged()) {
+            <span><i class="bi bi-info-circle"></i> {{ 'admin.business.catModal.noChanges' | translate }}</span>
+          } @else {
+            <span class="cat-modal__status--hint"><kbd>Enter</kbd> {{ 'admin.business.catModal.enterHint' | translate }}</span>
+          }
+        </p>
+        <div class="cat-modal__buttons">
+          <button type="button" class="au-btn au-btn--ghost cm-btn-cancel" (click)="requestCloseCategory()" [disabled]="submitting()">{{ 'common.cancel' | translate }}</button>
+          <button type="submit" form="catForm" class="au-btn au-btn--primary cm-btn-submit" [disabled]="submitting() || categoryUnchanged()">
+            @if (submitting()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              {{ (editingCategory() ? 'admin.business.catModal.saving' : 'admin.business.catModal.creating') | translate }}
+            } @else {
+              <i class="bi me-1" [ngClass]="editingCategory() ? 'bi-check-lg' : 'bi-plus-lg'" aria-hidden="true"></i>
+              {{ (editingCategory() ? 'admin.business.catModal.save' : 'admin.business.catModal.create') | translate }}
+            }
+          </button>
+        </div>
+      }
     </div>
 
   </div>

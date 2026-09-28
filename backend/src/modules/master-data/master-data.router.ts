@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { Request, Response, NextFunction } from 'express';
 import * as masterDataService from './master-data.service';
+import * as ctrl from './master-data.controller';
+import { authenticate } from '../../middleware/authenticate';
+import { authorize } from '../../middleware/authorize';
 
 const router = Router();
 
@@ -80,5 +83,17 @@ router.get('/interests', async (_req: Request, res: Response, next: NextFunction
     next(err);
   }
 });
+
+// Admin — Universities & Courses CRUD (Student Module ▸ Master Data).
+// Per-route auth since every other route in this file is public.
+const admin = [authenticate, authorize('ADMIN')];
+router.get('/admin/universities', ...admin, ctrl.adminListUniversities);
+router.post('/admin/universities', ...admin, ctrl.adminCreateUniversity);
+router.patch('/admin/universities/:id', ...admin, ctrl.adminUpdateUniversity);
+router.delete('/admin/universities/:id', ...admin, ctrl.adminDeleteUniversity);
+router.get('/admin/courses', ...admin, ctrl.adminListCourses);
+router.post('/admin/courses', ...admin, ctrl.adminCreateCourse);
+router.patch('/admin/courses/:id', ...admin, ctrl.adminUpdateCourse);
+router.delete('/admin/courses/:id', ...admin, ctrl.adminDeleteCourse);
 
 export default router;

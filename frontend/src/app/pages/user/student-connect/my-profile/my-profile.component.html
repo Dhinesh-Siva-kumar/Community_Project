@@ -1,73 +1,198 @@
 @if (loading()) {
-  <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
-} @else if (profile()) {
-  @if (profile(); as p) {
-  <div class="sc-form-card">
-    @if (p.verificationStatus === 'verified') {
-      <span class="sc-badge sc-badge--verified" style="margin-bottom:16px;"><i class="bi bi-patch-check-fill"></i> {{ 'user.studentConnect.card.verified' | translate }}</span>
-    } @else {
-      <div class="sc-verify-banner">
-        <div class="sc-verify-banner__icon"><i class="bi bi-hourglass-split"></i></div>
-        <div>
-          <b>{{ 'user.studentConnect.myProfile.verificationPending' | translate }}</b>
-          <p>{{ 'user.studentConnect.myProfile.verificationPendingHint' | translate }}</p>
-          <div class="sc-verify-steps">
-            <span class="sc-verify-step sc-verify-step--done"><i class="bi bi-check-circle-fill"></i> {{ 'user.studentConnect.myProfile.stepSubmitted' | translate }}</span>
-            <span class="sc-verify-step"><i class="bi bi-circle"></i> {{ 'user.studentConnect.myProfile.stepReview' | translate }}</span>
-            <span class="sc-verify-step"><i class="bi bi-circle"></i> {{ 'user.studentConnect.myProfile.stepBadge' | translate }}</span>
+  <div class="mp-loading"><span class="spinner-border spinner-border-sm"></span></div>
+} @else {
+@if (profile(); as p) {
+  @if (editing()) {
+    <app-student-registration-wizard mode="edit" [profile]="p" [startStep]="editStartStep()"
+      (saved)="onSaved($event)" (cancelled)="editing.set(false)"></app-student-registration-wizard>
+  } @else {
+    <div class="mp">
+      <!-- ── Verification status ── -->
+      <section class="mp-status mp-status--{{ state() }}">
+        @switch (state()) {
+          @case ('verified') {
+            <div class="mp-status__row">
+              <span class="mp-status__icon"><i class="bi bi-patch-check-fill"></i></span>
+              <div>
+                <b>{{ 'user.studentConnect.myProfile.status.verifiedTitle' | translate }}</b>
+                <p>{{ 'user.studentConnect.myProfile.status.verifiedText' | translate }}</p>
+              </div>
+            </div>
+          }
+          @case ('needs_info') {
+            <div class="mp-status__row">
+              <span class="mp-status__icon"><i class="bi bi-exclamation-lg"></i></span>
+              <div class="mp-status__body">
+                <b>{{ 'user.studentConnect.myProfile.status.needsInfoTitle' | translate }}</b>
+                <p class="mp-status__reason">“{{ p.lastRejectionReason }}”</p>
+                <p>{{ 'user.studentConnect.myProfile.status.needsInfoText' | translate }}</p>
+                <button type="button" class="mp-btn mp-btn--primary" (click)="startEdit()">
+                  <i class="bi bi-pencil"></i> {{ 'user.studentConnect.myProfile.status.updateDetails' | translate }}
+                </button>
+              </div>
+            </div>
+          }
+          @default {
+            <div class="mp-status__row">
+              <span class="mp-status__icon"><i class="bi bi-hourglass-split"></i></span>
+              <div class="mp-status__body">
+                <b>{{ 'user.studentConnect.myProfile.verificationPending' | translate }}</b>
+                <p>{{ 'user.studentConnect.myProfile.verificationPendingHint' | translate }}</p>
+              </div>
+            </div>
+          }
+        }
+
+        <ol class="mp-track" [attr.aria-label]="'user.studentConnect.myProfile.status.trackLabel' | translate">
+          <li class="is-done"><i class="bi bi-check-circle-fill"></i> {{ 'user.studentConnect.myProfile.stepSubmitted' | translate }}</li>
+          <li [class.is-done]="state() === 'verified'" [class.is-current]="state() !== 'verified'" [class.is-warn]="state() === 'needs_info'">
+            <i class="bi" [class.bi-check-circle-fill]="state() === 'verified'" [class.bi-hourglass-split]="state() === 'in_review'"
+              [class.bi-exclamation-circle-fill]="state() === 'needs_info'"></i>
+            {{ (state() === 'needs_info' ? 'user.studentConnect.myProfile.status.stepNeedsInfo' : 'user.studentConnect.myProfile.stepReview') | translate }}
+          </li>
+          <li [class.is-done]="state() === 'verified'">
+            <i class="bi" [class.bi-patch-check-fill]="state() === 'verified'" [class.bi-patch-check]="state() !== 'verified'"></i>
+            {{ 'user.studentConnect.myProfile.stepBadge' | translate }}
+          </li>
+        </ol>
+
+        @if (state() !== 'verified' && !p.verificationDocument) {
+          <div class="mp-tip">
+            <i class="bi bi-lightning-charge"></i>
+            <span>{{ 'user.studentConnect.myProfile.status.docTip' | translate }}</span>
+            <button type="button" class="mp-link" (click)="startEdit(4)">{{ 'user.studentConnect.myProfile.status.addDocument' | translate }}</button>
+          </div>
+        }
+      </section>
+
+      <!-- ── Profile summary ── -->
+      <section class="mp-card">
+        <div class="mp-card__head">
+          <h2>{{ 'user.studentConnect.myProfile.profileTitle' | translate }}</h2>
+          <button type="button" class="mp-btn mp-btn--ghost" (click)="startEdit()">
+            <i class="bi bi-pencil"></i> {{ 'user.studentConnect.myProfile.editProfile' | translate }}
+          </button>
+        </div>
+
+        <div class="mp-person">
+          @if (p.photoUrl) {
+            <img class="mp-avatar" [class.mp-avatar--verified]="p.verificationStatus === 'verified'" [src]="p.photoUrl | imageUrl" alt="" appImageError />
+          } @else {
+            <span class="mp-avatar mp-avatar--initial" [class.mp-avatar--verified]="p.verificationStatus === 'verified'">{{ p.firstName.charAt(0) }}</span>
+          }
+          <div class="mp-person__text">
+            <h3>
+              {{ p.firstName }}
+              @if (p.verificationStatus === 'verified') {
+                <i class="bi bi-patch-check-fill mp-verified" [attr.title]="'user.studentConnect.card.verified' | translate"></i>
+              }
+            </h3>
+            <p>{{ p.course }} · {{ p.studyLevel }} · {{ p.yearOfStudy }}</p>
+            <p class="mp-muted">
+              <i class="bi bi-building"></i> {{ p.universityName || '—' }}
+              @if (locationLabel()) { <span class="mp-dot">·</span> <i class="bi bi-geo-alt"></i> {{ locationLabel() }} }
+            </p>
           </div>
         </div>
-      </div>
-    }
 
-    <div class="sc-toggle-row">
-      <div>
-        <div class="sc-toggle-row__label">{{ 'user.studentConnect.myProfile.mentorAvailable' | translate }}</div>
-        <div class="sc-toggle-row__sub">{{ 'user.studentConnect.myProfile.mentorAvailableHint' | translate }}</div>
-      </div>
-      <button type="button" class="sc-switch" [class.sc-switch--on]="p.mentorAvailable" (click)="toggleMentorAvailable()" [disabled]="savingMentorAvailable()"></button>
-    </div>
+        <div class="mp-block">
+          <h4>{{ 'user.studentConnect.profile.about' | translate }}</h4>
+          <p class="mp-intro">{{ p.shortIntro }}</p>
+        </div>
 
-    <div class="sc-toggle-row">
-      <div style="width:100%;">
-        <div class="sc-toggle-row__label">{{ 'user.studentConnect.myProfile.areasOfHelp' | translate }}</div>
-        <div class="sc-chip-picker">
-          @for (item of helpOptions; track item) {
-            <span class="sc-chip" [class.sc-chip--on]="p.areasOfHelp.includes(item)" (click)="toggleHelp(item)">{{ item }}</span>
+        <div class="mp-block">
+          <h4>{{ 'user.studentConnect.profile.languages' | translate }}</h4>
+          <div class="mp-chips">
+            @for (lang of p.languages; track lang) { <span class="mp-chip">{{ lang }}</span> }
+          </div>
+        </div>
+
+        @if (p.previousCountryName || p.academicBackground) {
+          <dl class="mp-dl">
+            @if (p.previousCountryName) {
+              <dt>{{ 'user.studentConnect.registration.previousCountry' | translate }}</dt><dd>{{ p.previousCountryName }}</dd>
+            }
+            @if (p.academicBackground) {
+              <dt>{{ 'user.studentConnect.registration.academicBackground' | translate }}</dt><dd>{{ p.academicBackground }}</dd>
+            }
+          </dl>
+        }
+
+        <div class="mp-doc">
+          <span class="mp-doc__label"><i class="bi bi-person-vcard"></i> {{ 'user.studentConnect.myProfile.document' | translate }}</span>
+          @if (p.verificationDocument; as doc) {
+            <span class="mp-doc__name">
+              <i class="bi" [class.bi-file-earmark-pdf]="!isImageDoc(doc.mimeType)" [class.bi-file-earmark-image]="isImageDoc(doc.mimeType)"></i>
+              {{ doc.name }}
+            </span>
+            <button type="button" class="mp-link" (click)="viewDocument()">{{ 'user.studentConnect.registration.viewDocument' | translate }}</button>
+          } @else {
+            <span class="mp-muted">{{ 'user.studentConnect.myProfile.noDocument' | translate }}</span>
+            @if (p.verificationStatus !== 'verified') {
+              <button type="button" class="mp-link" (click)="startEdit(4)">{{ 'user.studentConnect.myProfile.status.addDocument' | translate }}</button>
+            }
           }
+          <small class="mp-doc__private"><i class="bi bi-lock"></i> {{ 'user.studentConnect.registration.verify.private' | translate }}</small>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <div class="sc-toggle-row" style="align-items:flex-start;">
-      <div style="width:100%;">
-        <div class="sc-toggle-row__label">{{ 'user.studentConnect.myProfile.mentoringType' | translate }}</div>
-        <div class="sc-toggle-row__sub">
-          {{ (chatEnabled() ? 'user.studentConnect.myProfile.mentoringTypeSubChat' : 'user.studentConnect.myProfile.mentoringTypeSubContact') | translate }}
+      <!-- ── Mentoring settings ── -->
+      <section class="mp-card">
+        <div class="mp-card__head">
+          <h2>{{ 'user.studentConnect.myProfile.mentoringTitle' | translate }}</h2>
+          <span class="mp-muted mp-small">{{ 'user.studentConnect.myProfile.savedAutomatically' | translate }}</span>
         </div>
-        <div class="sc-mentoring-type">
-          <label class="sc-mentoring-option" [class.sc-mentoring-option--selected]="p.mentoringType === 'free_chat'" (click)="selectMentoringType('free_chat')">
-            <span class="sc-mentoring-option__radio"></span>
-            <span class="sc-mentoring-option__text"><b>{{ 'user.studentConnect.myProfile.freeChat' | translate }}</b><span>{{ 'user.studentConnect.myProfile.freeChatHint' | translate }}</span></span>
-          </label>
-          <label class="sc-mentoring-option" [class.sc-mentoring-option--selected]="p.mentoringType === 'paid_chat'" [class.sc-mentoring-option--disabled]="!chatEnabled()" (click)="selectMentoringType('paid_chat')">
-            <span class="sc-mentoring-option__radio"></span>
-            <span class="sc-mentoring-option__text"><b>{{ 'user.studentConnect.myProfile.paidChat' | translate }}</b><span>{{ 'user.studentConnect.myProfile.paidChatHint' | translate }}</span></span>
-            @if (!chatEnabled()) { <span class="sc-mentoring-option__soon">{{ 'user.studentConnect.myProfile.comingSoon' | translate }}</span> }
-          </label>
-          <label class="sc-mentoring-option" [class.sc-mentoring-option--selected]="p.mentoringType === 'paid_call'" [class.sc-mentoring-option--disabled]="!chatEnabled()" (click)="selectMentoringType('paid_call')">
-            <span class="sc-mentoring-option__radio"></span>
-            <span class="sc-mentoring-option__text"><b>{{ 'user.studentConnect.myProfile.paidCall' | translate }}</b><span>{{ 'user.studentConnect.myProfile.paidCallHint' | translate }}</span></span>
-            @if (!chatEnabled()) { <span class="sc-mentoring-option__soon">{{ 'user.studentConnect.myProfile.comingSoon' | translate }}</span> }
-          </label>
-        </div>
-      </div>
-    </div>
 
-    <div class="sc-privacy-note">
-      <i class="bi bi-shield-lock"></i>
-      {{ 'user.studentConnect.myProfile.privacyNote' | translate }}
+        <div class="mp-row">
+          <div>
+            <div class="mp-row__label" id="mp-mentor-label">{{ 'user.studentConnect.myProfile.mentorAvailable' | translate }}</div>
+            <div class="mp-row__sub">{{ 'user.studentConnect.myProfile.mentorAvailableHint' | translate }}</div>
+          </div>
+          <button type="button" role="switch" class="mp-switch" [class.is-on]="p.mentorAvailable" [attr.aria-checked]="p.mentorAvailable"
+            aria-labelledby="mp-mentor-label" (click)="toggleMentorAvailable()" [disabled]="savingMentorAvailable()"></button>
+        </div>
+
+        <div class="mp-row mp-row--stack">
+          <div class="mp-row__label">{{ 'user.studentConnect.myProfile.areasOfHelp' | translate }}</div>
+          <div class="mp-chips">
+            @for (item of helpOptions; track item) {
+              <button type="button" class="mp-chip mp-chip--toggle" [class.is-on]="p.areasOfHelp.includes(item)"
+                [attr.aria-pressed]="p.areasOfHelp.includes(item)" (click)="toggleHelp(item)">{{ item }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="mp-row mp-row--stack">
+          <div>
+            <div class="mp-row__label">{{ 'user.studentConnect.myProfile.mentoringType' | translate }}</div>
+            <div class="mp-row__sub">
+              {{ (chatEnabled() ? 'user.studentConnect.myProfile.mentoringTypeSubChat' : 'user.studentConnect.myProfile.mentoringTypeSubContact') | translate }}
+            </div>
+          </div>
+          <div class="mp-options" role="radiogroup">
+            <button type="button" role="radio" class="mp-option" [class.is-on]="p.mentoringType === 'free_chat'"
+              [attr.aria-checked]="p.mentoringType === 'free_chat'" (click)="selectMentoringType('free_chat')">
+              <span class="mp-option__radio"></span>
+              <span class="mp-option__text"><b>{{ 'user.studentConnect.myProfile.freeChat' | translate }}</b><span>{{ 'user.studentConnect.myProfile.freeChatHint' | translate }}</span></span>
+            </button>
+            <button type="button" role="radio" class="mp-option" [class.is-on]="p.mentoringType === 'paid_chat'" [disabled]="!chatEnabled()"
+              [attr.aria-checked]="p.mentoringType === 'paid_chat'" (click)="selectMentoringType('paid_chat')">
+              <span class="mp-option__radio"></span>
+              <span class="mp-option__text"><b>{{ 'user.studentConnect.myProfile.paidChat' | translate }}</b><span>{{ 'user.studentConnect.myProfile.paidChatHint' | translate }}</span></span>
+              @if (!chatEnabled()) { <span class="mp-option__soon">{{ 'user.studentConnect.myProfile.comingSoon' | translate }}</span> }
+            </button>
+            <button type="button" role="radio" class="mp-option" [class.is-on]="p.mentoringType === 'paid_call'" [disabled]="!chatEnabled()"
+              [attr.aria-checked]="p.mentoringType === 'paid_call'" (click)="selectMentoringType('paid_call')">
+              <span class="mp-option__radio"></span>
+              <span class="mp-option__text"><b>{{ 'user.studentConnect.myProfile.paidCall' | translate }}</b><span>{{ 'user.studentConnect.myProfile.paidCallHint' | translate }}</span></span>
+              @if (!chatEnabled()) { <span class="mp-option__soon">{{ 'user.studentConnect.myProfile.comingSoon' | translate }}</span> }
+            </button>
+          </div>
+        </div>
+
+        <p class="mp-privacy"><i class="bi bi-shield-lock"></i> {{ 'user.studentConnect.myProfile.privacyNote' | translate }}</p>
+      </section>
     </div>
-  </div>
   }
+}
 }

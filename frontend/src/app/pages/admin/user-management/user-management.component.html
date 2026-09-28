@@ -287,8 +287,8 @@
                 <!-- User cell -->
                 <td class="um-td">
                   <div class="um-user-cell" (click)="viewUser(user.id)" role="button">
-                    @if (user.avatar) {
-                      <img [src]="user.avatar" class="um-avatar" alt="" />
+                    @if (user.avatar && !avatarFailed().has(user.id)) {
+                      <img [src]="user.avatar | imageUrl" class="um-avatar" [alt]="user.displayName" loading="lazy" (error)="onAvatarError(user.id)" />
                     } @else {
                       <div class="um-avatar um-avatar--initials" [style.background]="getAvatarGradient(user)">{{ getInitials(user) }}</div>
                     }
@@ -395,8 +395,8 @@
 
               <div class="um-g-body">
                 <div class="um-g-header">
-                  @if (user.avatar) {
-                    <img [src]="user.avatar" class="um-g-avatar" alt="" />
+                  @if (user.avatar && !avatarFailed().has(user.id)) {
+                    <img [src]="user.avatar | imageUrl" class="um-g-avatar" [alt]="user.displayName" loading="lazy" (error)="onAvatarError(user.id)" />
                   } @else {
                     <div class="um-g-avatar um-g-avatar--initials" [style.background]="getAvatarGradient(user)">
                       {{ getGridInitials(user) }}

@@ -316,7 +316,7 @@
     "business": "Business",
     "jobs": "Jobs",
     "studentConnect": "Student Connect",
-    "studentVerification": "Student Verification",
+    "students": "Students",
     "new": "NEW",
     "events": "Events",
     "profile": "Profile",
@@ -459,6 +459,14 @@
       "unknown": "An unexpected error occurred ({{status}})."
     },
     "code": {
+      "STUDENT_DOCUMENT_INVALID_TYPE": "Please upload a valid PDF, JPG, PNG or WebP file.",
+      "STUDENT_DOCUMENT_NOT_FOUND": "The document could not be found — please upload it again.",
+      "STUDENT_PROFILE_ALREADY_EXISTS": "You already have a student profile.",
+      "UNIVERSITY_EXISTS": "A university with this name already exists in this country.",
+      "UNIVERSITY_IN_USE": "This university is used by student profiles and cannot be deleted.",
+      "COURSE_EXISTS": "A course with this name already exists.",
+      "STUDENT_NOT_VERIFIED": "This student is not verified.",
+      "STUDENT_REPORT_NOT_FOUND": "Report not found.",
       "VALIDATION_ERROR": "Please check the highlighted fields and try again.",
       "TOKEN_EXPIRED": "Your session has expired. Please log in again.",
       "INVALID_PARENT_DIVISION": "The selected region does not belong to the chosen country.",
@@ -1621,7 +1629,8 @@
     },
     "tagInput": {
       "placeholder": "Type a skill and press Enter…",
-      "remove": "Remove {{tag}}"
+      "remove": "Remove {{tag}}",
+      "multilineHint": "Enter to add · Shift+Enter for a new line"
     },
     "rulesInput": {
       "label": "Community Rules",
@@ -1711,11 +1720,30 @@
     "searchableSelect": {
       "searchOptions": "Search options"
     },
+    "communityCreateConfirm": {
+      "title": "Confirm Community",
+      "subtitle": "One quick check before you continue",
+      "question": "Is this a genuine community for people to connect, discuss, support or participate around a common interest?",
+      "ackLabel": "Yes, this is a genuine community",
+      "note": "If you are looking for a job or promoting a business, please use the relevant Tamilya section instead.",
+      "adminConfirmPre": "Are you sure you want to create",
+      "adminConfirmPost": "?",
+      "continue": "Continue"
+    },
     "communityForm": {
       "editTitle": "Edit Community",
       "createTitle": "Create Community",
       "editSubtitle": "Update the details of this community",
       "createSubtitle": "Fill in the details to launch a new community",
+      "guide": {
+        "title": "What is a Community?",
+        "body": "A Community is for people connecting around a common interest, location, support group, discussion or activity.",
+        "elseHeading": "Looking for something else?",
+        "jobsQuestion": "Looking for a job?",
+        "jobsAction": "Go to Jobs",
+        "businessQuestion": "Want to promote your business?",
+        "businessAction": "Go to Business"
+      },
       "basicInformation": "Basic Information",
       "settings": "Settings",
       "nameLabel": "Community Name",
@@ -1771,7 +1799,8 @@
       },
       "modeAria": "Community mode",
       "defaultAria": "Default community",
-      "visibilityAria": "Visibility"
+      "visibilityAria": "Visibility",
+      "noCategory": "Non Categories (all topics)"
     },
     "businessForm": {
       "fieldsMarkedPre": "Fields marked",
@@ -2140,6 +2169,59 @@
   },
   "user": {
     "studentConnect": {
+      "landing": {
+        "eyebrow": "Student Connect",
+        "title": "Study abroad with people who have been there",
+        "lead": "Connect with Tamil students at your university or in your future city. Ask real questions, get honest answers, and find your community before you even land.",
+        "ctaJoin": "Create my student profile",
+        "ctaMeta": "Free · about 3 minutes",
+        "ctaGuest": "Join free",
+        "ctaLogin": "I already have an account",
+        "trust1": "Admin-verified students",
+        "trust2": "Contact details stay private",
+        "trust3": "100% free",
+        "statsLabel": "Student Connect in numbers",
+        "statStudents": "Students",
+        "statVerified": "Verified",
+        "statCountries": "Countries",
+        "statMentors": "Mentors",
+        "earlyTitle": "Be one of the first students here",
+        "earlyText": "Student Connect is just getting started. Join now and be the person new students find first.",
+        "previewTitle": "Students already here",
+        "previewText": "Real, reviewed profiles — join to connect with them.",
+        "benefitsTitle": "Why students join",
+        "b1Title": "Find your people",
+        "b1Text": "Search by country, university, course and language to find students on the same path.",
+        "b2Title": "Get real answers",
+        "b2Text": "Admissions, accommodation, part-time work, settling in — ask someone who has done it.",
+        "b3Title": "Safe by design",
+        "b3Text": "Every profile is reviewed. Your email and phone are never shown until you both agree to connect.",
+        "b4Title": "Give back",
+        "b4Text": "Once you are settled, become a mentor and help the next student find their feet.",
+        "howTitle": "How it works",
+        "s1Title": "Create your profile",
+        "s1Text": "Tell us where and what you study — it takes about 3 minutes.",
+        "s2Title": "Get verified",
+        "s2Text": "Our team reviews your profile, usually within 1–2 business days.",
+        "s3Title": "Start connecting",
+        "s3Text": "Browse students, send requests and get the guidance you need.",
+        "finalTitle": "Your next step abroad is easier with the right people.",
+        "privacy": "Only your first name, location, university, course and languages are shown. Your ID document and contact details are never public."
+      },
+      "hero": {
+        "greeting": "Hi {{name}}, welcome back",
+        "sub": "Find students on the same path, or help someone just starting theirs.",
+        "inReview": "Verification in review",
+        "actionNeeded": "Action needed",
+        "newRequests": "{{count}} new request(s)"
+      },
+      "banner": {
+        "inReviewTitle": "Your profile is being reviewed",
+        "inReviewText": "You can browse students in the meantime. We'll notify you once you're verified.",
+        "needsInfoTitle": "Action needed on your student profile",
+        "needsInfoText": "Our team needs a little more information before verifying you.",
+        "needsInfoCta": "Update profile"
+      },
       "title": "Student Connect & Mentor",
       "subtitle": "Find a verified Tamil student who's already studying where you want to go.",
       "guestGateTitle": "Student Connect & Mentor",
@@ -2153,6 +2235,9 @@
         "saved": "Saved"
       },
       "card": {
+        "save": "Save profile",
+        "unsave": "Remove from saved",
+        "universityUnknown": "University not specified",
         "verified": "Verified",
         "pending": "Pending",
         "locationUnknown": "Location not provided",
@@ -2161,51 +2246,125 @@
         "viewProfile": "View Profile"
       },
       "registration": {
-        "title": "Register as a Student",
-        "subtitle": "Create your student profile to unlock search, connections and mentoring — approval usually takes 1–2 business days.",
+        "title": "Create your student profile",
+        "editTitle": "Edit your student profile",
         "stepOf": "Step {{step}} of {{total}}",
-        "step1": { "name": "Basic Info" },
-        "step2": { "name": "Education" },
-        "step3": { "name": "Languages" },
-        "step4": { "name": "Review" },
+        "stepsLabel": "Registration steps",
+        "step1": {
+          "name": "About you",
+          "lead": "Let's start with the basics. Only your first name is shown to other students."
+        },
+        "step2": {
+          "name": "Education",
+          "lead": "Where and what are you studying? This is how other students find you."
+        },
+        "step3": {
+          "name": "Your profile",
+          "lead": "Tell other students a little about yourself and the languages you speak."
+        },
+        "step4": {
+          "name": "Verify & submit",
+          "lead": "Almost done! Add proof of student status for faster approval, then check your details."
+        },
+        "draftRestored": "We restored the details you entered last time.",
+        "startOver": "Start over",
+        "needsInfoTitle": "Our team asked for more information:",
         "photoLabel": "Profile photo",
-        "photoHint": "Optional, but verified students with a photo get 3× more connection requests.",
-        "photoUploadFailed": "Couldn't upload your photo — please try again.",
+        "photoHint": "Profiles with a clear photo get noticeably more connection requests.",
+        "photoWrongType": "Please choose a JPG, PNG or WebP image.",
+        "removePhoto": "Remove photo",
         "firstName": "First name",
-        "country": "Country",
+        "firstNameHint": "This is the name other students will see.",
+        "studyCountry": "Country you study in",
+        "studyCountryHint": "Where your university is — not necessarily your home country.",
         "countryPlaceholder": "Select a country",
+        "region": "State / Region",
+        "regionPlaceholder": "Select a state or region",
         "city": "City",
+        "cityPlaceholder": "Select your city",
+        "cityFreePlaceholder": "Type your city",
+        "cityNotListed": "My city isn't listed",
+        "pickFromList": "Choose from the list instead",
         "university": "University",
-        "universityPlaceholder": "Select a university",
-        "universityFreeTextPlaceholder": "Select a country first, or type your university name",
+        "universityPlaceholder": "Search for your university",
+        "universityFreeTextPlaceholder": "Type your university name",
+        "universityNotListed": "Can't find your university?",
         "course": "Course / Programme",
+        "coursePlaceholder": "e.g. MSc Computer Science",
         "studyLevel": "Study level",
         "yearOfStudy": "Year of study",
-        "languages": "Languages",
+        "pickLevelFirst": "Choose your study level first.",
+        "languages": "Languages you speak",
+        "add": "Add",
+        "addLanguagePlaceholder": "Add another language",
         "shortIntro": "Short introduction",
-        "optionalDetails": "Optional details",
-        "previousCountry": "Previous country",
+        "introPlaceholder": "e.g. Hi! I'm in my first year of an MSc in Munich. Happy to help with accommodation, the visa process and settling in.",
+        "introHint": "At least {{min}} characters. Mention what you study and what you can help with.",
+        "optionalDetails": "Add more details",
+        "optionalDetailsHint": "(optional — helps you get better matches)",
+        "previousCountry": "Country you moved from",
+        "previousCountryPlaceholder": "Select a country",
         "academicBackground": "Academic / professional background",
-        "areasOfHelp": "Areas you could help with (if you'd like to mentor later)",
-        "nextEducation": "Next: Education",
-        "nextLanguages": "Next: Languages",
-        "nextReview": "Next: Review",
-        "privacyNotice": "Only your first name, country/city, university, course and areas of help are ever shown publicly. Your student ID, verification documents and contact details are never visible to other members.",
-        "submit": "Submit for Verification",
-        "submitting": "Submitting...",
-        "toastSubmitted": "Profile submitted — pending verification",
-        "toastFailed": "Couldn't submit your profile — please try again.",
-        "review": {
-          "name": "Name",
-          "country": "Country",
-          "city": "City",
-          "university": "University",
-          "course": "Course",
-          "studyLevel": "Study level / Year",
-          "languages": "Languages"
+        "academicBackgroundPlaceholder": "e.g. BE Mechanical, Anna University · 2 years at an automotive supplier",
+        "areasOfHelp": "Areas you could help with (if you would like to mentor)",
+        "areasOfHelpShort": "Can help with",
+        "verify": {
+          "title": "Proof of student status",
+          "text": "Upload your student ID card or enrolment letter. Profiles with proof are usually verified much faster.",
+          "choose": "Choose a file",
+          "orDrag": "or drag it here",
+          "formats": "PDF, JPG, PNG or WebP · up to 10 MB",
+          "uploading": "Uploading…",
+          "private": "Only our verification team can see this document — never other members.",
+          "wrongType": "Please upload a PDF, JPG, PNG or WebP file.",
+          "tooLarge": "The file is larger than 10 MB."
+        },
+        "viewDocument": "View",
+        "remove": "Remove",
+        "reviewTitle": "Review your details",
+        "privacyNotice": "Only your first name, location, university, course, languages and introduction are shown to other students. Your ID document, email and phone number are never visible to other members.",
+        "confirm": "I confirm I'm currently enrolled as a student and the information above is accurate.",
+        "next": "Next",
+        "saveNow": "Save now",
+        "submit": "Submit for verification",
+        "submitting": "Submitting…",
+        "saveChanges": "Save changes",
+        "saveAndResubmit": "Save & resubmit",
+        "toastSaved": "Profile updated",
+        "toastResubmitted": "Profile updated and sent back for review",
+        "errors": {
+          "firstName": "Please enter your first name.",
+          "country": "Please choose the country you study in.",
+          "tooLong": "This is too long.",
+          "course": "Please enter your course or programme.",
+          "studyLevel": "Please choose your study level.",
+          "yearOfStudy": "Please choose your year of study.",
+          "languages": "Choose at least one language.",
+          "introShort": "Please write at least {{min}} characters.",
+          "introLong": "Please keep it under {{max}} characters.",
+          "confirm": "Please confirm to continue."
+        },
+        "success": {
+          "title": "You're all set, {{name}}!",
+          "text": "Your profile has been submitted. You can start browsing students now — we'll notify you as soon as you're verified.",
+          "step1": "Profile submitted",
+          "step1Sub": "Just now",
+          "step2": "Team review",
+          "step2Sub": "Usually within 1–2 business days",
+          "step3": "Verified Student badge",
+          "step3Sub": "Shown on your profile once approved",
+          "cta": "Start exploring"
         }
       },
       "discover": {
+        "quickFilters": "Quick filters",
+        "inMyCountry": "In {{country}}",
+        "resultCount": "{{count}} students found",
+        "emptyTitle": "No students here yet",
+        "emptyText": "New students join every week — check back soon, or invite a friend who studies abroad.",
+        "emptyFilteredTitle": "No students match your search",
+        "emptyFilteredText": "Try removing a filter or searching for a different university or course.",
+        "resetSearch": "Reset search",
         "searchPlaceholder": "Search by name, university or course",
         "advancedFilters": "Advanced Filters",
         "active": "Active",
@@ -2258,6 +2417,23 @@
         "chatNeverContact": "Contact details are never shared — the whole conversation stays inside Tamilya."
       },
       "myProfile": {
+        "profileTitle": "Your profile",
+        "editProfile": "Edit profile",
+        "document": "Proof of student status:",
+        "noDocument": "Not provided",
+        "mentoringTitle": "Mentoring",
+        "savedAutomatically": "Changes save automatically",
+        "status": {
+          "verifiedTitle": "You're a Verified Student",
+          "verifiedText": "Your badge is visible on your profile and in search results.",
+          "needsInfoTitle": "We need a little more information",
+          "needsInfoText": "Update your profile with the requested details. Saving it sends it straight back for review.",
+          "updateDetails": "Update details",
+          "stepNeedsInfo": "More info needed",
+          "trackLabel": "Verification progress",
+          "docTip": "Speed up your verification by adding your student ID or enrolment letter.",
+          "addDocument": "Add document"
+        },
         "verificationPending": "Verification pending",
         "verificationPendingHint": "An admin reviews new student profiles before the Verified Student badge is shown — you can still browse and connect while this is in progress.",
         "stepSubmitted": "Profile submitted",
@@ -2280,6 +2456,8 @@
         "updateFailed": "Couldn't save your changes — please try again."
       },
       "requests": {
+        "emptyReceivedHint": "A complete profile with a photo and a clear intro gets more requests.",
+        "emptySentHint": "Found someone at your university? Send them a short, friendly request.",
         "received": "Received",
         "sent": "Sent",
         "accept": "Accept",
@@ -2302,6 +2480,9 @@
         "sendFailed": "Couldn't send your message — please try again."
       },
       "connections": {
+        "emptyConnectionsHint": "When a student accepts your request, they will appear here.",
+        "emptySavedHint": "Tap the bookmark on any student card to keep them here for later.",
+        "findStudents": "Find students",
         "connected": "Connected",
         "remove": "Remove",
         "noneConnections": "No connections yet.",
@@ -2758,7 +2939,9 @@
       "searchEventsByTitleDescription": "Search events by title or description…",
       "describeEventAgendaPurposeHighlights": "Describe your event — agenda, purpose, highlights…",
       "loadingMoreEvents": "Loading more events…",
-      "subtitle": "{{count}} events · Discover what's happening in your community."
+      "subtitle": "{{count}} events · Discover what's happening in your community.",
+      "countryOptionalWorldwide": "(optional for Worldwide)",
+      "countryRequiredForCountryBased": "Select a country — a Country Based event is shown to users in that country. Or choose Worldwide."
     },
     "jobs": {
       "sortNewest": "Sort: Newest",
@@ -3111,18 +3294,161 @@
     }
   },
   "admin": {
-    "studentVerification": {
-      "title": "Student Verification",
-      "subtitle": "Review and approve pending Student Connect profiles.",
-      "submittedAt": "submitted",
-      "approve": "Approve",
-      "reject": "Reject",
-      "confirmReject": "Confirm Reject",
-      "rejectReasonPlaceholder": "What information is needed?",
-      "approvedToast": "Verification approved",
-      "rejectedToast": "Marked as needing more information",
-      "actionFailed": "Couldn't complete that action — please try again.",
-      "empty": "Nothing waiting for review."
+    "students": {
+      "title": "Students",
+      "subtitle": "Manage Student Connect — students, reports and the university & course catalog.",
+      "loadFailed": "Couldn't load student data.",
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "tabs": {
+        "overview": "Overview",
+        "directory": "Directory",
+        "reports": "Reports",
+        "masterData": "Universities & Courses"
+      },
+      "stats": {
+        "total": "Total students",
+        "verified": "Verified",
+        "pending": "Awaiting review",
+        "needsInfo": "Needs more info",
+        "mentors": "Mentors available",
+        "connections": "Connections",
+        "pendingRequests": "Pending requests",
+        "inactive": "Deactivated",
+        "openReports": "Open reports",
+        "chatThreads": "Chat threads"
+      },
+      "overview": {
+        "pendingCallout": "{{count}} verification(s) awaiting review",
+        "pendingCalloutSub": "Open the Student Verification tab on the Approval page",
+        "reportsCallout": "{{count}} open report(s)",
+        "reportsCalloutSub": "Review reports filed by students",
+        "verificationRate": "Verification rate",
+        "verificationRateNote": "{{verified}} of {{total}} students verified ({{pct}}%)",
+        "openDirectory": "Open directory",
+        "topCountries": "Top countries",
+        "studyLevels": "Study levels",
+        "noData": "No data yet."
+      },
+      "filters": {
+        "allStatuses": "All statuses",
+        "allAccounts": "All accounts",
+        "activeOnly": "Active",
+        "inactiveOnly": "Deactivated",
+        "allCountries": "All countries",
+        "allLevels": "All study levels",
+        "mentorsOnly": "Mentors only",
+        "clear": "Clear"
+      },
+      "status": {
+        "verified": "Verified",
+        "pending": "Pending",
+        "needs_info": "Needs info",
+        "inactive": "Deactivated",
+        "mentor": "Available as mentor"
+      },
+      "cols": {
+        "student": "Student",
+        "education": "Education",
+        "country": "Country",
+        "status": "Status",
+        "joined": "Joined",
+        "actions": "Actions"
+      },
+      "directory": {
+        "searchPlaceholder": "Search name, username, email, course, university…",
+        "empty": "No students have registered yet.",
+        "emptyFiltered": "No students match these filters."
+      },
+      "detail": {
+        "connections": "Connections",
+        "reportsReceived": "Reports received",
+        "reportsFiled": "Reports filed",
+        "intro": "Short intro"
+      },
+      "actions": {
+        "view": "View",
+        "review": "Review verification",
+        "revoke": "Revoke verification",
+        "activate": "Activate",
+        "deactivate": "Deactivate"
+      },
+      "dialogs": {
+        "deactivateTitle": "Deactivate student profile?",
+        "deactivateText": "{{name}}'s profile will be hidden from Student Connect search. Their account is not affected.",
+        "activateTitle": "Activate student profile?",
+        "activateText": "{{name}}'s profile will be visible in Student Connect search again.",
+        "revokeTitle": "Revoke verification?",
+        "revokeText": "{{name}} will lose the Verified Student badge and return to the verification queue until they update their profile. They'll be notified with your reason.",
+        "revokePlaceholder": "Reason (shared with the student)"
+      },
+      "reports": {
+        "searchPlaceholder": "Search reported student or reporter…",
+        "allStatuses": "All statuses",
+        "allReasons": "All reasons",
+        "status": {
+          "open": "Open",
+          "reviewed": "Reviewed",
+          "dismissed": "Dismissed"
+        },
+        "reason": {
+          "spam": "Spam",
+          "harassment": "Harassment",
+          "misleading": "Misleading",
+          "fake_profile": "Fake profile",
+          "other": "Other"
+        },
+        "cols": {
+          "reported": "Reported student",
+          "reason": "Reason",
+          "reporter": "Reported by",
+          "filed": "Filed"
+        },
+        "empty": "No reports match these filters.",
+        "viewThread": "View chat thread",
+        "markReviewed": "Mark as reviewed",
+        "dismiss": "Dismiss",
+        "reviewText": "Confirm you have reviewed this report about {{name}}.",
+        "dismissText": "Dismiss this report about {{name}} as not needing action.",
+        "notePlaceholder": "Internal note (optional)",
+        "deactivateTarget": "Also deactivate the reported student's profile",
+        "threadTitle": "Reported conversation",
+        "threadNotice": "Read-only. Your access is recorded in the audit log.",
+        "threadEmpty": "This thread has no messages."
+      },
+      "masterData": {
+        "universities": "Universities",
+        "courses": "Courses",
+        "searchPlaceholder": "Search by name…",
+        "addUniversity": "Add university",
+        "editUniversity": "Edit university",
+        "addCourse": "Add course",
+        "editCourse": "Edit course",
+        "name": "Name",
+        "regionCity": "Region / City",
+        "students": "Students",
+        "selectCountry": "Select country",
+        "optional": "Optional",
+        "none": "— None —",
+        "emptyUniversities": "No universities found.",
+        "emptyCourses": "No courses found.",
+        "renameCourseNote": "Renaming doesn't change existing student profiles — they keep the course name they chose.",
+        "deleteTitle": "Delete \"{{name}}\"?",
+        "deleteText": "This removes it from the registration options. This cannot be undone.",
+        "deleteCourseInUse": "{{count}} student profile(s) list this course; they keep it as text, but it will no longer be offered at registration."
+      },
+      "toast": {
+        "activated": "Student profile activated",
+        "deactivated": "Student profile deactivated",
+        "revoked": "Verification revoked",
+        "reportReviewed": "Report marked as reviewed",
+        "reportDismissed": "Report dismissed",
+        "universityCreated": "University added",
+        "universityUpdated": "University updated",
+        "universityDeleted": "University deleted",
+        "courseCreated": "Course added",
+        "courseUpdated": "Course updated",
+        "courseDeleted": "Course deleted"
+      }
     },
     "dashboard": {
       "fromDate": "From date",
@@ -3363,7 +3689,8 @@
       "chipTo": "To {{date}}",
       "visibilityPrivate": "Private",
       "visibilityGlobal": "Global",
-      "visibilityDefault": "Default"
+      "visibilityDefault": "Default",
+      "noCategory": "Non Categories (all topics)"
     },
     "business": {
       "searchCategories": "Search categories…",
@@ -3563,7 +3890,9 @@
         "name": "Name",
         "created": "Created",
         "businesses": "Businesses",
-        "displayOrder": "Display Order"
+        "displayOrder": "Display Order",
+        "critical": "Critical",
+        "normal": "Normal"
       },
       "businessesAcrossEveryCategory": "businesses across every category",
       "filter": {
@@ -3582,6 +3911,50 @@
         "city": "City",
         "categories": "Categories",
         "selectCountryFirst": "Select a single country to filter by state or city."
+      },
+      "categoryCritical": "Critical",
+      "filterByCriticalCategories": "Filter by critical categories",
+      "categoryPriority": "Approval Priority",
+      "categoryCriticalHint": "Businesses in a critical category are listed first and highlighted on the Approval page, so admins review them sooner.",
+      "catModal": {
+        "addTitle": "Add Category",
+        "editTitle": "Edit Category",
+        "addSubtitle": "Group similar businesses so people can find them easily",
+        "editSubtitle": "Editing “{{name}}”",
+        "usedBy": "Used by {{count}} businesses",
+        "sectionBasics": "Basic details",
+        "sectionIcon": "Icon",
+        "sectionSettings": "Visibility & priority",
+        "nameHint": "Use a short, clear name people will recognise, e.g. “Tamil Grocery”.",
+        "nameRequired": "Category name is required.",
+        "nameMin": "Use at least 2 characters.",
+        "nameMax": "Use 100 characters or fewer.",
+        "descHint": "Shown on the category card to help people pick the right category.",
+        "iconLabel": "Category icon",
+        "iconChange": "Change",
+        "iconHint": "Pick an icon that represents this kind of business.",
+        "statusLabel": "Status",
+        "statusActiveDesc": "Visible — businesses can choose this category.",
+        "statusInactiveDesc": "Hidden — new businesses can’t choose this category.",
+        "statusInactiveUsedNote": "{{count}} existing businesses will keep this category.",
+        "priorityOnDesc": "Listed first and highlighted on the Approval page.",
+        "priorityOffDesc": "Reviewed in the normal order on the Approval page.",
+        "orderDecrease": "Decrease display order",
+        "orderIncrease": "Increase display order",
+        "previewLabel": "Live preview",
+        "previewHint": "This is how the category card will look to admins.",
+        "previewName": "Category name",
+        "businessesCount": "{{count}} businesses",
+        "fixErrors": "Fix {{count}} highlighted field(s) to continue.",
+        "noChanges": "No changes to save yet.",
+        "enterHint": "to save",
+        "discardQuestion": "Discard your unsaved changes?",
+        "keepEditing": "Keep editing",
+        "discard": "Discard",
+        "save": "Save Changes",
+        "create": "Create Category",
+        "saving": "Saving…",
+        "creating": "Creating…"
       }
     },
     "jobs": {
@@ -3826,7 +4199,25 @@
         "k10Yrs": "10 yrs",
         "k15Yrs": "15+ yrs"
       },
-      "shiftSuffix": "{{shift}} Shift"
+      "shiftSuffix": "{{shift}} Shift",
+      "owner": {
+        "title": "Job Owner / Posted By",
+        "postedBy": "Posted By",
+        "userId": "User ID",
+        "email": "Email",
+        "phone": "Phone",
+        "admin": "Admin",
+        "blocked": "Blocked",
+        "inactive": "Inactive",
+        "notProvided": "Not provided",
+        "unavailable": "Unavailable",
+        "loadFailed": "Couldn’t load the owner’s account details.",
+        "copyId": "Copy user ID",
+        "idCopied": "User ID copied",
+        "idCopyFailed": "Couldn’t copy the user ID",
+        "note": "This is the account that created the job — not the employer or company entered in the job form.",
+        "viewProfile": "View User Profile"
+      }
     },
     "events": {
       "searchEventsByTitleLocation": "Search events by title, location...",
@@ -4063,6 +4454,8 @@
       "removeFilter": "Remove {{name}} filter"
     },
     "approval": {
+      "viewDocument": "View document",
+      "noDocument": "No document provided — verify from the profile details.",
       "allCountries": "All Countries",
       "fromDate": "From date",
       "date": "To date",
@@ -4116,6 +4509,7 @@
       "sureWantReject": "Are you sure you want to reject",
       "theseWillBecomeVisibleEveryone": "These will become visible to everyone.",
       "visibleToEveryone": "It will become visible to everyone.",
+      "studentApproveInfo": "The Verified Student badge will appear on their profile.",
       "visibleToCountry": "It will become visible to users in the same country as this business.",
       "visibleToCountryJob": "It will become visible to eligible users in the same country as this job.",
       "visibleToWorldwide": "It will become visible to users across all countries.",
@@ -4135,6 +4529,18 @@
         "bulkFailed": "{{count}} items failed to process"
       },
       "label": {
+        "students": "Student Verification",
+        "student": "Student verification",
+        "firstName": "First Name",
+        "languages": "Languages",
+        "university": "University",
+        "course": "Course",
+        "studyLevel": "Study Level",
+        "yearOfStudy": "Year of Study",
+        "academicBackground": "Academic Background",
+        "previousCountry": "Previous Country",
+        "mentorAvailable": "Available as Mentor",
+        "areasOfHelp": "Areas of Help",
         "posts": "Posts",
         "post": "Post",
         "community": "Community",
@@ -4182,6 +4588,10 @@
       "allReviewed": "All {{tab}} submissions have been reviewed.",
       "viewDetails": "View Details",
       "section": {
+        "proof": "Proof of student status",
+        "student": "Student",
+        "education": "Education",
+        "mentoring": "Mentoring",
         "post": "Post",
         "overview": "Overview",
         "visibility": "Visibility",
@@ -4211,7 +4621,15 @@
       "approveItems": "Approve {{count}} item(s)",
       "rejectItems": "Reject {{count}} item(s)",
       "itemsCount": "{{count}} item(s)",
-      "entityApproval": "{{entity}} Approval"
+      "entityApproval": "{{entity}} Approval",
+      "allPriorities": "All Priorities",
+      "criticalOnly": "Critical only",
+      "nonCritical": "Non-critical",
+      "filterByPriority": "Filter by priority",
+      "critical": "Critical",
+      "criticalHint": "This business is in a critical category — review it with priority",
+      "criticalPendingCount": "{{count}} critical pending",
+      "criticalViewNote": "\"{{category}}\" is a critical category. Please review this submission with priority."
     },
     "analytics": {
       "fromDate": "From date",
@@ -4476,8 +4894,61 @@
         "passwordResetSuccessfully": "Password reset successfully",
         "failedResetPassword": "Failed to reset password",
         "userDeactivated": "User deactivated",
-        "failedDeleteUser": "Failed to delete user"
-      }
+        "failedDeleteUser": "Failed to delete user",
+        "copied": "{{label}} copied",
+        "copyFailed": "Couldn’t copy {{label}}",
+        "userTrusted": "User marked as trusted",
+        "trustRemoved": "Trust removed",
+        "userBlocked": "User blocked",
+        "userUnblocked": "User unblocked"
+      },
+      "completion": {
+        "title": "Profile Completion Breakdown",
+        "summary": "{{done}} of {{total}} complete",
+        "complete": "Complete",
+        "incomplete": "Incomplete",
+        "weightNote": "Each of these {{total}} fields counts equally towards the percentage — the same list the user sees on their Profile page."
+      },
+      "closeHint": "Close (Esc)",
+      "loadFailed": "Couldn’t load this user’s details.",
+      "username": "Username",
+      "copyUsername": "Copy username",
+      "onlineNow": "Active in the last 15 minutes",
+      "lastActive": "Last active {{when}}",
+      "lastActiveLabel": "Last active",
+      "neverActive": "No recorded activity yet",
+      "neverActiveShort": "Never",
+      "stats": {
+        "posts": "Posts",
+        "comments": "Comments",
+        "communities": "Communities"
+      },
+      "notProvided": "Not provided",
+      "copyValue": "Copy {{label}}",
+      "copy": "Copy",
+      "whatsapp": "WhatsApp",
+      "locationAndWork": "Location & Work",
+      "adminProtected": "This is an admin account — it can’t be blocked or deactivated from here.",
+      "trustOnDesc": "Marked as trusted — highlighted to other members.",
+      "trustOffDesc": "Mark this user as trusted on the platform.",
+      "removeTrust": "Remove Trust",
+      "markTrusted": "Mark Trusted",
+      "newPassword": "New password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "passwordRule": "At least 8 characters ({{count}} entered)",
+      "generate": "Generate",
+      "setPassword": "Set Password",
+      "dangerZone": "Danger zone",
+      "accountBlocked": "Account Blocked",
+      "accountActive": "Account Access",
+      "blockedDesc": "This user can’t log in or post content.",
+      "activeDesc": "User has full access to the platform.",
+      "blockUser": "Block User",
+      "unblockUser": "Unblock User",
+      "confirmBlock": "Block {{name}}? They won’t be able to log in or post until unblocked.",
+      "deactivate": "Deactivate",
+      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content."
     },
     "addUser": {
       "eGJohnSmith": "e.g. John Smith",
@@ -4806,5 +5277,17 @@
     "shortDays": "{{count}}d",
     "shortWeeks": "{{count}}w",
     "today": "Today"
+  },
+  "profileCompletion": {
+    "fields": {
+      "name": "Display Name",
+      "avatar": "Profile Photo",
+      "country": "Country",
+      "state": "Region / State",
+      "city": "City",
+      "bio": "Bio",
+      "phone": "Phone Number",
+      "email": "Email"
+    }
   }
 }

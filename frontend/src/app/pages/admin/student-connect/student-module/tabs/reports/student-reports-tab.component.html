@@ -1,0 +1,160 @@
+<div class="sm-toolbar">
+  <div class="sm-search">
+    <i class="bi bi-search"></i>
+    <input type="search" class="sm-search__input" [value]="search()" (input)="onSearchInput($any($event.target).value)"
+      [placeholder]="'admin.students.reports.searchPlaceholder' | translate"
+      [attr.aria-label]="'admin.students.reports.searchPlaceholder' | translate" />
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="statusOptions" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()"
+      [placeholder]="'admin.students.reports.allStatuses' | translate"></app-searchable-select>
+  </div>
+  <div class="sm-filter">
+    <app-searchable-select [options]="reasonOptions" [ngModel]="reason()" (ngModelChange)="reason.set($event); applyFilters()"
+      [placeholder]="'admin.students.reports.allReasons' | translate"></app-searchable-select>
+  </div>
+</div>
+
+@if (loading() && rows().length === 0) {
+  <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner> {{ 'common.loading' | translate }}</div>
+} @else if (rows().length === 0) {
+  <div class="sm-empty">
+    <i class="bi bi-flag"></i>
+    <p>{{ 'admin.students.reports.empty' | translate }}</p>
+  </div>
+} @else {
+  <div class="sm-table-wrap" [class.sm-table-wrap--busy]="loading()">
+    <table class="sm-table">
+      <thead>
+        <tr>
+          <th>{{ 'admin.students.reports.cols.reported' | translate }}</th>
+          <th>{{ 'admin.students.reports.cols.reason' | translate }}</th>
+          <th>{{ 'admin.students.reports.cols.reporter' | translate }}</th>
+          <th>{{ 'admin.students.cols.status' | translate }}</th>
+          <th class="sm-th--sortable" (click)="toggleSortDir()" tabindex="0" (keydown.enter)="toggleSortDir()">
+            {{ 'admin.students.reports.cols.filed' | translate }}
+            <i class="bi" [class.bi-arrow-up]="sortDir() === 'asc'" [class.bi-arrow-down]="sortDir() === 'desc'"></i>
+          </th>
+          <th class="sm-th--actions">{{ 'admin.students.cols.actions' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.id) {
+          <tr>
+            <td>
+              <div class="sm-person">
+                @if (r.target.avatar) {
+                  <img class="sm-avatar" [src]="r.target.avatar | imageUrl" alt="" appImageError />
+                } @else {
+                  <span class="sm-avatar sm-avatar--initial">{{ (r.target.firstName ?? r.target.displayName ?? '?').charAt(0) }}</span>
+                }
+                <span class="sm-person__text">
+                  <span class="sm-person__name">{{ r.target.firstName ?? r.target.displayName ?? '—' }}</span>
+                  <span class="sm-person__sub">
+                    @if (r.target.userName) { &#64;{{ r.target.userName }} }
+                    @if (r.target.isActive === false) { · {{ 'admin.students.status.inactive' | translate }} }
+                  </span>
+                </span>
+              </div>
+            </td>
+            <td>
+              <span class="sm-cell-main">{{ 'admin.students.reports.reason.' + r.reason | translate }}</span>
+              @if (r.messagePreview) {
+                <span class="sm-cell-sub sm-quote" [title]="r.messagePreview">“{{ r.messagePreview }}”</span>
+              }
+            </td>
+            <td>{{ r.reporter.displayName ?? r.reporter.userName ?? '—' }}</td>
+            <td>
+              <span class="sm-badge {{ statusClass(r.status) }}">{{ 'admin.students.reports.status.' + r.status | translate }}</span>
+              @if (r.status !== 'open') {
+                <span class="sm-cell-sub">
+                  {{ r.resolvedByName ?? '' }}@if (r.resolvedAt) { · {{ r.resolvedAt | date: 'mediumDate' }} }
+                </span>
+                @if (r.adminNote) { <span class="sm-cell-sub sm-quote" [title]="r.adminNote">{{ r.adminNote }}</span> }
+              }
+            </td>
+            <td class="sm-cell-date">{{ r.createdAt | date: 'medium' }}</td>
+            <td class="sm-td--actions">
+              @if (chatEnabled() && r.messageThreadId) {
+                <button type="button" class="sm-iab" [title]="'admin.students.reports.viewThread' | translate" (click)="viewThread(r)">
+                  <i class="bi bi-chat-left-text"></i>
+                </button>
+              }
+              @if (r.status === 'open') {
+                <button type="button" class="sm-iab sm-iab--green" [title]="'admin.students.reports.markReviewed' | translate" (click)="openResolve(r, 'reviewed')">
+                  <i class="bi bi-check2-circle"></i>
+                </button>
+                <button type="button" class="sm-iab" [title]="'admin.students.reports.dismiss' | translate" (click)="openResolve(r, 'dismissed')">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-sm-pager [page]="page()" [pageSize]="pageSize" [total]="total()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-sm-pager>
+}
+
+<!-- Resolve dialog -->
+@if (resolveTarget(); as t) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="resolveTarget.set(null)">
+    <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="sm-dialog__title">
+        {{ (resolveStatus() === 'reviewed' ? 'admin.students.reports.markReviewed' : 'admin.students.reports.dismiss') | translate }}
+      </h2>
+      <p class="sm-dialog__text">
+        {{ (resolveStatus() === 'reviewed' ? 'admin.students.reports.reviewText' : 'admin.students.reports.dismissText')
+          | translate: { name: t.target.firstName ?? t.target.displayName ?? '—' } }}
+      </p>
+      <textarea class="sm-textarea" rows="3" maxlength="1000" [ngModel]="resolveNote()" (ngModelChange)="resolveNote.set($event)"
+        [placeholder]="'admin.students.reports.notePlaceholder' | translate"></textarea>
+      @if (resolveStatus() === 'reviewed' && t.target.isActive !== false) {
+        <label class="sm-check sm-check--block">
+          <input type="checkbox" class="form-check-input" [checked]="resolveDeactivate()" (change)="resolveDeactivate.set(!resolveDeactivate())" />
+          {{ 'admin.students.reports.deactivateTarget' | translate }}
+        </label>
+      }
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="resolveTarget.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="sm-btn" [class.sm-btn--success]="resolveStatus() === 'reviewed'" [class.sm-btn--primary]="resolveStatus() === 'dismissed'"
+          [disabled]="resolving()" (click)="confirmResolve()">
+          @if (resolving()) { <app-inline-spinner></app-inline-spinner> }
+          {{ 'common.confirm' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Thread viewer -->
+@if (threadReport(); as t) {
+  <div class="sm-backdrop" appScrollLock (click)="closeThread()">
+    <aside class="sm-drawer" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="sm-drawer__head">
+        <div class="sm-drawer__title">
+          <h2>{{ 'admin.students.reports.threadTitle' | translate }}</h2>
+          <p>{{ 'admin.students.reports.threadNotice' | translate }}</p>
+        </div>
+        <button type="button" class="sm-close" (click)="closeThread()" [attr.aria-label]="'common.close' | translate"><i class="bi bi-x-lg"></i></button>
+      </header>
+      <div class="sm-drawer__body">
+        @if (threadLoading()) {
+          <div class="sm-loading sm-loading--inline"><app-inline-spinner></app-inline-spinner></div>
+        } @else if (threadMessages().length === 0) {
+          <p class="sm-panel__note">{{ 'admin.students.reports.threadEmpty' | translate }}</p>
+        } @else {
+          <ul class="sm-thread">
+            @for (m of threadMessages(); track m.id) {
+              <li class="sm-thread__msg" [class.sm-thread__msg--flagged]="m.id === t.messageId">
+                <div class="sm-thread__meta"><strong>{{ senderName(m) }}</strong> · {{ m.createdAt | date: 'short' }}</div>
+                <div class="sm-thread__text">{{ m.text }}</div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </aside>
+  </div>
+}
