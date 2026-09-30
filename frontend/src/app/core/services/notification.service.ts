@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, OnDestroy } from '@angular/core';
-import { Observable, Subject, tap, map } from 'rxjs';
+import { Observable, Subject, Subscription, interval, tap, map } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
@@ -18,6 +18,11 @@ export class NotificationService implements OnDestroy {
   private toastService = inject(ToastService);
 
   private socket: Socket | null = null;
+  /** Safety-net poll — the socket is the primary live-update channel, but a
+   * dropped/missed event (backgrounded tab, flaky network, reconnect race)
+   * would otherwise leave the badge stale until next login. Started on
+   * login, stopped on logout, alongside the socket connection itself. */
+  private pollSub: Subscription | null = null;
 
   /** Latest page of notifications — enough to back the bell dropdown panel. */
   notifications = signal<Notification[]>([]);
@@ -37,12 +42,38 @@ export class NotificationService implements OnDestroy {
         this.connect();
         this.getNotifications().subscribe({ error: () => {} });
         this.refreshUnreadCount().subscribe({ error: () => {} });
+        this.startPolling();
       } else {
         this.disconnect();
+        this.stopPolling();
         this.notifications.set([]);
         this.unreadCount.set(0);
       }
     });
+
+    // Catches the common "left the tab open in the background" case — a
+    // socket event can be missed while backgrounded/throttled, so resync
+    // the moment the tab is looked at again rather than waiting on the
+    // next poll tick or a fresh socket event.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.authService.isAuthenticated()) {
+          this.refreshUnreadCount().subscribe({ error: () => {} });
+        }
+      });
+    }
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollSub = interval(60_000).subscribe(() => {
+      this.refreshUnreadCount().subscribe({ error: () => {} });
+    });
+  }
+
+  private stopPolling(): void {
+    this.pollSub?.unsubscribe();
+    this.pollSub = null;
   }
 
   connect(): void {
@@ -60,6 +91,14 @@ export class NotificationService implements OnDestroy {
 
     this.socket.on('connect', () => {
       console.log('Notification socket connected');
+      // Fires on the FIRST connect and on every reconnect after a drop —
+      // this is the actual fix for the unread count going stale: without
+      // it, anything created server-side while the socket was disconnected
+      // (network drop, backgrounded tab, reconnect race) was silently lost
+      // until the next full login. Re-syncing both the list and the count
+      // here means a reconnect always catches up.
+      this.getNotifications().subscribe({ error: () => {} });
+      this.refreshUnreadCount().subscribe({ error: () => {} });
     });
 
     this.socket.on('notification', (notification: any) => {
@@ -152,5 +191,6 @@ export class NotificationService implements OnDestroy {
 
   ngOnDestroy(): void {
     this.disconnect();
+    this.stopPolling();
   }
 }

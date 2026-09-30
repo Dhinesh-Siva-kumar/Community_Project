@@ -20,6 +20,9 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { EVENT_CATEGORY_GRADIENT, eventCategoryGradient } from '../../../shared/constants/event-categories';
@@ -35,7 +38,7 @@ type StatusFilter = 'upcoming' | 'completed' | '';
 @Component({
   selector: 'app-user-events',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, RouterLink, ImageViewerComponent, ImageUrlPipe, SearchableSelectComponent, DateInputComponent, EventFormModalComponent, EventDateBadgeComponent, InfiniteScrollDirective, ScrollLockDirective, TranslatePipe, EnumLabelPipe, InlineSpinnerComponent],
+  imports: [CommonModule, FormsModule, DatePipe, RouterLink, ImageViewerComponent, ImageUrlPipe, SearchableSelectComponent, DateInputComponent, EventFormModalComponent, EventDateBadgeComponent, InfiniteScrollDirective, ScrollLockDirective, TranslatePipe, EnumLabelPipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent],
   templateUrl: './events.component.html',
   styleUrls: ['./events.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -49,6 +52,7 @@ export class UserEventsComponent implements OnInit, OnDestroy, CanComponentDeact
   authService          = inject(AuthService);
   private layoutService = inject(LayoutService);
   private toast = inject(ToastService);
+  protected shareSvc = inject(ShareService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private geographyService = inject(GeographyService);
@@ -895,6 +899,28 @@ export class UserEventsComponent implements OnInit, OnDestroy, CanComponentDeact
       this.events.update(list => [evt, ...list]);
       this.totalItems.update(v => v + 1);
     }
+  }
+
+  onEventSavedChange(evt: AppEvent, saved: boolean): void {
+    this.events.update(list => list.map(e => e.id === evt.id ? { ...e, isSaved: saved } : e));
+  }
+
+  shareModalOpen = signal(false);
+  shareTargetEvent = signal<AppEvent | null>(null);
+
+  shareEvent(evt: AppEvent, event: Event): void {
+    event.stopPropagation();
+    this.shareTargetEvent.set(evt);
+    this.shareModalOpen.set(true);
+  }
+
+  closeShareModal(): void {
+    this.shareModalOpen.set(false);
+    this.shareTargetEvent.set(null);
+  }
+
+  getShareUrl(evt: AppEvent): string {
+    return this.shareSvc.getShareUrl('event', evt.id);
   }
 
   // ── delete ──

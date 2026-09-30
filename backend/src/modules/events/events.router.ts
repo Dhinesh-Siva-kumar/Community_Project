@@ -18,8 +18,11 @@ router.put('/categories/:id', authenticate, authorize('ADMIN'), ctrl.updateCateg
 
 router.post('/', authenticate, uploadImages.array('images', 10), ctrl.create);
 router.get('/mine', authenticate, ctrl.findMine);
+router.get('/saved', authenticate, ctrl.getSavedEvents);
 router.get('/pending', authenticate, authorize('ADMIN'), ctrl.findPending);
 router.get('/pending-count', authenticate, authorize('ADMIN'), ctrl.getPendingCount);
+router.post('/:id/save', authenticate, ctrl.saveEvent);
+router.delete('/:id/save', authenticate, ctrl.unsaveEvent);
 router.get('/:id/related', optionalAuthenticate, ctrl.findRelated);
 router.get('/:id', optionalAuthenticate, ctrl.findOne);
 router.put('/:id/approve', authenticate, authorize('ADMIN'), ctrl.approve);

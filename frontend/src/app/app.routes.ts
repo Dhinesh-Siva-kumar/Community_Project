@@ -203,10 +203,13 @@ export const routes: Routes = [
 
   // User routes
   //
-  // No userGuard at this level: jobs/events/business/community pages stay
-  // reachable for a guest — they just render a "please register or log in"
-  // gate instead of any real content (see GuestGateComponent). Only profile
-  // and notifications — inherently account-bound — keep userGuard below.
+  // No userGuard at this level: jobs/events/business/community pages (and
+  // their /:id detail routes, used by shareable links) stay reachable for
+  // a guest — the backend already returns a guest-safe version of the data,
+  // and each detail view shows a non-blocking "register or log in" banner
+  // (see GuestPreviewBannerComponent) alongside the real content rather
+  // than hiding it. Only profile and notifications — inherently
+  // account-bound — keep userGuard below.
   {
     path: 'user',
     loadComponent: () =>
@@ -252,6 +255,19 @@ export const routes: Routes = [
           ),
       },
       {
+        // Shareable direct link — same component as the list page (it
+        // already has an in-page "detail view" state); reads the :id from
+        // the route instead of only the transient ?businessId= query param,
+        // so the URL stays a real, bookmarkable/shareable link instead of
+        // being stripped right after landing.
+        path: 'business/:id',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/user/business/business.component').then(
+            (m) => m.UserBusinessComponent
+          ),
+      },
+      {
         path: 'events',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
@@ -268,6 +284,19 @@ export const routes: Routes = [
       },
       {
         path: 'jobs',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/user/jobs/jobs.component').then(
+            (m) => m.UserJobsComponent
+          ),
+      },
+      {
+        // Shareable direct link — same component as the list page (it
+        // already opens a "Job Details" popup for any job by id); reads
+        // the :id from the route instead of only the transient ?jobId=
+        // query param, so the URL stays a real, bookmarkable/shareable
+        // link instead of being stripped right after landing.
+        path: 'jobs/:id',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/user/jobs/jobs.component').then(

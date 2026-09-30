@@ -1,0 +1,17 @@
+@if (!authService.isAuthenticated()) {
+  <div class="gpb" role="note">
+    <div class="gpb__icon"><i class="bi bi-person-circle"></i></div>
+    <div class="gpb__text">
+      <strong class="gpb__title">{{ 'shared.guestPreview.title' | translate }}</strong>
+      <span class="gpb__message">{{ message() ?? ('shared.guestPreview.message' | translate) }}</span>
+    </div>
+    <div class="gpb__actions">
+      <button type="button" class="gpb__btn gpb__btn--ghost" (click)="goLogin()">
+        {{ 'shared.guestPreview.login' | translate }}
+      </button>
+      <button type="button" class="gpb__btn gpb__btn--solid" (click)="goRegister()">
+        {{ 'shared.guestPreview.register' | translate }}
+      </button>
+    </div>
+  </div>
+}

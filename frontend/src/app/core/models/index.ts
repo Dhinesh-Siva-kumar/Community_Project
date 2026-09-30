@@ -194,7 +194,7 @@ export type NotificationType =
   | 'EVENT_CREATED' | 'JOB_POSTED'
   | 'COMMUNITY_PENDING' | 'COMMUNITY_APPROVED' | 'COMMUNITY_REJECTED'
   | 'BUSINESS_PENDING' | 'BUSINESS_APPROVED' | 'BUSINESS_REJECTED'
-  | 'JOB_PENDING' | 'JOB_APPROVED' | 'JOB_REJECTED'
+  | 'JOB_PENDING' | 'JOB_APPROVED' | 'JOB_REJECTED' | 'JOB_INTEREST'
   | 'EVENT_PENDING' | 'EVENT_APPROVED' | 'EVENT_REJECTED'
   | 'POST_NEEDS_INFO' | 'COMMUNITY_NEEDS_INFO' | 'BUSINESS_NEEDS_INFO' | 'JOB_NEEDS_INFO' | 'EVENT_NEEDS_INFO'
   // Phase 2: account/moderation transparency
@@ -215,7 +215,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'EVENT_CREATED', 'JOB_POSTED',
   'COMMUNITY_PENDING', 'COMMUNITY_APPROVED', 'COMMUNITY_REJECTED',
   'BUSINESS_PENDING', 'BUSINESS_APPROVED', 'BUSINESS_REJECTED',
-  'JOB_PENDING', 'JOB_APPROVED', 'JOB_REJECTED',
+  'JOB_PENDING', 'JOB_APPROVED', 'JOB_REJECTED', 'JOB_INTEREST',
   'EVENT_PENDING', 'EVENT_APPROVED', 'EVENT_REJECTED',
   'POST_NEEDS_INFO', 'COMMUNITY_NEEDS_INFO', 'BUSINESS_NEEDS_INFO', 'JOB_NEEDS_INFO', 'EVENT_NEEDS_INFO',
   'TRUST_REVOKED', 'ACCOUNT_DEACTIVATED', 'PASSWORD_RESET_BY_ADMIN',
@@ -481,6 +481,7 @@ export interface Business {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
   // Country-aware address hierarchy — additive alongside the free-text
   // country/state/city/pincode above (kept for backward compatibility with
   // records saved before this existed). `stateId` is whichever division
@@ -524,6 +525,7 @@ export interface Event {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
 }
 
 export interface Job {
@@ -547,6 +549,8 @@ export interface Job {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
+  isInterested?: boolean;
 
   // ── Company ──────────────────────────────────────────────────
   companyName?: string;

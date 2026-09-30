@@ -237,6 +237,8 @@
   <!-- ═══════════════════════════════════════════════════════════
        COMMUNITY HERO CARD
   ══════════════════════════════════════════════════════════════ -->
+  <app-guest-preview-banner [message]="'shared.communityDetail.guestPreviewMessage' | translate"></app-guest-preview-banner>
+
   <div class="cd-hero-card header-entrance mb-4">
 
     <!-- Back button inside hero -->
@@ -305,19 +307,26 @@
               <i class="bi {{ getVisibilityInfo().icon }}"></i>
               {{ getVisibilityInfo().label | translate }}
             </span>
-            <!-- Admin/owner compact icon actions -->
-            @if (isAdmin() || isOwnerOfCommunity()) {
-              <div class="cd-admin-actions">
-                @if (isAdmin() || community()!.status !== 'REJECTED') {
-                  <button type="button" class="cd-icon-btn cd-icon-btn--edit" (click)="openEditCommunityModal()" [title]="'shared.communityDetail.editCommunity' | translate" [attr.aria-label]="'shared.communityDetail.editCommunity' | translate">
-                    <i class="bi bi-pencil-fill"></i>
+            <!-- Share is always visible; Admin/owner compact icon actions
+                 join it in the same right-aligned group so only one element
+                 needs the auto-margin that pushes the group to the row's end. -->
+            <div class="cd-hero-actions">
+              <button type="button" class="cd-icon-btn cd-icon-btn--share" (click)="shareCommunity($event)" [title]="'shared.communityDetail.shareCommunity' | translate" [attr.aria-label]="'shared.communityDetail.shareCommunity' | translate">
+                <i class="bi bi-share-fill"></i>
+              </button>
+              @if (isAdmin() || isOwnerOfCommunity()) {
+                <div class="cd-admin-actions">
+                  @if (isAdmin() || community()!.status !== 'REJECTED') {
+                    <button type="button" class="cd-icon-btn cd-icon-btn--edit" (click)="openEditCommunityModal()" [title]="'shared.communityDetail.editCommunity' | translate" [attr.aria-label]="'shared.communityDetail.editCommunity' | translate">
+                      <i class="bi bi-pencil-fill"></i>
+                    </button>
+                  }
+                  <button type="button" class="cd-icon-btn cd-icon-btn--delete" (click)="openDeleteModal()" [title]="'shared.communityDetail.deleteCommunity' | translate" [attr.aria-label]="'shared.communityDetail.deleteCommunity' | translate">
+                    <i class="bi bi-trash3-fill"></i>
                   </button>
-                }
-                <button type="button" class="cd-icon-btn cd-icon-btn--delete" (click)="openDeleteModal()" [title]="'shared.communityDetail.deleteCommunity' | translate" [attr.aria-label]="'shared.communityDetail.deleteCommunity' | translate">
-                  <i class="bi bi-trash3-fill"></i>
-                </button>
-              </div>
-            }
+                </div>
+              }
+            </div>
           </div>
 
           @if (community()!.description) {
@@ -1088,6 +1097,11 @@
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--share" (click)="sharePost(post)">
                       <i class="bi bi-share me-1"></i>{{ 'shared.communityDetail.share' | translate }}
                     </button>
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--save" [class.fw-semibold]="post.isSaved" [class.action-btn--saved]="post.isSaved"
+                      [disabled]="!canInteract() || savingPost() === post.id" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)"
+                      (click)="toggleSavePost(post, $event)">
+                      <i class="bi me-1" [class.bi-bookmark-fill]="post.isSaved" [class.bi-bookmark]="!post.isSaved"></i>{{ post.isSaved ? ('common.saved' | translate) : ('common.save' | translate) }}
+                    </button>
                   </div>
 
                   <!-- Comments section -->
@@ -1343,6 +1357,11 @@
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--share" (click)="sharePost(post)">
                       <i class="bi bi-share me-1"></i>{{ 'shared.communityDetail.share' | translate }}
                     </button>
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--save" [class.fw-semibold]="post.isSaved" [class.action-btn--saved]="post.isSaved"
+                      [disabled]="!canInteract() || savingPost() === post.id" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)"
+                      (click)="toggleSavePost(post, $event)">
+                      <i class="bi me-1" [class.bi-bookmark-fill]="post.isSaved" [class.bi-bookmark]="!post.isSaved"></i>{{ post.isSaved ? ('common.saved' | translate) : ('common.save' | translate) }}
+                    </button>
                   </div>
                   @if (isCommentsExpanded(post.id)) {
                     <div class="comments-section mt-3 pt-3 border-top comments-expand">
@@ -1573,6 +1592,11 @@
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--share" (click)="sharePost(post)">
                       <i class="bi bi-share me-1"></i>{{ 'shared.communityDetail.share' | translate }}
                     </button>
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--save" [class.fw-semibold]="post.isSaved" [class.action-btn--saved]="post.isSaved"
+                      [disabled]="!canInteract() || savingPost() === post.id" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)"
+                      (click)="toggleSavePost(post, $event)">
+                      <i class="bi me-1" [class.bi-bookmark-fill]="post.isSaved" [class.bi-bookmark]="!post.isSaved"></i>{{ post.isSaved ? ('common.saved' | translate) : ('common.save' | translate) }}
+                    </button>
                   </div>
                   @if (isCommentsExpanded(post.id)) {
                     <div class="comments-section mt-3 pt-3 border-top comments-expand">
@@ -1802,6 +1826,11 @@
                     </button>
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--share" (click)="sharePost(post)">
                       <i class="bi bi-share me-1"></i>{{ 'shared.communityDetail.share' | translate }}
+                    </button>
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--save" [class.fw-semibold]="post.isSaved" [class.action-btn--saved]="post.isSaved"
+                      [disabled]="!canInteract() || savingPost() === post.id" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)"
+                      (click)="toggleSavePost(post, $event)">
+                      <i class="bi me-1" [class.bi-bookmark-fill]="post.isSaved" [class.bi-bookmark]="!post.isSaved"></i>{{ post.isSaved ? ('common.saved' | translate) : ('common.save' | translate) }}
                     </button>
                   </div>
                   @if (isCommentsExpanded(post.id)) {
@@ -2526,83 +2555,29 @@
     </div>
   }
 
-  @if (shareModalOpen()) {
-    @if (shareTargetPost(); as sharePostData) {
-      <div class="cd-modal-backdrop" style="position:fixed;inset:0;background:transparent;z-index:1050;" appScrollLock (click)="closeShareModal()" role="dialog" aria-modal="true" aria-labelledby="cdShareModalTitle">
-        <div class="cd-modal cd-modal--share" (click)="$event.stopPropagation()">
-          <div class="cd-modal-header">
-            <div class="cd-modal-icon-wrap cd-modal-icon-wrap--share">
-              <i class="bi bi-share-fill"></i>
-            </div>
-            <div class="cd-modal-header-text">
-              <h5 class="cd-modal-title" id="cdShareModalTitle">{{ 'shared.communityDetail.sharePost' | translate }}</h5>
-              <p class="cd-modal-subtitle">{{ 'shared.communityDetail.chooseWhereSharePost' | translate }}</p>
-            </div>
-            <button type="button" class="cd-modal-close" (click)="closeShareModal()" [attr.aria-label]="'shared.communityDetail.closeDialog' | translate">
-              <i class="bi bi-x-lg"></i>
-            </button>
-          </div>
-
-          <div class="cd-modal-body">
-            @if (sharePostData.images?.length) {
-              <div class="cd-share-preview-image-wrap mb-2">
-                <img [src]="sharePostData.images[0] | imageUrl" [alt]="'shared.communityDetail.postSharePreview' | translate" class="cd-share-preview-image" appImageError />
-              </div>
-            }
-            <p class="cd-share-preview-text mb-3">{{ getShareText(sharePostData) }}</p>
-
-            @if (sharePopupBlocked()) {
-              <div class="cd-share-popup-warning mb-3" role="alert">
-                <div class="cd-share-popup-warning__icon">
-                  <i class="bi bi-window"></i>
-                </div>
-                <div class="cd-share-popup-warning__content">
-                  <p class="cd-share-popup-warning__title">{{ 'shared.communityDetail.popupBlockedByBrowser' | translate }}</p>
-                  <p class="cd-share-popup-warning__text">{{ 'shared.communityDetail.allowPopupsSiteTryAgain' | translate }}</p>
-                  <p class="cd-share-popup-warning__steps">{{ 'shared.communityDetail.clickBlockedPopupIconNear' | translate }} <strong>{{ 'shared.communityDetail.alwaysAllowPopUpsFrom' | translate }}</strong>.</p>
-                </div>
-                <button type="button" class="cd-share-popup-warning__action" (click)="openShareInSameTab()">
-                  {{ 'shared.communityDetail.openHere' | translate }}
-                </button>
-              </div>
-            }
-
-            <div class="cd-share-grid">
-              <button type="button" class="cd-share-btn cd-share-btn--whatsapp" (click)="shareVia('whatsapp')">
-                <i class="bi bi-whatsapp"></i><span>{{ 'shared.communityDetail.whatsapp' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--facebook" (click)="shareVia('facebook')">
-                <i class="bi bi-facebook"></i><span>{{ 'shared.communityDetail.facebook' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--x" (click)="shareVia('x')">
-                <i class="bi bi-twitter-x"></i><span>X</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--telegram" (click)="shareVia('telegram')">
-                <i class="bi bi-telegram"></i><span>{{ 'shared.communityDetail.telegram' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--linkedin" (click)="shareVia('linkedin')">
-                <i class="bi bi-linkedin"></i><span>{{ 'shared.communityDetail.linkedin' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--pinterest" (click)="shareVia('pinterest')">
-                <i class="bi bi-pinterest"></i><span>{{ 'shared.communityDetail.pinterest' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--email" (click)="shareVia('email')">
-                <i class="bi bi-envelope-fill"></i><span>{{ 'shared.communityDetail.email' | translate }}</span>
-              </button>
-              <button type="button" class="cd-share-btn cd-share-btn--copy" (click)="copyShareLink()">
-                <i class="bi bi-link-45deg"></i><span>{{ 'shared.communityDetail.copyLink' | translate }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="cd-modal-footer">
-            <button type="button" class="cd-modal-btn cd-modal-btn--cancel" (click)="closeShareModal()">
-              {{ 'common.close' | translate }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
+  @if (shareKind() === 'post' && shareTargetPost(); as sharePostData) {
+    <app-share-modal
+      [open]="shareModalOpen()"
+      [heading]="'shared.communityDetail.sharePost' | translate"
+      [subheading]="'shared.communityDetail.chooseWhereSharePost' | translate"
+      [url]="getPostShareUrl(sharePostData.id)"
+      [previewImage]="sharePostData.images?.length ? sharePostData.images[0] : null"
+      [previewText]="getShareText(sharePostData)"
+      [shareText]="getShareText(sharePostData)"
+      (closed)="closeShareModal()">
+    </app-share-modal>
+  }
+  @if (shareKind() === 'community' && community(); as shareCommunityData) {
+    <app-share-modal
+      [open]="shareModalOpen()"
+      [heading]="'shared.communityDetail.shareCommunity' | translate"
+      [subheading]="'shared.communityDetail.chooseWhereShareCommunity' | translate"
+      [url]="getCommunityShareUrl()"
+      [previewImage]="shareCommunityData.image ?? null"
+      [previewText]="shareCommunityData.name"
+      [shareText]="shareCommunityData.name"
+      (closed)="closeShareModal()">
+    </app-share-modal>
   }
 
   <!-- ═══════════════════════════════════════════════════════════

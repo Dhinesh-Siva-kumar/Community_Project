@@ -132,7 +132,7 @@ function computeDeadlineStatus(deadline: unknown): { isExpired: boolean; isClosi
 }
 
 /** Reshape a raw DB row (snake_case) → camelCase response object */
-function shapeJob(j: Record<string, unknown>, user: Record<string, unknown>) {
+function shapeJob(j: Record<string, unknown>, user: Record<string, unknown>, isSaved = false, isInterested = false) {
   const deadlineStatus = computeDeadlineStatus(j['application_deadline']);
   return {
     id: j['id'],
@@ -208,6 +208,8 @@ function shapeJob(j: Record<string, unknown>, user: Record<string, unknown>) {
     requirements:     j['requirements'],
     benefits:         j['benefits'],
 
+    isSaved,
+    isInterested,
     user,
   };
 }
@@ -264,7 +266,7 @@ type JobFilterParams = Pick<
   | 'visaSponsorship' | 'referralAvailable'
   | 'education' | 'expMin' | 'expMax' | 'salaryMin' | 'salaryMax' | 'salaryHidden'
   | 'postedWithin' | 'dateFrom' | 'dateTo' | 'status' | 'approvalStatus' | 'postedBy'
-> & { skipActiveFilter?: boolean; userId?: string };
+> & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string };
 
 /**
  * Every job list filter, written once with a `j.` prefix.
@@ -277,7 +279,7 @@ type JobFilterParams = Pick<
  */
 function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   const {
-    skipActiveFilter, status, approvalStatus, userId, pincode, search,
+    skipActiveFilter, status, approvalStatus, userId, savedByUserId, pincode, search,
     country, state, city, countryIds, stateId, cityId, visibilityType,
     jobType, workMode, shiftType, jobTypes, workModes, skills,
     visaSponsorship, referralAvailable, education,
@@ -298,6 +300,7 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   if (approvalStatus?.length) qb.whereIn('j.status', approvalStatus);
 
   if (userId) qb.andWhere('j.user_id', userId);
+  if (savedByUserId) qb.whereIn('j.id', db('job_saves').select('job_id').where('user_id', savedByUserId));
   if (pincode) qb.andWhere('j.pincode', pincode);
 
   if (search) {
@@ -383,6 +386,8 @@ export async function findAll(
     skipActiveFilter?: boolean;
     /** Owner filter — restricts the list to one user's jobs ("mine"). */
     userId?: string;
+    /** Restricts the list to jobs the given user has saved ("saved"). */
+    savedByUserId?: string;
     /** The signed-in caller, for the country/worldwide visibility gate. */
     viewerId?: string;
   },
@@ -455,11 +460,21 @@ export async function findAll(
     countQuery.count({ total: '*' }),
   ]);
 
+  const ids = (jobs as Array<Record<string, unknown>>).map((j) => j['id'] as string);
+  const currentUserSaves = (ids.length && viewerId)
+    ? await db('job_saves').whereIn('job_id', ids).andWhere('user_id', viewerId).select('job_id')
+    : [];
+  const savedJobIdSet = new Set((currentUserSaves as Array<Record<string, unknown>>).map((row) => String(row['job_id'])));
+  const currentUserInterests = (ids.length && viewerId)
+    ? await db('job_interests').whereIn('job_id', ids).andWhere('user_id', viewerId).select('job_id')
+    : [];
+  const interestedJobIdSet = new Set((currentUserInterests as Array<Record<string, unknown>>).map((row) => String(row['job_id'])));
+
   const data = (jobs as Array<Record<string, unknown>>).map((j) => {
     const shaped = shapeJob(j, {
       id: j['uid'], userName: j['user_name'],
       displayName: j['display_name'], avatar: j['avatar'],
-    });
+    }, savedJobIdSet.has(String(j['id'])), interestedJobIdSet.has(String(j['id'])));
     return viewerId ? shaped : sanitizeJobForGuest(shaped);
   });
 
@@ -491,11 +506,71 @@ export async function findOne(id: string, viewerId?: string) {
   if (!job) throw new AppError(404, 'Job not found', 'JOB_FOUND');
 
   const jb = job as Record<string, unknown>;
+  const isSaved = viewerId
+    ? !!(await db('job_saves').where({ job_id: id, user_id: viewerId }).first())
+    : false;
+  const isInterested = viewerId
+    ? !!(await db('job_interests').where({ job_id: id, user_id: viewerId }).first())
+    : false;
   const shaped = shapeJob(jb, {
     id: jb['uid'], userName: jb['user_name'],
     displayName: jb['display_name'], email: jb['user_email'], avatar: jb['avatar'],
-  });
+  }, isSaved, isInterested);
   return viewerId ? shaped : sanitizeJobForGuest(shaped);
+}
+
+// ─────────────────────────────────────────────────────────────
+// save / unsave
+// ─────────────────────────────────────────────────────────────
+export async function saveJob(jobId: string, userId: string) {
+  const job = await db('jobs').where({ id: jobId }).first();
+  if (!job) throw new AppError(404, 'Job not found', 'JOB_FOUND');
+  const existing = await db('job_saves').where({ job_id: jobId, user_id: userId }).first();
+  if (existing) throw new AppError(409, 'You have already saved this job', 'HAVE_ALREADY_SAVED_JOB');
+  await db('job_saves').insert({ job_id: jobId, user_id: userId });
+  return { message: 'Job saved successfully' };
+}
+
+export async function unsaveJob(jobId: string, userId: string) {
+  const saveRow = await db('job_saves').where({ job_id: jobId, user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!saveRow) throw new AppError(404, 'You have not saved this job', 'HAVE_SAVED_JOB');
+  await db('job_saves').where({ id: saveRow['id'] as string }).delete();
+  return { message: 'Job unsaved successfully' };
+}
+
+// ─────────────────────────────────────────────────────────────
+// express / withdraw interest — the lightweight "I'm Interested" signal.
+// "Apply Now" itself is a plain external link/mailto: with no in-app
+// record, so this is the only applicant-side event the poster can be
+// notified about.
+// ─────────────────────────────────────────────────────────────
+export async function expressInterest(jobId: string, userId: string) {
+  const job = await db('jobs').where({ id: jobId }).first() as Record<string, unknown> | undefined;
+  if (!job) throw new AppError(404, 'Job not found', 'JOB_FOUND');
+  const existing = await db('job_interests').where({ job_id: jobId, user_id: userId }).first();
+  if (existing) throw new AppError(409, 'You have already expressed interest in this job', 'HAVE_ALREADY_EXPRESSED_INTEREST');
+
+  await db('job_interests').insert({ job_id: jobId, user_id: userId });
+
+  const ownerId = job['user_id'] as string;
+  if (ownerId !== userId) {
+    const actor = await db('users').where({ id: userId }).select('display_name', 'user_name').first() as
+      { display_name: string; user_name: string } | undefined;
+    const actorName = actor?.display_name || actor?.user_name || 'Someone';
+    await notificationsService.create(
+      ownerId, 'JOB_INTEREST', `${actorName} is interested in your job posting "${job['title']}"`, jobId,
+      { actorName, aggregateLabel: 'is interested in your job posting' },
+    );
+  }
+
+  return { message: 'Interest recorded successfully' };
+}
+
+export async function withdrawInterest(jobId: string, userId: string) {
+  const row = await db('job_interests').where({ job_id: jobId, user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!row) throw new AppError(404, 'You have not expressed interest in this job', 'HAVE_EXPRESSED_INTEREST');
+  await db('job_interests').where({ id: row['id'] as string }).delete();
+  return { message: 'Interest withdrawn successfully' };
 }
 
 // ─────────────────────────────────────────────────────────────

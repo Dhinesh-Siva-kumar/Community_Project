@@ -76,7 +76,7 @@ export async function findAll(req: Request, res: Response, next: NextFunction): 
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.findOne(req.params['id'] as string, req.user?.sub);
+    const result = await postsService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role === 'ADMIN');
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -93,6 +93,14 @@ export async function getMyPosts(req: Request, res: Response, next: NextFunction
   try {
     const query = ListMyPostsQueryDto.parse(req.query);
     const result = await postsService.findMine(req.user!.sub, query);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function getSavedPosts(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit } = PaginationQueryDto.parse(req.query);
+    const result = await postsService.findSaved(req.user!.sub, { page, limit });
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -29,6 +29,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
+import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
 
 type ViewState = 'categories' | 'list' | 'detail';
@@ -49,7 +53,7 @@ const BUSINESS_PAGE_SIZE = 20;
 @Component({
   selector: 'app-user-business',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent],
+  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, GuestPreviewBannerComponent],
   templateUrl: './business.component.html',
   styleUrls: ['./business.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -62,6 +66,7 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   authService               = inject(AuthService);
   private layoutService     = inject(LayoutService);
   private toast             = inject(ToastService);
+  protected shareSvc         = inject(ShareService);
   private route             = inject(ActivatedRoute);
   private router            = inject(Router);
   private geographyService  = inject(GeographyService);
@@ -116,6 +121,8 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   private appendNextLoad = false;
   selectedCategory = signal<BusinessCategory | null>(null);
   selectedBusiness = signal<Business | null>(null);
+  shareModalOpen = signal(false);
+  shareTargetBusiness = signal<Business | null>(null);
   showDeleteModal = signal(false);
   businessToDelete = signal<Business | null>(null);
   /** id of the card whose owner action menu (Edit/Delete) is currently open — only one at a time. */
@@ -418,6 +425,19 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
     // "Pending Approval" count is account-scoped — nothing to load for a guest.
     if (this.authService.isAuthenticated()) {
       this.loadMyPendingBusinessCount();
+    }
+
+    // Shareable direct link — /user/business/:id (used by the Share button
+    // and the backend's /share/business/:id OG page) opens the detail view
+    // for that business. Unlike the legacy ?businessId= query param below,
+    // this is a real route param, so the URL stays as-is — bookmarkable/
+    // shareable, not stripped after landing.
+    const routeBusinessId = this.route.snapshot.paramMap.get('id');
+    if (routeBusinessId) {
+      this.svc.getBusiness(routeBusinessId).subscribe({
+        next: biz => this.loadBusinessDetail(biz),
+        error: () => this.toast.error('user.business.toast.businessNotFoundNoLonger'),
+      });
     }
 
     // Deep-link support — e.g. the Profile page's "My Businesses" tab
@@ -1113,6 +1133,26 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   onDeleteFromMenu(biz: Business): void {
     this.openMenuId.set(null);
     this.openDeleteBusiness(biz);
+  }
+
+  onBusinessSavedChange(biz: Business, saved: boolean): void {
+    this.businesses.update(list => list.map(b => b.id === biz.id ? { ...b, isSaved: saved } : b));
+    this.selectedBusiness.update(b => b && b.id === biz.id ? { ...b, isSaved: saved } : b);
+  }
+
+  shareBusiness(biz: Business, event: Event): void {
+    event.stopPropagation();
+    this.shareTargetBusiness.set(biz);
+    this.shareModalOpen.set(true);
+  }
+
+  closeShareModal(): void {
+    this.shareModalOpen.set(false);
+    this.shareTargetBusiness.set(null);
+  }
+
+  getShareUrl(biz: Business): string {
+    return this.shareSvc.getShareUrl('business', biz.id);
   }
 
   @HostListener('document:click')

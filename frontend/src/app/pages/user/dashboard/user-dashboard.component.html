@@ -479,6 +479,7 @@
                       (click)="toggleSavePost(post, $event)" type="button"
                       [attr.aria-label]="post.isSaved ? 'Remove from saved' : 'Save post'" [title]="post.isSaved ? 'Saved' : 'Save'">
                 <i class="bi" [ngClass]="post.isSaved ? 'bi-bookmark-fill' : 'bi-bookmark'"></i>
+                {{ post.isSaved ? ('common.saved' | translate) : ('common.save' | translate) }}
               </button>
             </div>
 
@@ -951,86 +952,18 @@
     </div>
   }
 
-  <!-- ── Share modal ──────────────────────────────────────────
-       Native Web Share API is tried first (see sharePost()); this modal
-       is the fallback for browsers/desktops without it. -->
-  @if (shareModalOpen()) {
-    @if (shareTargetPost(); as sharePostData) {
-      <div class="db-modal-backdrop" appScrollLock (click)="closeShareModal()" role="dialog" aria-modal="true" aria-labelledby="dbShareModalTitle">
-        <div class="db-modal db-modal--share" (click)="$event.stopPropagation()">
-          <div class="db-modal-header">
-            <div class="db-modal-icon-wrap db-modal-icon-wrap--share">
-              <i class="bi bi-share-fill"></i>
-            </div>
-            <div class="db-modal-header-text">
-              <h5 class="db-modal-title" id="dbShareModalTitle">{{ 'user.dashboard.sharePost' | translate }}</h5>
-              <p class="db-modal-subtitle">{{ 'user.dashboard.chooseWhereSharePost' | translate }}</p>
-            </div>
-            <button type="button" class="db-modal-close" (click)="closeShareModal()" [attr.aria-label]="'user.dashboard.closeDialog' | translate">
-              <i class="bi bi-x-lg"></i>
-            </button>
-          </div>
-
-          <div class="db-modal-body">
-            @if (sharePostData.images?.length) {
-              <div class="db-share-preview-image-wrap">
-                <img [src]="sharePostData.images[0] | imageUrl" [alt]="'user.dashboard.postSharePreview' | translate" class="db-share-preview-image" />
-              </div>
-            }
-            <p class="db-share-preview-text">{{ getShareText(sharePostData) }}</p>
-
-            @if (sharePopupBlocked()) {
-              <div class="db-share-popup-warning" role="alert">
-                <div class="db-share-popup-warning__icon">
-                  <i class="bi bi-window"></i>
-                </div>
-                <div class="db-share-popup-warning__content">
-                  <p class="db-share-popup-warning__title">{{ 'user.dashboard.popupBlockedByBrowser' | translate }}</p>
-                  <p class="db-share-popup-warning__text">{{ 'user.dashboard.allowPopupsSiteTryAgain' | translate }}</p>
-                  <p class="db-share-popup-warning__steps">{{ 'user.dashboard.clickBlockedPopupIconNear' | translate }} <strong>{{ 'user.dashboard.alwaysAllowPopUpsFrom' | translate }}</strong>.</p>
-                </div>
-                <button type="button" class="db-share-popup-warning__action" (click)="openShareInSameTab()">
-                  {{ 'user.dashboard.openHere' | translate }}
-                </button>
-              </div>
-            }
-
-            <div class="db-share-grid">
-              <button type="button" class="db-share-btn db-share-btn--whatsapp" (click)="shareVia('whatsapp')">
-                <i class="bi bi-whatsapp"></i><span>{{ 'user.dashboard.whatsapp' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--facebook" (click)="shareVia('facebook')">
-                <i class="bi bi-facebook"></i><span>{{ 'user.dashboard.facebook' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--x" (click)="shareVia('x')">
-                <i class="bi bi-twitter-x"></i><span>X</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--telegram" (click)="shareVia('telegram')">
-                <i class="bi bi-telegram"></i><span>{{ 'user.dashboard.telegram' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--linkedin" (click)="shareVia('linkedin')">
-                <i class="bi bi-linkedin"></i><span>{{ 'user.dashboard.linkedin' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--pinterest" (click)="shareVia('pinterest')">
-                <i class="bi bi-pinterest"></i><span>{{ 'user.dashboard.pinterest' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--email" (click)="shareVia('email')">
-                <i class="bi bi-envelope-fill"></i><span>{{ 'user.dashboard.email' | translate }}</span>
-              </button>
-              <button type="button" class="db-share-btn db-share-btn--copy" (click)="copyShareLink()">
-                <i class="bi bi-link-45deg"></i><span>{{ 'user.dashboard.copyLink' | translate }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="db-modal-footer">
-            <button type="button" class="db-modal-btn db-modal-btn--cancel" (click)="closeShareModal()">
-              {{ 'common.close' | translate }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
+  <!-- ── Share modal — Copy Link / WhatsApp / Other apps. ────── -->
+  @if (shareTargetPost(); as sharePostData) {
+    <app-share-modal
+      [open]="shareModalOpen()"
+      [heading]="'user.dashboard.sharePost' | translate"
+      [subheading]="'user.dashboard.chooseWhereSharePost' | translate"
+      [url]="getShareUrl(sharePostData.id)"
+      [previewImage]="sharePostData.images?.length ? sharePostData.images[0] : null"
+      [previewText]="getShareText(sharePostData)"
+      [shareText]="getShareText(sharePostData)"
+      (closed)="closeShareModal()">
+    </app-share-modal>
   }
 
 </div>

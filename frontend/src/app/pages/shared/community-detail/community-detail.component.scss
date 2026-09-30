@@ -540,11 +540,17 @@
 
 // ── Admin Icon Buttons ────────────────────────────────────────
 
-.cd-admin-actions {
+.cd-hero-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-left: auto;
+}
+
+.cd-admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .cd-icon-btn {
@@ -572,6 +578,19 @@
       color: var(--cd-1d4ed8, #1d4ed8);
       transform: translateY(-1px);
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+    }
+  }
+
+  &.cd-icon-btn--share {
+    background: rgba($color-primary-dark, 0.08);
+    color: $color-primary-dark;
+    border-color: rgba($color-primary-dark, 0.24);
+
+    &:hover {
+      background: rgba($color-primary-dark, 0.16);
+      border-color: rgba($color-primary-dark, 0.4);
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba($color-primary-dark, 0.2);
     }
   }
 
@@ -1976,6 +1995,23 @@
         background: var(--cd-ecfeff, #ecfeff);
         color: var(--cd-0f766e, #0f766e);
       }
+    }
+
+    // Amber/gold — same "saved" accent the dashboard's own .pact--save and
+    // the shared SaveButtonComponent already use, kept distinct from the
+    // red "liked" state above.
+    &.action-btn--save {
+      &:hover {
+        border-color: rgba($color-primary-dark, 0.4);
+        background: rgba($color-primary-dark, 0.1);
+        color: $color-primary-dark;
+      }
+    }
+
+    &.action-btn--saved {
+      color: $color-primary-dark !important;
+      border-color: rgba($color-primary-dark, 0.4);
+      background: rgba($color-primary-dark, 0.1);
     }
   }
 }
@@ -3628,7 +3664,7 @@
   // Now that the row no longer needs to reserve space on the right for
   // admin actions, let them sit inline with everything else instead of
   // being shoved to the far edge.
-  .cd-admin-actions { margin-left: 0; }
+  .cd-hero-actions { margin-left: 0; }
 
   // Scrollable pill row instead of hiding .cd-tab-label — icon-only tabs
   // were confusing on any device landing in this width band (large phones

@@ -93,6 +93,14 @@
           <i class="bi bi-signpost-split-fill"></i><span>{{ 'components.businessDetail.getDirections' | translate }}</span>
         </a>
       }
+      <button type="button" class="bh-btn bh-btn--icon" (click)="share.emit($event)"
+        [attr.aria-label]="'common.share' | translate" [title]="'common.share' | translate">
+        <i class="bi bi-share-fill"></i>
+      </button>
+      @if (showSave()) {
+        <app-save-button entityType="business" [entityId]="biz.id" [isSaved]="!!biz.isSaved" size="lg"
+          (savedChange)="savedChange.emit($event)"></app-save-button>
+      }
       @if (canManage()) {
         <button type="button" class="bh-btn bh-btn--icon" (click)="edit.emit($event)"
           [attr.aria-label]="'common.edit' | translate" [title]="'common.edit' | translate">

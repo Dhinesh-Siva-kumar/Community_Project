@@ -189,7 +189,7 @@ type BusinessFilterParams = Pick<
   | 'openOnDay' | 'openNowDay' | 'openNowTime'
   | 'hasMenu' | 'hasGallery' | 'hasWhatsapp' | 'hasWebsite'
   | 'dateFrom' | 'dateTo'
-> & { skipActiveFilter?: boolean; userId?: string };
+> & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string };
 
 /**
  * Every business list filter, written once with a `b.` prefix.
@@ -201,7 +201,7 @@ type BusinessFilterParams = Pick<
  */
 function applyBusinessFilters(qb: Knex.QueryBuilder, params: BusinessFilterParams): void {
   const {
-    skipActiveFilter, status, approvalStatus, userId, categoryId, categoryIds,
+    skipActiveFilter, status, approvalStatus, userId, savedByUserId, categoryId, categoryIds,
     pincode, search, country, countryIds, stateId, cityId, visibilityType,
     openOnDay, openNowDay, openNowTime,
     hasMenu, hasGallery, hasWhatsapp, hasWebsite, dateFrom, dateTo,
@@ -220,6 +220,7 @@ function applyBusinessFilters(qb: Knex.QueryBuilder, params: BusinessFilterParam
   if (approvalStatus?.length) qb.whereIn('b.status', approvalStatus);
 
   if (userId) qb.andWhere('b.user_id', userId);
+  if (savedByUserId) qb.whereIn('b.id', db('business_saves').select('business_id').where('user_id', savedByUserId));
   if (categoryId) qb.andWhere('b.category_id', categoryId);
   if (categoryIds) {
     const ids = categoryIds.split(',').map((s) => s.trim()).filter(Boolean);
@@ -266,6 +267,8 @@ export async function findAll(
     skipActiveFilter?: boolean;
     /** Owner filter — restricts the list to one user's businesses ("mine"). */
     userId?: string;
+    /** Restricts the list to businesses the given user has saved ("saved"). */
+    savedByUserId?: string;
     /** The signed-in caller, for the country/worldwide visibility gate. */
     viewerId?: string;
   },
@@ -327,6 +330,12 @@ export async function findAll(
     countQuery.count({ total: '*' }),
   ]);
 
+  const ids = (businesses as Array<Record<string, unknown>>).map((b) => b['id'] as string);
+  const currentUserSaves = (ids.length && viewerId)
+    ? await db('business_saves').whereIn('business_id', ids).andWhere('user_id', viewerId).select('business_id')
+    : [];
+  const savedBusinessIdSet = new Set((currentUserSaves as Array<Record<string, unknown>>).map((row) => String(row['business_id'])));
+
   const data = (businesses as Array<Record<string, unknown>>).map((b) => ({
     ...b,
     userId:       b['user_id'],
@@ -347,6 +356,7 @@ export async function findAll(
     countryName:  b['geo_country_name'],
     stateName:    b['geo_state_name'],
     cityName:     b['geo_city_name'],
+    isSaved:      savedBusinessIdSet.has(String(b['id'])),
     user: { id: b['uid'], userName: b['user_name'], displayName: b['display_name'] },
     category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'] },
   }));
@@ -377,6 +387,9 @@ export async function findOne(id: string, viewerId?: string) {
   // Angular edit form can populate every division dropdown's options from
   // stored ids alone — no fragile name-matching required.
   const stateChain = b['state_id'] ? await getDivisionChain(b['state_id'] as number) : [];
+  const isSaved = viewerId
+    ? !!(await db('business_saves').where({ business_id: id, user_id: viewerId }).first())
+    : false;
 
   return {
     ...b,
@@ -399,6 +412,7 @@ export async function findOne(id: string, viewerId?: string) {
     stateName:    b['geo_state_name'],
     cityName:     b['geo_city_name'],
     stateChain,
+    isSaved,
     // The business's own phone/whatsapp/email (spread via ...b above) are the
     // owner's published contact channels for customers — always public, same
     // as any directory listing. Only the owner's personal account email
@@ -410,6 +424,25 @@ export async function findOne(id: string, viewerId?: string) {
     },
     category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'] },
   };
+}
+
+// ─────────────────────────────────────────────────────────────
+// save / unsave
+// ─────────────────────────────────────────────────────────────
+export async function saveBusiness(businessId: string, userId: string) {
+  const business = await db('businesses').where({ id: businessId }).first();
+  if (!business) throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
+  const existing = await db('business_saves').where({ business_id: businessId, user_id: userId }).first();
+  if (existing) throw new AppError(409, 'You have already saved this business', 'HAVE_ALREADY_SAVED_BUSINESS');
+  await db('business_saves').insert({ business_id: businessId, user_id: userId });
+  return { message: 'Business saved successfully' };
+}
+
+export async function unsaveBusiness(businessId: string, userId: string) {
+  const saveRow = await db('business_saves').where({ business_id: businessId, user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!saveRow) throw new AppError(404, 'You have not saved this business', 'HAVE_SAVED_BUSINESS');
+  await db('business_saves').where({ id: saveRow['id'] as string }).delete();
+  return { message: 'Business unsaved successfully' };
 }
 
 export async function countPending() {

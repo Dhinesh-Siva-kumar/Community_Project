@@ -603,6 +603,11 @@
                 <i class="bi bi-geo-alt-fill"></i><span class="bl-card__action-label">{{ 'user.business.location' | translate }}</span>
               </a>
             }
+            <button type="button" class="bl-card__action-btn bl-card__action-btn--share" (click)="shareBusiness(biz, $event)" [attr.aria-label]="'Share ' + biz.name">
+              <i class="bi bi-share-fill"></i><span class="bl-card__action-label">{{ 'user.business.share' | translate }}</span>
+            </button>
+            <app-save-button entityType="business" [entityId]="biz.id" [isSaved]="!!biz.isSaved" variant="pill"
+              (savedChange)="onBusinessSavedChange(biz, $event)"></app-save-button>
             @if (isOwner(biz)) {
               <div class="bl-card__menu" [class.bl-card__menu--open]="openMenuId() === biz.id">
                 <button type="button" class="bl-card__menu-trigger" [attr.aria-label]="'More actions for ' + biz.name"
@@ -733,12 +738,17 @@
       </ol>
     </nav>
 
+    <app-guest-preview-banner [message]="'user.business.guestPreviewMessage' | translate"></app-guest-preview-banner>
+
     <app-business-hero [business]="biz"
       [canManage]="isOwner(biz)"
       [showOwnerBadge]="isOwner(biz)"
+      [showSave]="true"
       (logoClick)="openImagePreview([$any(biz).logo], 0)"
       (edit)="openEditBusiness(biz)"
-      (delete)="openDeleteBusiness(biz)"></app-business-hero>
+      (delete)="openDeleteBusiness(biz)"
+      (savedChange)="onBusinessSavedChange(biz, $event)"
+      (share)="shareBusiness(biz, $event)"></app-business-hero>
 
     <!-- Business Information / Opening Days & Hours / Menu Card Images /
          Business Card Images / Gallery Photos — one shared component, also
@@ -792,3 +802,17 @@
   (closed)="closeDeleteModal()"
   (deleted)="onBusinessDeleted($event)">
 </app-business-delete-modal>
+
+<!-- ==================== SHARE MODAL ==================== -->
+@if (shareTargetBusiness(); as shareBiz) {
+  <app-share-modal
+    [open]="shareModalOpen()"
+    [heading]="'user.business.shareBusiness' | translate"
+    [subheading]="'user.business.chooseWhereShareBusiness' | translate"
+    [url]="getShareUrl(shareBiz)"
+    [previewImage]="shareBiz.logo ?? null"
+    [previewText]="shareBiz.name"
+    [shareText]="shareBiz.name"
+    (closed)="closeShareModal()">
+  </app-share-modal>
+}

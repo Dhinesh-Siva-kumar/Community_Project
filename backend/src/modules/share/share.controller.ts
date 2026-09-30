@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as shareService from './share.service';
+import type { ShareData } from './share.service';
 import { env } from '../../config/env';
 
 function escapeHtml(value: string): string {
@@ -35,65 +36,104 @@ function looksLikeCrawler(userAgent: string): boolean {
   return /(facebookexternalhit|facebot|twitterbot|xbot|linkedinbot|slackbot|telegrambot|whatsapp|discordbot|googlebot|bingbot|pinterest|crawler|spider|preview)/i.test(userAgent);
 }
 
-export async function postSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const postId = req.params['id'] as string;
-    const shared = await shareService.getPostShareData(postId);
-    const host = req.get('host');
-    const requestOrigin = host ? `${req.protocol}://${host}` : safeOrigin(env.APP_URL, 'http://localhost:3000');
-    const frontendOrigin = safeOrigin(env.FRONTEND_URL, requestOrigin);
-    const assetBaseOrigin = safeOrigin(env.APP_URL, requestOrigin);
-    const sharePageUrl = `${requestOrigin}/share/post/${shared.id}`;
-    const redirectUrl = `${frontendOrigin}/user/community/${shared.communityId}#post-${shared.id}`;
-    const crawlerRequest = looksLikeCrawler((req.get('user-agent') ?? '').toLowerCase());
+/**
+ * Renders one entity's OG/Twitter-meta share page and sends it. Shared by
+ * every `*SharePage` handler below (post/job/business/community/event) so
+ * the HTML template, crawler detection, and redirect mechanics are written
+ * once — each handler only supplies the `ShareData` and a `/share/<type>/:id`
+ * request path for the canonical URL.
+ *
+ * A crawler (WhatsApp/Facebook/Slack/etc. unfurling the link) gets just the
+ * static meta tags, no redirect, so link previews render correctly. A human
+ * visitor additionally gets a `<meta refresh>` + JS redirect straight into
+ * the Angular SPA at `redirectPath` — never left sitting on this page.
+ */
+function renderSharePage(req: Request, res: Response, sharePathPrefix: string, shared: ShareData): void {
+  const host = req.get('host');
+  const requestOrigin = host ? `${req.protocol}://${host}` : safeOrigin(env.APP_URL, 'http://localhost:3000');
+  const frontendOrigin = safeOrigin(env.FRONTEND_URL, requestOrigin);
+  const assetBaseOrigin = safeOrigin(env.APP_URL, requestOrigin);
+  const sharePageUrl = `${requestOrigin}${sharePathPrefix}/${shared.id}`;
+  const redirectUrl = `${frontendOrigin}${shared.redirectPath}`;
+  const crawlerRequest = looksLikeCrawler((req.get('user-agent') ?? '').toLowerCase());
 
-    const title = `${shared.communityName} - Community Post`;
-    const description = shared.contentPreview;
-    const imageUrl = resolveAssetUrl(shared.image, assetBaseOrigin);
-    const secureImageUrl = imageUrl && imageUrl.startsWith('https://') ? imageUrl : null;
-    const redirectMetaTag = crawlerRequest ? '' : `<meta http-equiv="refresh" content="0;url=${escapeHtml(redirectUrl)}" />`;
-    const redirectScript = crawlerRequest
-      ? ''
-      : `<script>window.location.replace(${JSON.stringify(redirectUrl)});</script>`;
+  const imageUrl = resolveAssetUrl(shared.image, assetBaseOrigin);
+  const secureImageUrl = imageUrl && imageUrl.startsWith('https://') ? imageUrl : null;
+  const redirectMetaTag = crawlerRequest ? '' : `<meta http-equiv="refresh" content="0;url=${escapeHtml(redirectUrl)}" />`;
+  const redirectScript = crawlerRequest
+    ? ''
+    : `<script>window.location.replace(${JSON.stringify(redirectUrl)});</script>`;
 
-    const html = `<!doctype html>
+  const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(description)}" />
+  <title>${escapeHtml(shared.title)}</title>
+  <meta name="description" content="${escapeHtml(shared.description)}" />
   <meta name="robots" content="noindex, nofollow" />
   <link rel="canonical" href="${escapeHtml(sharePageUrl)}" />
 
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="${escapeHtml(title)}" />
-  <meta property="og:description" content="${escapeHtml(description)}" />
+  <meta property="og:title" content="${escapeHtml(shared.title)}" />
+  <meta property="og:description" content="${escapeHtml(shared.description)}" />
   <meta property="og:url" content="${escapeHtml(sharePageUrl)}" />
   <meta property="og:site_name" content="Community Project" />
   ${imageUrl ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />` : ''}
   ${secureImageUrl ? `<meta property="og:image:secure_url" content="${escapeHtml(secureImageUrl)}" />` : ''}
-  ${imageUrl ? `<meta property="og:image:alt" content="${escapeHtml(title)}" />` : ''}
+  ${imageUrl ? `<meta property="og:image:alt" content="${escapeHtml(shared.title)}" />` : ''}
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${escapeHtml(title)}" />
-  <meta name="twitter:description" content="${escapeHtml(description)}" />
+  <meta name="twitter:title" content="${escapeHtml(shared.title)}" />
+  <meta name="twitter:description" content="${escapeHtml(shared.description)}" />
   <meta name="twitter:url" content="${escapeHtml(sharePageUrl)}" />
   ${imageUrl ? `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />` : ''}
-  ${imageUrl ? `<meta name="twitter:image:alt" content="${escapeHtml(title)}" />` : ''}
+  ${imageUrl ? `<meta name="twitter:image:alt" content="${escapeHtml(shared.title)}" />` : ''}
 
   ${redirectMetaTag}
   ${redirectScript}
 </head>
 <body>
-  <p>Redirecting to post...</p>
-  <p><a href="${escapeHtml(redirectUrl)}">Open post</a></p>
+  <p>Redirecting...</p>
+  <p><a href="${escapeHtml(redirectUrl)}">Open</a></p>
 </body>
 </html>`;
 
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.status(200).send(html);
-  } catch (err) {
-    next(err);
-  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.status(200).send(html);
+}
+
+export async function postSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getPostShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/post', shared);
+  } catch (err) { next(err); }
+}
+
+export async function jobSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getJobShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/job', shared);
+  } catch (err) { next(err); }
+}
+
+export async function businessSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getBusinessShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/business', shared);
+  } catch (err) { next(err); }
+}
+
+export async function communitySharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getCommunityShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/community', shared);
+  } catch (err) { next(err); }
+}
+
+export async function eventSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getEventShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/event', shared);
+  } catch (err) { next(err); }
 }

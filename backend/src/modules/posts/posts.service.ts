@@ -221,7 +221,7 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
 }
 
-export async function findOne(postId: string, currentUserId?: string) {
+export async function findOne(postId: string, currentUserId?: string, isAdmin = false) {
   const row = await db('posts as p')
     .join('users as u', 'p.user_id', 'u.id')
     .join('communities as c', 'p.community_id', 'c.id')
@@ -229,6 +229,34 @@ export async function findOne(postId: string, currentUserId?: string) {
     .select('p.*', ...POST_USER_SELECT, ...POST_COMMUNITY_SELECT)
     .first() as Record<string, unknown> | undefined;
   if (!row) throw new AppError(404, 'Post not found', 'POST_FOUND');
+
+  // Unlike findAll (which every list caller already goes through), this
+  // single-row lookup had no moderation/visibility gate at all — anyone
+  // with a post's id could fetch a PENDING/REJECTED post, or one from a
+  // private community they have no access to. Owners and admins are
+  // exempt (matches every other module's findOne pattern); everyone else
+  // gets the same 404-shaped denial findAll already applies, so a hidden
+  // post's existence doesn't leak via a direct link either.
+  const isOwner = !!currentUserId && row['user_id'] === currentUserId;
+  if (!isAdmin && !isOwner) {
+    if (row['status'] !== 'APPROVED') throw new AppError(404, 'Post not found', 'POST_FOUND');
+
+    const userCountry = currentUserId ? await getUserCountry(currentUserId) : null;
+    const visible = await db('posts as p')
+      .join('communities as c', 'p.community_id', 'c.id')
+      .where('p.id', postId)
+      .modify((qb) => {
+        if (currentUserId) {
+          applyNonAdminVisibilityRestriction(qb, 'c.', currentUserId, userCountry);
+        } else {
+          qb.where(function () {
+            this.where('c.community_type', 'HUB').orWhere('c.is_global', true);
+          });
+        }
+      })
+      .first('p.id');
+    if (!visible) throw new AppError(404, 'Post not found', 'POST_FOUND');
+  }
 
   const [{ total: commentCount }] = await db('comments').where({ post_id: postId }).count({ total: '*' });
   const [{ total: likeCount }]    = await db('likes').where({ post_id: postId }).count({ total: '*' });
@@ -568,6 +596,49 @@ export async function unsavePost(postId: string, userId: string) {
 
   await db('post_saves').where({ id: saveRow['id'] }).delete();
   return { message: 'Post unsaved successfully' };
+}
+
+// Ordered by save time (most recently saved first) rather than post creation
+// time — that's the meaningful "recent" for a saved-items list. isSaved is
+// hardcoded true since every row here is, by definition, saved by userId.
+export async function findSaved(userId: string, options: { page: number; limit: number }) {
+  const { page, limit } = options;
+  const offset = (page - 1) * limit;
+
+  const query = db('posts as p')
+    .join('users as u', 'p.user_id', 'u.id')
+    .join('communities as c', 'p.community_id', 'c.id')
+    .join('post_saves as ps', 'ps.post_id', 'p.id')
+    .where('ps.user_id', userId)
+    .andWhere('p.status', 'APPROVED')
+    .select('p.*', 'ps.created_at as saved_at', ...POST_USER_SELECT, ...POST_COMMUNITY_SELECT);
+
+  const countQuery = db('post_saves as ps')
+    .join('posts as p', 'p.id', 'ps.post_id')
+    .where('ps.user_id', userId)
+    .andWhere('p.status', 'APPROVED');
+
+  const [posts, [{ total }]] = await Promise.all([
+    query.orderBy('ps.created_at', 'desc').limit(limit).offset(offset),
+    countQuery.count({ total: '*' }),
+  ]);
+
+  const ids = (posts as Array<Record<string, unknown>>).map((p) => p['id'] as string);
+  const commentCounts = ids.length ? await db('comments').whereIn('post_id', ids).count({ total: '*' }).select('post_id').groupBy('post_id') : [];
+  const likeCounts = ids.length ? await db('likes').whereIn('post_id', ids).count({ total: '*' }).select('post_id').groupBy('post_id') : [];
+  const currentUserLikes = ids.length
+    ? await db('likes').whereIn('post_id', ids).andWhere('user_id', userId).select('post_id')
+    : [];
+
+  const commentMap = new Map((commentCounts as Array<Record<string, unknown>>).map((r) => [r['post_id'], Number(r['total'])]));
+  const likeMap = new Map((likeCounts as Array<Record<string, unknown>>).map((r) => [r['post_id'], Number(r['total'])]));
+  const likedPostIdSet = new Set((currentUserLikes as Array<Record<string, unknown>>).map((row) => String(row['post_id'])));
+
+  const data = (posts as Array<Record<string, unknown>>).map((p) =>
+    formatPost(p, commentMap.get(p['id']) ?? 0, likeMap.get(p['id']) ?? 0, likedPostIdSet.has(String(p['id'])), true),
+  );
+
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
 }
 
 

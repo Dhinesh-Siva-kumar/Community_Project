@@ -23,7 +23,9 @@ import { CommunityDeleteModalComponent } from '../../../shared/components/commun
 import { CommunityJoinModalComponent } from '../../../shared/components/community-join-modal/community-join-modal.component';
 import { CommunityLeaveModalComponent } from '../../../shared/components/community-leave-modal/community-leave-modal.component';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
-import { environment } from '../../../../environments/environment';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
+import { ShareService } from '../../../core/services/share.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RelativeTimeService } from '../../../core/services/relative-time.service';
 import { getCategoryIcon } from '../../../shared/utils/category-icons';
@@ -34,7 +36,7 @@ type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, GuestPreviewBannerComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -47,6 +49,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private postService = inject(PostService);
   authService = inject(AuthService);
   private toast = inject(ToastService);
+  protected shareSvc = inject(ShareService);
   private fb = inject(FormBuilder);
   private appRef = inject(ApplicationRef);
   private environmentInjector = inject(EnvironmentInjector);
@@ -104,6 +107,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   pendingDeleteCommentId = signal<string | null>(null);
   deletingCommentId = signal<string | null>(null);
   likingPost = signal<string | null>(null);
+  savingPost = signal<string | null>(null);
 
   // ── Dynamic content translation (Tamil) ────────────────────
   isTranslatingPosts = signal(false);
@@ -288,8 +292,6 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   // Share modal
   shareModalOpen = signal(false);
   shareTargetPost = signal<Post | null>(null);
-  sharePopupBlocked = signal(false);
-  blockedShareUrl = signal<string | null>(null);
 
   // Shared-post deep link (opened via a share link's #post-<id> fragment)
   highlightedPostId = signal<string | null>(null);
@@ -906,6 +908,27 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  toggleSavePost(post: Post, event: MouseEvent): void {
+    event.stopPropagation();
+    if (!this.requireMembership()) return;
+    if (this.savingPost() === post.id) return;
+
+    this.savingPost.set(post.id);
+    const wasSaved = !!post.isSaved;
+    const action$ = wasSaved ? this.postService.unsavePost(post.id) : this.postService.savePost(post.id);
+
+    this.posts.update((posts) => posts.map((p) => (p.id === post.id ? { ...p, isSaved: !wasSaved } : p)));
+
+    action$.subscribe({
+      next: () => this.savingPost.set(null),
+      error: () => {
+        this.posts.update((posts) => posts.map((p) => (p.id === post.id ? { ...p, isSaved: wasSaved } : p)));
+        this.toast.error(wasSaved ? 'shared.communityDetail.toast.failedUnsavePost' : 'shared.communityDetail.toast.failedSavePost');
+        this.savingPost.set(null);
+      },
+    });
+  }
+
   isCommentByPostAuthor(post: Post, comment: Comment): boolean {
     return post.userId === comment.userId;
   }
@@ -1014,139 +1037,35 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  async sharePost(post: Post): Promise<void> {
-    const shareUrl = this.getShareUrl(post.id);
-    const postText = this.getShareContentText(post);
-    const shareTitle = `${this.community()?.name ?? 'Community'} Post`;
+  /** One Share popup (Copy Link / WhatsApp / Other apps) serves both the
+   * community itself and any individual post — `shareKind` picks which
+   * target the modal's inputs are built from. */
+  shareKind = signal<'post' | 'community'>('post');
 
-    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
-      this.openShareModal(post);
-      return;
-    }
-
-    try {
-      const files = await this.buildShareFiles(post.images);
-
-      if (files.length > 0) {
-        // The Web Share API rejects `url` combined with `files` (canShare()
-        // returns false), so the link is folded into `text` instead — this
-        // way the image and the link still travel together in one share.
-        const withFiles: ShareData = {
-          title: shareTitle,
-          text: `${postText}\n\n${shareUrl}`,
-          files,
-        };
-        if (typeof navigator.canShare === 'function' && navigator.canShare(withFiles)) {
-          await navigator.share(withFiles);
-          return;
-        }
-      }
-
-      await navigator.share({ title: shareTitle, text: postText, url: shareUrl });
-    } catch (error: unknown) {
-      const err = error as { name?: string };
-      if (err?.name === 'AbortError') return;
-      this.openShareModal(post);
-    }
+  shareCommunity(event: Event): void {
+    event.stopPropagation();
+    this.shareKind.set('community');
+    this.shareModalOpen.set(true);
   }
 
-  openShareModal(post: Post): void {
+  sharePost(post: Post): void {
+    this.shareKind.set('post');
     this.shareTargetPost.set(post);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
     this.shareModalOpen.set(true);
   }
 
   closeShareModal(): void {
     this.shareModalOpen.set(false);
     this.shareTargetPost.set(null);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
   }
 
-  shareVia(platform: 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'linkedin' | 'email' | 'pinterest'): void {
-    const post = this.shareTargetPost();
-    if (!post) return;
-
-    const shareUrl = this.getShareUrl(post.id);
-    const text = this.getShareContentText(post);
-    const imageUrl = post.images?.[0] ? this.resolveImageUrl(post.images[0]) : null;
-    const encodedUrl = encodeURIComponent(shareUrl);
-    const encodedText = encodeURIComponent(text);
-    const encodedTextWithUrl = encodeURIComponent(`${shareUrl}\n\n${text}`);
-    const encodedImage = imageUrl ? encodeURIComponent(imageUrl) : '';
-
-    let target = '';
-    switch (platform) {
-      case 'whatsapp':
-        target = `https://wa.me/?text=${encodedTextWithUrl}`;
-        break;
-      case 'facebook':
-        target = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
-        break;
-      case 'x':
-        target = `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'telegram':
-        target = `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'linkedin':
-        target = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
-        break;
-      case 'email':
-        target = `mailto:?subject=${encodeURIComponent(`${this.community()?.name ?? 'Community'} Post`)}&body=${encodedTextWithUrl}`;
-        break;
-      case 'pinterest':
-        target = imageUrl
-          ? `https://pinterest.com/pin/create/button/?url=${encodedUrl}&media=${encodedImage}&description=${encodedText}`
-          : `https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedText}`;
-        break;
-    }
-
-    if (platform === 'email') {
-      window.location.href = target;
-      return;
-    }
-
-    this.openShareTarget(target, platform);
+  getCommunityShareUrl(): string {
+    const community = this.community();
+    return community ? this.shareSvc.getShareUrl('community', community.id) : '';
   }
 
-  private openShareTarget(target: string, platform: 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'linkedin' | 'pinterest'): void {
-    const popupFeatures = platform === 'whatsapp'
-      ? 'width=980,height=760'
-      : 'width=680,height=720';
-
-    const popup = window.open(target, '_blank', popupFeatures);
-    if (!popup) {
-      this.sharePopupBlocked.set(true);
-      this.blockedShareUrl.set(target);
-      return;
-    }
-
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
-    popup.opener = null;
-  }
-
-  openShareInSameTab(): void {
-    const target = this.blockedShareUrl();
-    if (!target) return;
-    window.location.href = target;
-  }
-
-  copyShareLink(): void {
-    const post = this.shareTargetPost();
-    if (!post) return;
-
-    const shareUrl = this.getShareUrl(post.id);
-    navigator.clipboard.writeText(shareUrl)
-      .then(() => this.toast.success('shared.communityDetail.toast.shareLinkCopied'))
-      .catch(() => this.toast.error('shared.communityDetail.toast.failedCopyShareLink'));
-  }
-
-  private getShareUrl(postId: string): string {
-    const base = this.getShareBaseOrigin();
-    return `${base}/share/post/${postId}`;
+  getPostShareUrl(postId: string): string {
+    return this.shareSvc.getShareUrl('post', postId);
   }
 
   getShareText(post: Post): string {
@@ -1160,64 +1079,8 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     return `${compact.slice(0, previewLimit - 1).trimEnd()}...`;
   }
 
-  private getShareContentText(post: Post): string {
-    const communityName = this.community()?.name ?? 'Community';
-    const compact = this.getCompactPostContent(post);
-    return compact ? `${communityName}: ${compact}` : `${communityName} shared a post`;
-  }
-
   private getCompactPostContent(post: Post): string {
     return (post.content || '').replace(/\s+/g, ' ').trim();
-  }
-
-  private async buildShareFiles(images: string[] | undefined): Promise<File[]> {
-    if (!images || images.length === 0) return [];
-
-    const results = await Promise.all(
-      images.slice(0, 4).map(async (image, index) => {
-        try {
-          const imageUrl = this.resolveImageUrl(image);
-          const response = await fetch(imageUrl, { mode: 'cors' });
-          if (!response.ok) return null;
-
-          const blob = await response.blob();
-          const mime = blob.type || 'image/jpeg';
-          const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-          return new File([blob], `community-post-${index + 1}.${ext}`, { type: mime });
-        } catch {
-          return null;
-        }
-      })
-    );
-
-    return results.filter((file): file is File => file !== null);
-  }
-
-  private resolveImageUrl(pathOrUrl: string): string {
-    if (/^(https?:)?\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) {
-      return pathOrUrl;
-    }
-    const base = environment.wsUrl || window.location.origin;
-    const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-    return `${base.replace(/\/$/, '')}${normalized}`;
-  }
-
-  private getShareBaseOrigin(): string {
-    const wsOrigin = (environment.wsUrl || '').trim();
-    if (wsOrigin) {
-      return wsOrigin.replace(/\/$/, '');
-    }
-
-    const apiUrl = (environment.apiUrl || '').trim();
-    if (apiUrl) {
-      try {
-        return new URL(apiUrl, window.location.origin).origin;
-      } catch {
-        // ignore and fallback to current origin
-      }
-    }
-
-    return window.location.origin.replace(/\/$/, '');
   }
 
   // ── Post Options Menu ─────────────────────────────────────

@@ -109,6 +109,22 @@ export class EventService {
     return this.api.get<PaginatedResponse<Event>>('/events/mine', clean);
   }
 
+  getSavedEvents(params: EventsQueryParams = {}): Observable<PaginatedResponse<Event>> {
+    const clean: Record<string, any> = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') clean[k] = v;
+    });
+    return this.api.get<PaginatedResponse<Event>>('/events/saved', clean);
+  }
+
+  saveEvent(id: string): Observable<void> {
+    return this.api.post<void>(`/events/${id}/save`);
+  }
+
+  unsaveEvent(id: string): Observable<void> {
+    return this.api.delete<void>(`/events/${id}/save`);
+  }
+
   approveEvent(id: string): Observable<Event> {
     return this.api.put<Event>(`/events/${id}/approve`);
   }

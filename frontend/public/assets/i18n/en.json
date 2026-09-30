@@ -1,7 +1,9 @@
 {
   "common": {
     "save": "Save",
+    "saved": "Saved",
     "saving": "Saving...",
+    "share": "Share",
     "cancel": "Cancel",
     "delete": "Delete",
     "deleting": "Deleting...",
@@ -2010,6 +2012,20 @@
     }
   },
   "shared": {
+    "share": {
+      "copyLink": "Copy Link",
+      "whatsapp": "WhatsApp",
+      "otherApps": "Other apps",
+      "linkCopied": "Link copied.",
+      "failedCopyLink": "Failed to copy link.",
+      "close": "Close"
+    },
+    "guestPreview": {
+      "title": "You're not registered or logged in",
+      "message": "Register or log in to save, apply, or interact with this.",
+      "register": "Register",
+      "login": "Log in"
+    },
     "notifications": {
       "notificationPreferences": "Notification preferences",
       "emailMeDailySummary": "Email me a daily summary",
@@ -2032,6 +2048,9 @@
       "backCommunities": "Back to Communities",
       "editCommunity": "Edit community",
       "deleteCommunity": "Delete community",
+      "shareCommunity": "Share community",
+      "chooseWhereShareCommunity": "Choose where to share this community",
+      "guestPreviewMessage": "Register or log in to join this community and take part.",
       "postOptions": "Post options",
       "imagePreview": "Image preview",
       "closeImagePreview": "Close image preview",
@@ -2122,6 +2141,8 @@
         "postNoLongerAvailable": "This post is no longer available.",
         "failedCreatePost": "Failed to create post",
         "failedUpdateLike": "Failed to update like",
+        "failedSavePost": "Failed to save post",
+        "failedUnsavePost": "Failed to unsave post",
         "failedAddComment": "Failed to add comment",
         "shareLinkCopied": "Share link copied.",
         "failedCopyShareLink": "Failed to copy share link.",
@@ -2732,6 +2753,10 @@
       "website": "Website",
       "call": "Call",
       "whatsapp": "WhatsApp",
+      "share": "Share",
+      "shareBusiness": "Share Business",
+      "chooseWhereShareBusiness": "Choose where to share this business",
+      "guestPreviewMessage": "Register or log in to save this business or contact the owner.",
       "noBusinessesYet": "No businesses yet",
       "categories": "Categories",
       "directions": "Directions",
@@ -2823,6 +2848,9 @@
       "viewPhoto": "View photo",
       "editEvent": "Edit event",
       "deleteEvent": "Delete event",
+      "shareEvent": "Share event",
+      "chooseWhereShareEvent": "Choose where to share this event",
+      "guestPreviewMessage": "Register or log in to save this event or book your spot.",
       "eventMode": "Event mode",
       "events": "Events",
       "guestGateTitle": "You're not registered or logged in",
@@ -3016,6 +3044,10 @@
       "hiringManager": "Hiring Manager",
       "gallery": "Gallery",
       "applyNow": "Apply Now",
+      "imInterested": "I'm Interested",
+      "interested": "Interested",
+      "failedExpressInterest": "Failed to record interest",
+      "failedWithdrawInterest": "Failed to withdraw interest",
       "contact": "Contact",
       "sendEmail": "Send Email",
       "copyEmail": "Copy Email",
@@ -3025,6 +3057,7 @@
       "share": "Share",
       "shareJob": "Share Job",
       "chooseWhereShareJob": "Choose where to share this job",
+      "guestPreviewMessage": "Register or log in to apply for this job or contact the poster.",
       "postSharePreview": "Job share preview",
       "popupBlockedByBrowser": "Popup blocked by browser",
       "allowPopupsSiteTryAgain": "Allow popups for this site and try again, or continue in the same tab.",
@@ -3240,6 +3273,10 @@
       "pendingApproval": "Pending approval",
       "loadingEvents": "Loading events...",
       "havenTCreatedAnyEvents": "You haven't created any events yet.",
+      "noSavedJobs": "You haven't saved any jobs yet.",
+      "noSavedBusinesses": "You haven't saved any businesses yet.",
+      "noSavedPosts": "You haven't saved any posts yet.",
+      "noSavedEvents": "You haven't saved any events yet.",
       "completed": "Completed",
       "updatePasswordUsedSign": "Update the password used to sign in",
       "currentPassword": "Current Password",
@@ -3279,7 +3316,9 @@
         "businesses": "My Businesses",
         "jobs": "My Jobs",
         "posts": "My Posts",
-        "events": "My Events"
+        "events": "My Events",
+        "saved": "Saved",
+        "settings": "Settings"
       },
       "occupationOption": {
         "professional": "Professional",

@@ -568,6 +568,230 @@
       </div>
     }
 
+    <!-- ==================== SAVED ITEMS TAB ==================== -->
+    @if (activeTab() === 'saved') {
+      <div class="tab-enter">
+      <app-profile-info-card [title]="'user.profile.tab.saved' | translate" icon="bi-bookmark" [showEdit]="false">
+        <div class="d-flex flex-wrap gap-2 mb-3" role="tablist">
+          <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'jobs'" (click)="setSavedFilter('jobs')">
+            <i class="bi bi-briefcase"></i>{{ 'user.profile.tab.jobs' | translate }}
+          </button>
+          <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'business'" (click)="setSavedFilter('business')">
+            <i class="bi bi-shop"></i>{{ 'user.profile.tab.businesses' | translate }}
+          </button>
+          <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'posts'" (click)="setSavedFilter('posts')">
+            <i class="bi bi-file-post"></i>{{ 'user.profile.tab.posts' | translate }}
+          </button>
+          <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'events'" (click)="setSavedFilter('events')">
+            <i class="bi bi-calendar-event"></i>{{ 'user.profile.tab.events' | translate }}
+          </button>
+        </div>
+
+        @if (savedFilter() === 'jobs') {
+          @if (loadingSavedJobs()) {
+            <div class="text-center py-4">
+              <div class="spinner-border spinner-border-sm text-primary"></div>
+              <p class="text-muted small mt-2">{{ 'user.profile.loadingJobs' | translate }}</p>
+            </div>
+          } @else if (!savedJobs().length) {
+            <div class="text-center py-4">
+              <i class="bi bi-briefcase text-muted" style="font-size: 2rem; opacity: 0.3;"></i>
+              <p class="text-muted small mt-2">{{ 'user.profile.noSavedJobs' | translate }}</p>
+            </div>
+          } @else {
+            <div class="d-flex flex-column gap-3">
+              @for (job of savedJobs(); track job.id) {
+                <div class="prf-item prf-item--clickable" role="button" tabindex="0"
+                  (click)="goToJob(job.id)" (keydown.enter)="goToJob(job.id)">
+                  <div class="prf-item__lead">
+                    @if (job.companyLogo || job.images?.length) {
+                      <img [src]="(job.companyLogo || job.images[0]) | imageUrl" class="prf-item__thumb" [alt]="job.companyName || job.title" loading="lazy" fetchpriority="auto" />
+                    } @else {
+                      <div class="prf-item__thumb prf-item__thumb--placeholder" [style.background]="getJobAvatarColor(job)">
+                        <span class="prf-item__thumb-initials">{{ getJobInitials(job) }}</span>
+                      </div>
+                    }
+                    <div class="prf-item__body">
+                      <div class="prf-item__title-row">
+                        <h6 class="prf-item__name">{{ job.title }}</h6>
+                        @if (job.jobType) { <span class="prf-badge prf-badge--neutral">{{ job.jobType | enumLabel:'jobType' }}</span> }
+                      </div>
+                      @if (job.companyName) { <small class="prf-item__meta prf-item__meta--company"><i class="bi bi-building"></i>{{ job.companyName }}</small> }
+                      <small class="prf-item__meta">{{ job.location }}</small>
+                    </div>
+                  </div>
+                  <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                    <app-save-button entityType="job" [entityId]="job.id" [isSaved]="true" (savedChange)="onSavedJobUnsaved($event, job.id)"></app-save-button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+
+        @if (savedFilter() === 'business') {
+          @if (loadingSavedBusinesses()) {
+            <div class="text-center py-4">
+              <div class="spinner-border spinner-border-sm text-primary"></div>
+              <p class="text-muted small mt-2">{{ 'user.profile.loadingBusinesses' | translate }}</p>
+            </div>
+          } @else if (!savedBusinesses().length) {
+            <div class="text-center py-4">
+              <i class="bi bi-shop text-muted" style="font-size: 2rem; opacity: 0.3;"></i>
+              <p class="text-muted small mt-2">{{ 'user.profile.noSavedBusinesses' | translate }}</p>
+            </div>
+          } @else {
+            <div class="d-flex flex-column gap-3">
+              @for (biz of savedBusinesses(); track biz.id) {
+                <div class="prf-item prf-item--clickable" role="button" tabindex="0"
+                  (click)="goToBusiness(biz.id)" (keydown.enter)="goToBusiness(biz.id)">
+                  <div class="prf-item__lead">
+                    @if (biz.logo) {
+                      <img [src]="biz.logo | imageUrl" class="prf-item__thumb" [alt]="biz.name" loading="lazy" fetchpriority="auto" />
+                    } @else {
+                      <div class="prf-item__thumb prf-item__thumb--placeholder">
+                        <i class="bi bi-shop"></i>
+                      </div>
+                    }
+                    <div class="prf-item__body">
+                      <div class="prf-item__title-row">
+                        <h6 class="prf-item__name">{{ biz.name }}</h6>
+                      </div>
+                      @if (biz.address) { <small class="prf-item__meta">{{ biz.address }}</small> }
+                    </div>
+                  </div>
+                  <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                    <app-save-button entityType="business" [entityId]="biz.id" [isSaved]="true" (savedChange)="onSavedBusinessUnsaved($event, biz.id)"></app-save-button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+
+        @if (savedFilter() === 'posts') {
+          @if (loadingSavedPosts()) {
+            <div class="text-center py-4">
+              <div class="spinner-border spinner-border-sm text-primary"></div>
+              <p class="text-muted small mt-2">{{ 'user.profile.loadingPosts' | translate }}</p>
+            </div>
+          } @else if (!savedPosts().length) {
+            <div class="text-center py-4">
+              <i class="bi bi-file-post text-muted" style="font-size: 2rem; opacity: 0.3;"></i>
+              <p class="text-muted small mt-2">{{ 'user.profile.noSavedPosts' | translate }}</p>
+            </div>
+          } @else {
+            <div class="d-flex flex-column gap-3">
+              @for (post of savedPosts(); track post.id) {
+                <div class="prf-item">
+                  <div class="prf-item__lead">
+                    @if (post.video) {
+                      <app-post-video [src]="post.video" variant="thumb" class="prf-item__thumb"></app-post-video>
+                    }
+                    @if (post.images?.length) {
+                      <img [src]="post.images[0] | imageUrl" class="prf-item__thumb" [alt]="'user.profile.postImage' | translate" loading="lazy" fetchpriority="auto" />
+                    }
+                    <div class="prf-item__body">
+                      <div class="prf-item__title-row">
+                        <h6 class="prf-item__name">{{ post.community?.name }}</h6>
+                      </div>
+                      <p class="prf-item__desc">{{ post.content }}</p>
+                      <small class="prf-item__meta">{{ 'common.postedDate' | translate: { date: (post.createdAt | date:'mediumDate') } }}</small>
+                    </div>
+                  </div>
+                  <div class="prf-item__actions">
+                    <app-save-button entityType="post" [entityId]="post.id" [isSaved]="true" (savedChange)="onSavedPostUnsaved($event, post.id)"></app-save-button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+
+        @if (savedFilter() === 'events') {
+          @if (loadingSavedEvents()) {
+            <div class="text-center py-4">
+              <div class="spinner-border spinner-border-sm text-primary"></div>
+              <p class="text-muted small mt-2">{{ 'user.profile.loadingEvents' | translate }}</p>
+            </div>
+          } @else if (!savedEvents().length) {
+            <div class="text-center py-4">
+              <i class="bi bi-calendar-event text-muted" style="font-size: 2rem; opacity: 0.3;"></i>
+              <p class="text-muted small mt-2">{{ 'user.profile.noSavedEvents' | translate }}</p>
+            </div>
+          } @else {
+            <div class="d-flex flex-column gap-3">
+              @for (event of savedEvents(); track event.id) {
+                <div class="prf-item prf-item--clickable" role="button" tabindex="0"
+                  (click)="goToEvent(event.id)" (keydown.enter)="goToEvent(event.id)">
+                  <div class="prf-item__lead">
+                    @if (event.images?.length) {
+                      <img [src]="event.images[0] | imageUrl" class="prf-item__thumb" [alt]="event.title" loading="lazy" fetchpriority="auto" />
+                    } @else {
+                      <div class="prf-item__thumb prf-item__thumb--placeholder">
+                        <i class="bi bi-calendar-event"></i>
+                      </div>
+                    }
+                    <div class="prf-item__body">
+                      <div class="prf-item__title-row">
+                        <h6 class="prf-item__name">{{ event.title }}</h6>
+                      </div>
+                      <small class="prf-item__meta">{{ event.eventDate | date:'mediumDate' }} &middot; {{ event.location || event.address || event.country }}</small>
+                    </div>
+                  </div>
+                  <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                    <app-save-button entityType="event" [entityId]="event.id" [isSaved]="true" (savedChange)="onSavedEventUnsaved($event, event.id)"></app-save-button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+      </app-profile-info-card>
+      </div>
+    }
+
+    <!-- ==================== SETTINGS TAB ==================== -->
+    @if (activeTab() === 'settings') {
+      <div class="tab-enter">
+      <app-profile-info-card [title]="'user.profile.tab.settings' | translate" icon="bi-gear" [showEdit]="false">
+        @if (preferencesLoading()) {
+          <div class="text-center py-4">
+            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+          </div>
+        } @else {
+          <div class="ntf-prefs-digest">
+            <app-toggle
+              [ngModel]="emailDigestEnabled()"
+              (ngModelChange)="toggleEmailDigest()"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'shared.notifications.emailMeDailySummary' | translate">
+            </app-toggle>
+            <div>
+              <span class="ntf-prefs-digest-title">{{ 'shared.notifications.emailMeDailySummary' | translate }}</span>
+              <span class="ntf-prefs-digest-sub">{{ 'shared.notifications.getOnceDayEmailAnything' | translate }}</span>
+            </div>
+          </div>
+
+          <div class="ntf-prefs-list">
+            @for (t of allNotificationTypes; track t) {
+              <div class="ntf-prefs-row">
+                <span>{{ notificationTypeLabelFor(t) }}</span>
+                <app-toggle
+                  size="sm"
+                  [ngModel]="isNotificationTypeEnabled(t)"
+                  (ngModelChange)="toggleNotificationType(t)"
+                  [ngModelOptions]="{ standalone: true }"
+                  [ariaLabel]="notificationTypeLabelFor(t)">
+                </app-toggle>
+              </div>
+            }
+          </div>
+        }
+      </app-profile-info-card>
+      </div>
+    }
+
       </div><!-- /prf-main -->
 
       <aside class="prf-sidebar">

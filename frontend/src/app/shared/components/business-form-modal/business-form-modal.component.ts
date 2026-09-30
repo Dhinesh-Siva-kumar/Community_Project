@@ -239,7 +239,7 @@ export class BusinessFormModalComponent implements OnChanges, OnDestroy {
   phoneCountryOptions = computed<SelectOption[]>(() =>
     this.phoneCountries().map(c => ({
       value: c.id,
-      label: `${c.flag_emoji || ''} ${c.dial_code}`.trim(),
+      label: `${c.flag_emoji || ''} ${c.name} (${c.dial_code})`.trim(),
     }))
   );
 

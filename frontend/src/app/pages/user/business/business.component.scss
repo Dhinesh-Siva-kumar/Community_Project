@@ -411,6 +411,7 @@ $accents: (
     &--call     { background: rgba(22,163,74,0.10);  border-color: rgba(22,163,74,0.28);  color: $color-success-text;  &:hover { background: rgba(22,163,74,0.18);  border-color: $color-success-text; } }
     &--wa       { background: rgba(37,211,102,0.10); border-color: rgba(37,211,102,0.28); color: #128C7E;  &:hover { background: rgba(37,211,102,0.18); border-color: #128C7E; } }
     &--location { background: rgba(249,115,22,0.10); border-color: rgba(249,115,22,0.28); color: #C2410C;  &:hover { background: rgba(249,115,22,0.18); border-color: #C2410C; } }
+    &--share    { background: rgba(37,99,235,0.10);  border-color: rgba(37,99,235,0.28);  color: #1D4ED8;  &:hover { background: rgba(37,99,235,0.18);  border-color: #1D4ED8; } }
     &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
 
     &:hover, &:focus-visible {

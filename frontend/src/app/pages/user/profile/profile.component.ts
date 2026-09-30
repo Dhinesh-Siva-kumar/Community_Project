@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -13,7 +13,10 @@ import { PostService } from '../../../core/services/post.service';
 import { EventService } from '../../../core/services/event.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { GeographyService } from '../../../core/services/geography.service';
-import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division } from '../../../core/models';
+import { NotificationService } from '../../../core/services/notification.service';
+import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES } from '../../../core/models';
+import { notificationTypeLabel } from '../../../shared/utils/notification-display';
+import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ProfileHeaderComponent } from '../../../shared/components/profile-header/profile-header.component';
 import { ProfileTabsComponent, ProfileTab } from '../../../shared/components/profile-tabs/profile-tabs.component';
@@ -28,6 +31,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { PostVideoComponent } from '../../../shared/components/post-video/post-video.component';
+import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { finalize } from 'rxjs/operators';
@@ -47,12 +51,12 @@ function postalCodeValidator(regex: string | null): ValidatorFn {
   selector: 'app-user-profile',
   standalone: true,
   imports: [PostVideoComponent, 
-    CommonModule, ReactiveFormsModule, DatePipe,
+    CommonModule, ReactiveFormsModule, FormsModule, DatePipe,
     SearchableSelectComponent,
     ProfileHeaderComponent, ProfileTabsComponent, ProfileInfoCardComponent, ProfileProgressComponent,
     BusinessFormModalComponent, BusinessDeleteModalComponent,
     CommunityFormModalComponent, CommunityDeleteModalComponent,
-    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective],
+    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective, SaveButtonComponent, ToggleComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.scss'],
 })
@@ -72,6 +76,7 @@ export class UserProfileComponent implements OnInit {
   private geographyService = inject(GeographyService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
+  private notificationService = inject(NotificationService);
 
   isTranslatingReasons = signal(false);
   private translatedReasons = signal<Map<string, string>>(new Map());
@@ -126,6 +131,16 @@ export class UserProfileComponent implements OnInit {
   loadingJobs = signal(false);
   loadingPosts = signal(false);
   loadingEvents = signal(false);
+
+  savedFilter = signal<'jobs' | 'business' | 'posts' | 'events'>('jobs');
+  savedJobs = signal<Job[]>([]);
+  savedBusinesses = signal<Business[]>([]);
+  savedPosts = signal<Post[]>([]);
+  savedEvents = signal<CommunityEvent[]>([]);
+  loadingSavedJobs = signal(false);
+  loadingSavedBusinesses = signal(false);
+  loadingSavedPosts = signal(false);
+  loadingSavedEvents = signal(false);
   showDeleteBusinessModal = signal(false);
   businessToDelete = signal<Business | null>(null);
   showDeleteCommunityModal = signal(false);
@@ -233,6 +248,8 @@ export class UserProfileComponent implements OnInit {
     { id: 'jobs',        label: 'user.profile.tab.jobs',          icon: 'bi-briefcase',     color: '#0D9488', bgColor: '#CCFBF1' },
     { id: 'posts',       label: 'user.profile.tab.posts',         icon: 'bi-file-post',     color: '#F59E0B', bgColor: '#FEF3C7' },
     { id: 'events',      label: 'user.profile.tab.events',        icon: 'bi-calendar-event', color: '#7C3AED', bgColor: '#EDE9FE' },
+    { id: 'saved',       label: 'user.profile.tab.saved',         icon: 'bi-bookmark',       color: '#DB2777', bgColor: '#FCE7F3' },
+    { id: 'settings',    label: 'user.profile.tab.settings',      icon: 'bi-gear',           color: '#57534E', bgColor: '#E7E5E4' },
   ];
 
   profCatOptions: SelectOption[] = [
@@ -464,6 +481,118 @@ export class UserProfileComponent implements OnInit {
     if (id === 'jobs'        && !this.myJobs().length)        this.loadMyJobs();
     if (id === 'posts'       && !this.myPosts().length)       this.loadMyPosts();
     if (id === 'events'      && !this.myEvents().length)      this.loadMyEvents();
+    if (id === 'saved') this.loadSavedByFilter(this.savedFilter());
+    if (id === 'settings') this.loadNotificationPreferences();
+  }
+
+  // ── Saved Items tab — one type shown at a time via a chip filter, each
+  // loaded lazily on first selection (same `!length` guard the other tabs
+  // already use for their own "load once" behavior). ──
+  setSavedFilter(filter: 'jobs' | 'business' | 'posts' | 'events'): void {
+    this.savedFilter.set(filter);
+    this.loadSavedByFilter(filter);
+  }
+
+  private loadSavedByFilter(filter: 'jobs' | 'business' | 'posts' | 'events'): void {
+    if (filter === 'jobs' && !this.savedJobs().length) this.loadSavedJobs();
+    if (filter === 'business' && !this.savedBusinesses().length) this.loadSavedBusinesses();
+    if (filter === 'posts' && !this.savedPosts().length) this.loadSavedPosts();
+    if (filter === 'events' && !this.savedEvents().length) this.loadSavedEvents();
+  }
+
+  loadSavedJobs(): void {
+    this.loadingSavedJobs.set(true);
+    this.jobService.getSavedJobs({ page: 1, limit: 50 }).subscribe({
+      next: (r) => { this.savedJobs.set(r.data); this.loadingSavedJobs.set(false); },
+      error: () => this.loadingSavedJobs.set(false),
+    });
+  }
+
+  loadSavedBusinesses(): void {
+    this.loadingSavedBusinesses.set(true);
+    this.businessService.getSavedBusinesses({ page: 1, limit: 50 }).subscribe({
+      next: (r) => { this.savedBusinesses.set(r.data); this.loadingSavedBusinesses.set(false); },
+      error: () => this.loadingSavedBusinesses.set(false),
+    });
+  }
+
+  loadSavedPosts(): void {
+    this.loadingSavedPosts.set(true);
+    this.postService.getSavedPosts({ page: 1, limit: 50 }).subscribe({
+      next: (r) => { this.savedPosts.set(r.data); this.loadingSavedPosts.set(false); },
+      error: () => this.loadingSavedPosts.set(false),
+    });
+  }
+
+  loadSavedEvents(): void {
+    this.loadingSavedEvents.set(true);
+    this.eventService.getSavedEvents({ page: 1, limit: 50 }).subscribe({
+      next: (r) => { this.savedEvents.set(r.data); this.loadingSavedEvents.set(false); },
+      error: () => this.loadingSavedEvents.set(false),
+    });
+  }
+
+  onSavedJobUnsaved(saved: boolean, id: string): void {
+    if (saved) return;
+    this.savedJobs.update(l => l.filter(j => j.id !== id));
+  }
+
+  onSavedBusinessUnsaved(saved: boolean, id: string): void {
+    if (saved) return;
+    this.savedBusinesses.update(l => l.filter(b => b.id !== id));
+  }
+
+  onSavedPostUnsaved(saved: boolean, id: string): void {
+    if (saved) return;
+    this.savedPosts.update(l => l.filter(p => p.id !== id));
+  }
+
+  onSavedEventUnsaved(saved: boolean, id: string): void {
+    if (saved) return;
+    this.savedEvents.update(l => l.filter(e => e.id !== id));
+  }
+
+  // ── Settings tab — notification preferences (mute-by-type + email
+  // digest). Moved here from the Notifications page's gear-icon panel —
+  // same NotificationService calls, same signals, just relocated to where
+  // account-level settings belong. ──
+  preferencesLoading = signal(true);
+  mutedTypes = signal<Set<NotificationType>>(new Set());
+  emailDigestEnabled = signal(false);
+  readonly allNotificationTypes = ALL_NOTIFICATION_TYPES;
+
+  private loadNotificationPreferences(): void {
+    this.preferencesLoading.set(true);
+    this.notificationService.getPreferences().subscribe({
+      next: (prefs) => {
+        this.mutedTypes.set(new Set(prefs.mutedTypes));
+        this.emailDigestEnabled.set(prefs.emailDigestEnabled);
+        this.preferencesLoading.set(false);
+      },
+      error: () => this.preferencesLoading.set(false),
+    });
+  }
+
+  notificationTypeLabelFor(type: NotificationType): string {
+    return notificationTypeLabel(type);
+  }
+
+  isNotificationTypeEnabled(type: NotificationType): boolean {
+    return !this.mutedTypes().has(type);
+  }
+
+  toggleNotificationType(type: NotificationType): void {
+    const next = new Set(this.mutedTypes());
+    if (next.has(type)) next.delete(type);
+    else next.add(type);
+    this.mutedTypes.set(next);
+    this.notificationService.updatePreferences({ mutedTypes: Array.from(next) }).subscribe({ error: () => {} });
+  }
+
+  toggleEmailDigest(): void {
+    const next = !this.emailDigestEnabled();
+    this.emailDigestEnabled.set(next);
+    this.notificationService.updatePreferences({ emailDigestEnabled: next }).subscribe({ error: () => {} });
   }
 
   // ── Row-click navigation — Businesses/Communities/Jobs/Events rows jump
@@ -474,17 +603,18 @@ export class UserProfileComponent implements OnInit {
     this.router.navigate(['/user/community', id]);
   }
 
-  /** Businesses have no standalone route — the list page's own "detail"
-   * is an in-page view switch, opened via a ?businessId= deep link it
-   * already knows how to consume. */
+  /** Businesses now have a real shareable direct route too — same list
+   * component, opened via the :id route param instead of the legacy
+   * ?businessId= query param. */
   goToBusiness(id: string): void {
-    this.router.navigate(['/user/business'], { queryParams: { businessId: id } });
+    this.router.navigate(['/user/business', id]);
   }
 
-  /** Jobs have no standalone route either — the list page expands the
-   * matching card's own inline detail accordion via a ?jobId= deep link. */
+  /** Jobs now have a real shareable direct route too — same list
+   * component, opened via the :id route param instead of the legacy
+   * ?jobId= query param. */
   goToJob(id: string): void {
-    this.router.navigate(['/user/jobs'], { queryParams: { jobId: id } });
+    this.router.navigate(['/user/jobs', id]);
   }
 
   /** Events list everything inline — the list page scrolls to and briefly
