@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import {
-  UpdateUserDto, ListUsersQueryDto,
+  UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto,
   AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto,
 } from './users.dto';
@@ -40,6 +40,13 @@ export async function getUsers(req: Request, res: Response, next: NextFunction):
   try {
     const query = ListUsersQueryDto.parse(req.query);
     res.json(await usersService.getUsers(query));
+  } catch (e) { next(e); }
+}
+
+export async function searchMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = SearchMembersQueryDto.parse(req.query);
+    res.json(await usersService.searchMembers({ ...query, excludeUserId: req.user!.sub }));
   } catch (e) { next(e); }
 }
 

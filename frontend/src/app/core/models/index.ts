@@ -768,12 +768,26 @@ export interface PostPreview {
   commentCount: number;
 }
 
+export interface MemberPreview {
+  id: string;
+  displayName: string;
+  userName: string;
+  avatar?: string | null;
+  occupation?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+}
+
 export interface DiscoverySearchResult {
   query: string;
   jobs: JobPreview[];
   businesses: BusinessPreview[];
   events: EventPreview[];
   communities: CommunityPreview[];
+  posts: PostPreview[];
+  /** Empty for a guest — Members is deliberately login-gated (see discovery.service.ts). */
+  members: MemberPreview[];
 }
 
 export interface DiscoveryPlatformStats {

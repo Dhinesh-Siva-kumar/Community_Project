@@ -36,6 +36,7 @@ const ROUTE_TITLES: Record<string, string> = {
   profile:   'nav.profile',
   notifications: 'nav.notifications',
   'student-connect': 'nav.studentConnect',
+  search:    'nav.search',
 };
 
 @Component({

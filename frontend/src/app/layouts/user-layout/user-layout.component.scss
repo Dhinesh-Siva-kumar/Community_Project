@@ -647,6 +647,25 @@ $_sb-active-text:    $color-primary-dark;
   }
 }
 
+// ── Navbar search — icon only, next to the notification bell ───
+.header-search-icon-btn {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-sm;
+  color: $navbar-icon-color;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background $transition-fast $transition-easing, color $transition-fast $transition-easing;
+
+  &:hover {
+    background: $color-bg-hover;
+    color: $color-text-primary;
+  }
+}
+
 // ── Header Icon Button (Bell) ─────────────────────────────────
 .header-icon-btn {
   position: relative;

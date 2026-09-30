@@ -4,14 +4,15 @@ import {
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, of, takeUntil } from 'rxjs';
 import { JobService, JobsQueryParams } from '../../../core/services/job.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AuthPromptService } from '../../../core/services/auth-prompt.service';
-import { MasterDataService, MasterState, MasterCity } from '../../../core/services/master-data.service';
-import { Country, Job, PaginatedResponse, VisibilityType } from '../../../core/models';
+import { MasterDataService } from '../../../core/services/master-data.service';
+import { GeographyService } from '../../../core/services/geography.service';
+import { Country, GeoCountry, Division, Job, PaginatedResponse, VisibilityType } from '../../../core/models';
 import { SelectOption, SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { ImageViewerComponent } from '../../../shared/components/image-viewer/image-viewer.component';
@@ -24,7 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
-import { finalize } from 'rxjs/operators';
+import { finalize, map } from 'rxjs/operators';
 import { enumLabelKey, enumSelectOptions } from '../../../shared/constants/enum-labels';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { JobFormModalComponent } from '../../../shared/components/job-form-modal/job-form-modal.component';
@@ -81,6 +82,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   private toast             = inject(ToastService);
   private authPromptService = inject(AuthPromptService);
   private masterDataService = inject(MasterDataService);
+  private geographyService  = inject(GeographyService);
   protected shareSvc         = inject(ShareService);
   private route             = inject(ActivatedRoute);
   private router            = inject(Router);
@@ -265,27 +267,30 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     return this.isAdmin() || job.userId === this.currentUserId();
   }
 
-  // ─── Master data (dial-code picker + advanced filter only — the form's
-  // own Location section below uses GeographyService instead) ─────────
+  // ─── Master data (dial-code picker only) ─────────────────────────────
   countries     = signal<Country[]>([]);
 
-  // Filter location cascade (separate from form cascade)
-  filterStates  = signal<MasterState[]>([]);
-  filterCities  = signal<MasterCity[]>([]);
-  filterStatesLoading = signal(false);
-  filterCitiesLoading = signal(false);
-
-  countryOptions = computed<SelectOption[]>(() =>
-    this.countries().map(c => ({ value: c.name, label: `${c.flag_emoji} ${c.name}` }))
-  );
-  filterStateOptions = computed<SelectOption[]>(() =>
-    this.filterStates().map(s => ({ value: s.name, label: s.name }))
-  );
-  filterCityOptions = computed<SelectOption[]>(() =>
-    this.filterCities().map(c => ({ value: c.name, label: c.name }))
-  );
   dialCodeOptions = computed<SelectOption[]>(() =>
     this.countries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji} ${c.name} (${c.dial_code})` }))
+  );
+
+  // ─── Location filter — id-based, from the geography master data, same
+  // Country -> State -> City hierarchy Business already uses ───────────
+  filterCountryIds = signal<number[]>([]);
+  filterStateId    = signal<number | null>(null);
+  filterCityId     = signal<number | null>(null);
+  geoCountries     = signal<GeoCountry[]>([]);
+  divisionOptions  = signal<Division[]>([]);
+
+  geoCountryOptions = computed<SelectOption[]>(() =>
+    this.geoCountries().map(c => ({ value: c.id, label: `${c.flagEmoji ?? ''} ${c.name}`.trim() })),
+  );
+  divisionSelectOptions = computed<SelectOption[]>(() =>
+    this.divisionOptions().map(d => ({ value: d.id, label: d.name })),
+  );
+  /** State/City only make sense once the location is narrowed to a single country. */
+  singleSelectedCountryId = computed<number | null>(() =>
+    this.filterCountryIds().length === 1 ? this.filterCountryIds()[0] : null,
   );
 
   // ═══════════════════════════════════════════════════════════
@@ -296,9 +301,6 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   searchQuery     = signal('');
   filterJobType   = signal('');
   filterWorkMode  = signal('');
-  filterCountry   = signal('');
-  filterState     = signal('');
-  filterCity      = signal('');
   sortBy          = signal<string>('newest');
 
   /** Card = the full detailed listing (default); List = a dense single-line row. */
@@ -337,9 +339,12 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     if (this.filterJobType())         add('jobType',      this.translate.instant(enumLabelKey('jobType', this.filterJobType())), this.filterJobType());
     if (this.filterWorkMode())        add('workMode',     this.translate.instant(enumLabelKey('workMode', this.filterWorkMode())), this.filterWorkMode());
     // Country defaults to the viewer's own — only chip it when they've changed it.
-    if (this.filterCountry() && this.filterCountry() !== this.getDefaultCountry()) add('country', this.filterCountry(), this.filterCountry());
-    if (this.filterState())           add('state',        this.filterState(), this.filterState());
-    if (this.filterCity())            add('city',         this.filterCity(), this.filterCity());
+    const defaultCountryId = this.getDefaultCountryId();
+    if (this.filterCountryIds().length && !(this.filterCountryIds().length === 1 && this.filterCountryIds()[0] === defaultCountryId)) {
+      add('country', this.translate.instant('user.jobs.country'), this.filterCountryIds());
+    }
+    if (this.filterStateId())         add('state',        this.translate.instant('user.jobs.state'), this.filterStateId());
+    if (this.filterCityId())          add('city',         this.translate.instant('user.jobs.city'), this.filterCityId());
     if (this.filterCompanyName())     add('companyName',  this.filterCompanyName(), this.filterCompanyName());
     if (this.filterSkills())          add('skills',       this.translate.instant('filters.skill', { value: this.filterSkills() }), this.filterSkills());
     if (this.filterVisaSponsorship()) add('visaSponsorship', this.translate.instant(enumLabelKey('visaSponsorship', this.filterVisaSponsorship())), this.filterVisaSponsorship());
@@ -429,12 +434,15 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
 
   // ─── Lifecycle ───────────────────────────────────────────────
   ngOnInit(): void {
-    // Default the Location filter to the viewer's own country (null for a
+    // Default the Location filter to the viewer's own country (empty for a
     // guest — they simply see worldwide jobs until they pick a country
     // themselves — see job-visibility.service.ts).
-    this.filterCountry.set(this.getDefaultCountry());
+    const defaultCountryId = this.getDefaultCountryId();
+    this.filterCountryIds.set(defaultCountryId ? [defaultCountryId] : []);
+    if (defaultCountryId) this.loadDivisions(defaultCountryId);
     this.loadJobs(1);
     this.loadCountries();
+    this.loadGeoCountries();
 
     // "Pending Approval" count is account-scoped — nothing to load for a
     // guest, and the "Pending" tab itself is hidden for them (see template).
@@ -549,7 +557,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     this.destroy$.complete();
   }
 
-  // ─── Load countries ──────────────────────────────────────────
+  // ─── Load countries (dial-code picker only) ──────────────────
   private loadCountries(): void {
     this.masterDataService.getCountries().pipe(takeUntil(this.destroy$)).subscribe({
       next: data => this.countries.set(data),
@@ -557,46 +565,54 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     });
   }
 
-  // ─── Filter cascade (filter panel — uses name not ID) ────────
-  onFilterCountryChange(countryName: any): void {
-    this.filterCountry.set(countryName ?? '');
-    this.filterState.set('');
-    this.filterCity.set('');
-    this.filterStates.set([]); this.filterCities.set([]);
+  private loadGeoCountries(): void {
+    this.geographyService.getCountries().pipe(takeUntil(this.destroy$)).subscribe({
+      next: data => this.geoCountries.set(data),
+      error: () => {},
+    });
+  }
 
-    if (countryName) {
-      const country = this.countries().find(c => c.name === countryName);
-      if (country) {
-        this.filterStatesLoading.set(true);
-        this.masterDataService.getStates(country.id)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({ next: s => { this.filterStates.set(s); this.filterStatesLoading.set(false); }, error: () => this.filterStatesLoading.set(false) });
-      }
-    }
+  // ─── Location filter (id-based, cascading) ───────────────────
+  /** Guest browse-by-country bar is single-select (bound to the first/only id). */
+  onFilterCountryIdsChange(ids: (string | number)[]): void {
+    const next = ids.map(Number).filter(n => Number.isInteger(n));
+    this.filterCountryIds.set(next);
+    this.filterStateId.set(null);
+    this.filterCityId.set(null);
+    this.divisionOptions.set([]);
+    if (next.length === 1) this.loadDivisions(next[0]);
     this.triggerFilteredLoad();
   }
 
-  onFilterStateChange(stateName: any): void {
-    this.filterState.set(stateName ?? '');
-    this.filterCity.set('');
-    this.filterCities.set([]);
+  private loadDivisions(countryId: number): void {
+    this.geographyService.getDivisions(countryId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (list) => this.divisionOptions.set(list),
+      error: () => this.divisionOptions.set([]),
+    });
+  }
 
-    if (stateName) {
-      const state = this.filterStates().find(s => s.name === stateName);
-      if (state) {
-        this.filterCitiesLoading.set(true);
-        this.masterDataService.getCities(state.id)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({ next: c => { this.filterCities.set(c); this.filterCitiesLoading.set(false); }, error: () => this.filterCitiesLoading.set(false) });
-      }
-    }
+  onFilterStateChange(value: string | number | null): void {
+    this.filterStateId.set(value ? Number(value) : null);
+    this.filterCityId.set(null);
     this.triggerFilteredLoad();
   }
 
-  onFilterCityChange(cityName: any): void {
-    this.filterCity.set(cityName ?? '');
+  onFilterCityChange(value: string | number | null): void {
+    this.filterCityId.set(value ? Number(value) : null);
     this.triggerFilteredLoad();
   }
+
+  /** Remote city search, scoped to the selected state or country. */
+  citySearchFn = (query: string): Observable<SelectOption[]> => {
+    const countryId = this.singleSelectedCountryId();
+    const divisionId = this.filterStateId() ?? undefined;
+    if (!countryId) return of([]);
+    return this.geographyService.searchCities({
+      divisionId,
+      countryId: divisionId ? undefined : countryId,
+      search: query, page: 1, limit: 20,
+    }).pipe(map(res => res.data.map(c => ({ value: c.id, label: c.name }))));
+  };
 
   // ─── Data Loading — true incremental server paging ────────────
   readonly PAGE_SIZE = 10;
@@ -609,9 +625,9 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     if (this.searchQuery().trim())    query.search      = this.searchQuery().trim();
     if (this.filterJobType())         query.jobType     = this.filterJobType();
     if (this.filterWorkMode())        query.workMode    = this.filterWorkMode();
-    if (this.filterCountry())         query.country     = this.filterCountry();
-    if (this.filterState())           query.state       = this.filterState();
-    if (this.filterCity())            query.city        = this.filterCity();
+    if (this.filterCountryIds().length) query.countryIds = this.filterCountryIds().join(',');
+    if (this.filterStateId())         query.stateId     = this.filterStateId()!;
+    if (this.filterCityId())          query.cityId      = this.filterCityId()!;
     if (this.filterShiftType())       query.shiftType   = this.filterShiftType();
     if (this.filterEducation())       query.education   = this.filterEducation();
     if (this.filterCompanyName())     query.search      = (query.search ? query.search + ' ' : '') + this.filterCompanyName();
@@ -727,9 +743,9 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
       case 'search':       this.searchQuery.set('');         break;
       case 'jobType':      this.filterJobType.set('');       break;
       case 'workMode':     this.filterWorkMode.set('');      break;
-      case 'country':      this.filterCountry.set(''); this.filterState.set(''); this.filterCity.set(''); this.filterStates.set([]); this.filterCities.set([]); break;
-      case 'state':        this.filterState.set(''); this.filterCity.set(''); this.filterCities.set([]); break;
-      case 'city':         this.filterCity.set('');          break;
+      case 'country':      this.filterCountryIds.set([]); this.filterStateId.set(null); this.filterCityId.set(null); this.divisionOptions.set([]); break;
+      case 'state':        this.filterStateId.set(null); this.filterCityId.set(null); break;
+      case 'city':         this.filterCityId.set(null);     break;
       case 'companyName':  this.filterCompanyName.set('');   break;
       case 'skills':       this.filterSkills.set('');        break;
       case 'visaSponsorship':   this.filterVisaSponsorship.set('');   break;
@@ -752,17 +768,18 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     this.triggerFilteredLoad();
   }
 
-  getDefaultCountry(): string {
-    return this.authService.currentUser()?.country || '';
+  getDefaultCountryId(): number | null {
+    return this.authService.currentUser()?.countryId ?? null;
   }
 
   clearAllFilters(): void {
     this.searchQuery.set('');
     this.filterJobType.set('');
     this.filterWorkMode.set('');
-    this.filterCountry.set(this.getDefaultCountry());
-    this.filterState.set('');
-    this.filterCity.set('');
+    const defaultCountryId = this.getDefaultCountryId();
+    this.filterCountryIds.set(defaultCountryId ? [defaultCountryId] : []);
+    this.filterStateId.set(null);
+    this.filterCityId.set(null);
     this.filterShiftType.set('');
     this.filterEducation.set('');
     this.filterCompanyName.set('');
@@ -776,8 +793,8 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     this.filterSalaryHidden.set(null);
     this.filterPostedWithin.set(null);
     this.filterVisibilityType.set('');
-    this.filterStates.set([]);
-    this.filterCities.set([]);
+    this.divisionOptions.set([]);
+    if (defaultCountryId) this.loadDivisions(defaultCountryId);
     this.sortBy.set('newest');
     this.loadJobs(1);
   }

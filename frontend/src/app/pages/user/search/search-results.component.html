@@ -1,0 +1,390 @@
+<!-- ── SEARCH & FILTER HERO ────────────────────────────────────── -->
+<section class="srp-topbar">
+
+  <!-- Primary search bar -->
+  <div class="srp-search-bar">
+    <i class="bi bi-search srp-search-bar__icon" aria-hidden="true"></i>
+    <input
+      type="search"
+      class="srp-search-input"
+      [ngModel]="query()"
+      (ngModelChange)="onSearchInput($event)"
+      [placeholder]="'user.search.placeholder' | translate"
+      autocomplete="off" />
+    <div class="srp-search-bar__actions">
+      @if (query()) {
+        <button type="button" class="srp-search-clear" (click)="clearSearch()" [attr.aria-label]="'common.close' | translate">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      }
+      <button type="button" class="srp-search-btn" (click)="onSearchInput(query())">
+        <i class="bi bi-search srp-search-btn__icon"></i>
+        <span class="srp-search-btn__label">{{ 'user.search.searchBtn' | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Location + Sort row -->
+  <div class="srp-controls-row">
+    <div class="srp-location-group">
+      <span class="srp-location-label"><i class="bi bi-geo-alt-fill"></i> <span class="srp-location-label-text">{{ 'user.search.location' | translate }}</span></span>
+      <app-searchable-select
+        class="srp-location-select"
+        [options]="geoCountryOptions()"
+        [ngModel]="filterCountryId()"
+        (ngModelChange)="onFilterCountryChange($event)"
+        [placeholder]="'user.search.country' | translate">
+      </app-searchable-select>
+      <app-searchable-select
+        class="srp-location-select"
+        [options]="divisionSelectOptions()"
+        [ngModel]="filterStateId()"
+        (ngModelChange)="onFilterStateChange($event)"
+        [placeholder]="'user.jobs.state' | translate">
+      </app-searchable-select>
+      <app-searchable-select
+        class="srp-location-select"
+        [options]="[]"
+        [remoteSearchFn]="citySearchFn"
+        [ngModel]="filterCityId()"
+        (ngModelChange)="onFilterCityChange($event)"
+        [placeholder]="'user.jobs.city' | translate">
+      </app-searchable-select>
+      <button type="button" class="srp-reset-btn" (click)="resetAll()">{{ 'user.search.reset' | translate }}</button>
+    </div>
+
+    <div class="srp-sort-group">
+      <span class="srp-sort-label">{{ 'user.search.sortBy' | translate }}</span>
+      <app-searchable-select
+        class="srp-sort-select"
+        [options]="sortOptions"
+        [ngModel]="sortOrder()"
+        (ngModelChange)="onSortChange($event)">
+      </app-searchable-select>
+    </div>
+  </div>
+
+  <!-- Category filter pills -->
+  <div class="srp-tabs">
+    @for (tab of filterTabs(); track tab.id) {
+      <button type="button" class="srp-tab" [class.srp-tab--active]="activeFilter() === tab.id" [class]="'srp-tab--' + tab.color" (click)="setFilter(tab.id)">
+        <i class="bi" [class]="tab.icon"></i>
+        <span class="srp-tab__label">{{ tab.label | translate }}</span>
+        <span class="srp-tab__count">{{ tab.count }}</span>
+      </button>
+    }
+  </div>
+</section>
+
+<!-- ── MAIN CONTENT ────────────────────────────────────────────── -->
+<main class="srp-main">
+
+  @if (!query().trim()) {
+    <div class="srp-empty srp-empty--start">
+      <div class="srp-empty__icon"><i class="bi bi-compass" aria-hidden="true"></i></div>
+      <h3>{{ 'user.search.startTypingTitle' | translate }}</h3>
+      <p>{{ 'user.search.startTyping' | translate }}</p>
+    </div>
+  } @else if (loading()) {
+    <div class="srp-skeleton-grid">
+      @for (item of skeletonItems; track $index) {
+        <div class="srp-skeleton-card">
+          <div class="srp-skeleton-card__thumb"></div>
+          <div class="srp-skeleton-card__lines">
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (totalCount() === 0) {
+    <div class="srp-empty">
+      <div class="srp-empty__icon"><i class="bi bi-emoji-frown" aria-hidden="true"></i></div>
+      <h3>{{ 'user.search.noResultsTitle' | translate }}</h3>
+      <p>{{ 'user.search.noResults' | translate: { query: query() } }}</p>
+    </div>
+  } @else {
+
+    <!-- Results overview stat bar -->
+    <div class="srp-stats-bar">
+      <div class="srp-stats-bar__text">
+        <span class="srp-stats-bar__dot" aria-hidden="true"></span>
+        <span>
+          {{ 'user.search.resultsPrefix' | translate: { count: totalCount() } }}
+          <mark class="srp-mark">{{ query() }}</mark>
+          @if (locationLabel()) {
+            {{ 'user.search.resultsIn' | translate: { location: locationLabel() } }}
+          }
+        </span>
+      </div>
+      <button type="button" class="srp-stats-bar__save" (click)="saveSearchAlert()">{{ 'user.search.saveAlert' | translate }}</button>
+    </div>
+
+    <div class="srp-results">
+
+      <!-- ── JOBS ── -->
+      @if (showJobs() && jobs().length) {
+        <section class="srp-section">
+          <div class="srp-section__head">
+            <div class="srp-section__heading">
+              <span class="srp-section__icon srp-section__icon--job"><i class="bi bi-briefcase-fill"></i></span>
+              <div>
+                <h2 class="srp-section__title">{{ 'user.search.jobs' | translate }}</h2>
+                <p class="srp-section__sub">{{ 'user.search.jobsSubtitle' | translate }}</p>
+              </div>
+            </div>
+            @if (activeFilter() === 'all') {
+              <button type="button" class="srp-section__viewAll srp-section__viewAll--job" (click)="setFilter('jobs')">
+                {{ 'user.search.viewAllJobs' | translate: { count: jobs().length } }} <i class="bi bi-arrow-right"></i>
+              </button>
+            }
+          </div>
+
+          <div class="srp-job-list">
+            @for (job of jobs(); track job.id) {
+              <article class="srp-job-card" (click)="goToJob(job.id)">
+                <div class="srp-job-card__main">
+                  <div class="srp-job-card__logo">
+                    @if (job.companyLogo) {
+                      <img [src]="job.companyLogo | imageUrl" [alt]="job.companyName || job.title" loading="lazy" appImageError />
+                    } @else {
+                      <span>{{ getInitials(job.companyName || job.title) }}</span>
+                    }
+                  </div>
+                  <div class="srp-job-card__body">
+                    <div class="srp-job-card__badges">
+                      <span class="srp-badge srp-badge--job">{{ 'user.search.jobs' | translate }}</span>
+                      <span class="srp-job-card__time">{{ timeAgo(job.createdAt) }}</span>
+                    </div>
+                    <h3 class="srp-job-card__title" [innerHTML]="job.title | highlight:query()"></h3>
+                    <div class="srp-job-card__meta">
+                      @if (job.companyName) {
+                        <span class="srp-job-card__meta-item"><i class="bi bi-building"></i> <span [innerHTML]="job.companyName | highlight:query()"></span></span>
+                        <span class="srp-dot">•</span>
+                      }
+                      @if (joinLocation(job.city, job.state, job.country)) {
+                        <span class="srp-job-card__meta-item"><i class="bi bi-geo-alt"></i> {{ joinLocation(job.city, job.state, job.country) }}</span>
+                        <span class="srp-dot">•</span>
+                      }
+                      @if (jobSalaryLabel(job)) {
+                        <span class="srp-pill srp-pill--money">{{ jobSalaryLabel(job) }}</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div class="srp-job-card__actions" (click)="$event.stopPropagation()">
+                  <button type="button" class="srp-job-card__apply" (click)="goToJob(job.id)">
+                    {{ 'user.jobs.applyNow' | translate }} <i class="bi bi-arrow-right"></i>
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── POSTS ── -->
+      @if (showPosts() && posts().length) {
+        <section class="srp-section">
+          <div class="srp-section__head">
+            <div class="srp-section__heading">
+              <span class="srp-section__icon srp-section__icon--post"><i class="bi bi-file-post-fill"></i></span>
+              <div>
+                <h2 class="srp-section__title">{{ 'user.search.posts' | translate }}</h2>
+                <p class="srp-section__sub">{{ 'user.search.postsSubtitle' | translate }}</p>
+              </div>
+            </div>
+            @if (activeFilter() === 'all') {
+              <button type="button" class="srp-section__viewAll srp-section__viewAll--post" (click)="setFilter('posts')">
+                {{ 'user.search.viewAllPosts' | translate: { count: posts().length } }} <i class="bi bi-arrow-right"></i>
+              </button>
+            }
+          </div>
+
+          <div class="srp-job-list">
+            @for (post of posts(); track post.id) {
+              <article class="srp-post-card" (click)="goToPost(post)">
+                <div class="srp-post-card__avatar" [style.background]="avatarGradient(post.id)">
+                  @if (post.image) {
+                    <img [src]="post.image | imageUrl" alt="" loading="lazy" appImageError />
+                  } @else {
+                    <i class="bi bi-file-text"></i>
+                  }
+                </div>
+                <div class="srp-post-card__body">
+                  <div class="srp-job-card__badges">
+                    <span class="srp-badge srp-badge--post">{{ 'user.search.posts' | translate }}</span>
+                    @if (post.user?.displayName) {
+                      <span class="srp-post-card__by">{{ 'user.search.by' | translate }} <strong>{{ post.user?.displayName }}</strong>
+                        @if (post.community?.name) { {{ 'user.search.in' | translate }} <span class="srp-post-card__community">{{ post.community?.name }}</span> }
+                      </span>
+                    }
+                    <span class="srp-dot">•</span>
+                    <span class="srp-job-card__time">{{ timeAgo(post.createdAt) }}</span>
+                  </div>
+                  <h3 class="srp-post-card__title" [innerHTML]="(post.community?.name || '') | highlight:query()"></h3>
+                  <p class="srp-post-card__content" [innerHTML]="(post.content || '') | highlight:query()"></p>
+                  <div class="srp-post-card__footer">
+                    <span class="srp-post-card__stat"><i class="bi bi-heart"></i> {{ post.likeCount }} {{ 'user.search.likes' | translate }}</span>
+                    <span class="srp-post-card__stat"><i class="bi bi-chat"></i> {{ post.commentCount }} {{ 'user.search.comments' | translate }}</span>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── COMMUNITIES ── -->
+      @if (showCommunities() && communities().length) {
+        <section class="srp-section">
+          <div class="srp-section__head">
+            <div class="srp-section__heading">
+              <span class="srp-section__icon srp-section__icon--community"><i class="bi bi-people-fill"></i></span>
+              <div>
+                <h2 class="srp-section__title">{{ 'user.search.communities' | translate }}</h2>
+                <p class="srp-section__sub">{{ 'user.search.communitiesSubtitle' | translate }}</p>
+              </div>
+            </div>
+            @if (activeFilter() === 'all') {
+              <button type="button" class="srp-section__viewAll srp-section__viewAll--community" (click)="setFilter('communities')">
+                {{ 'user.search.viewAllCommunities' | translate: { count: communities().length } }} <i class="bi bi-arrow-right"></i>
+              </button>
+            }
+          </div>
+
+          <div class="srp-community-list">
+            @for (community of communities(); track community.id) {
+              <article class="srp-community-card" (click)="goToCommunity(community.id)">
+                <div class="srp-community-card__main">
+                  <div class="srp-community-card__avatar" [style.background]="avatarGradient(community.id)">
+                    @if (community.image) {
+                      <img [src]="community.image | imageUrl" [alt]="community.name" loading="lazy" appImageError />
+                    } @else {
+                      <span>{{ getInitials(community.name) }}</span>
+                    }
+                  </div>
+                  <div>
+                    <div class="srp-job-card__badges">
+                      <span class="srp-badge srp-badge--community">{{ 'user.search.community' | translate }}</span>
+                      <span class="srp-job-card__time">{{ community.memberCount }} {{ 'user.search.members' | translate }}</span>
+                    </div>
+                    <h3 class="srp-job-card__title" [innerHTML]="community.name | highlight:query()"></h3>
+                    <p class="srp-community-card__sub">{{ community.categoryName || community.country }}</p>
+                  </div>
+                </div>
+                <button type="button" class="srp-community-card__join" (click)="goToCommunity(community.id); $event.stopPropagation()">
+                  {{ 'user.search.joinGroup' | translate }}
+                </button>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── MEMBERS — informational (no profile-view page exists yet;
+           Connect/Profile show a "coming soon" toast). ── -->
+      @if (showMembers() && members().length) {
+        <section class="srp-section">
+          <div class="srp-section__head">
+            <div class="srp-section__heading">
+              <span class="srp-section__icon srp-section__icon--member"><i class="bi bi-person-fill"></i></span>
+              <div>
+                <h2 class="srp-section__title">{{ 'user.search.members' | translate }}</h2>
+                <p class="srp-section__sub">{{ 'user.search.membersSubtitle' | translate }}</p>
+              </div>
+            </div>
+            @if (activeFilter() === 'all') {
+              <button type="button" class="srp-section__viewAll srp-section__viewAll--member" (click)="setFilter('members')">
+                {{ 'user.search.viewAllMembers' | translate: { count: members().length } }} <i class="bi bi-arrow-right"></i>
+              </button>
+            }
+          </div>
+
+          <div class="srp-member-grid">
+            @for (member of members(); track member.id) {
+              <div class="srp-member-card">
+                <div class="srp-member-card__head">
+                  <div class="srp-member-card__avatar" [style.background]="avatarGradient(member.id)">
+                    @if (member.avatar) {
+                      <img [src]="member.avatar | imageUrl" [alt]="member.displayName" loading="lazy" appImageError />
+                    } @else {
+                      <span>{{ getInitials(member.displayName) }}</span>
+                    }
+                  </div>
+                  <div>
+                    <span class="srp-badge srp-badge--member">{{ 'user.search.members' | translate }}</span>
+                    <h3 class="srp-member-card__name" [innerHTML]="member.displayName | highlight:query()"></h3>
+                    @if (member.occupation) { <p class="srp-member-card__role">{{ member.occupation }}</p> }
+                  </div>
+                </div>
+                @if (joinLocation(member.city, member.state, member.country)) {
+                  <div class="srp-member-card__info">
+                    <p>{{ joinLocation(member.city, member.state, member.country) }}</p>
+                  </div>
+                }
+                <div class="srp-member-card__actions">
+                  <button type="button" class="srp-member-card__connect" (click)="connectWithMember()">{{ 'user.search.connect' | translate }}</button>
+                  <button type="button" class="srp-member-card__profile" (click)="viewMemberProfile()">{{ 'nav.profile' | translate }}</button>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── BUSINESSES ── -->
+      @if (showBusinesses() && businesses().length) {
+        <section class="srp-section">
+          <div class="srp-section__head">
+            <div class="srp-section__heading">
+              <span class="srp-section__icon srp-section__icon--business"><i class="bi bi-shop"></i></span>
+              <div>
+                <h2 class="srp-section__title">{{ 'user.search.businesses' | translate }}</h2>
+                <p class="srp-section__sub">{{ 'user.search.businessesSubtitle' | translate }}</p>
+              </div>
+            </div>
+            @if (activeFilter() === 'all') {
+              <button type="button" class="srp-section__viewAll srp-section__viewAll--business" (click)="setFilter('businesses')">
+                {{ 'user.search.viewAllBusinesses' | translate: { count: businesses().length } }} <i class="bi bi-arrow-right"></i>
+              </button>
+            }
+          </div>
+
+          <div class="srp-job-list">
+            @for (biz of businesses(); track biz.id) {
+              <article class="srp-job-card" (click)="goToBusiness(biz.id)">
+                <div class="srp-job-card__main">
+                  <div class="srp-job-card__logo">
+                    @if (biz.logo) {
+                      <img [src]="biz.logo | imageUrl" [alt]="biz.name" loading="lazy" appImageError />
+                    } @else {
+                      <span>{{ getInitials(biz.name) }}</span>
+                    }
+                  </div>
+                  <div class="srp-job-card__body">
+                    <div class="srp-job-card__badges">
+                      <span class="srp-badge srp-badge--business">{{ 'user.search.businesses' | translate }}</span>
+                    </div>
+                    <h3 class="srp-job-card__title" [innerHTML]="biz.name | highlight:query()"></h3>
+                    <div class="srp-job-card__meta">
+                      @if (biz.category?.name) {
+                        <span class="srp-job-card__meta-item"><i class="bi bi-tag"></i> {{ biz.category?.name }}</span>
+                        <span class="srp-dot">•</span>
+                      }
+                      @if (joinLocation(biz.city, biz.state, biz.country)) {
+                        <span class="srp-job-card__meta-item"><i class="bi bi-geo-alt"></i> {{ joinLocation(biz.city, biz.state, biz.country) }}</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <i class="bi bi-chevron-right srp-job-card__chevron" aria-hidden="true"></i>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+    </div>
+  }
+</main>

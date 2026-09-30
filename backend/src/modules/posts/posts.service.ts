@@ -145,7 +145,7 @@ export async function create(data: CreatePostDtoType, userId: string) {
 }
 
 export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolean; currentUserId?: string }) {
-  const { communityId, type, joined, page, limit, isAdmin, currentUserId } = params;
+  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId } = params;
   const offset = (page - 1) * limit;
 
   const query = db('posts as p')
@@ -164,6 +164,31 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
   }
   if (communityId) { query.andWhere('p.community_id', communityId); countQuery.andWhere('p.community_id', communityId); }
   if (type) { query.andWhere('p.type', type); countQuery.andWhere('p.type', type); }
+
+  if (search) {
+    query.andWhere(function () {
+      this.whereILike('p.content', `%${search}%`).orWhereILike('c.name', `%${search}%`);
+    });
+    countQuery.andWhere(function () {
+      this.whereILike('p.content', `%${search}%`).orWhereILike('c.name', `%${search}%`);
+    });
+  }
+
+  // Posts inherit their location from their community — global communities
+  // are exempt from the location filter for the same reason
+  // communities.service.ts exempts them from its own country/state/city filters.
+  if (countryId) {
+    query.andWhere(function () { this.where('c.country_id', countryId).orWhere('c.is_global', true); });
+    countQuery.andWhere(function () { this.where('c.country_id', countryId).orWhere('c.is_global', true); });
+  }
+  if (stateId) {
+    query.andWhere(function () { this.where('c.state_id', stateId).orWhere('c.is_global', true); });
+    countQuery.andWhere(function () { this.where('c.state_id', stateId).orWhere('c.is_global', true); });
+  }
+  if (cityId) {
+    query.andWhere(function () { this.where('c.city_id', cityId).orWhere('c.is_global', true); });
+    countQuery.andWhere(function () { this.where('c.city_id', cityId).orWhere('c.is_global', true); });
+  }
 
   // ── Joined filter — restrict to posts from communities the caller is a
   // member of (e.g. the "Joined" tab's Popular posts, which should only

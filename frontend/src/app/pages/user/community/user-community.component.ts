@@ -2,12 +2,13 @@ import { Component, OnInit, OnDestroy, ElementRef, HostListener, inject, signal,
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { Community, Post, PaginatedResponse, CommunityAnalyticsCounts, Country } from '../../../core/models';
-import { MasterDataService } from '../../../core/services/master-data.service';
+import { Community, Post, PaginatedResponse, CommunityAnalyticsCounts, GeoCountry, Division } from '../../../core/models';
+import { GeographyService } from '../../../core/services/geography.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
 import { SelectOption, SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
@@ -22,7 +23,7 @@ import { PostVideoComponent } from '../../../shared/components/post-video/post-v
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
-import { finalize } from 'rxjs/operators';
+import { finalize, map } from 'rxjs/operators';
 
 export type CommunityTab = 'all' | 'joined' | 'trending' | 'pending';
 export type CommunityViewMode = 'grid' | 'list';
@@ -47,18 +48,30 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   authService               = inject(AuthService);
   private toast             = inject(ToastService);
   private router            = inject(Router);
-  private masterDataService = inject(MasterDataService);
+  private geographyService  = inject(GeographyService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
 
-  // ── Guest-only country picker — logged-in users are already scoped to
-  // their own profile country automatically (see communities.service.ts's
-  // applyNonAdminVisibilityRestriction); a guest has no profile country, so
-  // this lets them pick one instead of only ever seeing global communities.
-  countries     = signal<Country[]>([]);
-  guestCountry  = signal('');
-  countryOptions = computed<SelectOption[]>(() =>
-    this.countries().map(c => ({ value: c.name, label: `${c.flag_emoji} ${c.name}` }))
+  // ── Location filter — Country -> State -> City, same id-based hierarchy
+  // Business/Jobs use. Available to everyone: a logged-in user is already
+  // scoped to their own profile country by default (see
+  // communities.service.ts's applyNonAdminVisibilityRestriction), but can
+  // narrow further with this; a guest has no default, so this is the only
+  // way for them to leave the global-communities-only view.
+  filterCountryIds = signal<number[]>([]);
+  filterStateId    = signal<number | null>(null);
+  filterCityId     = signal<number | null>(null);
+  geoCountries     = signal<GeoCountry[]>([]);
+  divisionOptions  = signal<Division[]>([]);
+
+  geoCountryOptions = computed<SelectOption[]>(() =>
+    this.geoCountries().map(c => ({ value: c.id, label: `${c.flagEmoji ?? ''} ${c.name}`.trim() })),
+  );
+  divisionSelectOptions = computed<SelectOption[]>(() =>
+    this.divisionOptions().map(d => ({ value: d.id, label: d.name })),
+  );
+  singleSelectedCountryId = computed<number | null>(() =>
+    this.filterCountryIds().length === 1 ? this.filterCountryIds()[0] : null,
   );
 
   // ── Spotlight rail — arrow-button navigation ────────────────
@@ -158,9 +171,12 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   joinedCommunityIds = signal<Set<string>>(new Set());
 
   // ── Computed: communities by tab ───────────────────────────
+  // Search and location filters are sent to the backend (see
+  // buildCommunitiesParams) — this computed only ever applies the
+  // tab-specific client-side adjustment layered on top of whatever page the
+  // backend already returned.
   filteredCommunities = computed(() => {
     const tab   = this.activeTab();
-    const term  = this.searchTerm().toLowerCase().trim();
     let list    = this.communities();
 
     // Filter by tab — loadCommunities() already fetches a joined-scoped page
@@ -174,16 +190,6 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
       // "Trending" = top 12 by member count
       list = [...list].sort(
         (a, b) => (b._count?.members ?? 0) - (a._count?.members ?? 0)
-      );
-    }
-
-    // Apply search term
-    if (term) {
-      list = list.filter(
-        (c) =>
-          c.name.toLowerCase().includes(term) ||
-          c.description?.toLowerCase().includes(term) ||
-          c.location?.toLowerCase().includes(term)
       );
     }
 
@@ -331,11 +337,11 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
     this.loadCommunities();
     this.loadPopularPosts();
     this.loadOverallStats();
+    this.loadGeoCountries();
 
     // Guests can browse the public directory above, but "suggested for
     // you"/"joined"/"pending" are all account-scoped — nothing to load.
     if (!this.authService.isAuthenticated()) {
-      this.loadCountries();
       return;
     }
 
@@ -344,17 +350,53 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
     this.loadMyPendingCount();
   }
 
-  private loadCountries(): void {
-    this.masterDataService.getCountries().subscribe({
-      next: (data) => this.countries.set(data),
+  private loadGeoCountries(): void {
+    this.geographyService.getCountries().subscribe({
+      next: (data) => this.geoCountries.set(data),
       error: () => {},
     });
   }
 
-  onGuestCountryChange(countryName: any): void {
-    this.guestCountry.set(countryName ?? '');
+  // ── Location filter (id-based, cascading) — same pattern as Business/Jobs ──
+  onFilterCountryIdsChange(ids: (string | number)[]): void {
+    const next = ids.map(Number).filter((n) => Number.isInteger(n));
+    this.filterCountryIds.set(next);
+    this.filterStateId.set(null);
+    this.filterCityId.set(null);
+    this.divisionOptions.set([]);
+    if (next.length === 1) this.loadDivisions(next[0]);
     this.loadCommunities();
   }
+
+  private loadDivisions(countryId: number): void {
+    this.geographyService.getDivisions(countryId).subscribe({
+      next: (list) => this.divisionOptions.set(list),
+      error: () => this.divisionOptions.set([]),
+    });
+  }
+
+  onFilterStateChange(value: string | number | null): void {
+    this.filterStateId.set(value ? Number(value) : null);
+    this.filterCityId.set(null);
+    this.loadCommunities();
+  }
+
+  onFilterCityChange(value: string | number | null): void {
+    this.filterCityId.set(value ? Number(value) : null);
+    this.loadCommunities();
+  }
+
+  /** Remote city search, scoped to the selected state or country. */
+  citySearchFn = (query: string): Observable<SelectOption[]> => {
+    const countryId = this.singleSelectedCountryId();
+    const divisionId = this.filterStateId() ?? undefined;
+    if (!countryId) return of([]);
+    return this.geographyService.searchCities({
+      divisionId,
+      countryId: divisionId ? undefined : countryId,
+      search: query, page: 1, limit: 20,
+    }).pipe(map((res) => res.data.map((c) => ({ value: c.id, label: c.name }))));
+  };
 
   /** Country + interests + popularity ranked list — see suggestedCommunities above. */
   loadSuggestedCommunities(): void {
@@ -365,6 +407,7 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.searchDebounce) clearTimeout(this.searchDebounce);
     this.spotlightResizeObserver?.disconnect();
   }
 
@@ -380,11 +423,10 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
       limit: this.pageSize(),
     };
     if (this.activeTab() === 'joined') params['joined'] = true;
-    // Guests have no profile country to scope by automatically, so their own
-    // country picker (guest-only — see template) drives this instead.
-    if (!this.authService.isAuthenticated() && this.guestCountry()) {
-      params['country'] = this.guestCountry();
-    }
+    if (this.searchTerm().trim()) params['search'] = this.searchTerm().trim();
+    if (this.filterCountryIds().length) params['countryIds'] = this.filterCountryIds().join(',');
+    if (this.filterStateId()) params['stateId'] = this.filterStateId();
+    if (this.filterCityId()) params['cityId'] = this.filterCityId();
     return params;
   }
 
@@ -532,14 +574,20 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
     this.viewMode.set(mode);
   }
 
-  // ── Search ─────────────────────────────────────────────────
+  // ── Search — backend-driven (communities.service.ts's own name/description
+  // ILIKE), debounced the same way Jobs' search box is. ─────────────────
+  private searchDebounce: any = null;
+
   onSearch(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.searchTerm.set(value);
+    if (this.searchDebounce) clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.loadCommunities(), 300);
   }
 
   clearSearch(): void {
     this.searchTerm.set('');
+    this.loadCommunities();
   }
 
   // ── Community actions ──────────────────────────────────────

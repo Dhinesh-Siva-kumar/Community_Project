@@ -5,6 +5,7 @@ import * as businessService from '../business/business.service';
 import * as eventsService from '../events/events.service';
 import * as communitiesService from '../communities/communities.service';
 import * as postsService from '../posts/posts.service';
+import * as usersService from '../users/users.service';
 
 // ─────────────────────────────────────────────────────────────
 // Guest-facing discovery/preview layer.
@@ -273,16 +274,33 @@ export interface DiscoverySearchResult {
   businesses: ReturnType<typeof toBusinessPreview>[];
   events: ReturnType<typeof toEventPreview>[];
   communities: ReturnType<typeof toCommunityPreview>[];
+  posts: ReturnType<typeof toPostPreview>[];
+  members: Awaited<ReturnType<typeof usersService.searchMembers>>['data'];
 }
 
-export async function searchAll(q: string, countryId: number | undefined, limit: number): Promise<DiscoverySearchResult> {
+export interface SearchAllOptions {
+  countryId?: number;
+  stateId?: number;
+  cityId?: number;
+  limit: number;
+  /** Only present for a logged-in caller (route runs optionalAuthenticate) —
+   * gates the Members result, which is deliberately never shown to guests. */
+  currentUserId?: string;
+}
+
+export async function searchAll(q: string, options: SearchAllOptions): Promise<DiscoverySearchResult> {
+  const { countryId, stateId, cityId, limit, currentUserId } = options;
   const countryName = await resolveCountryName(countryId);
 
-  const [jobs, businesses, events, communities] = await Promise.all([
-    jobsService.findAll({ page: 1, limit, sortBy: 'newest', search: q, countryIds: countryId ? String(countryId) : undefined }),
-    businessService.findAll({ page: 1, limit, sortBy: 'joined', sortDir: 'desc', search: q, countryIds: countryId ? String(countryId) : undefined }),
+  const [jobs, businesses, events, communities, posts, members] = await Promise.all([
+    jobsService.findAll({ page: 1, limit, sortBy: 'newest', search: q, countryIds: countryId ? String(countryId) : undefined, stateId, cityId }),
+    businessService.findAll({ page: 1, limit, sortBy: 'joined', sortDir: 'desc', search: q, countryIds: countryId ? String(countryId) : undefined, stateId, cityId }),
     eventsService.findAll({ page: 1, limit, sortBy: 'eventDate', sortDir: 'asc', search: q, country: countryName }),
-    communitiesService.findAll({ page: 1, limit, sortBy: 'members', sortDir: 'desc', search: q, country: countryName }),
+    communitiesService.findAll({ page: 1, limit, sortBy: 'members', sortDir: 'desc', search: q, country: countryName, countryIds: countryId ? String(countryId) : undefined, stateId, cityId }),
+    postsService.findAll({ page: 1, limit, search: q, countryId, stateId, cityId, currentUserId }),
+    currentUserId
+      ? usersService.searchMembers({ page: 1, limit, search: q, countryId, stateId, cityId, excludeUserId: currentUserId })
+      : Promise.resolve({ data: [] as Awaited<ReturnType<typeof usersService.searchMembers>>['data'] }),
   ]);
 
   return {
@@ -293,5 +311,7 @@ export async function searchAll(q: string, countryId: number | undefined, limit:
     communities: (communities.data as unknown as Record<string, unknown>[])
       .filter((c) => !c['is_private'])
       .map(toCommunityPreview),
+    posts: (posts.data as unknown as Record<string, unknown>[]).map(toPostPreview),
+    members: members.data,
   };
 }

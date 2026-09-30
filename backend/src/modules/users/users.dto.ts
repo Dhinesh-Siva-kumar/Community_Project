@@ -47,6 +47,15 @@ export const ListUsersQueryDto = z.object({
   sortDir: z.enum(['asc', 'desc']).default('desc'),
 });
 
+export const SearchMembersQueryDto = z.object({
+  page:      z.coerce.number().int().min(1).default(1),
+  limit:     z.coerce.number().int().min(1).max(50).default(20),
+  search:    z.string().optional(),
+  countryId: z.coerce.number().int().positive().optional(),
+  stateId:   z.coerce.number().int().positive().optional(),
+  cityId:    z.coerce.number().int().positive().optional(),
+});
+
 export const AdminCreateUserDto = z.object({
   userName:    z.string().min(3).max(30),
   displayName: z.string().min(1).max(60),
@@ -95,6 +104,7 @@ export const BroadcastNotificationDto = z.object({
 
 export type UpdateUserDtoType            = z.infer<typeof UpdateUserDto>;
 export type ListUsersQueryDtoType        = z.infer<typeof ListUsersQueryDto>;
+export type SearchMembersQueryDtoType    = z.infer<typeof SearchMembersQueryDto>;
 export type AdminCreateUserDtoType       = z.infer<typeof AdminCreateUserDto>;
 export type AdminResetPasswordDtoType    = z.infer<typeof AdminResetPasswordDto>;
 export type AuditLogQueryDtoType         = z.infer<typeof AuditLogQueryDto>;

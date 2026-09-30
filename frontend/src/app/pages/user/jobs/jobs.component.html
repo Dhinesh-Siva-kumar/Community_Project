@@ -99,9 +99,9 @@
     <span class="jb-guest-country__label">{{ 'user.community.browseByCountry' | translate }}</span>
     <app-searchable-select
       class="jb-guest-country__select"
-      [options]="countryOptions()"
-      [ngModel]="filterCountry()"
-      (ngModelChange)="onFilterCountryChange($event)"
+      [options]="geoCountryOptions()"
+      [ngModel]="filterCountryIds()[0] ?? null"
+      (ngModelChange)="onFilterCountryIdsChange($event ? [$event] : [])"
       [placeholder]="'user.jobs.country' | translate">
     </app-searchable-select>
   </div>
@@ -229,24 +229,25 @@
           <div class="jb-location-row">
             @if (authService.isAuthenticated()) {
               <app-searchable-select
-                [options]="countryOptions()"
-                [ngModel]="filterCountry()"
-                (ngModelChange)="onFilterCountryChange($event)"
+                [options]="geoCountryOptions()"
+                [ngModel]="filterCountryIds()[0] ?? null"
+                (ngModelChange)="onFilterCountryIdsChange($event ? [$event] : [])"
                 [placeholder]="'user.jobs.country' | translate"
                 [searchPlaceholder]="'components.search.countries' | translate">
               </app-searchable-select>
             }
             <app-searchable-select
-              [options]="filterStateOptions()"
-              [ngModel]="filterState()"
+              [options]="divisionSelectOptions()"
+              [ngModel]="filterStateId()"
               (ngModelChange)="onFilterStateChange($event)"
-              [placeholder]="filterStates().length ? 'State / Region' : 'Select country first'">
+              [placeholder]="divisionOptions().length ? 'State / Region' : 'Select country first'">
             </app-searchable-select>
             <app-searchable-select
-              [options]="filterCityOptions()"
-              [ngModel]="filterCity()"
+              [options]="[]"
+              [remoteSearchFn]="citySearchFn"
+              [ngModel]="filterCityId()"
               (ngModelChange)="onFilterCityChange($event)"
-              [placeholder]="filterCities().length ? 'City' : 'Select state first'">
+              [placeholder]="'City'">
             </app-searchable-select>
           </div>
         </div>
