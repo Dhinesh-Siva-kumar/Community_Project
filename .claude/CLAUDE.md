@@ -99,6 +99,7 @@ migrate            npm run migrate          # knex migrate:latest
 migrate:rollback   npm run migrate:rollback # knex migrate:rollback
 seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
+delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
 ```
 
 ### Frontend (run from `frontend/`)
