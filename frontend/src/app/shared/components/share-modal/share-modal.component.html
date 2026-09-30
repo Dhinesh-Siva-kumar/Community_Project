@@ -20,18 +20,29 @@
       }
       @if (previewText()) { <p class="shr-preview-text">{{ previewText() }}</p> }
 
+      <!-- Link preview row — shows exactly what's being shared, with its
+           own quick-copy button (common "share sheet" pattern). -->
+      <div class="shr-url-row">
+        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+        <span class="shr-url-text">{{ url() }}</span>
+        <button type="button" class="shr-url-copy" (click)="copyLink()" [attr.aria-label]="'shared.share.copyLink' | translate">
+          <i class="bi bi-clipboard"></i>
+        </button>
+      </div>
+
       <div class="shr-grid">
-        <button type="button" class="shr-btn shr-btn--copy" (click)="copyLink()">
-          <i class="bi bi-link-45deg"></i><span>{{ 'shared.share.copyLink' | translate }}</span>
+        <button type="button" class="shr-btn" (click)="copyLink()">
+          <span class="shr-btn__icon shr-btn__icon--copy"><i class="bi bi-link-45deg"></i></span>
+          <span class="shr-btn__label">{{ 'shared.share.copyLink' | translate }}</span>
         </button>
-        <button type="button" class="shr-btn shr-btn--whatsapp" (click)="whatsapp()">
-          <i class="bi bi-whatsapp"></i><span>{{ 'shared.share.whatsapp' | translate }}</span>
+        <button type="button" class="shr-btn" (click)="whatsapp()">
+          <span class="shr-btn__icon shr-btn__icon--whatsapp"><i class="bi bi-whatsapp"></i></span>
+          <span class="shr-btn__label">{{ 'shared.share.whatsapp' | translate }}</span>
         </button>
-        @if (canShareNative) {
-          <button type="button" class="shr-btn shr-btn--other" (click)="other()">
-            <i class="bi bi-share-fill"></i><span>{{ 'shared.share.otherApps' | translate }}</span>
-          </button>
-        }
+        <button type="button" class="shr-btn" (click)="other()">
+          <span class="shr-btn__icon shr-btn__icon--other"><i class="bi bi-share-fill"></i></span>
+          <span class="shr-btn__label">{{ 'shared.share.otherApps' | translate }}</span>
+        </button>
       </div>
     </div>
   </div>

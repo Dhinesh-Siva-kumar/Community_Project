@@ -11,10 +11,16 @@ import { ShareService } from '../../../core/services/share.service';
  * multi-platform popups previously copy-pasted into jobs.component.ts,
  * user-dashboard.component.ts, and community-detail.component.ts.
  *
- * "Other apps" only renders where `navigator.share` actually exists
- * (mainly mobile browsers) — there's nothing useful to fall back to on a
- * desktop browser without it, so the button simply isn't shown there
- * rather than rendering something that does nothing.
+ * "Other apps" is always shown — `navigator.share` only exists in a subset
+ * of browsers (desktop Firefox/older Safari have no Web Share API at all,
+ * and it requires a secure context), and even where it exists the call can
+ * reject for reasons unrelated to the user cancelling. Previously the
+ * button was hidden entirely when unsupported, and any failure was
+ * swallowed silently — both looked like "the button doesn't work" from a
+ * user's seat. Now it always attempts native share first where available,
+ * and falls back to copying the link (so there's always a real result)
+ * whenever native share is unsupported or fails for any reason other than
+ * the user backing out of the OS share sheet.
  */
 @Component({
   selector: 'app-share-modal',
@@ -56,6 +62,14 @@ export class ShareModalComponent {
   }
 
   async other(): Promise<void> {
-    await this.shareSvc.shareNative(this.url(), this.shareText() ?? undefined, this.shareText() ?? undefined);
+    if (this.canShareNative) {
+      const shared = await this.shareSvc.shareNative(this.url(), this.shareText() ?? undefined, this.shareText() ?? undefined);
+      // `shareNative` returns true both on a real share and on the user
+      // cancelling the OS sheet (AbortError) — either way there's nothing
+      // more to do. It only returns false when native share genuinely
+      // isn't usable, which is when the copy fallback below kicks in.
+      if (shared) return;
+    }
+    this.shareSvc.copyLink(this.url());
   }
 }
