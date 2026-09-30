@@ -285,7 +285,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     this.filterCities().map(c => ({ value: c.name, label: c.name }))
   );
   dialCodeOptions = computed<SelectOption[]>(() =>
-    this.countries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji} ${c.dial_code}` }))
+    this.countries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji} ${c.name} (${c.dial_code})` }))
   );
 
   // ═══════════════════════════════════════════════════════════

@@ -560,10 +560,13 @@
 }
 
 // ── Phone field: dial code + number ──────────────────────────────
+// Dial-code select is wide enough for flag + full country name + dial
+// code (e.g. "🇬🇧 United Kingdom (+44)"); the number input fills the
+// rest of the row.
 .jbf-phone-field {
   display: flex;
   gap: 8px;
 
-  &__dial { width: 118px; flex-shrink: 0; }
-  &__number { padding-left: 14px; }
+  &__dial { width: 260px; flex-shrink: 0; }
+  &__number { flex: 1 1 auto; min-width: 0; padding-left: 14px; }
 }

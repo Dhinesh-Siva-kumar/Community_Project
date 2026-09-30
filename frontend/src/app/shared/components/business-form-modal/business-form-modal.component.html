@@ -147,12 +147,12 @@
 
           <div class="row g-3">
             <!-- Row 1: Phone Country + Phone -->
-            <div class="col-md-4" [class.cm-field-group--error]="businessForm.get('phoneCountryId')?.invalid && businessForm.get('phoneCountryId')?.touched">
+            <div class="col-md-6" [class.cm-field-group--error]="businessForm.get('phoneCountryId')?.invalid && businessForm.get('phoneCountryId')?.touched">
               <label class="jb-label">{{ 'components.businessForm.phoneCountryLabel' | translate }} <span class="jb-optional">{{ 'common.optionalParen' | translate }}</span></label>
               <app-searchable-select formControlName="phoneCountryId" [options]="phoneCountryOptions()"
                 [placeholder]="'components.businessForm.countryCodePlaceholder' | translate"></app-searchable-select>
             </div>
-            <div class="col-md-8">
+            <div class="col-md-6">
               <label class="jb-label" for="bizFormPhone">{{ 'components.businessForm.phoneLabel' | translate }} <span class="jb-optional">{{ 'common.optionalParen' | translate }}</span></label>
               <div class="jb-input-group">
                 <i class="bi bi-telephone jb-input-group__icon"></i>
@@ -173,12 +173,12 @@
                  synced with phone; the field itself always holds just the
                  local digits, never a country code. -->
             @if (!businessForm.get('sameAsPhone')?.value) {
-              <div class="col-md-4" [class.cm-field-group--error]="businessForm.get('whatsappCountryId')?.invalid && businessForm.get('whatsappCountryId')?.touched">
+              <div class="col-md-6" [class.cm-field-group--error]="businessForm.get('whatsappCountryId')?.invalid && businessForm.get('whatsappCountryId')?.touched">
                 <label class="jb-label">{{ 'components.businessForm.whatsappCountryLabel' | translate }}</label>
                 <app-searchable-select formControlName="whatsappCountryId" [options]="phoneCountryOptions()"
                   [placeholder]="'components.businessForm.countryCodePlaceholder' | translate"></app-searchable-select>
               </div>
-              <div class="col-md-8">
+              <div class="col-md-6">
                 <label class="jb-label" for="bizFormWa">{{ 'components.businessForm.whatsappLabel' | translate }}</label>
                 <div class="jb-input-group">
                   <i class="bi bi-whatsapp jb-input-group__icon"></i>

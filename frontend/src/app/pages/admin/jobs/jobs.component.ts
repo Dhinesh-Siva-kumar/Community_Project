@@ -453,7 +453,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
     this.countries().map(c => ({ value: c.id, label: `${c.flag_emoji} ${c.name}` }))
   );
   dialCodeOptions = computed<SelectOption[]>(() =>
-    this.countries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji} ${c.dial_code}` }))
+    this.countries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji} ${c.name} (${c.dial_code})` }))
   );
 
   // ─── Static Options ─────────────────────────────────────────

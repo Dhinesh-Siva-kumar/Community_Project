@@ -259,6 +259,10 @@
                 </div>
               </div>
 
+              @if (getPhonePreview(); as phonePreview) {
+                <div class="mobile-preview">{{ phonePreview }}</div>
+              }
+
               <!-- Password -->
               <div class="field-group">
                 <label class="field-label" for="reg-password">{{ 'auth.register.passwordLabel' | translate }}</label>

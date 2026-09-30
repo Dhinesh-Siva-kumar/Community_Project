@@ -166,7 +166,7 @@ export class JobFormModalComponent implements OnChanges, OnDestroy {
   phoneCountries = signal<Country[]>([]);
   private phoneCountriesLoaded = false;
   dialCodeOptions = computed<SelectOption[]>(() =>
-    this.phoneCountries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji ?? ''} ${c.dial_code}`.trim() })),
+    this.phoneCountries().map(c => ({ value: c.dial_code, label: `${c.flag_emoji ?? ''} ${c.name} (${c.dial_code})`.trim() })),
   );
 
   // ── Location — Country → Division(s) → City → Postal cascade ──

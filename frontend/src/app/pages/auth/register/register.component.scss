@@ -6,6 +6,22 @@
 // Shared card/field/button/OTP/modal/theme rules live in ../_auth-shared.scss
 // ===========================
 
+// Register's card is wider than Login/Forgot-Password's shared 452px so the
+// Country field (flag + full name + dial code) and Mobile field both have
+// room to breathe on the same row, instead of squeezing Mobile down to fit.
+.auth-container {
+  max-width: 560px;
+
+  @container auth (min-width: 980px) {
+    grid-template-columns: minmax(0, 1fr) minmax(560px, .86fr);
+    max-width: 1280px;
+  }
+}
+
+.auth-card {
+  max-width: 560px;
+}
+
 // Step-specific OTP theme accents (Register's OTP flow uses tinted vars
 // that Login/Forgot-Password don't need)
 :host[data-theme='light'] {
@@ -40,11 +56,24 @@
 }
 
 .custom-mobile-row {
-  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+  // Country and Mobile split the row evenly.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 
   @include media-sm-max {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+// One-line "🇬🇧 +44 7911123456" preview shown under the Country/Mobile row
+// once both are filled in — confirms the exact number that will be OTP'd.
+.mobile-preview {
+  margin-top: -4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--auth-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 // Password strength bar/criteria now fully owned by ../_auth-shared.scss
@@ -63,5 +92,17 @@
 @media (prefers-reduced-motion: reduce) {
   .step-form-enter {
     animation: none;
+  }
+}
+
+// Home / Language / Theme controls are `position: fixed` at top:20px
+// (see ../_auth-shared.scss), ~62px tall including their own top offset.
+// The shared page padding-top (34px) is shorter than that, so on mobile —
+// where Register's tall form pushes .auth-card right up against the top —
+// the card header sat underneath/overlapping those fixed controls. Push
+// the card down below them on narrow viewports only.
+@include media-sm-max {
+  .auth-page {
+    padding-top: 84px;
   }
 }

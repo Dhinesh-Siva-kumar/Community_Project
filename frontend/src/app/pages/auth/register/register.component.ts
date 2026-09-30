@@ -379,7 +379,7 @@ export class RegisterComponent {
         this.countries = res.data;
         this.countryOptions = this.countries.map(c => ({
           value: c.id,
-          label: `${c.flag_emoji || this.getFlagEmoji(c.iso2)} ${c.dial_code}`,
+          label: `${c.flag_emoji || this.getFlagEmoji(c.iso2)} ${c.name} (${c.dial_code})`,
         }));
         const defaultCountry = this.countries.find(c => c.name === 'India');
         if (defaultCountry) {
@@ -437,6 +437,15 @@ export class RegisterComponent {
     const country = this.countries.find(c => c.id == raw.countryID);
     if (!country) return '';
     return `${country.dial_code}${raw.mobile}`;
+  }
+
+  /** One-line "🇬🇧 United Kingdom +44 7911123456" preview shown once both Country and a valid Mobile are set. */
+  getPhonePreview(): string {
+    const raw     = this.registerForm.getRawValue();
+    const country = this.countries.find(c => c.id == raw.countryID);
+    if (!country || !raw.mobile || this.f1['mobile'].invalid) return '';
+    const flag = country.flag_emoji || this.getFlagEmoji(country.iso2);
+    return `${flag} ${country.name} ${country.dial_code} ${raw.mobile}`;
   }
 
   verifyOtp(): void {
