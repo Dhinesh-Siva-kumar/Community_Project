@@ -26,11 +26,12 @@ import { InlineSpinnerComponent } from '../../../shared/components/inline-spinne
 import { finalize } from 'rxjs/operators';
 import { enumLabelKey, enumSelectOptions } from '../../../shared/constants/enum-labels';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
-import { environment } from '../../../../environments/environment';
 import { JobFormModalComponent } from '../../../shared/components/job-form-modal/job-form-modal.component';
+import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
+import { ShareService } from '../../../core/services/share.service';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
-
-type JobSharePlatform = 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'linkedin' | 'email' | 'pinterest';
 
 // ─── Active filter chip model ────────────────────────────────
 export interface FilterChip {
@@ -54,7 +55,8 @@ const CONFIRM_CLOSE_DELAY_MS = 900;
     CommonModule, FormsModule, DatePipe,
     SearchableSelectComponent, ImageUrlPipe, ImageViewerComponent,
     ImageErrorHandlerDirective, InfiniteScrollDirective, ScrollLockDirective, TranslatePipe, EnumLabelPipe,
-    JobFormModalComponent, InlineSpinnerComponent],
+    JobFormModalComponent, InlineSpinnerComponent, SaveButtonComponent,
+    ShareModalComponent, GuestPreviewBannerComponent],
   templateUrl: './jobs.component.html',
   styleUrls: ['./jobs.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -77,6 +79,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   private layoutService     = inject(LayoutService);
   private toast             = inject(ToastService);
   private masterDataService = inject(MasterDataService);
+  protected shareSvc         = inject(ShareService);
   private route             = inject(ActivatedRoute);
   private router            = inject(Router);
   private destroy$          = new Subject<void>();
@@ -247,14 +250,9 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   jobToDelete        = signal<Job | null>(null);
   deleting           = signal(false);
 
-  // ─── Share modal — native Web Share API is tried first (see
-  // shareJob()); this popup is the fallback for browsers/desktops
-  // without it, offering the same social platforms as the post-share
-  // popup on the dashboard/community feeds. ────────────────────
+  // ─── Share modal ──────────────────────────────────────────────
   shareModalOpen     = signal(false);
   shareTargetJob     = signal<Job | null>(null);
-  sharePopupBlocked  = signal(false);
-  blockedShareUrl    = signal<string | null>(null);
 
   // ─── Computed: current user helpers ─────────────────────────
   currentUserId  = computed(() => this.authService.currentUser()?.id ?? '');
@@ -442,6 +440,14 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
       this.loadMyPendingJobsCount();
     }
 
+    // Shareable direct link — /user/jobs/:id (used by the Share button and
+    // the backend's /share/job/:id OG page) opens the Job Details modal for
+    // that job. Unlike the legacy ?jobId= query param below, this is a real
+    // route param, so the URL stays as-is — bookmarkable/shareable, not
+    // stripped after landing.
+    const routeJobId = this.route.snapshot.paramMap.get('id');
+    if (routeJobId) this.openJobFromRouteParam(routeJobId);
+
     // Deep-link support — e.g. the Profile page's "My Jobs" tab navigates
     // here with ?jobId=xxx to expand and scroll straight to that job's card.
     this.route.queryParams.subscribe(params => {
@@ -458,6 +464,21 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
           replaceUrl: true,
         });
       }
+    });
+  }
+
+  /** Same fetch-and-prepend as openJobFromQueryParam, but opens the full
+   * Job Details modal (works regardless of card/list/grid view mode) and
+   * never touches the URL — the route param already IS the canonical URL. */
+  private openJobFromRouteParam(id: string): void {
+    this.jobService.getJob(id).subscribe({
+      next: job => {
+        if (!this.jobs().some(j => j.id === id)) {
+          this.jobs.update(list => [job, ...list]);
+        }
+        this.viewingJob.set(job);
+      },
+      error: () => this.toast.error('user.jobs.toast.jobNotFoundNoLonger'),
     });
   }
 
@@ -845,6 +866,11 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     if (wasEditing && job.status === 'PENDING') this.loadMyPendingJobsCount();
   }
 
+  onJobSavedChange(job: Job, saved: boolean): void {
+    this.jobs.update(list => list.map(j => j.id === job.id ? { ...j, isSaved: saved } : j));
+    this.viewingJob.update(j => j && j.id === job.id ? { ...j, isSaved: saved } : j);
+  }
+
   // ─── Delete confirmation modal ───────────────────────────────
   openDeleteConfirm(job: Job, event: Event): void {
     event.stopPropagation();
@@ -961,103 +987,17 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
 
   shareJob(job: Job, event: Event): void {
     event.stopPropagation();
-    // Always shows the WhatsApp/Facebook/etc. popup instead of falling back
-    // to navigator.share() — Chrome supports the native Web Share API (and
-    // would otherwise hand off to the OS share sheet), but this popup should
-    // be consistent across every browser.
-    this.openShareModal(job);
-  }
-
-  openShareModal(job: Job): void {
     this.shareTargetJob.set(job);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
     this.shareModalOpen.set(true);
   }
 
   closeShareModal(): void {
     this.shareModalOpen.set(false);
     this.shareTargetJob.set(null);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
   }
 
-  shareVia(platform: JobSharePlatform): void {
-    const job = this.shareTargetJob();
-    if (!job) return;
-
-    const shareUrl = this.getJobShareUrl(job.id);
-    const text = this.getJobShareText(job);
-    const imageUrl = this.getJobShareImage(job);
-    const encodedUrl = encodeURIComponent(shareUrl);
-    const encodedText = encodeURIComponent(text);
-    const encodedTextWithUrl = encodeURIComponent(`${shareUrl}\n\n${text}`);
-    const encodedImage = imageUrl ? encodeURIComponent(imageUrl) : '';
-
-    let target = '';
-    switch (platform) {
-      case 'whatsapp':
-        target = `https://wa.me/?text=${encodedTextWithUrl}`;
-        break;
-      case 'facebook':
-        target = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
-        break;
-      case 'x':
-        target = `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'telegram':
-        target = `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'linkedin':
-        target = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
-        break;
-      case 'email':
-        target = `mailto:?subject=${encodeURIComponent(job.title)}&body=${encodedTextWithUrl}`;
-        break;
-      case 'pinterest':
-        target = imageUrl
-          ? `https://pinterest.com/pin/create/button/?url=${encodedUrl}&media=${encodedImage}&description=${encodedText}`
-          : `https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedText}`;
-        break;
-    }
-
-    if (platform === 'email') {
-      window.location.href = target;
-      return;
-    }
-
-    this.openShareTarget(target, platform);
-  }
-
-  private openShareTarget(target: string, platform: JobSharePlatform): void {
-    const popupFeatures = platform === 'whatsapp' ? 'width=980,height=760' : 'width=680,height=720';
-
-    const popup = window.open(target, '_blank', popupFeatures);
-    if (!popup) {
-      this.sharePopupBlocked.set(true);
-      this.blockedShareUrl.set(target);
-      return;
-    }
-
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
-    popup.opener = null;
-  }
-
-  openShareInSameTab(): void {
-    const target = this.blockedShareUrl();
-    if (!target) return;
-    window.location.href = target;
-  }
-
-  copyShareLink(): void {
-    const job = this.shareTargetJob();
-    if (!job) return;
-
-    const shareUrl = this.getJobShareUrl(job.id);
-    navigator.clipboard.writeText(shareUrl)
-      .then(() => this.toast.success('user.jobs.toast.shareLinkCopied'))
-      .catch(() => this.toast.error('user.jobs.toast.failedCopyShareLink'));
+  getShareUrl(job: Job): string {
+    return this.shareSvc.getShareUrl('job', job.id);
   }
 
   /** Touch-primary devices (phones/tablets) get the native mail/dialer
@@ -1090,46 +1030,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   }
 
   getShareText(job: Job): string {
-    return this.getJobShareText(job);
-  }
-
-  private getJobShareText(job: Job): string {
     return job.companyName ? `${job.title} at ${job.companyName}` : job.title;
-  }
-
-  private getJobShareUrl(jobId: string): string {
-    const base = this.getShareBaseOrigin();
-    return `${base}/user/jobs?jobId=${jobId}`;
-  }
-
-  private getJobShareImage(job: Job): string | null {
-    const path = job.companyLogo || job.images?.[0];
-    return path ? this.resolveShareImageUrl(path) : null;
-  }
-
-  private resolveShareImageUrl(pathOrUrl: string): string {
-    if (/^(https?:)?\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) {
-      return pathOrUrl;
-    }
-    const base = environment.wsUrl || window.location.origin;
-    const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-    return `${base.replace(/\/$/, '')}${normalized}`;
-  }
-
-  private getShareBaseOrigin(): string {
-    const wsOrigin = (environment.wsUrl || '').trim();
-    if (wsOrigin) return wsOrigin.replace(/\/$/, '');
-
-    const apiUrl = (environment.apiUrl || '').trim();
-    if (apiUrl) {
-      try {
-        return new URL(apiUrl, window.location.origin).origin;
-      } catch {
-        // ignore and fall back to current origin
-      }
-    }
-
-    return window.location.origin.replace(/\/$/, '');
   }
 
   // ─── Card Helpers ────────────────────────────────────────────

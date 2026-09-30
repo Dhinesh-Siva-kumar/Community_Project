@@ -73,6 +73,28 @@ export async function findMine(req: Request, res: Response, next: NextFunction):
   } catch (err) { next(err); }
 }
 
+export async function getSavedJobs(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = ListJobsQueryDto.parse(req.query);
+    const result = await jobsService.findAll({ ...query, savedByUserId: req.user!.sub, viewerId: req.user!.sub });
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function saveJob(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await jobsService.saveJob(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function unsaveJob(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await jobsService.unsaveJob(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
 export async function findPending(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListPendingJobsQueryDto.parse(req.query);

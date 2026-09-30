@@ -6,6 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, finalize } from 'rxjs/operators';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { CommunityService } from '../../../core/services/community.service';
@@ -14,6 +15,7 @@ import { JobService } from '../../../core/services/job.service';
 import { EventService } from '../../../core/services/event.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ShareService } from '../../../core/services/share.service';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { DiscoveryService } from '../../../core/services/discovery.service';
 import { AuthPromptService } from '../../../core/services/auth-prompt.service';
@@ -43,13 +45,11 @@ import { ImageErrorHandlerDirective } from '../../../shared/directives/image-err
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { ProfileTabsComponent, ProfileTab } from '../../../shared/components/profile-tabs/profile-tabs.component';
 import { EventDateBadgeComponent } from '../../../shared/components/event-date-badge/event-date-badge.component';
-import { environment } from '../../../../environments/environment';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { RelativeTimeService } from '../../../core/services/relative-time.service';
 import { PostVideoComponent } from '../../../shared/components/post-video/post-video.component';
 
-type SharePlatform = 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'linkedin' | 'email' | 'pinterest';
 
 type PostTab = 'ALL' | 'POPULAR' | 'HELP' | 'EMERGENCY' | 'ENQUIRY';
 
@@ -109,7 +109,7 @@ interface AnimatedStat {
 @Component({
   selector: 'app-user-dashboard',
   standalone: true,
-  imports: [PostVideoComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, DatePipe, ImageUrlPipe, ImageErrorHandlerDirective, ScrollLockDirective, ProfileTabsComponent, EventDateBadgeComponent, TranslatePipe, InlineSpinnerComponent],
+  imports: [PostVideoComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, DatePipe, ImageUrlPipe, ImageErrorHandlerDirective, ScrollLockDirective, ProfileTabsComponent, EventDateBadgeComponent, TranslatePipe, InlineSpinnerComponent, ShareModalComponent],
   templateUrl: './user-dashboard.component.html',
   styleUrls: ['./user-dashboard.component.scss'],
 })
@@ -133,6 +133,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   private eventService = inject(EventService);
   private businessService = inject(BusinessService);
   private toast = inject(ToastService);
+  protected shareSvc = inject(ShareService);
   private fb = inject(FormBuilder);
   private platformId = inject(PLATFORM_ID);
   private onboardingService = inject(OnboardingService);
@@ -170,8 +171,6 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   // Share modal
   shareModalOpen = signal(false);
   shareTargetPost = signal<Post | null>(null);
-  sharePopupBlocked = signal(false);
-  blockedShareUrl = signal<string | null>(null);
 
   // Post interactions (like / comment / share / save)
   likingPost = signal<string | null>(null);
@@ -980,139 +979,18 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  async sharePost(post: Post): Promise<void> {
-    const shareUrl = this.getShareUrl(post.id);
-    const postText = this.getShareContentText(post);
-    const shareTitle = `${post.community?.name ?? 'Community'} Post`;
-
-    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
-      this.openShareModal(post);
-      return;
-    }
-
-    try {
-      const files = await this.buildShareFiles(post.images);
-
-      if (files.length > 0) {
-        // The Web Share API rejects `url` combined with `files` (canShare()
-        // returns false), so the link is folded into `text` instead — this
-        // way the image and the link still travel together in one share.
-        const withFiles: ShareData = {
-          title: shareTitle,
-          text: `${postText}\n\n${shareUrl}`,
-          files,
-        };
-        if (typeof navigator.canShare === 'function' && navigator.canShare(withFiles)) {
-          await navigator.share(withFiles);
-          return;
-        }
-      }
-
-      await navigator.share({ title: shareTitle, text: postText, url: shareUrl });
-    } catch (error: unknown) {
-      const err = error as { name?: string };
-      if (err?.name === 'AbortError') return;
-      this.openShareModal(post);
-    }
-  }
-
-  openShareModal(post: Post): void {
+  sharePost(post: Post): void {
     this.shareTargetPost.set(post);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
     this.shareModalOpen.set(true);
   }
 
   closeShareModal(): void {
     this.shareModalOpen.set(false);
     this.shareTargetPost.set(null);
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
   }
 
-  shareVia(platform: SharePlatform): void {
-    const post = this.shareTargetPost();
-    if (!post) return;
-
-    const shareUrl = this.getShareUrl(post.id);
-    const text = this.getShareContentText(post);
-    const imageUrl = post.images?.[0] ? this.resolveImageUrl(post.images[0]) : null;
-    const encodedUrl = encodeURIComponent(shareUrl);
-    const encodedText = encodeURIComponent(text);
-    const encodedTextWithUrl = encodeURIComponent(`${shareUrl}\n\n${text}`);
-    const encodedImage = imageUrl ? encodeURIComponent(imageUrl) : '';
-
-    let target = '';
-    switch (platform) {
-      case 'whatsapp':
-        target = `https://wa.me/?text=${encodedTextWithUrl}`;
-        break;
-      case 'facebook':
-        target = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
-        break;
-      case 'x':
-        target = `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'telegram':
-        target = `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`;
-        break;
-      case 'linkedin':
-        target = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
-        break;
-      case 'email':
-        target = `mailto:?subject=${encodeURIComponent(`${post.community?.name ?? 'Community'} Post`)}&body=${encodedTextWithUrl}`;
-        break;
-      case 'pinterest':
-        target = imageUrl
-          ? `https://pinterest.com/pin/create/button/?url=${encodedUrl}&media=${encodedImage}&description=${encodedText}`
-          : `https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedText}`;
-        break;
-    }
-
-    if (platform === 'email') {
-      window.location.href = target;
-      return;
-    }
-
-    this.openShareTarget(target, platform);
-  }
-
-  private openShareTarget(target: string, platform: SharePlatform): void {
-    const popupFeatures = platform === 'whatsapp'
-      ? 'width=980,height=760'
-      : 'width=680,height=720';
-
-    const popup = window.open(target, '_blank', popupFeatures);
-    if (!popup) {
-      this.sharePopupBlocked.set(true);
-      this.blockedShareUrl.set(target);
-      return;
-    }
-
-    this.sharePopupBlocked.set(false);
-    this.blockedShareUrl.set(null);
-    popup.opener = null;
-  }
-
-  openShareInSameTab(): void {
-    const target = this.blockedShareUrl();
-    if (!target) return;
-    window.location.href = target;
-  }
-
-  copyShareLink(): void {
-    const post = this.shareTargetPost();
-    if (!post) return;
-
-    const shareUrl = this.getShareUrl(post.id);
-    navigator.clipboard.writeText(shareUrl)
-      .then(() => this.toast.success('user.dashboard.toast.shareLinkCopied'))
-      .catch(() => this.toast.error('user.dashboard.toast.failedCopyShareLink'));
-  }
-
-  private getShareUrl(postId: string): string {
-    const base = this.getShareBaseOrigin();
-    return `${base}/share/post/${postId}`;
+  getShareUrl(postId: string): string {
+    return this.shareSvc.getShareUrl('post', postId);
   }
 
   getShareText(post: Post): string {
@@ -1124,62 +1002,8 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
     return `${compact.slice(0, previewLimit - 1).trimEnd()}...`;
   }
 
-  private getShareContentText(post: Post): string {
-    const communityName = post.community?.name ?? 'Community';
-    const compact = this.getCompactPostContent(post);
-    return compact ? `${communityName}: ${compact}` : `${communityName} shared a post`;
-  }
-
   private getCompactPostContent(post: Post): string {
     return (post.content || '').replace(/\s+/g, ' ').trim();
-  }
-
-  private async buildShareFiles(images: string[] | undefined): Promise<File[]> {
-    if (!images || images.length === 0) return [];
-
-    const results = await Promise.all(
-      images.slice(0, 4).map(async (image, index) => {
-        try {
-          const imageUrl = this.resolveImageUrl(image);
-          const response = await fetch(imageUrl, { mode: 'cors' });
-          if (!response.ok) return null;
-
-          const blob = await response.blob();
-          const mime = blob.type || 'image/jpeg';
-          const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-          return new File([blob], `post-${index + 1}.${ext}`, { type: mime });
-        } catch {
-          return null;
-        }
-      })
-    );
-
-    return results.filter((file): file is File => file !== null);
-  }
-
-  private resolveImageUrl(pathOrUrl: string): string {
-    if (/^(https?:)?\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) {
-      return pathOrUrl;
-    }
-    const base = environment.wsUrl || window.location.origin;
-    const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-    return `${base.replace(/\/$/, '')}${normalized}`;
-  }
-
-  private getShareBaseOrigin(): string {
-    const wsOrigin = (environment.wsUrl || '').trim();
-    if (wsOrigin) return wsOrigin.replace(/\/$/, '');
-
-    const apiUrl = (environment.apiUrl || '').trim();
-    if (apiUrl) {
-      try {
-        return new URL(apiUrl, window.location.origin).origin;
-      } catch {
-        // ignore and fall back to current origin
-      }
-    }
-
-    return window.location.origin.replace(/\/$/, '');
   }
 
   // ── Counter Animation ─────────────────────────────────────

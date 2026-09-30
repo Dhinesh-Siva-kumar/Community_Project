@@ -16,6 +16,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
+import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
+import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
+import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
 import { formatEventAddress as formatEventAddressUtil, eventLocationSummary as eventLocationSummaryUtil } from '../../../shared/utils/event-location';
 import { formatEventTimeRange as formatEventTimeRangeUtil } from '../../../shared/utils/event-date-format';
@@ -30,7 +34,7 @@ import { isHttpUrl } from '../../../shared/validators/url.validator';
 @Component({
   selector: 'app-event-detail',
   standalone: true,
-  imports: [CommonModule, DatePipe, RouterLink, ImageUrlPipe, EventDateBadgeComponent, QrCodeComponent, ImageViewerComponent, EventFormModalComponent, EventDeleteModalComponent, TranslatePipe, InlineSpinnerComponent],
+  imports: [CommonModule, DatePipe, RouterLink, ImageUrlPipe, EventDateBadgeComponent, QrCodeComponent, ImageViewerComponent, EventFormModalComponent, EventDeleteModalComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, GuestPreviewBannerComponent],
   templateUrl: './event-detail.component.html',
   styleUrls: ['./event-detail.component.scss'],
 })
@@ -38,6 +42,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   private eventService = inject(EventService);
   authService           = inject(AuthService);
   private toast        = inject(ToastService);
+  protected shareSvc    = inject(ShareService);
   private translate     = inject(TranslateService);
   private route  = inject(ActivatedRoute);
   private router = inject(Router);
@@ -134,6 +139,30 @@ export class EventDetailComponent implements OnInit, OnDestroy {
 
   openDeleteConfirm(): void { this.showDeleteConfirm.set(true); }
   closeDeleteConfirm(): void { this.showDeleteConfirm.set(false); }
+
+  // Save/bookmark is a user-app-only affordance — an ADMIN browsing this
+  // same shared component via /admin/events/:id gets Edit/Delete but not a
+  // "save for myself" action, which wouldn't make sense in that console.
+  isUserRoute = !this.router.url.startsWith('/admin');
+
+  onEventBookmarkedChange(saved: boolean): void {
+    this.event.update(e => e ? { ...e, isSaved: saved } : e);
+  }
+
+  shareModalOpen = signal(false);
+
+  shareEvent(event: MouseEvent): void {
+    event.stopPropagation();
+    this.shareModalOpen.set(true);
+  }
+
+  closeShareModal(): void {
+    this.shareModalOpen.set(false);
+  }
+
+  getShareUrl(evt: AppEvent): string {
+    return this.shareSvc.getShareUrl('event', evt.id);
+  }
 
   onEventDeleted(): void {
     this.router.navigate([this.basePath()], { queryParams: this.listQueryParams() });

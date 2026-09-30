@@ -127,6 +127,18 @@ export class JobService {
     return this.api.get<PaginatedResponse<Job>>('/jobs/mine', clean);
   }
 
+  getSavedJobs(params: JobsQueryParams = {}): Observable<PaginatedResponse<Job>> {
+    return this.api.get<PaginatedResponse<Job>>('/jobs/saved', params);
+  }
+
+  saveJob(id: string): Observable<void> {
+    return this.api.post<void>(`/jobs/${id}/save`);
+  }
+
+  unsaveJob(id: string): Observable<void> {
+    return this.api.delete<void>(`/jobs/${id}/save`);
+  }
+
   approveJob(id: string): Observable<Job> {
     return this.api.put<Job>(`/jobs/${id}/approve`);
   }

@@ -1,0 +1,17 @@
+<button
+  type="button"
+  class="save-btn"
+  [class.save-btn--lg]="size() === 'lg'"
+  [class.save-btn--pill]="variant() === 'pill'"
+  [class.save-btn--saved]="savedState()"
+  [disabled]="saving()"
+  (click)="toggle($event)"
+  [attr.aria-pressed]="savedState()"
+  [attr.aria-label]="(savedState() ? 'common.saved' : 'common.save') | translate"
+  [title]="(savedState() ? 'common.saved' : 'common.save') | translate"
+>
+  <i class="bi" [class.bi-bookmark-fill]="savedState()" [class.bi-bookmark]="!savedState()"></i>
+  @if (variant() === 'pill') {
+    <span class="save-btn__label">{{ (savedState() ? 'common.saved' : 'common.save') | translate }}</span>
+  }
+</button>

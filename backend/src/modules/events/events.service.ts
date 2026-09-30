@@ -242,10 +242,10 @@ export async function create(data: CreateEventDtoType, userId: string) {
   };
 }
 
-export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; viewerId?: string }) {
+export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string; viewerId?: string }) {
   const {
     pincode, nearPincode, eventMode, page, limit, search, country, stateId, cityId, eventCategory, status, approvalStatus,
-    dateFrom, dateTo, eventDateFrom, eventDateTo, sortBy = 'eventDate', sortDir = 'asc', skipActiveFilter, userId, viewerId,
+    dateFrom, dateTo, eventDateFrom, eventDateTo, sortBy = 'eventDate', sortDir = 'asc', skipActiveFilter, userId, savedByUserId, viewerId,
     visibilityType,
   } = params;
   const offset = (page - 1) * limit;
@@ -294,6 +294,10 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
     countQuery.whereIn('status', approvalStatus);
   }
   if (userId) { query.andWhere('e.user_id', userId); countQuery.andWhere('user_id', userId); }
+  if (savedByUserId) {
+    query.whereIn('e.id', db('event_saves').select('event_id').where('user_id', savedByUserId));
+    countQuery.whereIn('id', db('event_saves').select('event_id').where('user_id', savedByUserId));
+  }
 
   if (pincode) { query.andWhere('e.pincode', pincode); countQuery.andWhere({ pincode }); }
   if (eventMode) { query.andWhere('e.event_mode', eventMode); countQuery.andWhere({ event_mode: eventMode }); }
@@ -392,6 +396,12 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
     countQuery.count({ total: '*' }),
   ]);
 
+  const ids = (events as Array<Record<string, unknown>>).map((e) => e['id'] as string);
+  const currentUserSaves = (ids.length && viewerId)
+    ? await db('event_saves').whereIn('event_id', ids).andWhere('user_id', viewerId).select('event_id')
+    : [];
+  const savedEventIdSet = new Set((currentUserSaves as Array<Record<string, unknown>>).map((row) => String(row['event_id'])));
+
   const data = (events as Array<Record<string, unknown>>).map((e) => ({
     id: e['id'],
     title: e['title'],
@@ -419,6 +429,7 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
     rejectionReason: e['rejection_reason'] ?? null,
     createdAt: e['created_at'],
     updatedAt: e['updated_at'],
+    isSaved: savedEventIdSet.has(String(e['id'])),
     user: { id: e['uid'], userName: e['user_name'], displayName: e['display_name'], avatar: e['avatar'] },
   }));
 
@@ -460,6 +471,10 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
     throw new AppError(404, 'Event not found', 'EVENT_FOUND');
   }
 
+  const isSaved = viewerId
+    ? !!(await db('event_saves').where({ event_id: id, user_id: viewerId }).first())
+    : false;
+
   return {
     id: e['id'],
     title: e['title'],
@@ -487,12 +502,32 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
     rejectionReason: e['rejection_reason'] ?? null,
     createdAt: e['created_at'],
     updatedAt: e['updated_at'],
+    isSaved,
     user: {
       id: e['uid'], userName: e['user_name'], displayName: e['display_name'],
       email: viewerId ? e['user_email'] : undefined,
       avatar: e['avatar'],
     },
   };
+}
+
+// ─────────────────────────────────────────────────────────────
+// save / unsave
+// ─────────────────────────────────────────────────────────────
+export async function saveEvent(eventId: string, userId: string) {
+  const event = await db('events').where({ id: eventId }).first();
+  if (!event) throw new AppError(404, 'Event not found', 'EVENT_FOUND');
+  const existing = await db('event_saves').where({ event_id: eventId, user_id: userId }).first();
+  if (existing) throw new AppError(409, 'You have already saved this event', 'HAVE_ALREADY_SAVED_EVENT');
+  await db('event_saves').insert({ event_id: eventId, user_id: userId });
+  return { message: 'Event saved successfully' };
+}
+
+export async function unsaveEvent(eventId: string, userId: string) {
+  const saveRow = await db('event_saves').where({ event_id: eventId, user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!saveRow) throw new AppError(404, 'You have not saved this event', 'HAVE_SAVED_EVENT');
+  await db('event_saves').where({ id: saveRow['id'] as string }).delete();
+  return { message: 'Event unsaved successfully' };
 }
 
 /**

@@ -108,6 +108,18 @@ export class BusinessService {
     return this.api.get<PaginatedResponse<Business>>('/business/mine', params);
   }
 
+  getSavedBusinesses(params: BusinessQueryParams = {} as BusinessQueryParams): Observable<PaginatedResponse<Business>> {
+    return this.api.get<PaginatedResponse<Business>>('/business/saved', params);
+  }
+
+  saveBusiness(id: string): Observable<void> {
+    return this.api.post<void>(`/business/${id}/save`);
+  }
+
+  unsaveBusiness(id: string): Observable<void> {
+    return this.api.delete<void>(`/business/${id}/save`);
+  }
+
   approveBusiness(id: string): Observable<Business> {
     return this.api.put<Business>(`/business/${id}/approve`);
   }

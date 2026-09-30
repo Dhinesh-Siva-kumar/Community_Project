@@ -9,6 +9,7 @@ import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.component';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { SaveButtonComponent } from '../save-button/save-button.component';
 
 type HeroStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'REJECTED' | 'NEEDS_INFO';
 
@@ -28,7 +29,7 @@ type HeroStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'REJECTED' | 'NEEDS_INFO';
 @Component({
   selector: 'app-business-hero',
   standalone: true,
-  imports: [CommonModule, RouterLink, ImageUrlPipe, TranslatePipe, InlineSpinnerComponent],
+  imports: [CommonModule, RouterLink, ImageUrlPipe, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './business-hero.component.html',
   styleUrls: ['./business-hero.component.scss'],
@@ -43,10 +44,14 @@ export class BusinessHeroComponent {
   readonly pendingApprovalQueryParams = input<Record<string, string> | null>(null);
   /** Shows a spinner in the delete button while a delete is in flight. */
   readonly deleting = input<boolean>(false);
+  /** User-app-only affordance — the admin console doesn't set this, so it never gets a "save for myself" action here. */
+  readonly showSave = input<boolean>(false);
 
   readonly logoClick = output<void>();
   readonly edit = output<MouseEvent>();
   readonly delete = output<MouseEvent>();
+  readonly savedChange = output<boolean>();
+  readonly share = output<MouseEvent>();
 
   language = inject(LanguageService);
   private translationService = inject(TranslationService);

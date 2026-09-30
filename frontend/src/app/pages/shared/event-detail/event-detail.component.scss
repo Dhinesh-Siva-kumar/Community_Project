@@ -215,22 +215,30 @@
     &:hover { border-color: $color-primary; color: $color-primary-darker; background: $color-amber-50; }
   }
 
-  // Edit/Delete — icon-only, pushed to the end of the row (business-hero
-  // puts its own edit/delete buttons in the same spot).
+  // Edit/Delete — icon-only. Share (always rendered, see below) is the
+  // one that carries the auto-margin pushing this whole trailing icon
+  // group to the row's right edge, so Edit/Delete themselves stay flush
+  // against whatever precedes them.
   &--icon {
-    margin-left: auto;
     width: 44px; padding: 0; flex-shrink: 0;
     background: $color-bg-page; color: $color-stone-600; border: 1.5px solid $color-border;
     cursor: pointer;
     &:hover:not(:disabled) { background: $color-stone-50; color: $color-stone-900; border-color: $color-stone-300; }
-    & + & { margin-left: 0; }
 
     &.edp-action-btn--icon-danger {
       color: $color-danger; border-color: rgba($color-danger, 0.3);
       &:hover:not(:disabled) { background: rgba($color-danger, 0.06); color: $color-danger; border-color: $color-danger; }
     }
   }
+
+  // Share is always rendered (unlike Save/Edit/Delete, which are gated on
+  // route/ownership) — it's the one guaranteed-present element, so it's
+  // the one that carries the auto-margin pushing Save/Edit/Delete along
+  // with it to the row's right edge.
+  &--share { margin-left: auto; }
 }
+
+.edp-save { flex-shrink: 0; }
 
 // ── Two-column body ───────────────────────────────────────────
 .edp-layout {
@@ -516,8 +524,9 @@
   .edp-related__grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
   // Once Book Now/Join Meeting are wide enough to wrap onto their own
-  // line, the auto-margin that pins Edit/Delete to the right edge of the
-  // desktop row would instead strand them alone on a line by themselves,
-  // right-aligned with empty space to their left. Flow left-to-right instead.
-  .edp-action-btn--icon { margin-left: 0; }
+  // line, the auto-margin that pins Save/Edit/Delete to the right edge of
+  // the desktop row would instead strand them alone on a line by
+  // themselves, right-aligned with empty space to their left. Flow
+  // left-to-right instead.
+  .edp-action-btn--icon, .edp-action-btn--share, .edp-save { margin-left: 0; }
 }

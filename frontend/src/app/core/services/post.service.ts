@@ -117,6 +117,10 @@ export class PostService {
     return this.api.delete<void>(`/posts/${postId}/save`);
   }
 
+  getSavedPosts(params?: { page?: number; limit?: number }): Observable<PaginatedResponse<Post>> {
+    return this.api.get<PaginatedResponse<Post>>('/posts/saved', params ?? {});
+  }
+
   getComments(postId: string): Observable<Comment[]> {
     return this.api.get<any>(`/posts/${postId}/comments`).pipe(
       map((res: any) => Array.isArray(res) ? res : (res.data ?? []))

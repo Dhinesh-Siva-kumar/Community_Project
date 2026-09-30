@@ -85,6 +85,28 @@ export async function findMine(req: Request, res: Response, next: NextFunction):
   } catch (err) { next(err); }
 }
 
+export async function getSavedEvents(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = ListEventsQueryDto.parse(req.query);
+    const result = await eventsService.findAll({ ...query, savedByUserId: req.user!.sub, viewerId: req.user!.sub });
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function saveEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await eventsService.saveEvent(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function unsaveEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await eventsService.unsaveEvent(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
 export async function findPending(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListPendingEventsQueryDto.parse(req.query);

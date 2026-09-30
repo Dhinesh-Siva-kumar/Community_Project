@@ -1,0 +1,38 @@
+@if (open()) {
+  <div class="shr-backdrop" (click)="close()"></div>
+  <div class="shr-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="shrModalTitle" (click)="$event.stopPropagation()">
+    <div class="shr-header">
+      <div class="shr-header__icon"><i class="bi bi-share-fill"></i></div>
+      <div class="shr-header__text">
+        <h5 class="shr-header__title" id="shrModalTitle">{{ heading() }}</h5>
+        @if (subheading()) { <p class="shr-header__sub">{{ subheading() }}</p> }
+      </div>
+      <button type="button" class="shr-close" (click)="close()" [attr.aria-label]="'shared.share.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="shr-body">
+      @if (previewImage()) {
+        <div class="shr-preview-image-wrap">
+          <img [src]="previewImage()! | imageUrl" alt="" class="shr-preview-image" />
+        </div>
+      }
+      @if (previewText()) { <p class="shr-preview-text">{{ previewText() }}</p> }
+
+      <div class="shr-grid">
+        <button type="button" class="shr-btn shr-btn--copy" (click)="copyLink()">
+          <i class="bi bi-link-45deg"></i><span>{{ 'shared.share.copyLink' | translate }}</span>
+        </button>
+        <button type="button" class="shr-btn shr-btn--whatsapp" (click)="whatsapp()">
+          <i class="bi bi-whatsapp"></i><span>{{ 'shared.share.whatsapp' | translate }}</span>
+        </button>
+        @if (canShareNative) {
+          <button type="button" class="shr-btn shr-btn--other" (click)="other()">
+            <i class="bi bi-share-fill"></i><span>{{ 'shared.share.otherApps' | translate }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}

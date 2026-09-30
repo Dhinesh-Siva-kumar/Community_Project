@@ -1034,6 +1034,19 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
   .post__badge { margin-left: auto; margin-top: 4px; }
 }
 
+// Was missing entirely — .pact's own `flex: 1 1 0` (below) only takes
+// effect on an actual flex container, so without this the four action
+// buttons just fell back to normal inline flow: Like/Comment/Share (which
+// carry a count/label) rendered at their natural content width while the
+// icon-only Save button shrank to barely its own icon, easy to miss
+// entirely. This is what actually makes the four buttons an even row.
+.post__actions {
+  display: flex;
+  gap: 6px;
+
+  &--guest { gap: 10px; }
+}
+
 // Non-interactive like/comment counts in the guest feed — same visual
 // weight as .pact but no hover/cursor affordance (nothing happens on click).
 .pact--static {
@@ -1082,10 +1095,12 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
 
   &--share:hover { border-color:rgba(14,116,144,.34); background:var(--cd-f0fdfa, #f0fdfa); color:var(--cd-0f766e, #0f766e); }
 
-  &--save {
-    flex:0 0 auto;
-    &.saved { color:$color-primary-dark; border-color:rgba($color-primary-dark,.4); background:rgba($color-primary-dark,.08); }
-  }
+  // Same amber "saved" accent, and now the same equal-width pill sizing as
+  // Like/Comment/Share, that community-detail.component.scss's own
+  // .action-btn--save/--saved use — one consistent Save button look
+  // across every post list in the app.
+  &--save:hover { border-color:rgba($color-primary-dark,.4); background:rgba($color-primary-dark,.1); color:$color-primary-dark; }
+  &--save.saved { color:$color-primary-dark; border-color:rgba($color-primary-dark,.4); background:rgba($color-primary-dark,.08); font-weight:700; }
 }
 
 // ── Image lightbox ──────────────────────────────────────────

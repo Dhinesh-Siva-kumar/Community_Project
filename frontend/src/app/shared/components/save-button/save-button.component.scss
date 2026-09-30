@@ -1,0 +1,76 @@
+@use '../../../../assets/styles/index' as *;
+
+:host { display: inline-flex; }
+
+// Default ("sm"/"icon") — sized to sit next to a card's own edit/delete
+// icon buttons (um-iab ~32px, ev-card__action ~34px) without towering over
+// them. Amber/gold accent (same as the dashboard's own .pact--save.saved)
+// keeps "saved" visually consistent with the one bookmark toggle that
+// already shipped before this component existed.
+.save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1.5px solid rgba($color-primary-dark, 0.22);
+  background: rgba($color-primary-dark, 0.06);
+  border-radius: $radius-full;
+  cursor: pointer;
+  color: $color-primary-dark;
+  font-size: 0.82rem;
+  transition: all $duration-short $easing-standard;
+
+  &:hover:not(:disabled) {
+    background: $color-primary-dark;
+    border-color: $color-primary-dark;
+    color: #fff;
+  }
+
+  &:disabled { cursor: not-allowed; opacity: 0.6; }
+  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+
+  &--saved {
+    background: $color-primary-dark;
+    border-color: $color-primary-dark;
+    color: #fff;
+  }
+
+  // Detail-page action row (bh-btn--icon / edp-action-btn--icon are ~44px).
+  &--lg {
+    width: 44px;
+    height: 44px;
+    font-size: 1rem;
+  }
+
+  // Business card's Call/WhatsApp/Location style — icon-only pill that
+  // expands to reveal a label on hover/focus, same mechanic as
+  // .bl-card__action-btn.
+  &--pill {
+    width: 28px;
+    height: 28px;
+    overflow: hidden;
+    transition: width $duration-base $easing-standard, background-color $duration-short $easing-standard, border-color $duration-short $easing-standard;
+
+    &:hover, &:focus-visible { width: 92px; }
+  }
+}
+
+.save-btn__label {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width $duration-base $easing-standard, margin-left $duration-base $easing-standard, opacity $duration-short $easing-standard;
+}
+
+.save-btn--pill:hover .save-btn__label,
+.save-btn--pill:focus-visible .save-btn__label {
+  max-width: 60px;
+  margin-left: 6px;
+  opacity: 1;
+}

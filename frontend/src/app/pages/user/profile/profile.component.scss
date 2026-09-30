@@ -605,6 +605,12 @@ textarea.form-control { border-radius: $radius-sm; }
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+
+  // Saved tab's save button (defaults to 32px — sized for the Jobs/Business/
+  // Events *list pages'* own icon buttons) sits in the exact same row as
+  // every other tab's 36px .prf-btn--icon Edit/Delete — match that size here
+  // so switching tabs on this page doesn't show a visibly smaller icon.
+  ::ng-deep app-save-button .save-btn { width: 36px; height: 36px; }
 }
 
 // ── Status badges — same pill treatment used across Business/Community lists ──
@@ -635,6 +641,26 @@ textarea.form-control { border-radius: $radius-sm; }
 // rest of the app's "Add" CTAs already use, e.g. the Business/Events list
 // pages' header Add buttons).
 // ═══════════════════════════════════════════════════════════════
+// Saved tab's type filter chips.
+.prf-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 14px; border-radius: $radius-full;
+  border: 1.5px solid $color-stone-300;
+  background: $color-bg-light;
+  font-size: $font-size-xs; font-weight: $font-weight-bold; font-family: $font-family-body;
+  color: $color-stone-600;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+
+  &:hover { border-color: $color-primary; color: $color-primary-dark; }
+
+  &--active {
+    background: rgba($color-primary-dark, 0.1);
+    border-color: rgba($color-primary-dark, 0.4);
+    color: $color-primary-dark;
+  }
+}
+
 .prf-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 36px; padding: 0 16px; border-radius: $radius-full; border: none;

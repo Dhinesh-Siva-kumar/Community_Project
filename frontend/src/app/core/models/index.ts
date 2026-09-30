@@ -481,6 +481,7 @@ export interface Business {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
   // Country-aware address hierarchy — additive alongside the free-text
   // country/state/city/pincode above (kept for backward compatibility with
   // records saved before this existed). `stateId` is whichever division
@@ -524,6 +525,7 @@ export interface Event {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
 }
 
 export interface Job {
@@ -547,6 +549,7 @@ export interface Job {
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt: string;
+  isSaved?: boolean;
 
   // ── Company ──────────────────────────────────────────────────
   companyName?: string;

@@ -20,8 +20,11 @@ router.get('/',      optionalAuthenticate, ctrl.findAll);
 // Everything else is account-only.
 router.post('/',     authenticate, jobUpload, ctrl.create);
 router.get('/mine',  authenticate, ctrl.findMine);
+router.get('/saved', authenticate, ctrl.getSavedJobs);
 router.get('/pending', authenticate, authorize('ADMIN'), ctrl.findPending);
 router.get('/pending-count', authenticate, authorize('ADMIN'), ctrl.getPendingCount);
+router.post('/:id/save', authenticate, ctrl.saveJob);
+router.delete('/:id/save', authenticate, ctrl.unsaveJob);
 router.get('/:id',   optionalAuthenticate, ctrl.findOne);
 router.put('/:id/approve', authenticate, authorize('ADMIN'), ctrl.approve);
 router.put('/:id/reject', authenticate, authorize('ADMIN'), ctrl.reject);

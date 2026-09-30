@@ -431,17 +431,24 @@
             </button>
           }
 
-          <!-- Edit / Delete overlay — only for the caller's own events -->
-          @if (mine) {
-            <div class="ev-card__actions">
-              <button class="ev-card__action ev-card__action--edit" (click)="$event.stopPropagation(); openEditModal(evt)" [title]="'user.events.editEvent' | translate" [attr.aria-label]="'user.events.editEvent' | translate">
+          <!-- Save sits with Edit/Delete (owner) or alone (everyone else) in
+               the same bottom-right action group, instead of a separate
+               overlay — one place to look for "act on this card." -->
+          <div class="ev-card__actions" (click)="$event.stopPropagation()">
+            <button class="ev-card__action ev-card__action--share" (click)="shareEvent(evt, $event)" [title]="'user.events.shareEvent' | translate" [attr.aria-label]="'user.events.shareEvent' | translate">
+              <i class="bi bi-share-fill"></i>
+            </button>
+            <app-save-button entityType="event" [entityId]="evt.id" [isSaved]="!!evt.isSaved"
+              (savedChange)="onEventSavedChange(evt, $event)"></app-save-button>
+            @if (mine) {
+              <button class="ev-card__action ev-card__action--edit" (click)="openEditModal(evt)" [title]="'user.events.editEvent' | translate" [attr.aria-label]="'user.events.editEvent' | translate">
                 <i class="bi bi-pencil-fill"></i>
               </button>
-              <button class="ev-card__action ev-card__action--danger" (click)="$event.stopPropagation(); requestDelete(evt)" [title]="'user.events.deleteEvent' | translate" [attr.aria-label]="'user.events.deleteEvent' | translate">
+              <button class="ev-card__action ev-card__action--danger" (click)="requestDelete(evt)" [title]="'user.events.deleteEvent' | translate" [attr.aria-label]="'user.events.deleteEvent' | translate">
                 <i class="bi bi-trash3-fill"></i>
               </button>
-            </div>
-          }
+            }
+          </div>
         </div>
 
         <!-- Body -->
@@ -596,4 +603,17 @@
   [editEventId]="editingId()"
   (closed)="closeAddModal()"
   (saved)="onEventSaved($event)"></app-event-form-modal>
+
+@if (shareTargetEvent(); as shareEventData) {
+  <app-share-modal
+    [open]="shareModalOpen()"
+    [heading]="'user.events.shareEvent' | translate"
+    [subheading]="'user.events.chooseWhereShareEvent' | translate"
+    [url]="getShareUrl(shareEventData)"
+    [previewImage]="shareEventData.images?.length ? shareEventData.images[0] : null"
+    [previewText]="shareEventData.title"
+    [shareText]="shareEventData.title"
+    (closed)="closeShareModal()">
+  </app-share-modal>
+}
 

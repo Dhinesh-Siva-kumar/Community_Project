@@ -148,6 +148,10 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+
+  // Same no-shrink treatment as its .bh-btn--icon siblings (Edit/Delete),
+  // so the save button never gets squeezed narrower than its 44px target.
+  app-save-button { flex-shrink: 0; }
 }
 
 .bh-btn {

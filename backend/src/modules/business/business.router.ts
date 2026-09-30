@@ -27,8 +27,11 @@ router.put('/categories/:id', authenticate, authorize('ADMIN'), ctrl.updateCateg
 router.delete('/categories/:id', authenticate, authorize('ADMIN'), ctrl.deleteCategory);
 router.post('/', authenticate, uploadBusinessMedia.fields(businessUploadFields), ctrl.create);
 router.get('/mine', authenticate, ctrl.findMine);
+router.get('/saved', authenticate, ctrl.getSavedBusinesses);
 router.get('/pending', authenticate, authorize('ADMIN'), ctrl.findPending);
 router.get('/pending-count', authenticate, authorize('ADMIN'), ctrl.getPendingCount);
+router.post('/:id/save', authenticate, ctrl.saveBusiness);
+router.delete('/:id/save', authenticate, ctrl.unsaveBusiness);
 router.get('/:id', optionalAuthenticate, ctrl.findOne);
 router.put('/:id/approve', authenticate, authorize('ADMIN'), ctrl.approve);
 router.put('/:id/reject', authenticate, authorize('ADMIN'), ctrl.reject);

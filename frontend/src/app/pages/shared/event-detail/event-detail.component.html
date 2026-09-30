@@ -36,6 +36,10 @@
   } @else {
     @let evt = event()!;
 
+    @if (isUserRoute) {
+      <app-guest-preview-banner [message]="'user.events.guestPreviewMessage' | translate"></app-guest-preview-banner>
+    }
+
     <!-- ══ Identity card: image, badges, title, organizer ═══════ -->
     <div class="edp-identity">
 
@@ -127,7 +131,7 @@
            second time elsewhere on the page (the booking sidebar section
            below keeps only its QR code + copyable link, not a second
            "Book Now" button). -->
-      @if (hasValidBookingUrl(evt) || (hasValidMeetingLink(evt) && (evt.eventMode === 'Online' || evt.eventMode === 'Hybrid')) || canManage()) {
+      @if (hasValidBookingUrl(evt) || (hasValidMeetingLink(evt) && (evt.eventMode === 'Online' || evt.eventMode === 'Hybrid')) || canManage() || isUserRoute) {
         <div class="edp-actions">
           @if (hasValidBookingUrl(evt)) {
             <a class="edp-action-btn edp-action-btn--primary" [href]="evt.bookingUrl" target="_blank" rel="noopener">
@@ -138,6 +142,14 @@
             <a class="edp-action-btn edp-action-btn--outline" [href]="evt.locationLink" target="_blank" rel="noopener">
               <i class="bi bi-camera-video-fill"></i> {{ 'user.events.joinMeeting' | translate }}
             </a>
+          }
+          <button type="button" class="edp-action-btn edp-action-btn--icon edp-action-btn--share" (click)="shareEvent($event)"
+            [attr.aria-label]="'user.events.shareEvent' | translate" [title]="'user.events.shareEvent' | translate">
+            <i class="bi bi-share-fill"></i>
+          </button>
+          @if (isUserRoute) {
+            <app-save-button class="edp-save" entityType="event" [entityId]="evt.id" [isSaved]="!!evt.isSaved" size="lg"
+              (savedChange)="onEventBookmarkedChange($event)"></app-save-button>
           }
           @if (canManage()) {
             <button type="button" class="edp-action-btn edp-action-btn--icon" (click)="openEditModal()"
@@ -327,5 +339,16 @@
         (closed)="closeDeleteConfirm()"
         (deleted)="onEventDeleted()"></app-event-delete-modal>
     }
+
+    <app-share-modal
+      [open]="shareModalOpen()"
+      [heading]="'user.events.shareEvent' | translate"
+      [subheading]="'user.events.chooseWhereShareEvent' | translate"
+      [url]="getShareUrl(evt)"
+      [previewImage]="evt.images?.length ? evt.images[0] : null"
+      [previewText]="evt.title"
+      [shareText]="evt.title"
+      (closed)="closeShareModal()">
+    </app-share-modal>
   }
 </div>

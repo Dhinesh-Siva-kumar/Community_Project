@@ -744,13 +744,25 @@
 // Status ribbon, top-right over the image.
 .ev-card__status { position: absolute; top: 12px; right: 12px; box-shadow: 0 2px 8px rgba(28, 25, 23, 0.16); }
 
-// Edit / delete overlay — bottom-right over the image on frosted pills so
-// they stay legible over any photo. Only shown for the caller's own events.
+// Save + Edit/Delete overlay — bottom-right over the image on frosted
+// pills so they stay legible over any photo. Save always renders here;
+// Edit/Delete join it only for the caller's own events, so both live in
+// the one action group instead of two separate overlays.
 .ev-card__actions {
   position: absolute; bottom: 10px; right: 10px;
   display: flex; gap: 6px;
   opacity: 0.88; transition: opacity 200ms ease;
   .ev-card:hover &, .ev-card__action:focus-visible ~ & { opacity: 1; }
+
+  // Match the frosted-pill treatment of its .ev-card__action siblings —
+  // same size/backdrop, keeping the shared component's own amber "saved"
+  // fill (see save-button.component.scss) rather than overriding it.
+  ::ng-deep .save-btn {
+    width: 34px; height: 34px;
+    border: 1.5px solid rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 6px rgba(28, 25, 23, 0.22);
+  }
 }
 .ev-card__action {
   width: 34px; height: 34px; border-radius: $radius-full;

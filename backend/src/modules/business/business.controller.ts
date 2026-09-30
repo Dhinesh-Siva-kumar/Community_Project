@@ -116,6 +116,28 @@ export async function findMine(req: Request, res: Response, next: NextFunction):
   } catch (err) { next(err); }
 }
 
+export async function getSavedBusinesses(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = ListBusinessQueryDto.parse(req.query);
+    const result = await businessService.findAll({ ...query, savedByUserId: req.user!.sub, viewerId: req.user!.sub });
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function saveBusiness(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await businessService.saveBusiness(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function unsaveBusiness(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await businessService.unsaveBusiness(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
 export async function findPending(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListPendingBusinessQueryDto.parse(req.query);
