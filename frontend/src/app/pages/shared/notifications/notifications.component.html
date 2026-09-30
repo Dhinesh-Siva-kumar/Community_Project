@@ -5,50 +5,14 @@
       <p class="ntf-subtitle">{{ 'shared.notifications.everythingNeedsAttentionOnePlace' | translate }}</p>
     </div>
     <div class="ntf-header-actions">
-      <button type="button" class="ntf-icon-btn" [class.ntf-icon-btn-active]="showPreferences()" (click)="togglePreferencesPanel()" [title]="'shared.notifications.notificationPreferences' | translate" [attr.aria-label]="'shared.notifications.notificationPreferences' | translate">
+      <a class="ntf-icon-btn" [routerLink]="['/user/profile']" [queryParams]="{ tab: 'settings' }" [title]="'shared.notifications.notificationPreferences' | translate" [attr.aria-label]="'shared.notifications.notificationPreferences' | translate">
         <i class="bi bi-gear-fill" aria-hidden="true"></i>
-      </button>
+      </a>
       <button type="button" class="ntf-mark-all" (click)="markAllRead()">
         <i class="bi bi-check2-all" aria-hidden="true"></i> {{ 'shared.notifications.markAllAsRead' | translate }}
       </button>
     </div>
   </div>
-
-  @if (showPreferences()) {
-    <div class="ntf-prefs">
-      @if (preferencesLoading()) {
-        <div class="ntf-loading"><div class="spinner-border spinner-border-sm text-primary" role="status"></div></div>
-      } @else {
-        <div class="ntf-prefs-digest">
-          <app-toggle
-            [ngModel]="emailDigestEnabled()"
-            (ngModelChange)="toggleEmailDigest()"
-            [ngModelOptions]="{ standalone: true }"
-            [ariaLabel]="'shared.notifications.emailMeDailySummary' | translate">
-          </app-toggle>
-          <div>
-            <span class="ntf-prefs-digest-title">{{ 'shared.notifications.emailMeDailySummary' | translate }}</span>
-            <span class="ntf-prefs-digest-sub">{{ 'shared.notifications.getOnceDayEmailAnything' | translate }}</span>
-          </div>
-        </div>
-
-        <div class="ntf-prefs-list">
-          @for (t of allTypes; track t) {
-            <div class="ntf-prefs-row">
-              <span>{{ typeLabel(t) }}</span>
-              <app-toggle
-                size="sm"
-                [ngModel]="isTypeEnabled(t)"
-                (ngModelChange)="toggleType(t)"
-                [ngModelOptions]="{ standalone: true }"
-                [ariaLabel]="typeLabel(t)">
-              </app-toggle>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  }
 
   <div class="ntf-filters" role="tablist">
     <button type="button" class="ntf-filter" [class.ntf-filter-active]="filter() === 'all'" (click)="setFilter('all')">

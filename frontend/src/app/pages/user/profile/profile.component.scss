@@ -928,3 +928,25 @@ textarea.form-control { border-radius: $radius-sm; }
   .au-modal.cm-modal { width: calc(100vw - 24px); }
   .au-body.cm-modal-body { padding: 0 16px; }
 }
+
+// ── Settings tab — notification preferences (moved from the
+// Notifications page's gear-icon panel; same markup/classes). ─────
+.ntf-prefs-digest {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding-bottom: 0.9rem; border-bottom: 1px solid $color-border;
+}
+
+.ntf-prefs-digest-title { display: block; font-size: 13.5px; font-weight: $font-weight-semibold; color: $color-text-primary; }
+.ntf-prefs-digest-sub { display: block; font-size: 12px; color: $color-text-muted; margin-top: 2px; }
+
+.ntf-prefs-list {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 320px; overflow-y: auto;
+  margin-top: 0.9rem;
+}
+
+.ntf-prefs-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 7px 2px;
+  font-size: 13px; color: $color-text-primary;
+}

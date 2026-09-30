@@ -9,6 +9,7 @@ import { JobService, JobsQueryParams } from '../../../core/services/job.service'
 import { AuthService } from '../../../core/services/auth.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { AuthPromptService } from '../../../core/services/auth-prompt.service';
 import { MasterDataService, MasterState, MasterCity } from '../../../core/services/master-data.service';
 import { Country, Job, PaginatedResponse, VisibilityType } from '../../../core/models';
 import { SelectOption, SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
@@ -78,6 +79,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   authService               = inject(AuthService);
   private layoutService     = inject(LayoutService);
   private toast             = inject(ToastService);
+  private authPromptService = inject(AuthPromptService);
   private masterDataService = inject(MasterDataService);
   protected shareSvc         = inject(ShareService);
   private route             = inject(ActivatedRoute);
@@ -869,6 +871,36 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   onJobSavedChange(job: Job, saved: boolean): void {
     this.jobs.update(list => list.map(j => j.id === job.id ? { ...j, isSaved: saved } : j));
     this.viewingJob.update(j => j && j.id === job.id ? { ...j, isSaved: saved } : j);
+  }
+
+  // ── "I'm Interested" — the lightweight applicant-side signal; "Apply
+  // Now"/mailto: itself is external and has no in-app record, so this is
+  // the only thing that can notify the poster in-app. ──
+  togglingInterest = signal<string | null>(null);
+
+  toggleInterest(job: Job, event: Event): void {
+    event.stopPropagation();
+    if (this.togglingInterest() === job.id) return;
+    if (!this.authService.isAuthenticated()) { this.authPromptService.prompt(); return; }
+
+    this.togglingInterest.set(job.id);
+    const wasInterested = !!job.isInterested;
+    const action$ = wasInterested ? this.jobService.withdrawInterest(job.id) : this.jobService.expressInterest(job.id);
+
+    const patch = (interested: boolean) => {
+      this.jobs.update(list => list.map(j => j.id === job.id ? { ...j, isInterested: interested } : j));
+      this.viewingJob.update(j => j && j.id === job.id ? { ...j, isInterested: interested } : j);
+    };
+    patch(!wasInterested);
+
+    action$.subscribe({
+      next: () => this.togglingInterest.set(null),
+      error: () => {
+        patch(wasInterested);
+        this.toast.error(wasInterested ? 'user.jobs.failedWithdrawInterest' : 'user.jobs.failedExpressInterest');
+        this.togglingInterest.set(null);
+      },
+    });
   }
 
   // ─── Delete confirmation modal ───────────────────────────────

@@ -95,6 +95,20 @@ export async function unsaveJob(req: Request, res: Response, next: NextFunction)
   } catch (err) { next(err); }
 }
 
+export async function expressInterest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await jobsService.expressInterest(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function withdrawInterest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await jobsService.withdrawInterest(req.params['id'] as string, req.user!.sub);
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
 export async function findPending(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListPendingJobsQueryDto.parse(req.query);

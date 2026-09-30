@@ -1,10 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
+import { Router, RouterLink } from '@angular/router';
 import { NotificationService } from '../../../core/services/notification.service';
-import { ALL_NOTIFICATION_TYPES, Notification, NotificationType } from '../../../core/models';
-import { notificationIcon, notificationColor, notificationBgColor, notificationRoute, notificationTypeLabel } from '../../../shared/utils/notification-display';
+import { Notification } from '../../../core/models';
+import { notificationIcon, notificationColor, notificationBgColor, notificationRoute } from '../../../shared/utils/notification-display';
 import { timeAgo } from '../../../shared/utils/time-ago';
 import { TranslatePipe } from '@ngx-translate/core';
 import { NotificationTextPipe } from '../../../shared/pipes/notification-text.pipe';
@@ -14,7 +12,7 @@ type ReadFilter = 'all' | 'unread';
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [FormsModule, ToggleComponent, TranslatePipe, NotificationTextPipe],
+  imports: [RouterLink, TranslatePipe, NotificationTextPipe],
   templateUrl: './notifications.component.html',
   styleUrls: ['./notifications.component.scss'],
 })
@@ -38,16 +36,8 @@ export class NotificationsComponent implements OnInit {
     this.filter() === 'unread' ? this.items().filter((n) => !n.isRead) : this.items()
   );
 
-  // ── Preferences ──────────────────────────────────────────
-  showPreferences = signal(false);
-  preferencesLoading = signal(true);
-  mutedTypes = signal<Set<NotificationType>>(new Set());
-  emailDigestEnabled = signal(false);
-  readonly allTypes = ALL_NOTIFICATION_TYPES;
-
   ngOnInit(): void {
     this.load();
-    this.loadPreferences();
   }
 
   setFilter(filter: ReadFilter): void {
@@ -118,45 +108,5 @@ export class NotificationsComponent implements OnInit {
     if (route) {
       this.router.navigate(route.path, route.queryParams ? { queryParams: route.queryParams } : {});
     }
-  }
-
-  // ── Preferences ──────────────────────────────────────────
-  togglePreferencesPanel(): void {
-    this.showPreferences.update((v) => !v);
-  }
-
-  private loadPreferences(): void {
-    this.preferencesLoading.set(true);
-    this.notificationService.getPreferences().subscribe({
-      next: (prefs) => {
-        this.mutedTypes.set(new Set(prefs.mutedTypes));
-        this.emailDigestEnabled.set(prefs.emailDigestEnabled);
-        this.preferencesLoading.set(false);
-      },
-      error: () => this.preferencesLoading.set(false),
-    });
-  }
-
-  typeLabel(type: NotificationType): string {
-    return notificationTypeLabel(type);
-  }
-
-  isTypeEnabled(type: NotificationType): boolean {
-    return !this.mutedTypes().has(type);
-  }
-
-  toggleType(type: NotificationType): void {
-    const next = new Set(this.mutedTypes());
-    if (next.has(type)) next.delete(type);
-    else next.add(type);
-    this.mutedTypes.set(next);
-
-    this.notificationService.updatePreferences({ mutedTypes: Array.from(next) }).subscribe({ error: () => {} });
-  }
-
-  toggleEmailDigest(): void {
-    const next = !this.emailDigestEnabled();
-    this.emailDigestEnabled.set(next);
-    this.notificationService.updatePreferences({ emailDigestEnabled: next }).subscribe({ error: () => {} });
   }
 }

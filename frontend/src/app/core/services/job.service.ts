@@ -139,6 +139,14 @@ export class JobService {
     return this.api.delete<void>(`/jobs/${id}/save`);
   }
 
+  expressInterest(id: string): Observable<void> {
+    return this.api.post<void>(`/jobs/${id}/interest`);
+  }
+
+  withdrawInterest(id: string): Observable<void> {
+    return this.api.delete<void>(`/jobs/${id}/interest`);
+  }
+
   approveJob(id: string): Observable<Job> {
     return this.api.put<Job>(`/jobs/${id}/approve`);
   }

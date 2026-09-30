@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -13,7 +13,10 @@ import { PostService } from '../../../core/services/post.service';
 import { EventService } from '../../../core/services/event.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { GeographyService } from '../../../core/services/geography.service';
-import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division } from '../../../core/models';
+import { NotificationService } from '../../../core/services/notification.service';
+import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES } from '../../../core/models';
+import { notificationTypeLabel } from '../../../shared/utils/notification-display';
+import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ProfileHeaderComponent } from '../../../shared/components/profile-header/profile-header.component';
 import { ProfileTabsComponent, ProfileTab } from '../../../shared/components/profile-tabs/profile-tabs.component';
@@ -48,12 +51,12 @@ function postalCodeValidator(regex: string | null): ValidatorFn {
   selector: 'app-user-profile',
   standalone: true,
   imports: [PostVideoComponent, 
-    CommonModule, ReactiveFormsModule, DatePipe,
+    CommonModule, ReactiveFormsModule, FormsModule, DatePipe,
     SearchableSelectComponent,
     ProfileHeaderComponent, ProfileTabsComponent, ProfileInfoCardComponent, ProfileProgressComponent,
     BusinessFormModalComponent, BusinessDeleteModalComponent,
     CommunityFormModalComponent, CommunityDeleteModalComponent,
-    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective, SaveButtonComponent],
+    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective, SaveButtonComponent, ToggleComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.scss'],
 })
@@ -73,6 +76,7 @@ export class UserProfileComponent implements OnInit {
   private geographyService = inject(GeographyService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
+  private notificationService = inject(NotificationService);
 
   isTranslatingReasons = signal(false);
   private translatedReasons = signal<Map<string, string>>(new Map());
@@ -245,6 +249,7 @@ export class UserProfileComponent implements OnInit {
     { id: 'posts',       label: 'user.profile.tab.posts',         icon: 'bi-file-post',     color: '#F59E0B', bgColor: '#FEF3C7' },
     { id: 'events',      label: 'user.profile.tab.events',        icon: 'bi-calendar-event', color: '#7C3AED', bgColor: '#EDE9FE' },
     { id: 'saved',       label: 'user.profile.tab.saved',         icon: 'bi-bookmark',       color: '#DB2777', bgColor: '#FCE7F3' },
+    { id: 'settings',    label: 'user.profile.tab.settings',      icon: 'bi-gear',           color: '#57534E', bgColor: '#E7E5E4' },
   ];
 
   profCatOptions: SelectOption[] = [
@@ -477,6 +482,7 @@ export class UserProfileComponent implements OnInit {
     if (id === 'posts'       && !this.myPosts().length)       this.loadMyPosts();
     if (id === 'events'      && !this.myEvents().length)      this.loadMyEvents();
     if (id === 'saved') this.loadSavedByFilter(this.savedFilter());
+    if (id === 'settings') this.loadNotificationPreferences();
   }
 
   // ── Saved Items tab — one type shown at a time via a chip filter, each
@@ -544,6 +550,49 @@ export class UserProfileComponent implements OnInit {
   onSavedEventUnsaved(saved: boolean, id: string): void {
     if (saved) return;
     this.savedEvents.update(l => l.filter(e => e.id !== id));
+  }
+
+  // ── Settings tab — notification preferences (mute-by-type + email
+  // digest). Moved here from the Notifications page's gear-icon panel —
+  // same NotificationService calls, same signals, just relocated to where
+  // account-level settings belong. ──
+  preferencesLoading = signal(true);
+  mutedTypes = signal<Set<NotificationType>>(new Set());
+  emailDigestEnabled = signal(false);
+  readonly allNotificationTypes = ALL_NOTIFICATION_TYPES;
+
+  private loadNotificationPreferences(): void {
+    this.preferencesLoading.set(true);
+    this.notificationService.getPreferences().subscribe({
+      next: (prefs) => {
+        this.mutedTypes.set(new Set(prefs.mutedTypes));
+        this.emailDigestEnabled.set(prefs.emailDigestEnabled);
+        this.preferencesLoading.set(false);
+      },
+      error: () => this.preferencesLoading.set(false),
+    });
+  }
+
+  notificationTypeLabelFor(type: NotificationType): string {
+    return notificationTypeLabel(type);
+  }
+
+  isNotificationTypeEnabled(type: NotificationType): boolean {
+    return !this.mutedTypes().has(type);
+  }
+
+  toggleNotificationType(type: NotificationType): void {
+    const next = new Set(this.mutedTypes());
+    if (next.has(type)) next.delete(type);
+    else next.add(type);
+    this.mutedTypes.set(next);
+    this.notificationService.updatePreferences({ mutedTypes: Array.from(next) }).subscribe({ error: () => {} });
+  }
+
+  toggleEmailDigest(): void {
+    const next = !this.emailDigestEnabled();
+    this.emailDigestEnabled.set(next);
+    this.notificationService.updatePreferences({ emailDigestEnabled: next }).subscribe({ error: () => {} });
   }
 
   // ── Row-click navigation — Businesses/Communities/Jobs/Events rows jump

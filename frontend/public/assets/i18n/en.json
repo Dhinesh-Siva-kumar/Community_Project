@@ -3044,6 +3044,10 @@
       "hiringManager": "Hiring Manager",
       "gallery": "Gallery",
       "applyNow": "Apply Now",
+      "imInterested": "I'm Interested",
+      "interested": "Interested",
+      "failedExpressInterest": "Failed to record interest",
+      "failedWithdrawInterest": "Failed to withdraw interest",
       "contact": "Contact",
       "sendEmail": "Send Email",
       "copyEmail": "Copy Email",
@@ -3313,7 +3317,8 @@
         "jobs": "My Jobs",
         "posts": "My Posts",
         "events": "My Events",
-        "saved": "Saved"
+        "saved": "Saved",
+        "settings": "Settings"
       },
       "occupationOption": {
         "professional": "Professional",

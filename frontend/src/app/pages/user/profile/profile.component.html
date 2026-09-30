@@ -751,6 +751,47 @@
       </div>
     }
 
+    <!-- ==================== SETTINGS TAB ==================== -->
+    @if (activeTab() === 'settings') {
+      <div class="tab-enter">
+      <app-profile-info-card [title]="'user.profile.tab.settings' | translate" icon="bi-gear" [showEdit]="false">
+        @if (preferencesLoading()) {
+          <div class="text-center py-4">
+            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+          </div>
+        } @else {
+          <div class="ntf-prefs-digest">
+            <app-toggle
+              [ngModel]="emailDigestEnabled()"
+              (ngModelChange)="toggleEmailDigest()"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'shared.notifications.emailMeDailySummary' | translate">
+            </app-toggle>
+            <div>
+              <span class="ntf-prefs-digest-title">{{ 'shared.notifications.emailMeDailySummary' | translate }}</span>
+              <span class="ntf-prefs-digest-sub">{{ 'shared.notifications.getOnceDayEmailAnything' | translate }}</span>
+            </div>
+          </div>
+
+          <div class="ntf-prefs-list">
+            @for (t of allNotificationTypes; track t) {
+              <div class="ntf-prefs-row">
+                <span>{{ notificationTypeLabelFor(t) }}</span>
+                <app-toggle
+                  size="sm"
+                  [ngModel]="isNotificationTypeEnabled(t)"
+                  (ngModelChange)="toggleNotificationType(t)"
+                  [ngModelOptions]="{ standalone: true }"
+                  [ariaLabel]="notificationTypeLabelFor(t)">
+                </app-toggle>
+              </div>
+            }
+          </div>
+        }
+      </app-profile-info-card>
+      </div>
+    }
+
       </div><!-- /prf-main -->
 
       <aside class="prf-sidebar">

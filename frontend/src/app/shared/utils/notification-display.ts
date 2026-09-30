@@ -28,6 +28,7 @@ const ICONS: Record<NotificationType, string> = {
   JOB_PENDING: 'bi-hourglass-split',
   JOB_APPROVED: 'bi-check-circle-fill',
   JOB_REJECTED: 'bi-x-circle-fill',
+  JOB_INTEREST: 'bi-hand-thumbs-up-fill',
   EVENT_PENDING: 'bi-hourglass-split',
   EVENT_APPROVED: 'bi-check-circle-fill',
   EVENT_REJECTED: 'bi-x-circle-fill',
@@ -74,6 +75,7 @@ const COLORS: Record<NotificationType, string> = {
   JOB_PENDING: '#D97706',
   JOB_APPROVED: '#16A34A',
   JOB_REJECTED: '#DC2626',
+  JOB_INTEREST: '#DB2777',
   EVENT_PENDING: '#D97706',
   EVENT_APPROVED: '#16A34A',
   EVENT_REJECTED: '#DC2626',
@@ -120,6 +122,7 @@ const LABELS: Record<NotificationType, string> = {
   JOB_PENDING: 'A job needs approval',
   JOB_APPROVED: 'Your job is approved',
   JOB_REJECTED: 'Your job is rejected',
+  JOB_INTEREST: 'Someone is interested in your job posting',
   EVENT_PENDING: 'An event needs approval',
   EVENT_APPROVED: 'Your event is approved',
   EVENT_REJECTED: 'Your event is rejected',
@@ -211,13 +214,26 @@ export function notificationRoute(
     return relatedEntityId ? { path: [base, relatedEntityId] } : { path: [base] };
   }
   if (type.startsWith('BUSINESS_')) {
-    return { path: [isAdmin ? '/admin/business' : '/user/business'] };
+    // Only /user/business/:id exists (admin has no per-item business route),
+    // so an admin recipient still lands on the list — see notes on
+    // JOB_ below for why that's fine in practice.
+    const base = isAdmin ? '/admin/business' : '/user/business';
+    return (!isAdmin && relatedEntityId) ? { path: [base, relatedEntityId] } : { path: [base] };
   }
   if (type.startsWith('EVENT_')) {
-    return { path: [isAdmin ? '/admin/events' : '/user/events'] };
+    // Both /admin/events/:id and /user/events/:id exist — deep-link either way.
+    const base = isAdmin ? '/admin/events' : '/user/events';
+    return relatedEntityId ? { path: [base, relatedEntityId] } : { path: [base] };
   }
   if (type.startsWith('JOB_')) {
-    return { path: [isAdmin ? '/admin/jobs' : '/user/jobs'] };
+    // Only /user/jobs/:id exists (admin has no per-item job route). In
+    // practice every type reaching this branch (APPROVED/REJECTED/
+    // NEEDS_INFO/REMOVED/INTEREST) is only ever sent to the job's owner,
+    // never an admin — JOB_PENDING is the only admin-bound type and it's
+    // already handled by the `_PENDING` branch above — so this fallback
+    // is defensive, not a real gap.
+    const base = isAdmin ? '/admin/jobs' : '/user/jobs';
+    return (!isAdmin && relatedEntityId) ? { path: [base, relatedEntityId] } : { path: [base] };
   }
   if (
     type === 'USER_BLOCKED' || type === 'USER_UNBLOCKED' ||

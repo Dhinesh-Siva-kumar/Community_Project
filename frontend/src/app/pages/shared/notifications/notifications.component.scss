@@ -37,35 +37,10 @@
   display: flex; align-items: center; justify-content: center;
   background: $color-bg-card; border: 1px solid $color-border;
   border-radius: $radius-sm; color: $color-text-muted;
-  cursor: pointer; transition: background $transition-fast ease, color $transition-fast ease;
+  cursor: pointer; text-decoration: none;
+  transition: background $transition-fast ease, color $transition-fast ease;
   &:hover { background: $color-bg-hover; color: $color-text-primary; }
-  &.ntf-icon-btn-active { background: $color-primary-light; color: $color-primary-dark; border-color: transparent; }
-}
-
-// ── Preferences panel ────────────────────────────────────────
-.ntf-prefs {
-  background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg;
-  padding: 1rem 1.1rem;
-  display: flex; flex-direction: column; gap: 0.9rem;
-}
-
-.ntf-prefs-digest {
-  display: flex; align-items: flex-start; gap: 12px;
-  padding-bottom: 0.9rem; border-bottom: 1px solid $color-border;
-}
-
-.ntf-prefs-digest-title { display: block; font-size: 13.5px; font-weight: $font-weight-semibold; color: $color-text-primary; }
-.ntf-prefs-digest-sub { display: block; font-size: 12px; color: $color-text-muted; margin-top: 2px; }
-
-.ntf-prefs-list {
-  display: flex; flex-direction: column; gap: 4px;
-  max-height: 320px; overflow-y: auto;
-}
-
-.ntf-prefs-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 7px 2px;
-  font-size: 13px; color: $color-text-primary;
+  &:visited { color: $color-text-muted; }
 }
 
 .ntf-filters {

@@ -874,6 +874,11 @@
                 }
 
                 <!-- Secondary actions -->
+                <button class="jb-btn jb-btn--ghost jb-btn--sm" [class.jb-btn--active]="job.isInterested"
+                  [disabled]="togglingInterest() === job.id" (click)="toggleInterest(job, $event)">
+                  <i class="bi" [class.bi-hand-thumbs-up-fill]="job.isInterested" [class.bi-hand-thumbs-up]="!job.isInterested"></i>
+                  {{ (job.isInterested ? 'user.jobs.interested' : 'user.jobs.imInterested') | translate }}
+                </button>
                 <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="shareJob(job, $event)">
                   <i class="bi bi-share"></i> {{ 'user.jobs.share' | translate }}
                 </button>
