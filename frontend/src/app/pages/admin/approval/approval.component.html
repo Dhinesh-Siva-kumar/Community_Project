@@ -24,6 +24,21 @@
   }
 </div>
 
+@if (activeEntity() === 'students') {
+  <div class="ap-subtabs" role="tablist" [attr.aria-label]="'admin.approval.studentQueues' | translate">
+    <button type="button" role="tab" class="ap-subtab" [class.active]="studentQueue() === 'student'"
+      [attr.aria-selected]="studentQueue() === 'student'" (click)="setStudentQueue('student')">
+      <i class="bi bi-patch-check"></i> {{ 'admin.approval.queue.verification' | translate }}
+      @if (studentSubCounts().student) { <span class="ap-tab-count">{{ studentSubCounts().student }}</span> }
+    </button>
+    <button type="button" role="tab" class="ap-subtab" [class.active]="studentQueue() === 'mentor'"
+      [attr.aria-selected]="studentQueue() === 'mentor'" (click)="setStudentQueue('mentor')">
+      <i class="bi bi-award"></i> {{ 'admin.approval.queue.mentors' | translate }}
+      @if (studentSubCounts().mentor) { <span class="ap-tab-count">{{ studentSubCounts().mentor }}</span> }
+    </button>
+  </div>
+}
+
 <!-- ── FILTER PANEL ─────────────────────────────────────────── -->
 <div class="jb-filter-panel">
   <div class="jb-filter-row jb-filter-row--top">
@@ -97,9 +112,11 @@
         @if (bulkProcessing()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-check-lg"></i> }
         Approve
       </button>
-      <button class="ap-bulk-btn ap-bulk-btn--info" [disabled]="bulkProcessing()" (click)="requestBulkRequestInfo()">
+      @if (canRequestInfo()) {
+<button class="ap-bulk-btn ap-bulk-btn--info" [disabled]="bulkProcessing()" (click)="requestBulkRequestInfo()">
         <i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}
       </button>
+}
       @if (canReject()) {
         <button class="ap-bulk-btn ap-bulk-btn--reject" [disabled]="bulkProcessing()" (click)="requestBulkReject()">
           <i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}
@@ -234,9 +251,11 @@
                     <button class="um-iab um-iab--approve um-iab--tip-top" data-tip="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
                       <i class="bi bi-check-lg"></i>
                     </button>
-                    <button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
+                    @if (canRequestInfo()) {
+<button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                       <i class="bi bi-question-circle"></i>
                     </button>
+}
                     @if (canReject()) {
                       <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
                         <i class="bi bi-x-lg"></i>
@@ -318,9 +337,11 @@
                       <button class="um-iab um-iab--approve" data-tip="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
                         <i class="bi bi-check-lg"></i>
                       </button>
-                      <button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
+                      @if (canRequestInfo()) {
+<button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                         <i class="bi bi-question-circle"></i>
                       </button>
+}
                       @if (canReject()) {
                         <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
                           <i class="bi bi-x-lg"></i>
@@ -751,7 +772,9 @@
           <span class="spinner-border spinner-border-sm text-primary mx-2"></span>
         } @else {
           <button class="um-btn um-btn--success" (click)="closeViewItem(); requestApprove(vi)"><i class="bi bi-check-lg"></i> {{ 'admin.approval.approve' | translate }}</button>
-          <button class="um-btn um-btn--info" (click)="closeViewItem(); requestRequestInfo(vi)"><i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}</button>
+          @if (canRequestInfo()) {
+<button class="um-btn um-btn--info" (click)="closeViewItem(); requestRequestInfo(vi)"><i class="bi bi-question-circle"></i> {{ 'admin.approval.requestMoreInfo' | translate }}</button>
+}
           @if (canReject()) {
             <button class="um-btn um-btn--danger" (click)="closeViewItem(); requestReject(vi)"><i class="bi bi-x-lg"></i> {{ 'admin.approval.reject' | translate }}</button>
           }

@@ -87,8 +87,10 @@
               @if (!row.isActive) {
                 <span class="sm-badge sm-badge--gray">{{ 'admin.students.status.inactive' | translate }}</span>
               }
-              @if (row.mentorAvailable) {
-                <span class="sm-badge sm-badge--sky" [title]="'admin.students.status.mentor' | translate"><i class="bi bi-people-fill"></i></span>
+              @if (row.mentorStatus === 'verified') {
+                <span class="sm-badge sm-badge--sky" [title]="'admin.students.status.mentor' | translate"><i class="bi bi-award-fill"></i></span>
+              } @else if (row.mentorStatus === 'pending') {
+                <span class="sm-badge sm-badge--amber" [title]="'admin.students.status.mentorPending' | translate"><i class="bi bi-hourglass-split"></i></span>
               }
             </td>
             <td class="sm-cell-date">{{ row.createdAt | date: 'mediumDate' }}</td>
@@ -99,6 +101,14 @@
               @if (row.status === 'pending') {
                 <a class="sm-iab sm-iab--amber" routerLink="/admin/approval" [queryParams]="{ tab: 'students' }"
                   [title]="'admin.students.actions.review' | translate"><i class="bi bi-patch-question"></i></a>
+              }
+              @if (row.mentorStatus === 'pending') {
+                <a class="sm-iab sm-iab--amber" routerLink="/admin/approval" [queryParams]="{ tab: 'students' }"
+                  [title]="'admin.students.actions.reviewMentor' | translate"><i class="bi bi-award"></i></a>
+              }
+              @if (row.mentorStatus === 'verified') {
+                <button type="button" class="sm-iab sm-iab--purple" [title]="'admin.students.actions.revokeMentor' | translate"
+                  [disabled]="actioningId() === row.userId" (click)="requestRevoke(row, 'mentor')"><i class="bi bi-award"></i></button>
               }
               @if (row.status === 'verified') {
                 <button type="button" class="sm-iab sm-iab--purple" [title]="'admin.students.actions.revoke' | translate"
@@ -165,9 +175,20 @@
           <dd>{{ d.countryName ?? '—' }}@if (d.regionName) {, {{ d.regionName }}}@if (d.cityName) {, {{ d.cityName }}}</dd>
           <dt>{{ 'admin.approval.label.previousCountry' | translate }}</dt><dd>{{ d.previousCountryName ?? '—' }}</dd>
           <dt>{{ 'admin.approval.label.languages' | translate }}</dt><dd>{{ d.languages.length ? d.languages.join(', ') : '—' }}</dd>
-          <dt>{{ 'admin.approval.label.areasOfHelp' | translate }}</dt><dd>{{ d.areasOfHelp.length ? d.areasOfHelp.join(', ') : '—' }}</dd>
-          <dt>{{ 'admin.approval.label.mentorAvailable' | translate }}</dt>
-          <dd>{{ (d.mentorAvailable ? 'common.yes' : 'common.no') | translate }}</dd>
+          <dt>{{ 'admin.approval.label.studyStatus' | translate }}</dt>
+          <dd>{{ 'user.studentConnect.graduateStatus.' + d.graduateStatus | translate }}</dd>
+          <dt>{{ 'admin.approval.label.mentorStatus' | translate }}</dt>
+          <dd>{{ 'user.studentConnect.mentor.status.' + d.mentorStatus | translate }}</dd>
+          @if (d.mentorStatus !== 'none') {
+            <dt>{{ 'admin.approval.label.guidanceAreas' | translate }}</dt>
+            <dd>
+              @for (k of d.guidanceAreas; track k; let last = $last) {{{ 'user.studentConnect.guidanceArea.' + k | translate }}{{ last ? '' : ', ' }}}
+              @if (!d.guidanceAreas.length) { — }
+            </dd>
+            @if (d.mentorRejectionReason) {
+              <dt>{{ 'admin.students.dialogs.mentorReason' | translate }}</dt><dd>{{ d.mentorRejectionReason }}</dd>
+            }
+          }
           <dt>{{ 'admin.students.cols.joined' | translate }}</dt><dd>{{ d.createdAt | date: 'medium' }}</dd>
           <dt>{{ 'admin.approval.section.proof' | translate }}</dt>
           <dd>
@@ -235,15 +256,15 @@
 @if (revokeTarget(); as t) {
   <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="revokeTarget.set(null)">
     <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-      <h2 class="sm-dialog__title">{{ 'admin.students.dialogs.revokeTitle' | translate }}</h2>
-      <p class="sm-dialog__text">{{ 'admin.students.dialogs.revokeText' | translate: { name: t.firstName } }}</p>
+      <h2 class="sm-dialog__title">{{ (revokeKind() === 'mentor' ? 'admin.students.dialogs.revokeMentorTitle' : 'admin.students.dialogs.revokeTitle') | translate }}</h2>
+      <p class="sm-dialog__text">{{ (revokeKind() === 'mentor' ? 'admin.students.dialogs.revokeMentorText' : 'admin.students.dialogs.revokeText') | translate: { name: t.firstName } }}</p>
       <textarea class="sm-textarea" rows="3" maxlength="500" [ngModel]="revokeReason()" (ngModelChange)="revokeReason.set($event)"
         [placeholder]="'admin.students.dialogs.revokePlaceholder' | translate"></textarea>
       <div class="sm-dialog__actions">
         <button type="button" class="sm-btn sm-btn--ghost" (click)="revokeTarget.set(null)">{{ 'common.cancel' | translate }}</button>
         <button type="button" class="sm-btn sm-btn--danger" [disabled]="!revokeReason().trim() || actioningId() === t.userId" (click)="confirmRevoke()">
           @if (actioningId() === t.userId) { <app-inline-spinner></app-inline-spinner> }
-          {{ 'admin.students.actions.revoke' | translate }}
+          {{ (revokeKind() === 'mentor' ? 'admin.students.actions.revokeMentor' : 'admin.students.actions.revoke') | translate }}
         </button>
       </div>
     </div>

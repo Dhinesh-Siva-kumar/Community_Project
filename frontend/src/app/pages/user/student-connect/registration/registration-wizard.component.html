@@ -89,6 +89,25 @@
             </div>
 
             <div class="rw-grid">
+              <div class="rw-field rw-field--full">
+                <label>{{ 'user.studentConnect.registration.studyStatus' | translate }}</label>
+                <div class="rw-seg rw-seg--wrap" role="radiogroup">
+                  <button type="button" role="radio" class="rw-seg__opt" [class.is-on]="form().graduateStatus === 'prospective'"
+                    [attr.aria-checked]="form().graduateStatus === 'prospective'" (click)="setGraduateStatus('prospective')">
+                    <i class="bi bi-compass"></i> {{ 'user.studentConnect.graduateStatus.prospective' | translate }}
+                  </button>
+                  <button type="button" role="radio" class="rw-seg__opt" [class.is-on]="form().graduateStatus === 'current_student'"
+                    [attr.aria-checked]="form().graduateStatus === 'current_student'" (click)="setGraduateStatus('current_student')">
+                    {{ 'user.studentConnect.graduateStatus.current_student' | translate }}
+                  </button>
+                  <button type="button" role="radio" class="rw-seg__opt" [class.is-on]="form().graduateStatus === 'graduate'"
+                    [attr.aria-checked]="form().graduateStatus === 'graduate'" (click)="setGraduateStatus('graduate')">
+                    {{ 'user.studentConnect.graduateStatus.graduate' | translate }}
+                  </button>
+                </div>
+                @if (isProspective()) { <small class="rw-hint">{{ 'user.studentConnect.registration.prospectiveHint' | translate }}</small> }
+              </div>
+
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('firstName')">
                 <label for="rw-first">{{ 'user.studentConnect.registration.firstName' | translate }} <span class="rw-req">*</span></label>
                 <input id="rw-first" type="text" maxlength="100" autocomplete="given-name" [ngModel]="form().firstName"
@@ -98,10 +117,10 @@
               </div>
 
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('countryId')">
-                <label>{{ 'user.studentConnect.registration.studyCountry' | translate }} <span class="rw-req">*</span></label>
+                <label>{{ (isProspective() ? 'user.studentConnect.registration.destinationCountry' : 'user.studentConnect.registration.studyCountry') | translate }} <span class="rw-req">*</span></label>
                 <app-searchable-select [options]="countries()" [ngModel]="form().countryId ?? ''" (ngModelChange)="onCountryChange($event)"
                   [placeholder]="'user.studentConnect.registration.countryPlaceholder' | translate"></app-searchable-select>
-                <small class="rw-hint">{{ 'user.studentConnect.registration.studyCountryHint' | translate }}</small>
+                <small class="rw-hint">{{ (isProspective() ? 'user.studentConnect.registration.destinationCountryHint' : 'user.studentConnect.registration.studyCountryHint') | translate }}</small>
                 @if (err('countryId'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
 
@@ -137,11 +156,11 @@
         <!-- ─────────── Step 2: Education ─────────── -->
         @if (step() === 2) {
           <div class="rw-step">
-            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step2.lead' | translate }}</p>
+            <p class="rw-step__lead">{{ (isProspective() ? 'user.studentConnect.registration.step2.leadProspective' : 'user.studentConnect.registration.step2.lead') | translate }}</p>
 
             <div class="rw-grid">
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('university')">
-                <label>{{ 'user.studentConnect.registration.university' | translate }}</label>
+                <label>{{ (isProspective() ? 'user.studentConnect.registration.targetUniversity' : 'user.studentConnect.registration.university') | translate }}</label>
                 @if (loadingUniversities()) {
                   <div class="rw-inline-loading"><app-inline-spinner></app-inline-spinner> {{ 'common.loading' | translate }}</div>
                 } @else if (usingUniversityList()) {
@@ -159,9 +178,9 @@
               </div>
 
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('course')">
-                <label for="rw-course">{{ 'user.studentConnect.registration.course' | translate }} <span class="rw-req">*</span></label>
+                <label for="rw-course">{{ (isProspective() ? 'user.studentConnect.registration.targetCourse' : 'user.studentConnect.registration.course') | translate }} <span class="rw-req">*</span></label>
                 <input id="rw-course" type="text" maxlength="150" list="rw-course-list" autocomplete="off"
-                  [ngModel]="form().course" (ngModelChange)="patch({ course: $event })"
+                  [ngModel]="form().course" (ngModelChange)="onCourseInput($event)"
                   [placeholder]="'user.studentConnect.registration.coursePlaceholder' | translate" />
                 <datalist id="rw-course-list">
                   @for (c of courseSuggestions(); track c) { <option [value]="c"></option> }
@@ -170,7 +189,7 @@
               </div>
 
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('studyLevel')">
-                <label>{{ 'user.studentConnect.registration.studyLevel' | translate }} <span class="rw-req">*</span></label>
+                <label>{{ (isProspective() ? 'user.studentConnect.registration.targetLevel' : 'user.studentConnect.registration.studyLevel') | translate }} <span class="rw-req">*</span></label>
                 <div class="rw-seg" role="radiogroup">
                   @for (level of studyLevels; track level) {
                     <button type="button" role="radio" class="rw-seg__opt" [class.is-on]="form().studyLevel === level"
@@ -180,6 +199,7 @@
                 @if (err('studyLevel'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
 
+              @if (!isProspective()) {
               <div class="rw-field rw-field--full" [attr.data-invalid]="!!err('yearOfStudy')">
                 <label>{{ 'user.studentConnect.registration.yearOfStudy' | translate }} <span class="rw-req">*</span></label>
                 @if (form().studyLevel) {
@@ -194,6 +214,7 @@
                 }
                 @if (err('yearOfStudy'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               </div>
+              }
             </div>
           </div>
         }
@@ -257,15 +278,6 @@
                   <textarea id="rw-bg" rows="2" maxlength="1000" [ngModel]="form().academicBackground" (ngModelChange)="patch({ academicBackground: $event })"
                     [placeholder]="'user.studentConnect.registration.academicBackgroundPlaceholder' | translate"></textarea>
                 </div>
-                <div class="rw-field rw-field--full">
-                  <label>{{ 'user.studentConnect.registration.areasOfHelp' | translate }}</label>
-                  <div class="rw-chips">
-                    @for (item of helpOptions; track item) {
-                      <button type="button" class="rw-chip" [class.is-on]="form().areasOfHelp.includes(item)"
-                        [attr.aria-pressed]="form().areasOfHelp.includes(item)" (click)="toggleHelp(item)">{{ item }}</button>
-                    }
-                  </div>
-                </div>
               </div>
             </details>
           </div>
@@ -274,9 +286,10 @@
         <!-- ─────────── Step 4: Verify & submit ─────────── -->
         @if (step() === 4) {
           <div class="rw-step">
-            <p class="rw-step__lead">{{ 'user.studentConnect.registration.step4.lead' | translate }}</p>
+            <p class="rw-step__lead">{{ (isProspective() ? 'user.studentConnect.registration.step4.leadProspective' : 'user.studentConnect.registration.step4.lead') | translate }}</p>
 
-            <!-- Optional proof of student status -->
+            <!-- Optional proof of student status (not needed while still planning to study) -->
+            @if (!isProspective()) {
             <div class="rw-verify">
               <div class="rw-verify__head">
                 <span class="rw-verify__icon"><i class="bi bi-person-vcard"></i></span>
@@ -311,6 +324,7 @@
               @if (documentError(); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
               <small class="rw-verify__private"><i class="bi bi-lock"></i> {{ 'user.studentConnect.registration.verify.private' | translate }}</small>
             </div>
+            }
 
             <!-- Review -->
             <h3 class="rw-review-title">{{ 'user.studentConnect.registration.reviewTitle' | translate }}</h3>
@@ -339,10 +353,10 @@
                   <button type="button" class="rw-link" (click)="goToStep(2)"><i class="bi bi-pencil"></i> {{ 'common.edit' | translate }}</button>
                 </div>
                 <dl class="rw-dl">
-                  <dt>{{ 'user.studentConnect.registration.university' | translate }}</dt><dd>{{ universityLabel() || '—' }}</dd>
+                  <dt>{{ (isProspective() ? 'user.studentConnect.registration.targetUniversity' : 'user.studentConnect.registration.university') | translate }}</dt><dd>{{ universityLabel() || '—' }}</dd>
                   <dt>{{ 'user.studentConnect.registration.course' | translate }}</dt><dd>{{ form().course || '—' }}</dd>
                   <dt>{{ 'user.studentConnect.registration.studyLevel' | translate }}</dt>
-                  <dd>{{ form().studyLevel || '—' }}@if (form().yearOfStudy) { · {{ form().yearOfStudy }} }</dd>
+                  <dd>{{ form().studyLevel || '—' }}@if (form().yearOfStudy && !isProspective()) { · {{ form().yearOfStudy }} }</dd>
                 </dl>
               </div>
 
@@ -376,7 +390,7 @@
             @if (!isEdit()) {
               <label class="rw-confirm" [attr.data-invalid]="!!err('confirmed')">
                 <input type="checkbox" class="form-check-input" [checked]="form().confirmed" (change)="patch({ confirmed: !form().confirmed })" />
-                <span>{{ 'user.studentConnect.registration.confirm' | translate }}</span>
+                <span>{{ (isProspective() ? 'user.studentConnect.registration.confirmProspective' : 'user.studentConnect.registration.confirm') | translate }}</span>
               </label>
               @if (err('confirmed'); as e) { <small class="rw-error"><i class="bi bi-exclamation-circle"></i> {{ e | translate }}</small> }
             }
@@ -419,8 +433,9 @@
     <section class="rw-success">
       <div class="rw-success__icon"><i class="bi bi-check-lg"></i></div>
       <h2>{{ 'user.studentConnect.registration.success.title' | translate: { name: form().firstName } }}</h2>
-      <p>{{ 'user.studentConnect.registration.success.text' | translate }}</p>
+      <p>{{ (isProspective() ? 'user.studentConnect.registration.success.textProspective' : 'user.studentConnect.registration.success.text') | translate }}</p>
 
+      @if (!isProspective()) {
       <ol class="rw-track">
         <li class="is-done"><i class="bi bi-check-circle-fill"></i>
           <div><b>{{ 'user.studentConnect.registration.success.step1' | translate }}</b><span>{{ 'user.studentConnect.registration.success.step1Sub' | translate }}</span></div></li>
@@ -429,6 +444,7 @@
         <li><i class="bi bi-patch-check"></i>
           <div><b>{{ 'user.studentConnect.registration.success.step3' | translate }}</b><span>{{ 'user.studentConnect.registration.success.step3Sub' | translate }}</span></div></li>
       </ol>
+      }
 
       <button type="button" class="rw-btn rw-btn--primary rw-btn--lg" (click)="finish()">
         {{ 'user.studentConnect.registration.success.cta' | translate }} <i class="bi bi-arrow-right"></i>

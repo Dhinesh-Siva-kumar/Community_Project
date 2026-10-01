@@ -21,6 +21,10 @@ router.get('/me', ctrl.getMe);
 router.post('/register', ctrl.register);
 router.patch('/me', ctrl.updateMe);
 
+// Student Mentor — applying never grants the badge; admin approval does.
+router.post('/mentor/apply', ctrl.applyForMentor);
+router.patch('/mentor/me', ctrl.updateMentorSettings);
+
 // Optional proof of student status — private storage, owner/admin download only.
 router.post('/verification-document', uploadVerificationDocument.single('file'), ctrl.uploadVerificationDocument);
 router.get('/verification-document/:userId', ctrl.downloadVerificationDocument);
@@ -56,6 +60,9 @@ router.post('/verification-queue/:userId/reject', authorize('ADMIN'), ctrl.rejec
 // "Reject" never creates a rejected state (spec §4) — it's a request for
 // more info; this alias is the name the Approval page uses.
 router.post('/verification-queue/:userId/request-info', authorize('ADMIN'), ctrl.rejectVerification);
+router.post('/verification-queue/:userId/approve-mentor', authorize('ADMIN'), ctrl.approveMentor);
+router.post('/verification-queue/:userId/reject-mentor', authorize('ADMIN'), ctrl.rejectMentor);
+router.post('/admin/profiles/:userId/revoke-mentor', authorize('ADMIN'), ctrl.adminRevokeMentor);
 router.get('/chat-threads/:id/messages/moderation', authorize('ADMIN'), ctrl.getThreadForModeration);
 
 // Admin — Student Module (overview / directory / reports)

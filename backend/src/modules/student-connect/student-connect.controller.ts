@@ -3,6 +3,8 @@ import * as studentConnectService from './student-connect.service';
 import {
   RegisterStudentProfileDto,
   UpdateStudentProfileDto,
+  ApplyMentorDto,
+  UpdateMentorSettingsDto,
   SearchStudentsQueryDto,
   CreateConnectionRequestDto,
   RejectVerificationDto,
@@ -183,6 +185,40 @@ export async function rejectVerification(req: Request, res: Response, next: Next
     const body = RejectVerificationDto.parse(req.body);
     const result = await studentConnectService.rejectVerification(req.params['userId'] as string, req.user!.sub, body.reason);
     res.json(result);
+  } catch (err) { next(err); }
+}
+
+export async function applyForMentor(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = ApplyMentorDto.parse(req.body);
+    res.status(201).json(await studentConnectService.applyForMentor(req.user!.sub, body));
+  } catch (err) { next(err); }
+}
+
+export async function updateMentorSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = UpdateMentorSettingsDto.parse(req.body);
+    res.json(await studentConnectService.updateMentorSettings(req.user!.sub, body));
+  } catch (err) { next(err); }
+}
+
+export async function approveMentor(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await studentConnectService.approveMentor(req.params['userId'] as string, req.user!.sub));
+  } catch (err) { next(err); }
+}
+
+export async function rejectMentor(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = RejectVerificationDto.parse(req.body);
+    res.json(await studentConnectService.rejectMentor(req.params['userId'] as string, req.user!.sub, body.reason));
+  } catch (err) { next(err); }
+}
+
+export async function adminRevokeMentor(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = AdminRevokeVerificationDto.parse(req.body);
+    res.json(await studentConnectService.adminRevokeMentor(req.params['userId'] as string, req.user!.sub, body.reason));
   } catch (err) { next(err); }
 }
 

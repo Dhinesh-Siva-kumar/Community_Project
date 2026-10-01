@@ -176,3 +176,9 @@
   box-shadow: $shadow-primary-sm;
   &:not(:disabled):hover { background: $color-primary-dark; border-color: $color-primary-dark; box-shadow: $shadow-primary-md; }
 }
+
+.cn-topic-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+.cn-topic-select {
+  width: 100%; min-height: 44px; margin-bottom: 12px; padding: 0 12px; border-radius: 10px;
+  border: 1.5px solid var(--color-border, #e7e5e4); background: transparent; color: inherit; font: inherit; font-size: 14px;
+}

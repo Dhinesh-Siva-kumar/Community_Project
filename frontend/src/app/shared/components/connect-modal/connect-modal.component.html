@@ -18,6 +18,15 @@
     </div>
 
     <div class="au-body cn-modal-body">
+      @if (targetGuidanceAreas.length) {
+        <label class="cn-topic-label" for="cnTopic">{{ 'user.studentConnect.connectModal.topicLabel' | translate }}</label>
+        <select id="cnTopic" class="cn-topic-select" [ngModel]="topic()" (ngModelChange)="topic.set($event)" [disabled]="sending()">
+          <option value="">{{ 'user.studentConnect.connectModal.topicAny' | translate }}</option>
+          @for (area of targetGuidanceAreas; track area) {
+            <option [value]="area">{{ 'user.studentConnect.guidanceArea.' + area | translate }}</option>
+          }
+        </select>
+      }
       <textarea class="cn-message-input" rows="4" [(ngModel)]="message" [disabled]="sending()"
         [placeholder]="'user.studentConnect.connectModal.placeholder' | translate"></textarea>
     </div>

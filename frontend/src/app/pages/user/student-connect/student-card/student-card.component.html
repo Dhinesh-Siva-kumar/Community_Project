@@ -15,8 +15,8 @@
         <span class="s-avatar__initial">{{ initial }}</span>
       }
     </div>
-    @if (profile.mentorAvailable) {
-      <span class="s-pill s-pill--mentor"><span class="s-pill__dot"></span>{{ 'user.studentConnect.card.mentorAvailable' | translate }}</span>
+    @if (isMentor) {
+      <span class="s-pill s-pill--mentor"><i class="bi bi-award-fill"></i> {{ 'user.studentConnect.mentor.verifiedBadge' | translate }}</span>
     }
   </div>
 
@@ -29,6 +29,10 @@
       }
     </h3>
     <p class="s-card__course">{{ profile.course }}</p>
+    <p class="s-card__role">
+      {{ (isMentor ? 'user.studentConnect.mentor.verifiedMentor' : 'user.studentConnect.mentor.student') | translate }}
+      · {{ 'user.studentConnect.graduateStatus.' + profile.graduateStatus | translate }}
+    </p>
   </div>
 
   <ul class="s-card__facts">
@@ -48,9 +52,22 @@
     }
   </ul>
 
+  @if (isMentor) {
+    <div class="s-card__mentor">
+      @if (profile.availabilityStatus) {
+        <span class="s-avail" [ngClass]="'s-avail--' + profile.availabilityStatus">
+          <span class="s-avail__dot"></span>{{ 'user.studentConnect.availability.' + profile.availabilityStatus | translate }}
+        </span>
+      }
+      <span class="s-guidance" [class.s-guidance--paid]="isPaid">
+        {{ (isPaid ? 'user.studentConnect.discover.paidGuidance' : 'user.studentConnect.discover.freeGuidance') | translate }}
+      </span>
+    </div>
+  }
+
   @if (helpTags.length) {
     <div class="s-card__tags">
-      @for (t of helpTags; track t) { <span class="s-tag">{{ t }}</span> }
+      @for (t of helpTags; track t) { <span class="s-tag">{{ isMentor ? ('user.studentConnect.guidanceArea.' + t | translate) : t }}</span> }
       @if (moreHelp > 0) { <span class="s-tag s-tag--more">+{{ moreHelp }}</span> }
     </div>
   }

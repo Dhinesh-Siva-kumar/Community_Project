@@ -20,11 +20,16 @@ export interface MasterUniversity {
   countryId: number;
   regionId: number | null;
   cityId: number | null;
+  /** Real count of verified, active mentors at this university (0 = none yet). */
+  mentorCount?: number;
+  courseCount?: number;
 }
 
 export interface MasterCourse {
   id: number;
   name: string;
+  /** Levels the admin linked this course to at the chosen university. */
+  studyLevels?: string[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -53,15 +58,16 @@ export class MasterDataService {
   }
 
   /** Returns universities for a given countryId (optionally narrowed by regionId) */
-  getUniversities(countryId: number, regionId?: number): Observable<MasterUniversity[]> {
-    return this.api.get<{ data: MasterUniversity[] }>('/master-data/universities', { countryId, regionId }).pipe(
+  getUniversities(countryId: number, regionId?: number, cityId?: number): Observable<MasterUniversity[]> {
+    return this.api.get<{ data: MasterUniversity[] }>('/master-data/universities', { countryId, regionId, cityId }).pipe(
       map(res => res.data ?? [])
     );
   }
 
-  /** Returns the full course catalog */
-  getCourses(): Observable<MasterCourse[]> {
-    return this.api.get<{ data: MasterCourse[] }>('/master-data/courses').pipe(
+  /** Full course catalog; with a university, the courses admin linked to it
+   * (falls back to the full list server-side when none are linked yet). */
+  getCourses(opts: { universityId?: number; studyLevel?: string } = {}): Observable<MasterCourse[]> {
+    return this.api.get<{ data: MasterCourse[] }>('/master-data/courses', opts).pipe(
       map(res => res.data ?? [])
     );
   }

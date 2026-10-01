@@ -187,5 +187,14 @@ test      npm test           # ng test (Karma + Jasmine)
   (pending → approved/rejected), surfaced in the admin console's post-approval page.
 - **Master data:** reference lookups seeded into the DB (countries, interests) exposed via
   `/api/master-data`.
+- **Student Connect:** study-abroad guidance journey (Country → Region → City → University →
+  Course → Mentor). The Universities & Courses catalogue is admin-managed (`master-data`:
+  `master_universities`, `master_courses`, and the `master_university_courses` link carrying study
+  level) and independent of registrations. A student is **not** a mentor by default:
+  `student_profiles.mentor_status` (`none|pending|verified|rejected|inactive`) moves to `verified`
+  only via admin approval (Approval page ▸ Students ▸ Mentor applications); only `verified` ever
+  shows the Verified Mentor badge. Guidance areas are constants in
+  `student-connect.constants.ts` (+ i18n labels). Discover ranks by `matchLevel`
+  (course > university > city > country) instead of hiding broader matches.
 - **OTP:** one-time-password verification (email and/or WhatsApp via Twilio) used in auth flows.
 - **ADMIN:** elevated role enforced by the `authorize` middleware / `admin.guard`.

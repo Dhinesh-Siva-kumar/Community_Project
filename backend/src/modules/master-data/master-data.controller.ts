@@ -7,6 +7,7 @@ import {
   AdminListCoursesQueryDto,
   CreateCourseDto,
   UpdateCourseDto,
+  LinkUniversityCourseDto,
 } from './master-data.dto';
 
 // Admin-only handlers (Student Module ▸ Master Data). The public lookup
@@ -40,6 +41,25 @@ export async function adminUpdateUniversity(req: Request, res: Response, next: N
 export async function adminDeleteUniversity(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     res.json(await masterDataService.adminDeleteUniversity(req.user!.sub, idParam(req)));
+  } catch (err) { next(err); }
+}
+
+export async function adminListUniversityCourses(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await masterDataService.adminListUniversityCourses(idParam(req)));
+  } catch (err) { next(err); }
+}
+
+export async function adminLinkUniversityCourse(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = LinkUniversityCourseDto.parse(req.body);
+    res.status(201).json(await masterDataService.adminLinkUniversityCourse(req.user!.sub, idParam(req), body));
+  } catch (err) { next(err); }
+}
+
+export async function adminUnlinkUniversityCourse(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await masterDataService.adminUnlinkUniversityCourse(req.user!.sub, idParam(req)));
   } catch (err) { next(err); }
 }
 

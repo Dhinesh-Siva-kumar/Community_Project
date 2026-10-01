@@ -30,12 +30,21 @@
           <div class="sc-profile-header__text">
             <span class="sc-profile-header__ref">{{ 'user.studentConnect.profile.studentId' | translate }} · {{ p.userId.slice(0, 8).toUpperCase() }}</span>
             <h3>{{ p.firstName }}</h3>
-            <div class="sc-profile-header__meta">{{ p.course }} · {{ p.universityName }}</div>
+            <div class="sc-profile-header__meta">@if (p.graduateStatus === 'prospective') { {{ 'user.studentConnect.mentor.planning' | translate }}: }{{ p.course }} · {{ p.universityName || p.universityFreeText }}</div>
             <div class="sc-profile-header__meta">{{ p.cityName || p.cityFreeText }}<span *ngIf="(p.cityName || p.cityFreeText) && p.countryName">, </span>{{ p.countryName }}</div>
+            @if (p.mentorStatus === 'verified') {
+              <span class="sc-badge sc-badge--verified sc-badge--mentor">
+                <i class="bi bi-award-fill"></i> {{ 'user.studentConnect.mentor.verifiedBadge' | translate }}
+              </span>
+            }
+            @if (p.graduateStatus === 'prospective') {
+              <span class="sc-badge"><i class="bi bi-compass"></i> {{ 'user.studentConnect.graduateStatus.prospective' | translate }}</span>
+            } @else {
             <span class="sc-badge" [class.sc-badge--verified]="p.verificationStatus === 'verified'">
               <i class="bi" [class.bi-patch-check-fill]="p.verificationStatus === 'verified'" [class.bi-clock-history]="p.verificationStatus !== 'verified'"></i>
               {{ (p.verificationStatus === 'verified' ? 'user.studentConnect.card.verified' : 'user.studentConnect.card.pending') | translate }}
             </span>
+            }
           </div>
         </div>
 
@@ -45,7 +54,10 @@
             <div><dt>{{ 'user.studentConnect.profile.university' | translate }}</dt><dd>{{ p.universityName || p.universityFreeText || '—' }}</dd></div>
             <div><dt>{{ 'user.studentConnect.profile.course' | translate }}</dt><dd>{{ courseWithoutDegreePrefix }}</dd></div>
             <div><dt>{{ 'user.studentConnect.profile.studyLevel' | translate }}</dt><dd>{{ p.studyLevel }}</dd></div>
+            @if (p.graduateStatus !== 'prospective') {
             <div><dt>{{ 'user.studentConnect.profile.yearOfStudy' | translate }}</dt><dd>{{ p.yearOfStudy }}</dd></div>
+            }
+            <div><dt>{{ 'user.studentConnect.profile.studyStatus' | translate }}</dt><dd>{{ 'user.studentConnect.graduateStatus.' + p.graduateStatus | translate }}</dd></div>
           </dl>
         </div>
 
@@ -77,12 +89,25 @@
       <div class="sc-mentor-card__inner">
         <h4>{{ 'user.studentConnect.profile.mentorInfo' | translate }}</h4>
 
-        @if (p.mentorAvailable) {
-          <div class="sc-mentor-status"><span class="sc-dot"></span>{{ 'user.studentConnect.profile.mentorAvailableFree' | translate }}</div>
-          <div class="sc-chip-row" style="margin-bottom:16px;">
-            <span class="sc-chip" *ngFor="let item of p.areasOfHelp">{{ item }}</span>
+        @if (p.mentorStatus === 'verified') {
+          <div class="sc-mentor-status sc-mentor-status--verified"><i class="bi bi-award-fill"></i>{{ 'user.studentConnect.mentor.verifiedMentor' | translate }}</div>
+          <div class="sc-mentor-meta">
+            @if (p.availabilityStatus) {
+              <span class="sc-avail" [ngClass]="'sc-avail--' + p.availabilityStatus"><span class="sc-dot"></span>{{ 'user.studentConnect.availability.' + p.availabilityStatus | translate }}</span>
+            }
+            <span class="sc-guidance-type">{{ (p.mentoringType && p.mentoringType !== 'free_chat' ? 'user.studentConnect.discover.paidGuidance' : 'user.studentConnect.discover.freeGuidance') | translate }}</span>
           </div>
-          <button type="button" class="sc-btn sc-btn--primary" (click)="openConnect()">{{ 'user.studentConnect.profile.connect' | translate }}</button>
+          @if (p.mentorBio) { <p class="sc-mentor-bio">{{ p.mentorBio }}</p> }
+          @if (p.guidanceAreas.length) {
+            <h5 class="sc-mentor-sub">{{ 'user.studentConnect.mentor.canHelpWith' | translate }}</h5>
+            <div class="sc-chip-row" style="margin-bottom:16px;">
+              <span class="sc-chip" *ngFor="let key of p.guidanceAreas">{{ 'user.studentConnect.guidanceArea.' + key | translate }}</span>
+            </div>
+          }
+          <button type="button" class="sc-btn sc-btn--primary" (click)="openConnect()"
+            [disabled]="p.availabilityStatus === 'unavailable' || p.isConnected">
+            {{ 'user.studentConnect.profile.connect' | translate }}
+          </button>
         } @else {
           <p class="sc-mentor-none">{{ 'user.studentConnect.profile.mentorNotAvailable' | translate: { name: p.firstName } }}</p>
           <button type="button" class="sc-btn sc-btn--outline" disabled>{{ 'user.studentConnect.profile.connect' | translate }}</button>
@@ -122,7 +147,7 @@
   </div>
 
   <app-connect-modal [open]="connectModalOpen()" [targetUserId]="p.userId" [targetInitial]="initial" [targetName]="p.firstName"
-    [targetCourse]="p.course" [targetUniversity]="p.universityName || p.universityFreeText || ''" [targetVerified]="p.verificationStatus === 'verified'"
+    [targetCourse]="p.course" [targetGuidanceAreas]="p.guidanceAreas" [targetUniversity]="p.universityName || p.universityFreeText || ''" [targetVerified]="p.verificationStatus === 'verified'"
     (closed)="connectModalOpen.set(false)" (sent)="onConnectSent()"></app-connect-modal>
 
   <app-report-modal [open]="reportModalOpen()" [targetUserId]="p.userId" [targetName]="p.firstName"

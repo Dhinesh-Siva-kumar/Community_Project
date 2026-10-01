@@ -95,3 +95,19 @@
   .s-card, .s-card__cta i, .s-card__save { transition: none; }
   .s-card:hover { transform: none; }
 }
+
+// Student vs Verified Mentor: role line, availability and Free/Paid guidance
+.s-card__role { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: $color-text-muted; }
+.s-card__mentor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.s-avail {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: $color-text-muted;
+  &__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  &--available { color: $color-badge-green-text; }
+  &--busy { color: $color-primary-darker; }
+  &--unavailable { color: $color-text-muted; }
+}
+.s-guidance {
+  padding: 3px 9px; border-radius: $radius-full; font-size: 11.5px; font-weight: 700;
+  background: $color-badge-green-bg; color: $color-badge-green-text;
+  &--paid { background: rgba(251, 191, 36, .13); color: $color-primary-darker; }
+}

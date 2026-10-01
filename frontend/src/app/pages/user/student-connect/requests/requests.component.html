@@ -12,12 +12,18 @@
           <div class="sc-req-card__body">
             <p class="sc-req-card__name">{{ r.firstName }}</p>
             <p class="sc-req-card__meta">{{ r.course }}</p>
+            @if (r.topic) {
+              <span class="sc-req-topic"><i class="bi bi-lightbulb"></i> {{ 'user.studentConnect.guidanceArea.' + r.topic | translate }}</span>
+            }
             <p class="sc-req-card__msg">
               {{ displayMessage(r) }}
               @if (language.isTamil() && isTranslatingMessages()) {
                 <app-inline-spinner [label]="'common.translating' | translate" />
               }
             </p>
+            <button type="button" class="sc-req-link" (click)="viewProfile.emit(r.fromUserId)">
+              {{ 'user.studentConnect.requests.viewProfile' | translate }} <i class="bi bi-arrow-right"></i>
+            </button>
             @if (r.status === 'pending') {
               <div class="sc-req-card__actions">
                 <button type="button" class="sc-btn sc-btn--primary sc-btn--sm" (click)="accept(r.id)" [disabled]="actioningId() === r.id">{{ 'user.studentConnect.requests.accept' | translate }}</button>

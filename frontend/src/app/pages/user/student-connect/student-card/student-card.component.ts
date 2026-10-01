@@ -1,4 +1,5 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { NgClass } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { StudentDirectoryEntry } from '../../../../core/models';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
@@ -17,7 +18,7 @@ const MAX_LANGUAGES_SHOWN = 3;
 @Component({
   selector: 'app-student-card',
   standalone: true,
-  imports: [TranslatePipe, ImageUrlPipe, ImageErrorHandlerDirective],
+  imports: [NgClass, TranslatePipe, ImageUrlPipe, ImageErrorHandlerDirective],
   templateUrl: './student-card.component.html',
   styleUrls: ['./student-card.component.scss'],
 })
@@ -29,6 +30,15 @@ export class StudentCardComponent {
 
   get verified(): boolean {
     return this.profile.verificationStatus === 'verified';
+  }
+
+  /** Only an admin-approved mentor gets the badge — never inferred from a flag. */
+  get isMentor(): boolean {
+    return this.profile.mentorStatus === 'verified';
+  }
+
+  get isPaid(): boolean {
+    return !!this.profile.mentoringType && this.profile.mentoringType !== 'free_chat';
   }
 
   get initial(): string {
@@ -47,12 +57,17 @@ export class StudentCardComponent {
     return langs.length > MAX_LANGUAGES_SHOWN ? `${shown} +${langs.length - MAX_LANGUAGES_SHOWN}` : shown;
   }
 
+  /** Mentors show structured guidance areas; plain students their free-text areas. */
+  private get tagSource(): string[] {
+    return this.isMentor ? this.profile.guidanceAreas : this.profile.areasOfHelp;
+  }
+
   get helpTags(): string[] {
-    return this.profile.areasOfHelp.slice(0, MAX_HELP_TAGS);
+    return this.tagSource.slice(0, MAX_HELP_TAGS);
   }
 
   get moreHelp(): number {
-    return Math.max(0, this.profile.areasOfHelp.length - MAX_HELP_TAGS);
+    return Math.max(0, this.tagSource.length - MAX_HELP_TAGS);
   }
 
   onView(): void {

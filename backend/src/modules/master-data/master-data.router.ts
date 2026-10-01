@@ -57,7 +57,9 @@ router.get('/universities', async (req: Request, res: Response, next: NextFuncti
     }
     const regionIdRaw = req.query['regionId'];
     const regionId = regionIdRaw ? Number(regionIdRaw) : undefined;
-    const result = await masterDataService.getUniversities(countryId, regionId);
+    const cityIdRaw = req.query['cityId'];
+    const cityId = cityIdRaw ? Number(cityIdRaw) : undefined;
+    const result = await masterDataService.getUniversities(countryId, regionId, cityId);
     res.json(result);
   } catch (err) {
     next(err);
@@ -65,9 +67,11 @@ router.get('/universities', async (req: Request, res: Response, next: NextFuncti
 });
 
 // GET /api/master-data/courses — public, no auth
-router.get('/courses', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/courses', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await masterDataService.getCourses();
+    const universityId = Number(req.query['universityId']) || undefined;
+    const studyLevel = typeof req.query['studyLevel'] === 'string' ? req.query['studyLevel'] : undefined;
+    const result = await masterDataService.getCourses(universityId, studyLevel);
     res.json(result);
   } catch (err) {
     next(err);
@@ -91,6 +95,9 @@ router.get('/admin/universities', ...admin, ctrl.adminListUniversities);
 router.post('/admin/universities', ...admin, ctrl.adminCreateUniversity);
 router.patch('/admin/universities/:id', ...admin, ctrl.adminUpdateUniversity);
 router.delete('/admin/universities/:id', ...admin, ctrl.adminDeleteUniversity);
+router.get('/admin/universities/:id/courses', ...admin, ctrl.adminListUniversityCourses);
+router.post('/admin/universities/:id/courses', ...admin, ctrl.adminLinkUniversityCourse);
+router.delete('/admin/university-courses/:id', ...admin, ctrl.adminUnlinkUniversityCourse);
 router.get('/admin/courses', ...admin, ctrl.adminListCourses);
 router.post('/admin/courses', ...admin, ctrl.adminCreateCourse);
 router.patch('/admin/courses/:id', ...admin, ctrl.adminUpdateCourse);

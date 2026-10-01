@@ -2,21 +2,19 @@ import { Component, OnInit, computed, inject, output, signal } from '@angular/co
 import { TranslatePipe } from '@ngx-translate/core';
 import { StudentConnectService } from '../../../../core/services/student-connect.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { StudentProfile, MentoringType } from '../../../../core/models';
+import { StudentProfile, MentoringType, AvailabilityStatus } from '../../../../core/models';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ImageErrorHandlerDirective } from '../../../../shared/directives/image-error-handler.directive';
 import { StudentRegistrationWizardComponent } from '../registration/registration-wizard.component';
 
-const HELP_OPTIONS = [
-  'University Life', 'Accommodation', 'Course Experience', 'Cultural Adjustment',
-  'Visa & Admissions', 'Banking', 'Part-time Work', 'Scholarships',
-];
+const AVAILABILITY_OPTIONS: AvailabilityStatus[] = ['available', 'busy', 'unavailable'];
 
-export type StudentVerificationState = 'verified' | 'needs_info' | 'in_review';
+export type StudentVerificationState = 'verified' | 'needs_info' | 'in_review' | 'prospective';
 
 /** Where the student stands in verification — shared with the module shell's banner. */
 export function verificationState(p: StudentProfile): StudentVerificationState {
   if (p.verificationStatus === 'verified') return 'verified';
+  if (p.graduateStatus === 'prospective') return 'prospective';
   return p.lastRejectionReason ? 'needs_info' : 'in_review';
 }
 
@@ -41,11 +39,18 @@ export class StudentMyProfileComponent implements OnInit {
   profileChange = output<StudentProfile>();
 
   chatEnabled = this.studentConnectService.chatEnabled;
-  readonly helpOptions = HELP_OPTIONS;
+  readonly guidanceGroups = this.studentConnectService.guidanceAreaGroups;
+  readonly availabilityOptions = AVAILABILITY_OPTIONS;
 
   profile = signal<StudentProfile | null>(null);
   loading = signal(true);
-  savingMentorAvailable = signal(false);
+  savingMentor = signal(false);
+
+  // Mentor form draft (used by apply / save settings)
+  draftAreas = signal<string[]>([]);
+  draftAvailability = signal<AvailabilityStatus>('available');
+  draftType = signal<MentoringType>('free_chat');
+  draftBio = signal('');
 
   editing = signal(false);
   editStartStep = signal(1);
@@ -75,7 +80,15 @@ export class StudentMyProfileComponent implements OnInit {
 
   private setProfile(p: StudentProfile): void {
     this.profile.set(p);
+    this.syncDraft(p);
     this.profileChange.emit(p);
+  }
+
+  private syncDraft(p: StudentProfile): void {
+    this.draftAreas.set([...(p.guidanceAreas ?? [])]);
+    this.draftAvailability.set(p.availabilityStatus ?? 'available');
+    this.draftType.set(p.mentoringType ?? 'free_chat');
+    this.draftBio.set(p.mentorBio ?? '');
   }
 
   // ── Edit ──
@@ -94,39 +107,57 @@ export class StudentMyProfileComponent implements OnInit {
     if (p) this.studentConnectService.openVerificationDocument(p.userId);
   }
 
-  // ── Mentoring settings (saved instantly) ──
-  toggleMentorAvailable(): void {
-    const current = this.profile();
-    if (!current || this.savingMentorAvailable()) return;
-    const next = !current.mentorAvailable;
-    this.savingMentorAvailable.set(true);
-    this.studentConnectService.updateMyProfile({ mentorAvailable: next }).subscribe({
-      next: (p) => { this.setProfile(p); this.savingMentorAvailable.set(false); },
-      error: () => this.savingMentorAvailable.set(false),
-    });
+  // ── Student Mentor: apply → admin review → verified ──
+  /** May apply: verified student who isn't already a mentor / under review. */
+  canApply = computed(() => {
+    const p = this.profile();
+    return !!p && p.verificationStatus === 'verified' && (p.mentorStatus === 'none' || p.mentorStatus === 'rejected');
+  });
+
+  toggleArea(key: string): void {
+    this.draftAreas.update((list) => list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
   }
 
-  toggleHelp(item: string): void {
-    const current = this.profile();
-    if (!current) return;
-    const list = current.areasOfHelp.includes(item)
-      ? current.areasOfHelp.filter((h) => h !== item)
-      : [...current.areasOfHelp, item];
-    this.profile.set({ ...current, areasOfHelp: list });
-    this.studentConnectService.updateMyProfile({ areasOfHelp: list }).subscribe({
-      next: (p) => this.setProfile(p),
-      error: () => this.profile.set(current),
-    });
-  }
-
-  selectMentoringType(type: MentoringType): void {
+  selectType(type: MentoringType): void {
     if (type !== 'free_chat' && !this.chatEnabled()) return;
-    const current = this.profile();
-    if (!current || current.mentoringType === type) return;
-    this.profile.set({ ...current, mentoringType: type });
-    this.studentConnectService.updateMyProfile({ mentoringType: type }).subscribe({
-      next: (p) => this.setProfile(p),
-      error: () => { this.profile.set(current); this.toast.error('user.studentConnect.myProfile.updateFailed'); },
+    this.draftType.set(type);
+  }
+
+  apply(): void {
+    if (this.savingMentor() || this.draftAreas().length === 0) return;
+    this.savingMentor.set(true);
+    this.studentConnectService.applyForMentor({
+      guidanceAreas: this.draftAreas(),
+      mentoringType: this.draftType(),
+      availabilityStatus: this.draftAvailability(),
+      mentorBio: this.draftBio().trim() || undefined,
+    }).subscribe({
+      next: (p) => { this.setProfile(p); this.savingMentor.set(false); this.toast.success('user.studentConnect.mentor.toastApplied'); },
+      error: () => this.savingMentor.set(false),
+    });
+  }
+
+  saveMentorSettings(): void {
+    if (this.savingMentor() || this.draftAreas().length === 0) return;
+    this.savingMentor.set(true);
+    this.studentConnectService.updateMentorSettings({
+      guidanceAreas: this.draftAreas(),
+      mentoringType: this.draftType(),
+      availabilityStatus: this.draftAvailability(),
+      mentorBio: this.draftBio().trim() || null,
+    }).subscribe({
+      next: (p) => { this.setProfile(p); this.savingMentor.set(false); this.toast.success('user.studentConnect.mentor.toastSaved'); },
+      error: () => { this.savingMentor.set(false); this.toast.error('user.studentConnect.myProfile.updateFailed'); },
+    });
+  }
+
+  /** Pause / resume mentoring. Resuming an approved mentor needs no new review. */
+  setMentorActive(active: boolean): void {
+    if (this.savingMentor()) return;
+    this.savingMentor.set(true);
+    this.studentConnectService.updateMentorSettings({ active }).subscribe({
+      next: (p) => { this.setProfile(p); this.savingMentor.set(false); },
+      error: () => { this.savingMentor.set(false); this.toast.error('user.studentConnect.myProfile.updateFailed'); },
     });
   }
 

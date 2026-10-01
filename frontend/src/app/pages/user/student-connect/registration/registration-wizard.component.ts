@@ -8,14 +8,14 @@ import { InlineSpinnerComponent } from '../../../../shared/components/inline-spi
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ImageErrorHandlerDirective } from '../../../../shared/directives/image-error-handler.directive';
 import { StudentConnectLandingComponent } from '../landing/student-connect-landing.component';
-import { MasterDataService } from '../../../../core/services/master-data.service';
+import { MasterDataService, MasterCourse } from '../../../../core/services/master-data.service';
 import {
   RegisterStudentProfilePayload, StudentConnectService, UpdateStudentProfilePayload,
 } from '../../../../core/services/student-connect.service';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { StudentProfile, StudentVerificationDocument, StudyLevel } from '../../../../core/models';
+import { GraduateStatus, StudentProfile, StudentVerificationDocument, StudyLevel } from '../../../../core/models';
 
 // ── Option catalogs ────────────────────────────────────────────────────────
 const STUDY_LEVELS: StudyLevel[] = ["Bachelor's", "Master's", 'PhD', 'Diploma'];
@@ -35,6 +35,8 @@ const HELP_OPTIONS = [
 ];
 
 const MAX_LANGUAGES = 10;
+/** yearOfStudy stored for prospective students (the field is required server-side). */
+export const PLANNING_YEAR = 'Planning';
 export const INTRO_MIN = 30;
 export const INTRO_MAX = 500;
 const DOC_MAX_BYTES = 10 * 1024 * 1024;
@@ -60,6 +62,9 @@ interface StudentForm {
   /** "Can't find my university" — type it instead of picking. */
   universityManual: boolean;
   course: string;
+  /** Set when the typed course matches the admin catalogue; null = unlisted free text. */
+  courseId: number | null;
+  graduateStatus: GraduateStatus;
   studyLevel: StudyLevel | null;
   yearOfStudy: string;
   languages: string[];
@@ -74,7 +79,7 @@ interface StudentForm {
 
 const EMPTY_FORM: StudentForm = {
   photoUrl: null, firstName: '', countryId: null, regionId: null, cityId: null, cityFreeText: '', cityManual: false,
-  universityId: null, universityFreeText: '', universityManual: false, course: '', studyLevel: null, yearOfStudy: '',
+  universityId: null, universityFreeText: '', universityManual: false, course: '', courseId: null, graduateStatus: 'prospective', studyLevel: null, yearOfStudy: '',
   languages: [], shortIntro: '', previousCountryId: null, academicBackground: '', areasOfHelp: [],
   verificationDocument: null, verificationDocumentMeta: null, confirmed: false,
 };
@@ -166,7 +171,9 @@ export class StudentRegistrationWizardComponent implements OnInit {
   regions = signal<SelectOption[]>([]);
   cities = signal<SelectOption[]>([]);
   universities = signal<SelectOption[]>([]);
-  courseSuggestions = signal<string[]>([]);
+  /** Courses offered at the chosen university (admin-linked), else the full catalogue. */
+  courseCatalogue = signal<MasterCourse[]>([]);
+  courseSuggestions = computed(() => this.courseCatalogue().map((c) => c.name));
   loadingRegions = signal(false);
   loadingCities = signal(false);
   loadingUniversities = signal(false);
@@ -178,6 +185,8 @@ export class StudentRegistrationWizardComponent implements OnInit {
     const p = this.profile();
     return p && p.verificationStatus === 'pending' && p.lastRejectionReason ? p.lastRejectionReason : null;
   });
+
+  isProspective = computed(() => this.form().graduateStatus === 'prospective');
 
   yearOptions = computed(() => {
     const level = this.form().studyLevel;
@@ -204,7 +213,7 @@ export class StudentRegistrationWizardComponent implements OnInit {
     }
     if (!f.course.trim()) e.course = reg + 'course';
     if (!f.studyLevel) e.studyLevel = reg + 'studyLevel';
-    if (!f.yearOfStudy) e.yearOfStudy = reg + 'yearOfStudy';
+    if (!f.yearOfStudy && f.graduateStatus !== 'prospective') e.yearOfStudy = reg + 'yearOfStudy';
     if (!f.languages.length) e.languages = reg + 'languages';
     const intro = f.shortIntro.trim().length;
     if (intro < INTRO_MIN) e.shortIntro = reg + 'introShort';
@@ -258,10 +267,7 @@ export class StudentRegistrationWizardComponent implements OnInit {
       next: (list) => this.countries.set(list.map((c: { id: number; name: string }) => ({ value: c.id, label: c.name }))),
       error: () => {},
     });
-    this.masterData.getCourses().subscribe({
-      next: (list) => this.courseSuggestions.set(list.map((c) => c.name)),
-      error: () => {},
-    });
+    this.loadCourses();
 
     if (this.isEdit()) {
       this.stage.set('form');
@@ -369,14 +375,31 @@ export class StudentRegistrationWizardComponent implements OnInit {
   }
 
   onUniversityChange(value: number | string | null): void {
-    this.patch({ universityId: value ? Number(value) : null });
+    const universityId = value ? Number(value) : null;
+    this.patch({ universityId });
+    this.loadCourses(universityId);
   }
 
   setUniversityManual(manual: boolean): void {
     this.patch({ universityManual: manual, universityId: manual ? null : this.form().universityId });
+    if (manual) this.loadCourses();
+  }
+
+  /** Typing a course never blocks anything; an exact catalogue match links it. */
+  onCourseInput(value: string): void {
+    const match = this.courseCatalogue().find((c) => c.name.toLowerCase() === value.trim().toLowerCase());
+    this.patch({ course: value, courseId: match?.id ?? null });
+  }
+
+  setGraduateStatus(status: GraduateStatus): void {
+    // A prospective student has no year of study yet; the server stores a neutral marker.
+    const yearOfStudy = status === 'prospective' ? PLANNING_YEAR
+      : this.form().yearOfStudy === PLANNING_YEAR ? '' : this.form().yearOfStudy;
+    this.patch({ graduateStatus: status, yearOfStudy });
   }
 
   setStudyLevel(level: StudyLevel): void {
+    if (this.isProspective()) { this.patch({ studyLevel: level }); return; }
     const keepYear = YEARS_BY_LEVEL[level].includes(this.form().yearOfStudy);
     this.patch({ studyLevel: level, yearOfStudy: keepYear ? this.form().yearOfStudy : '' });
   }
@@ -532,8 +555,10 @@ export class StudentRegistrationWizardComponent implements OnInit {
       universityId: listUni ? (f.universityId ?? undefined) : undefined,
       universityFreeText: listUni ? undefined : (f.universityFreeText.trim() || undefined),
       course: f.course.trim(),
+      courseId: f.courseId ?? undefined,
+      graduateStatus: f.graduateStatus,
       studyLevel: f.studyLevel!,
-      yearOfStudy: f.yearOfStudy,
+      yearOfStudy: f.graduateStatus === 'prospective' ? PLANNING_YEAR : f.yearOfStudy,
       languages: f.languages,
       shortIntro: f.shortIntro.trim(),
       previousCountryId: f.previousCountryId ?? undefined,
@@ -557,8 +582,10 @@ export class StudentRegistrationWizardComponent implements OnInit {
       universityId: listUni ? f.universityId : null,
       universityFreeText: listUni ? null : (f.universityFreeText.trim() || null),
       course: f.course.trim(),
+      courseId: f.courseId,
+      graduateStatus: f.graduateStatus,
       studyLevel: f.studyLevel!,
-      yearOfStudy: f.yearOfStudy,
+      yearOfStudy: f.graduateStatus === 'prospective' ? PLANNING_YEAR : f.yearOfStudy,
       languages: f.languages,
       shortIntro: f.shortIntro.trim(),
       previousCountryId: f.previousCountryId,
@@ -579,6 +606,8 @@ export class StudentRegistrationWizardComponent implements OnInit {
     const isStudent = user.occupationType === 'STUDENT';
     this.patch({
       firstName,
+      graduateStatus: isStudent ? 'current_student' : 'prospective',
+      yearOfStudy: isStudent ? '' : PLANNING_YEAR,
       course: isStudent ? (user.course ?? '') : '',
       universityFreeText: isStudent ? (user.institution ?? '') : '',
     });
@@ -598,6 +627,8 @@ export class StudentRegistrationWizardComponent implements OnInit {
       universityFreeText: p.universityFreeText ?? '',
       universityManual: !p.universityId && !!p.universityFreeText,
       course: p.course,
+      courseId: p.courseId ?? null,
+      graduateStatus: p.graduateStatus ?? 'current_student',
       studyLevel: p.studyLevel,
       yearOfStudy: p.yearOfStudy,
       languages: [...p.languages],
@@ -611,6 +642,7 @@ export class StudentRegistrationWizardComponent implements OnInit {
     });
     this.loadRegions(p.countryId);
     this.loadUniversities(p.countryId);
+    this.loadCourses(p.universityId ?? null);
     if (p.regionId) this.loadCities(p.regionId);
   }
 
@@ -629,6 +661,7 @@ export class StudentRegistrationWizardComponent implements OnInit {
         this.loadRegions(form.countryId);
         this.loadUniversities(form.countryId);
       }
+      if (form.universityId) this.loadCourses(form.universityId);
       if (form.regionId) this.loadCities(form.regionId);
       this.restoredDraft.set(true);
       return true;
@@ -663,6 +696,14 @@ export class StudentRegistrationWizardComponent implements OnInit {
         this.cities.set(list.map((c) => ({ value: c.id, label: c.name })));
       },
       error: () => this.loadingCities.set(false),
+    });
+  }
+
+  /** Full catalogue, or — once a listed university is chosen — the courses admin linked to it. */
+  private loadCourses(universityId?: number | null): void {
+    this.masterData.getCourses(universityId ? { universityId } : {}).subscribe({
+      next: (list) => this.courseCatalogue.set(list),
+      error: () => {},
     });
   }
 
