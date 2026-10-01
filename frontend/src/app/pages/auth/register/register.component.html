@@ -40,13 +40,21 @@
               <span class="feature-icon"
                 ><i class="bi bi-check-circle-fill"></i
               ></span>
-              <span>{{ 'auth.register.formFeature1' | translate }}</span>
+              @if (stats(); as s) {
+                <span>{{ 'auth.register.formFeature1' | translate: { count: (s.members | number) } }}</span>
+              } @else {
+                <span>{{ 'auth.register.formFeature1Fallback' | translate }}</span>
+              }
             </li>
             <li>
               <span class="feature-icon"
                 ><i class="bi bi-check-circle-fill"></i
               ></span>
-              <span>{{ 'auth.register.formFeature2' | translate }}</span>
+              @if (stats(); as s) {
+                <span>{{ 'auth.register.formFeature2' | translate: { count: (s.communities | number) } }}</span>
+              } @else {
+                <span>{{ 'auth.register.formFeature2Fallback' | translate }}</span>
+              }
             </li>
             <li>
               <span class="feature-icon"
@@ -58,14 +66,17 @@
 
           <div class="avatar-row">
             <div class="avatar-stack">
-              <div class="av av-1">A</div>
-              <div class="av av-2">B</div>
-              <div class="av av-3">C</div>
-              <div class="av av-4">D</div>
+              @for (letter of (stats()?.recentMemberInitials ?? []); track $index) {
+                <div class="av" [ngClass]="'av-' + ($index + 1)">{{ letter }}</div>
+              }
             </div>
-            <span class="avatar-row-text"
-              >{{ 'auth.register.avatarRowText' | translate }}</span
-            >
+            <span class="avatar-row-text">
+              @if (stats(); as s) {
+                {{ 'auth.register.avatarRowText' | translate: { count: (s.members | number) } }}
+              } @else {
+                {{ 'auth.register.avatarRowFallback' | translate }}
+              }
+            </span>
           </div>
         }
         @if (step() === "otp") {

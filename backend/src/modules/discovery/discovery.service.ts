@@ -216,6 +216,9 @@ export interface PlatformStats {
   jobs: number;
   businesses: number;
   events: number;
+  members: number;
+  /** First letters of the most recently joined members' names (newest first). */
+  recentMemberInitials: string[];
 }
 
 /** Same `is_active = true AND status = 'APPROVED'` gate every findAll() above
@@ -250,12 +253,20 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     [{ total: businesses }],
     [{ total: jobs }],
     [{ total: events }],
+    [{ total: members }],
+    recentRows,
     countryRow,
   ] = await Promise.all([
     activeApproved(db('communities as t'), 't').count({ total: '*' }),
     activeApproved(db('businesses as t'), 't').count({ total: '*' }),
     activeApproved(db('jobs as t'), 't').count({ total: '*' }),
     activeApproved(db('events as t'), 't').count({ total: '*' }),
+    db('users').where({ role: 'USER', is_active: true, is_blocked: false }).count({ total: '*' }),
+    db('users')
+      .where({ role: 'USER', is_active: true, is_blocked: false })
+      .orderBy('created_at', 'desc')
+      .limit(4)
+      .select('display_name', 'user_name'),
     db.from(countryUnion.as('combined')).whereNotNull('country_key').countDistinct({ total: 'country_key' }).first(),
   ]);
 
@@ -265,6 +276,10 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     jobs: Number(jobs),
     businesses: Number(businesses),
     events: Number(events),
+    members: Number(members),
+    recentMemberInitials: (recentRows as { display_name: string | null; user_name: string | null }[])
+      .map((r) => (r.display_name || r.user_name || '').trim().charAt(0).toUpperCase())
+      .filter(Boolean),
   };
 }
 

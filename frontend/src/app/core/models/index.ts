@@ -798,6 +798,8 @@ export interface DiscoveryPlatformStats {
   jobs: number;
   businesses: number;
   events: number;
+  members: number;
+  recentMemberInitials: string[];
 }
 
 // ============================================================
