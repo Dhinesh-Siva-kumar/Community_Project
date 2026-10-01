@@ -332,9 +332,11 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
       // name — otherwise the default "my country" filter silently hides them.
       qb.andWhere(function (this: Knex.QueryBuilder) {
         this.whereIn('j.country_id', ids).orWhere(function (this: Knex.QueryBuilder) {
+          // Knex spreads an array binding into `$1, $2…`, so `= ANY(?)` would be
+          // invalid SQL — use a whereIn id list instead.
           this.whereNull('j.country_id').whereRaw(
-            'LOWER(TRIM(j.country)) IN (SELECT LOWER(TRIM(name)) FROM master_countries WHERE id = ANY(?))',
-            [ids],
+            `LOWER(TRIM(j.country)) IN (SELECT LOWER(TRIM(name)) FROM master_countries WHERE id IN (${ids.map(() => '?').join(',')}))`,
+            ids,
           );
         });
       });
