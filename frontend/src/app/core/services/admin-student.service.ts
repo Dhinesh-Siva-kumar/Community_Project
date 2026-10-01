@@ -9,6 +9,8 @@ import {
   AdminStudentStatus,
   AdminUniversity,
   AdminCourse,
+  AdminUniversityCourse,
+  MentorStatus,
   PaginatedResponse,
   StudentReportReason,
   StudentReportStatus,
@@ -24,6 +26,7 @@ export interface AdminStudentsQueryParams {
   countryId?: number | null;
   studyLevel?: StudyLevel | '';
   mentorOnly?: 'true' | '';
+  mentorStatus?: MentorStatus | '';
   sortBy?: 'joined' | 'name' | 'country' | 'status';
   sortDir?: 'asc' | 'desc';
 }
@@ -86,6 +89,10 @@ export class AdminStudentService {
     return this.api.post<{ message: string }>(`/student-connect/admin/profiles/${userId}/revoke-verification`, { reason });
   }
 
+  revokeMentor(userId: string, reason: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>(`/student-connect/admin/profiles/${userId}/revoke-mentor`, { reason });
+  }
+
   // ── Reports ──
   listReports(params: AdminReportsQueryParams = {}): Observable<PaginatedResponse<AdminStudentReport>> {
     return this.api.get<PaginatedResponse<AdminStudentReport>>('/student-connect/admin/reports', params);
@@ -113,6 +120,19 @@ export class AdminStudentService {
 
   deleteUniversity(id: number): Observable<{ message: string }> {
     return this.api.delete<{ message: string }>(`/master-data/admin/universities/${id}`);
+  }
+
+  // ── University ↔ Course links (catalogue relationship + study level) ──
+  listUniversityCourses(universityId: number): Observable<{ data: AdminUniversityCourse[] }> {
+    return this.api.get<{ data: AdminUniversityCourse[] }>(`/master-data/admin/universities/${universityId}/courses`);
+  }
+
+  linkUniversityCourse(universityId: number, courseId: number, studyLevel: StudyLevel | null): Observable<AdminUniversityCourse> {
+    return this.api.post<AdminUniversityCourse>(`/master-data/admin/universities/${universityId}/courses`, { courseId, studyLevel });
+  }
+
+  unlinkUniversityCourse(linkId: number): Observable<{ message: string }> {
+    return this.api.delete<{ message: string }>(`/master-data/admin/university-courses/${linkId}`);
   }
 
   // ── Courses ──

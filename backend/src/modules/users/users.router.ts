@@ -13,6 +13,11 @@ router.get('/profile',  usersController.getProfile);
 router.put('/profile',  uploadProfile.single('avatar'), usersController.updateProfile);
 router.get('/dashboard', usersController.getDashboard);
 
+// ── Members directory — any logged-in user searching other users by name +
+// location; deliberately NOT authorize('ADMIN') and NOT the same projection
+// as GET '/' below (see usersService.searchMembers). ───────────────────────
+router.get('/members', usersController.searchMembers);
+
 // ── Admin — listing & audit ───────────────────────────────────────────────────
 router.get('/charts',       authorize('ADMIN'), usersController.getCharts);
 router.get('/',             authorize('ADMIN'), usersController.getUsers);

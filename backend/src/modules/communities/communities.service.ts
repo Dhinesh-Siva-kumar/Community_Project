@@ -177,6 +177,9 @@ export async function findAll(params: {
   skipActiveFilter?: boolean;
   // ── New filter params ──────────────────────────────────────
   country?: string;
+  countryIds?: string;
+  stateId?: number;
+  cityId?: number;
   category?: string;
   visibility?: 'global' | 'private' | 'default';
   community_mode?: 'HELP' | 'EMERGENCY' | 'ENQUIRE';
@@ -195,7 +198,7 @@ export async function findAll(params: {
   sortDir?: 'asc' | 'desc';
 }) {
   const {
-    page, limit, search, pincode, skipActiveFilter, country, category, visibility,
+    page, limit, search, pincode, skipActiveFilter, country, countryIds, stateId, cityId, category, visibility,
     community_mode, community_type, is_default, from_date, to_date, joined, userId, createdById,
     isAdmin = false, status, approvalStatus, excludeRejected, sortBy = 'joined', sortDir = 'desc',
   } = params;
@@ -280,6 +283,36 @@ export async function findAll(params: {
     });
     countQuery.where(function () {
       this.where('country', country).orWhere('is_global', true);
+    });
+  }
+
+  // ── Id-based location filters (Country -> State -> City hierarchy) ──
+  // Same OR-with-is_global exemption as the free-text country filter above.
+  if (countryIds) {
+    const ids = countryIds.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      query.where(function () {
+        this.whereIn('c.country_id', ids).orWhere('c.is_global', true);
+      });
+      countQuery.where(function () {
+        this.whereIn('country_id', ids).orWhere('is_global', true);
+      });
+    }
+  }
+  if (stateId) {
+    query.where(function () {
+      this.where('c.state_id', stateId).orWhere('c.is_global', true);
+    });
+    countQuery.where(function () {
+      this.where('state_id', stateId).orWhere('is_global', true);
+    });
+  }
+  if (cityId) {
+    query.where(function () {
+      this.where('c.city_id', cityId).orWhere('c.is_global', true);
+    });
+    countQuery.where(function () {
+      this.where('city_id', cityId).orWhere('is_global', true);
     });
   }
 

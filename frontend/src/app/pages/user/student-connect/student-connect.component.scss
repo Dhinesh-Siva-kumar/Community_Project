@@ -74,7 +74,10 @@
   &--ok   { background: $color-badge-green-bg; color: $color-badge-green-text; }
   &--wait { background: $color-bg-card; color: $color-text-body; border-color: $color-border; i { color: $color-primary-darker; } }
   &--warn { background: $color-warning-light; color: $color-warning-text; border-color: rgba(217, 119, 6, .35); cursor: pointer; }
+  &--info { background: $color-bg-card; color: $color-text-body; border-color: $color-border; i { color: $color-primary-darker; } }
 }
+
+.sc-loading--error { flex-direction: column; align-items: center; gap: 12px; text-align: center; color: $color-text-body; }
 
 // Tabs: larger touch targets + clear active state
 .sc-tabs { padding: 5px; border-radius: $radius-lg; }

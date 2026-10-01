@@ -50,6 +50,7 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
     { value: 'verified',   label: 'admin.students.status.verified' },
     { value: 'pending',    label: 'admin.students.status.pending' },
     { value: 'needs_info', label: 'admin.students.status.needs_info' },
+    { value: 'prospective', label: 'admin.students.status.prospective' },
   ];
   readonly activeOptions: SelectOption[] = [
     { value: '',      label: 'admin.students.filters.allAccounts' },
@@ -80,6 +81,8 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
   toggleTarget = signal<AdminStudentRow | null>(null);
   revokeTarget = signal<AdminStudentRow | null>(null);
   revokeReason = signal('');
+  /** Same reason dialog serves both: removing the Verified Student badge or the Verified Mentor badge. */
+  revokeKind = signal<'verification' | 'mentor'>('verification');
   actioningId = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -212,7 +215,8 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
   }
 
   // ── Revoke verification ──
-  requestRevoke(row: AdminStudentRow): void {
+  requestRevoke(row: AdminStudentRow, kind: 'verification' | 'mentor' = 'verification'): void {
+    this.revokeKind.set(kind);
     this.revokeReason.set('');
     this.revokeTarget.set(row);
   }
@@ -222,9 +226,12 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
     const reason = this.revokeReason().trim();
     if (!row || !reason) return;
     this.actioningId.set(row.userId);
-    this.adminStudentService.revokeVerification(row.userId, reason).subscribe({
+    const req = this.revokeKind() === 'mentor'
+      ? this.adminStudentService.revokeMentor(row.userId, reason)
+      : this.adminStudentService.revokeVerification(row.userId, reason);
+    req.subscribe({
       next: () => {
-        this.toast.success('admin.students.toast.revoked');
+        this.toast.success(this.revokeKind() === 'mentor' ? 'admin.students.toast.mentorRevoked' : 'admin.students.toast.revoked');
         this.patchRow(row.userId, { status: 'needs_info', verificationStatus: 'pending', lastRejectionReason: reason });
         this.actioningId.set(null);
         this.revokeTarget.set(null);
@@ -240,6 +247,6 @@ export class StudentDirectoryTabComponent implements OnInit, OnDestroy {
   }
 
   statusClass(status: AdminStudentStatus): string {
-    return status === 'verified' ? 'sm-badge--green' : status === 'needs_info' ? 'sm-badge--purple' : 'sm-badge--amber';
+    return status === 'verified' ? 'sm-badge--green' : status === 'needs_info' ? 'sm-badge--purple' : status === 'prospective' ? 'sm-badge--sky' : 'sm-badge--amber';
   }
 }

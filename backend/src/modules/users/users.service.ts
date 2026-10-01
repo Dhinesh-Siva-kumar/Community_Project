@@ -313,6 +313,73 @@ export async function getUsers(options: GetUsersOptions) {
 }
 
 // ---------------------------------------------------------------------------
+// Members directory — regular (non-admin) users searching other users by
+// name + location. Deliberately a SEPARATE query/projection from getUsers()
+// above rather than a reused admin path: this one is an ALLOW-list of only
+// public-safe fields (no email/phone/role/status), so a field added to the
+// admin projection later can never leak here by accident.
+// ---------------------------------------------------------------------------
+export interface SearchMembersOptions {
+  page: number;
+  limit: number;
+  search?: string;
+  countryId?: number;
+  stateId?: number;
+  cityId?: number;
+  excludeUserId?: string;
+}
+
+function applyMemberFilters(q: ReturnType<typeof db>, options: SearchMembersOptions): void {
+  const { search, countryId, stateId, cityId, excludeUserId } = options;
+  q.where('u.is_active', true);
+  if (search) {
+    q.andWhere(function () {
+      this.whereILike('u.display_name', `%${search}%`).orWhereILike('u.user_name', `%${search}%`);
+    });
+  }
+  if (countryId) q.andWhere('u.country_id', countryId);
+  if (stateId)   q.andWhere('u.state_id', stateId);
+  if (cityId)    q.andWhere('u.city_id', cityId);
+  if (excludeUserId) q.andWhereNot('u.id', excludeUserId);
+}
+
+export async function searchMembers(options: SearchMembersOptions) {
+  const { page, limit } = options;
+  const offset = (page - 1) * limit;
+
+  const query = db('users as u')
+    .leftJoin('master_countries as mc', 'u.country_id', 'mc.id')
+    .leftJoin('master_states as ms', 'u.state_id', 'ms.id')
+    .leftJoin('master_cities as mci', 'u.city_id', 'mci.id')
+    .select(
+      'u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category',
+      'mc.name as country_name', 'ms.name as state_name', 'mci.name as city_name',
+    );
+  const countQuery = db('users as u').count({ total: '*' });
+
+  applyMemberFilters(query, options);
+  applyMemberFilters(countQuery, options);
+
+  const [rows, [{ total }]] = await Promise.all([
+    query.orderBy('u.display_name', 'asc').limit(limit).offset(offset),
+    countQuery,
+  ]);
+
+  const data = (rows as Array<Record<string, unknown>>).map((r) => ({
+    id: r['id'],
+    displayName: r['display_name'],
+    userName: r['user_name'],
+    avatar: r['avatar'],
+    occupation: r['occupation'] ?? r['professional_category'] ?? null,
+    city: r['city_name'] ?? null,
+    state: r['state_name'] ?? null,
+    country: r['country_name'] ?? null,
+  }));
+
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+// ---------------------------------------------------------------------------
 // Admin — get single user detail with activity stats
 // ---------------------------------------------------------------------------
 export async function getUserById(userId: string) {

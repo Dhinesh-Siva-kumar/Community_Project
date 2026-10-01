@@ -222,6 +222,14 @@ export async function create(data: CreateJobDtoType, userId: string) {
   const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
+  // The free-text country must agree with countryId; without this a job posted
+  // for India with only a countryId was stored as "United Kingdom".
+  let countryName = data.country;
+  if (!countryName && data.countryId) {
+    const c = await db('master_countries').where({ id: data.countryId }).first('name') as { name: string } | undefined;
+    countryName = c?.name;
+  }
+
   const [job] = await db('jobs')
     .insert({
       title:        data.title,
@@ -230,7 +238,7 @@ export async function create(data: CreateJobDtoType, userId: string) {
       images:        data.images         ?? [],
       location:      data.location       ?? null,
       pincode:       data.pincode        ?? null,
-      country:       data.country        ?? 'United Kingdom',
+      country:       countryName         ?? 'United Kingdom',
       contact_info:  data.contactInfo    ?? null,
       salary:        data.salary         ?? null,
       job_type:      data.jobType        ?? null,
@@ -318,7 +326,19 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   if (city) qb.andWhereILike('j.city', `%${city}%`);
   if (countryIds) {
     const ids = countryIds.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
-    if (ids.length > 0) qb.whereIn('j.country_id', ids);
+    if (ids.length > 0) {
+      // Jobs without a stored country_id (legacy rows, or posted without the
+      // geo picker) only carry the free-text country, so also match those by
+      // name — otherwise the default "my country" filter silently hides them.
+      qb.andWhere(function (this: Knex.QueryBuilder) {
+        this.whereIn('j.country_id', ids).orWhere(function (this: Knex.QueryBuilder) {
+          this.whereNull('j.country_id').whereRaw(
+            'LOWER(TRIM(j.country)) IN (SELECT LOWER(TRIM(name)) FROM master_countries WHERE id = ANY(?))',
+            [ids],
+          );
+        });
+      });
+    }
   }
   if (stateId) qb.andWhere('j.state_id', stateId);
   if (cityId) qb.andWhere('j.city_id', cityId);

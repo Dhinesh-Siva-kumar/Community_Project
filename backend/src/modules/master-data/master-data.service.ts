@@ -7,6 +7,7 @@ import type {
   UpdateUniversityDtoType,
   AdminListCoursesQueryDtoType,
   CreateCourseDtoType,
+  LinkUniversityCourseDtoType,
 } from './master-data.dto';
 
 function isoToFlagEmoji(iso2: string): string {
@@ -82,13 +83,22 @@ export async function getCities(stateId: number) {
   }
 }
 
-export async function getUniversities(countryId: number, regionId?: number) {
+export async function getUniversities(countryId: number, regionId?: number, cityId?: number) {
   try {
-    const query = db('master_universities')
-      .where({ country_id: countryId })
-      .orderBy('name', 'asc')
-      .select('id', 'name', 'country_id', 'region_id', 'city_id');
-    if (regionId) query.andWhere({ region_id: regionId });
+    const query = db('master_universities as mu')
+      .where({ 'mu.country_id': countryId })
+      .orderBy('mu.name', 'asc')
+      .select(
+        'mu.id', 'mu.name', 'mu.country_id', 'mu.region_id', 'mu.city_id',
+        // Real counts only — lets the UI say truthfully "no verified mentor yet".
+        db('student_profiles').count('*')
+          .whereRaw('student_profiles.university_id = mu.id')
+          .andWhere({ mentor_status: 'verified', is_active: true }).as('mentor_count'),
+        db('master_university_courses').count('*')
+          .whereRaw('master_university_courses.university_id = mu.id').as('course_count'),
+      );
+    if (regionId) query.andWhere({ 'mu.region_id': regionId });
+    if (cityId) query.andWhere({ 'mu.city_id': cityId });
     const rows = await query;
 
     return {
@@ -100,6 +110,8 @@ export async function getUniversities(countryId: number, regionId?: number) {
         countryId: r['country_id'],
         regionId: r['region_id'],
         cityId: r['city_id'],
+        mentorCount: Number(r['mentor_count'] ?? 0),
+        courseCount: Number(r['course_count'] ?? 0),
       })),
     };
   } catch (err) {
@@ -108,16 +120,47 @@ export async function getUniversities(countryId: number, regionId?: number) {
   }
 }
 
-export async function getCourses() {
+/**
+ * Without `universityId` this is the full flat list (unchanged). With it, the
+ * courses admin linked to that university (optionally narrowed to a study
+ * level). A university with no links yet falls back to the full list
+ * (`linked: false`) so picking a university never dead-ends.
+ */
+export async function getCourses(universityId?: number, studyLevel?: string) {
   try {
+    if (universityId) {
+      const linkedQuery = db('master_university_courses as muc')
+        .join('master_courses as mc', 'muc.course_id', 'mc.id')
+        .where('muc.university_id', universityId)
+        .groupBy('mc.id', 'mc.name')
+        .orderBy('mc.name', 'asc')
+        .select('mc.id', 'mc.name', db.raw('array_remove(array_agg(DISTINCT muc.study_level), NULL) as study_levels'));
+      if (studyLevel) {
+        // A link with no level applies to every level.
+        linkedQuery.where((b) => b.where('muc.study_level', studyLevel).orWhereNull('muc.study_level'));
+      }
+      const linked = await linkedQuery as Array<Record<string, unknown>>;
+      const anyLinks = linked.length > 0 || !!(await db('master_university_courses').where({ university_id: universityId }).first());
+      if (anyLinks) {
+        return {
+          success: true,
+          linked: true,
+          count: linked.length,
+          data: linked.map((r) => ({ id: r['id'], name: r['name'], studyLevels: r['study_levels'] ?? [] })),
+        };
+      }
+    }
+
     const rows = await db('master_courses').orderBy('name', 'asc').select('id', 'name');
 
     return {
       success: true,
+      linked: false,
       count: rows.length,
       data: (rows as Array<Record<string, unknown>>).map((r) => ({
         id: r['id'],
         name: r['name'],
+        studyLevels: [],
       })),
     };
   } catch (err) {
@@ -167,6 +210,7 @@ function mapUniversityRow(r: Record<string, unknown>) {
     cityId: r['city_id'],
     cityName: r['city_name'] ?? null,
     studentCount: Number(r['student_count'] ?? 0),
+    courseCount: Number(r['course_count'] ?? 0),
     createdAt: r['created_at'],
     updatedAt: r['updated_at'],
   };
@@ -191,6 +235,7 @@ export async function adminListUniversities(query: AdminListUniversitiesQueryDto
       .select(
         'mu.*', 'c.name as country_name', 's.name as region_name', 'ct.name as city_name',
         db('student_profiles').count('*').whereRaw('student_profiles.university_id = mu.id').as('student_count'),
+        db('master_university_courses').count('*').whereRaw('master_university_courses.university_id = mu.id').as('course_count'),
       )
       .orderBy('mu.name', 'asc')
       .limit(limit)
@@ -260,6 +305,51 @@ export async function adminDeleteUniversity(adminId: string, id: number) {
   await db('master_universities').where({ id }).delete();
   await logAudit(adminId, 'MASTER_UNIVERSITY_DELETED', { name: existing['name'] }, 'master_universities', String(id));
   return { message: 'University deleted' };
+}
+
+// ── University ↔ Course links (Country → … → University → Course → Level) ──
+export async function adminListUniversityCourses(universityId: number) {
+  const university = await db('master_universities').where({ id: universityId }).first();
+  if (!university) throw new AppError(404, 'University not found', 'UNIVERSITY_NOT_FOUND');
+  const rows = await db('master_university_courses as muc')
+    .join('master_courses as mc', 'muc.course_id', 'mc.id')
+    .where('muc.university_id', universityId)
+    .orderBy('mc.name', 'asc')
+    .select('muc.id', 'muc.course_id', 'mc.name as course_name', 'muc.study_level');
+  return {
+    data: (rows as Array<Record<string, unknown>>).map((r) => ({
+      id: r['id'], courseId: r['course_id'], courseName: r['course_name'], studyLevel: r['study_level'],
+    })),
+  };
+}
+
+export async function adminLinkUniversityCourse(adminId: string, universityId: number, dto: LinkUniversityCourseDtoType) {
+  const [university, course] = await Promise.all([
+    db('master_universities').where({ id: universityId }).first(),
+    db('master_courses').where({ id: dto.courseId }).first(),
+  ]);
+  if (!university) throw new AppError(404, 'University not found', 'UNIVERSITY_NOT_FOUND');
+  if (!course) throw new AppError(404, 'Course not found', 'COURSE_NOT_FOUND');
+  try {
+    const [row] = await db('master_university_courses')
+      .insert({ university_id: universityId, course_id: dto.courseId, study_level: dto.studyLevel ?? null })
+      .returning('*');
+    await logAudit(adminId, 'MASTER_UNIVERSITY_COURSE_LINKED',
+      { universityId, courseId: dto.courseId, studyLevel: dto.studyLevel ?? null }, 'master_university_courses', String(row['id']));
+    return { id: row['id'], courseId: row['course_id'], courseName: course['name'], studyLevel: row['study_level'] };
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new AppError(409, 'This course is already linked at this study level', 'UNIVERSITY_COURSE_EXISTS');
+    throw err;
+  }
+}
+
+export async function adminUnlinkUniversityCourse(adminId: string, linkId: number) {
+  const existing = await db('master_university_courses').where({ id: linkId }).first();
+  if (!existing) throw new AppError(404, 'Link not found', 'UNIVERSITY_COURSE_NOT_FOUND');
+  await db('master_university_courses').where({ id: linkId }).delete();
+  await logAudit(adminId, 'MASTER_UNIVERSITY_COURSE_UNLINKED',
+    { universityId: existing['university_id'], courseId: existing['course_id'] }, 'master_university_courses', String(linkId));
+  return { message: 'Course unlinked' };
 }
 
 export async function adminListCourses(query: AdminListCoursesQueryDtoType) {

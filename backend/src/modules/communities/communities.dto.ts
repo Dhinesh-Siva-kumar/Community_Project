@@ -106,6 +106,10 @@ export const ListCommunitiesQueryDto = z.object({
   pincode:    z.string().optional(),
   // ── New filter params ──────────────────────────────────────
   country:       z.string().optional(),
+  // Free-text country match, kept for existing callers. Prefer countryIds.
+  countryIds:    z.string().optional(),   // comma-separated master_countries ids
+  stateId:       z.coerce.number().int().positive().optional(),
+  cityId:        z.coerce.number().int().positive().optional(),
   category:      z.string().optional(),
   visibility:    z.enum(['global', 'private', 'default']).optional(),
   community_mode: z.enum(['HELP', 'EMERGENCY', 'ENQUIRE']).optional(),

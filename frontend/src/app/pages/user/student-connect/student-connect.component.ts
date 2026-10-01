@@ -15,7 +15,7 @@ import { StudentRequestsComponent } from './requests/requests.component';
 import { StudentChatComponent } from './chat/chat.component';
 import { StudentConnectionsListComponent } from './connections/connections-list.component';
 
-type ProfileState = 'loading' | 'unregistered' | 'registered';
+type ProfileState = 'loading' | 'unregistered' | 'registered' | 'error';
 type StudentConnectTab = 'discover' | 'myprofile' | 'requests' | 'chat' | 'connections' | 'saved';
 
 /**
@@ -68,14 +68,13 @@ export class StudentConnectComponent implements OnInit {
     this.loadMyProfile();
   }
 
-  private loadMyProfile(): void {
+  loadMyProfile(): void {
+    this.profileState.set('loading');
     this.studentConnectService.getMyProfile().subscribe({
       next: (p) => { this.myProfile.set(p); this.profileState.set('registered'); },
-      // 404 = no student profile yet. Anything else (network, 5xx) is
-      // already surfaced by the error interceptor; fall back to the
-      // registration entry rather than a blank page (a duplicate register
-      // attempt answers 409).
-      error: () => this.profileState.set('unregistered'),
+      // 404 = no student profile yet. Any other failure (network, 5xx) must NOT
+      // drop an existing student into the registration wizard — show a retry.
+      error: (err) => this.profileState.set(err?.status === 404 ? 'unregistered' : 'error'),
     });
   }
 

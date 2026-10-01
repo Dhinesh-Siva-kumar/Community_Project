@@ -51,8 +51,8 @@ export async function stats(_req: Request, res: Response, next: NextFunction): P
 
 export async function search(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { q, countryId, limit } = DiscoverySearchQueryDto.parse(req.query);
-    const results = await discoveryService.searchAll(q, countryId, limit);
+    const { q, countryId, stateId, cityId, limit } = DiscoverySearchQueryDto.parse(req.query);
+    const results = await discoveryService.searchAll(q, { countryId, stateId, cityId, limit, currentUserId: req.user?.sub });
     res.json({ success: true, ...results });
   } catch (err) { next(err); }
 }

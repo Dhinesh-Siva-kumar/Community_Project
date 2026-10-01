@@ -4,7 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AdminStudentService } from '../../../../../../core/services/admin-student.service';
 import { MasterDataService } from '../../../../../../core/services/master-data.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { AdminCourse, AdminUniversity } from '../../../../../../core/models';
+import { AdminCourse, AdminUniversity, AdminUniversityCourse, StudyLevel } from '../../../../../../core/models';
 import { SearchableSelectComponent, SelectOption } from '../../../../../../shared/components/searchable-select/searchable-select.component';
 import { InlineSpinnerComponent } from '../../../../../../shared/components/inline-spinner/inline-spinner.component';
 import { ScrollLockDirective } from '../../../../../../shared/directives/scroll-lock.directive';
@@ -70,6 +70,15 @@ export class StudentMasterDataTabComponent implements OnInit, OnDestroy {
   courseTotalPages = signal(1);
 
   courseForm = signal<CourseForm | null>(null);
+
+  // ── University ↔ Course links (what a student can pick at a university, and at which level) ──
+  readonly studyLevels: StudyLevel[] = ["Bachelor's", "Master's", 'PhD', 'Diploma'];
+  linkTarget = signal<AdminUniversity | null>(null);
+  links = signal<AdminUniversityCourse[]>([]);
+  linksLoading = signal(false);
+  linkCourseOptions = signal<SelectOption[]>([]);
+  linkCourseId = signal<number | null>(null);
+  linkLevel = signal<StudyLevel | ''>('');
 
   // ── Shared ──
   saving = signal(false);
@@ -235,6 +244,60 @@ export class StudentMasterDataTabComponent implements OnInit, OnDestroy {
         this.courseForm.set(null);
         this.loadCourses();
       },
+      error: () => this.saving.set(false),
+    });
+  }
+
+  // ── University ↔ Course links ──
+  openLinks(u: AdminUniversity): void {
+    this.linkTarget.set(u);
+    this.linkCourseId.set(null);
+    this.linkLevel.set('');
+    this.links.set([]);
+    this.loadLinks(u.id);
+    if (this.linkCourseOptions().length === 0) {
+      this.masterDataService.getCourses().subscribe({
+        next: (list) => this.linkCourseOptions.set(list.map((c) => ({ value: c.id, label: c.name }))),
+        error: () => {},
+      });
+    }
+  }
+
+  closeLinks(): void {
+    this.linkTarget.set(null);
+    this.loadUniversities();
+  }
+
+  private loadLinks(universityId: number): void {
+    this.linksLoading.set(true);
+    this.adminStudentService.listUniversityCourses(universityId).subscribe({
+      next: (res) => { this.links.set(res.data); this.linksLoading.set(false); },
+      error: () => this.linksLoading.set(false),
+    });
+  }
+
+  addLink(): void {
+    const u = this.linkTarget();
+    const courseId = this.linkCourseId();
+    if (!u || !courseId || this.saving()) return;
+    this.saving.set(true);
+    this.adminStudentService.linkUniversityCourse(u.id, courseId, this.linkLevel() || null).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.linkCourseId.set(null);
+        this.toast.success('admin.students.toast.courseLinked');
+        this.loadLinks(u.id);
+      },
+      error: () => this.saving.set(false),
+    });
+  }
+
+  removeLink(link: AdminUniversityCourse): void {
+    const u = this.linkTarget();
+    if (!u || this.saving()) return;
+    this.saving.set(true);
+    this.adminStudentService.unlinkUniversityCourse(link.id).subscribe({
+      next: () => { this.saving.set(false); this.toast.success('admin.students.toast.courseUnlinked'); this.loadLinks(u.id); },
       error: () => this.saving.set(false),
     });
   }

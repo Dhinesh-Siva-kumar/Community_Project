@@ -26,6 +26,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ThemeService } from '../../../core/services/theme.service';
+import { PlatformStatsService } from '../../../core/services/platform-stats.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { LanguageToggleComponent } from '../../../shared/components/language-toggle/language-toggle.component';
 import { OnboardingService } from '../../../core/services/onboarding.service';
@@ -121,6 +122,10 @@ export class RegisterComponent {
   private usernameModalCheck$ = new Subject<string>();
   private platformId = inject(PLATFORM_ID) as object;
   private ngZone     = inject(NgZone);
+  private platformStats = inject(PlatformStatsService);
+
+  /** Real member/community counts for the branding panel (null until loaded). */
+  readonly stats = this.platformStats.stats;
 
   @ViewChildren('otpBox') otpBoxes!: QueryList<ElementRef<HTMLInputElement>>;
 
@@ -190,6 +195,7 @@ export class RegisterComponent {
 
   ngOnInit() {
     this.themeService.applyDefaultIfUnset('dark');
+    this.platformStats.load();
     this.initializeForm();
     this.loadCountries();
 

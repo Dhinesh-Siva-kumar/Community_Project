@@ -3,7 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, forkJoin, EMPTY } from 'rxjs';
-import { finalize, map } from 'rxjs/operators';
+import { finalize, map, tap } from 'rxjs/operators';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
@@ -81,6 +81,9 @@ export class ApprovalComponent implements OnInit {
 
   readonly entityTabs = ENTITY_TABS;
   activeEntity = signal<EntityKey>('posts');
+  /** Students tab has two queues: profile verification and Student Mentor applications. */
+  studentQueue = signal<'student' | 'mentor'>('student');
+  studentSubCounts = signal({ student: 0, mentor: 0 });
 
   pendingCounts = signal<Record<EntityKey, number>>({ posts: 0, community: 0, business: 0, jobs: 0, events: 0, students: 0 });
 
@@ -388,7 +391,9 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.approveBusiness(id);
       case 'jobs':        return this.jobService.approveJob(id);
       case 'events':      return this.eventService.approveEvent(id);
-      case 'students':    return this.studentConnectService.approveVerification(id);
+      case 'students':    return this.studentQueue() === 'mentor'
+        ? this.studentConnectService.approveMentor(id)
+        : this.studentConnectService.approveVerification(id);
     }
   }
 
@@ -401,7 +406,9 @@ export class ApprovalComponent implements OnInit {
       case 'events':      return this.eventService.rejectEvent(id, reason);
       // No rejected state exists for student verification (canReject() hides
       // every Reject control on this tab) — it's always "request more info".
-      case 'students':    return this.studentConnectService.requestVerificationInfo(id, reason ?? '');
+      case 'students':    return this.studentQueue() === 'mentor'
+        ? this.studentConnectService.rejectMentor(id, reason ?? '')
+        : this.studentConnectService.requestVerificationInfo(id, reason ?? '');
     }
   }
 
@@ -412,7 +419,9 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.requestMoreInfoBusiness(id, reason);
       case 'jobs':        return this.jobService.requestMoreInfoJob(id, reason);
       case 'events':      return this.eventService.requestMoreInfoEvent(id, reason);
-      case 'students':    return this.studentConnectService.requestVerificationInfo(id, reason);
+      case 'students':    return this.studentQueue() === 'mentor'
+        ? this.studentConnectService.rejectMentor(id, reason)
+        : this.studentConnectService.requestVerificationInfo(id, reason);
     }
   }
 
@@ -423,7 +432,10 @@ export class ApprovalComponent implements OnInit {
       case 'business':   return this.businessService.getPendingBusinessesCount();
       case 'jobs':        return this.jobService.getPendingJobsCount();
       case 'events':      return this.eventService.getPendingEventsCount();
-      case 'students':    return this.studentConnectService.getVerificationQueueCount();
+      case 'students':    return this.studentConnectService.getVerificationQueueCount().pipe(
+        tap((r) => this.studentSubCounts.set({ student: r.count, mentor: r.mentorCount })),
+        map((r) => ({ count: r.count + r.mentorCount })),
+      );
     }
   }
 
@@ -431,7 +443,7 @@ export class ApprovalComponent implements OnInit {
    * carries the admin's last request as `lastRejectionReason` — reshape the
    * rows to the `id` / `rejectionReason` names every template path reads. */
   private fetchPendingStudents(params: VerificationQueueQueryParams): Observable<PaginatedResponse<PendingItem>> {
-    return this.studentConnectService.listVerificationQueue(params).pipe(
+    return this.studentConnectService.listVerificationQueue({ ...params, type: this.studentQueue() }).pipe(
       map((res) => ({
         ...res,
         data: res.data.map((row) => ({
@@ -451,7 +463,18 @@ export class ApprovalComponent implements OnInit {
 
   /** Student verification has no rejected state (STUDENT_CONNECT_SPEC.md §4)
    * — only approve / request more info. */
-  canReject(): boolean { return this.activeEntity() !== 'students'; }
+  canReject(): boolean { return this.activeEntity() !== 'students' || this.studentQueue() === 'mentor'; }
+
+  /** A mentor application is approved or rejected (with a reason) — there is no "more info" state for it. */
+  canRequestInfo(): boolean { return !(this.activeEntity() === 'students' && this.studentQueue() === 'mentor'); }
+
+  /** Switch between profile verification and mentor applications (Students tab). */
+  setStudentQueue(type: 'student' | 'mentor'): void {
+    if (this.studentQueue() === type) return;
+    this.studentQueue.set(type);
+    this.currentPage.set(1);
+    this.loadPending();
+  }
 
   loadAllPendingCounts(): void {
     forkJoin({
@@ -1134,8 +1157,14 @@ export class ApprovalComponent implements OnInit {
             { label: 'admin.approval.label.previousCountry', value: this.fmt(item['previousCountryName']) },
           ]},
           { title: 'admin.approval.section.mentoring', icon: 'bi-people', fields: [
-            { label: 'admin.approval.label.mentorAvailable', value: this.fmtBool(item['mentorAvailable']) },
-            { label: 'admin.approval.label.areasOfHelp', value: this.fmtList(item['areasOfHelp']) },
+            { label: 'admin.approval.label.mentorStatus', value: this.t('user.studentConnect.mentor.status.' + (item['mentorStatus'] ?? 'none')) },
+            { label: 'admin.approval.label.studyStatus', value: this.t('user.studentConnect.graduateStatus.' + (item['graduateStatus'] ?? 'current_student')) },
+            { label: 'admin.approval.label.guidanceAreas', value: this.fmtList(
+              ((item['guidanceAreas'] as string[] | undefined) ?? []).map((k) => this.t('user.studentConnect.guidanceArea.' + k))) },
+            { label: 'admin.approval.label.availability', value: this.t('user.studentConnect.availability.' + (item['availabilityStatus'] ?? 'available')) },
+            { label: 'admin.approval.label.guidanceType', value: this.t(item['mentoringType'] && item['mentoringType'] !== 'free_chat'
+              ? 'user.studentConnect.discover.paidGuidance' : 'user.studentConnect.discover.freeGuidance') },
+            { label: 'admin.approval.label.mentorBio', value: this.fmt(item['mentorBio']) },
           ]},
         ];
     }

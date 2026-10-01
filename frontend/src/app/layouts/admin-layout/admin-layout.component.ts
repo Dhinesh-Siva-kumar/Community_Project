@@ -2,7 +2,7 @@ import { Component, inject, signal, computed, effect, HostListener } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
-import { filter } from 'rxjs/operators';
+import { filter, map } from 'rxjs/operators';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { LayoutService } from '../../core/services/layout.service';
@@ -129,7 +129,7 @@ export class AdminLayoutComponent {
       business:  this.businessService.getPendingBusinessesCount(),
       jobs:       this.jobService.getPendingJobsCount(),
       events:     this.eventService.getPendingEventsCount(),
-      students:   this.studentConnectService.getVerificationQueueCount(),
+      students:   this.studentConnectService.getVerificationQueueCount().pipe(map((r) => ({ count: r.count + r.mentorCount }))),
     }).subscribe({
       next: (res) => this.pendingApprovalsCount.set(
         res.posts.count + res.community.count + res.business.count + res.jobs.count + res.events.count + res.students.count

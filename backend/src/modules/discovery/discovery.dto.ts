@@ -13,7 +13,12 @@ export const DiscoveryPreviewQueryDto = z.object({
 export const DiscoverySearchQueryDto = z.object({
   q: z.string().min(1).max(100),
   countryId: z.coerce.number().int().positive().optional(),
-  limit: z.coerce.number().int().min(1).max(10).default(5),
+  stateId: z.coerce.number().int().positive().optional(),
+  cityId: z.coerce.number().int().positive().optional(),
+  // Raised from the old 10 (homepage-card cap) to 20 — this now also backs
+  // the full /user/search results page, one per-type limit, not just the
+  // guest hero's capped preview strip.
+  limit: z.coerce.number().int().min(1).max(20).default(5),
 });
 
 export type DiscoveryPreviewQueryDtoType = z.infer<typeof DiscoveryPreviewQueryDto>;

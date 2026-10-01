@@ -1,10 +1,18 @@
 import { z } from 'zod';
+import {
+  GUIDANCE_AREAS, GRADUATE_STATUSES, EXPERIENCED_STATUSES, AVAILABILITY_STATUSES, MENTOR_STATUSES,
+} from './student-connect.constants';
 
 // ─────────────────────────────────────────────────────────────
 // Helpers (each module defines its own, per repo convention)
 // ─────────────────────────────────────────────────────────────
 const optionalInt = z.coerce.number().int().min(0).optional();
-const optionalBool = z.coerce.boolean().optional();
+// z.coerce.boolean() turns the string "false" into true; query strings need an explicit parse.
+const optionalBool = z.preprocess(
+  (v) => (v === 'true' || v === true ? true : v === 'false' || v === false ? false : undefined),
+  z.boolean().optional(),
+);
+const guidanceAreaKey = z.string().refine((v) => GUIDANCE_AREAS.includes(v), 'Unknown guidance area');
 
 export const STUDY_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma'] as const;
 export const MENTORING_TYPES = ['free_chat', 'paid_chat', 'paid_call'] as const;
@@ -31,6 +39,10 @@ export const RegisterStudentProfileDto = z.object({
   universityId: z.coerce.number().int().positive().optional(),
   universityFreeText: z.string().trim().max(200).optional(),
   course: z.string().trim().min(1, 'Course is required').max(150),
+  // Optional link to the admin catalogue; `course` text is always kept so an
+  // unlisted course still works.
+  courseId: z.coerce.number().int().positive().optional(),
+  graduateStatus: z.enum(GRADUATE_STATUSES).optional().default('current_student'),
   studyLevel: z.enum(STUDY_LEVELS),
   yearOfStudy: z.string().trim().min(1, 'Year of study is required').max(30),
 
@@ -47,6 +59,10 @@ export const RegisterStudentProfileDto = z.object({
 // Location/university fields accept null on update so a student can clear a
 // previously chosen value (e.g. switch from a listed university to free text).
 export const UpdateStudentProfileDto = RegisterStudentProfileDto.partial().extend({
+  // .partial() keeps the registration default, which would silently reset the
+  // value on every PATCH — redefine without a default.
+  graduateStatus: z.enum(GRADUATE_STATUSES).optional(),
+  courseId: z.coerce.number().int().positive().nullable().optional(),
   regionId: z.coerce.number().int().positive().nullable().optional(),
   cityId: z.coerce.number().int().positive().nullable().optional(),
   cityFreeText: z.string().trim().max(150).nullable().optional(),
@@ -55,8 +71,27 @@ export const UpdateStudentProfileDto = RegisterStudentProfileDto.partial().exten
   previousCountryId: z.coerce.number().int().positive().nullable().optional(),
   photoUrl: z.string().max(500).nullable().optional(),
   verificationDocument: z.string().regex(VERIFICATION_DOCUMENT_RE, 'Invalid document reference').nullable().optional(),
-  mentorAvailable: optionalBool,
   mentoringType: z.enum(MENTORING_TYPES).optional(),
+});
+
+// ─────────────────────────────────────────────────────────────
+// Student Mentor — application + settings. Applying never grants the badge;
+// only an admin approval does (mentor_status: pending → verified).
+// ─────────────────────────────────────────────────────────────
+export const ApplyMentorDto = z.object({
+  guidanceAreas: z.array(guidanceAreaKey).min(1, 'Choose at least one area you can help with').max(20),
+  mentoringType: z.enum(MENTORING_TYPES).default('free_chat'),
+  availabilityStatus: z.enum(AVAILABILITY_STATUSES).default('available'),
+  mentorBio: z.string().trim().max(1000).optional(),
+});
+
+export const UpdateMentorSettingsDto = z.object({
+  guidanceAreas: z.array(guidanceAreaKey).min(1).max(20).optional(),
+  mentoringType: z.enum(MENTORING_TYPES).optional(),
+  availabilityStatus: z.enum(AVAILABILITY_STATUSES).optional(),
+  mentorBio: z.string().trim().max(1000).nullable().optional(),
+  // false = step back from mentoring (mentor_status → inactive); true = reactivate.
+  active: z.boolean().optional(),
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -65,8 +100,16 @@ export const UpdateStudentProfileDto = RegisterStudentProfileDto.partial().exten
 export const SearchStudentsQueryDto = z.object({
   q: z.string().trim().optional(),
   countryId: z.coerce.number().int().positive().optional(),
+  regionId: z.coerce.number().int().positive().optional(),
+  cityId: z.coerce.number().int().positive().optional(),
+  universityId: z.coerce.number().int().positive().optional(),
+  courseId: z.coerce.number().int().positive().optional(),
   studyLevel: z.enum(STUDY_LEVELS).optional(),
+  graduateStatus: z.enum(EXPERIENCED_STATUSES).optional(),
   language: z.string().trim().optional(),
+  guidanceArea: guidanceAreaKey.optional(),
+  availability: z.enum(AVAILABILITY_STATUSES).optional(),
+  mentoringType: z.enum(['free', 'paid']).optional(),
   verifiedOnly: optionalBool,
   mentorOnly: optionalBool,
   freeOnly: optionalBool,
@@ -77,6 +120,7 @@ export const SearchStudentsQueryDto = z.object({
 export const CreateConnectionRequestDto = z.object({
   toUserId: z.string().uuid(),
   message: z.string().trim().min(1).max(1000),
+  topic: guidanceAreaKey.optional(),
 });
 
 export const RejectVerificationDto = z.object({
@@ -112,12 +156,14 @@ export const VerificationQueueQueryDto = z.object({
   dateTo:   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dateTo must be YYYY-MM-DD').optional(),
   sortBy:   z.enum(['joined', 'name', 'submitter', 'country']).default('joined'),
   sortDir:  z.enum(['asc', 'desc']).default('desc'),
+  // 'student' = profile verification (default, unchanged); 'mentor' = mentor applications.
+  type:     z.enum(['student', 'mentor']).default('student'),
 });
 
 // ─────────────────────────────────────────────────────────────
 // Admin — Student Module (directory / reports)
 // ─────────────────────────────────────────────────────────────
-export const ADMIN_STUDENT_STATUSES = ['verified', 'pending', 'needs_info'] as const;
+export const ADMIN_STUDENT_STATUSES = ['verified', 'pending', 'needs_info', 'prospective'] as const;
 export const REPORT_STATUSES = ['open', 'reviewed', 'dismissed'] as const;
 
 export const AdminListStudentsQueryDto = z.object({
@@ -129,6 +175,7 @@ export const AdminListStudentsQueryDto = z.object({
   countryId:  z.coerce.number().int().positive().optional(),
   studyLevel: z.enum(STUDY_LEVELS).optional(),
   mentorOnly: z.enum(['true', 'false']).optional(),
+  mentorStatus: z.enum(MENTOR_STATUSES).optional(),
   sortBy:     z.enum(['joined', 'name', 'country', 'status']).default('joined'),
   sortDir:    z.enum(['asc', 'desc']).default('desc'),
 });
@@ -156,6 +203,8 @@ export const AdminResolveReportDto = z.object({
   deactivateTarget: z.boolean().optional().default(false),
 });
 
+export type ApplyMentorDtoType = z.infer<typeof ApplyMentorDto>;
+export type UpdateMentorSettingsDtoType = z.infer<typeof UpdateMentorSettingsDto>;
 export type RegisterStudentProfileDtoType = z.infer<typeof RegisterStudentProfileDto>;
 export type UpdateStudentProfileDtoType = z.infer<typeof UpdateStudentProfileDto>;
 export type SearchStudentsQueryDtoType = z.infer<typeof SearchStudentsQueryDto>;

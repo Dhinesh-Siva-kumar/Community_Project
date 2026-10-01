@@ -1587,6 +1587,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 .uc-guest-country {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: $spacing-lg;
   padding: 10px 16px;

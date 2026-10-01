@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { StudentConnectService } from '../../../core/services/student-connect.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
@@ -21,6 +21,7 @@ import { AvatarRingComponent } from '../avatar-ring/avatar-ring.component';
 export class ConnectModalComponent {
   private studentConnectService = inject(StudentConnectService);
   private toast = inject(ToastService);
+  private translate = inject(TranslateService);
 
   @Input() open = false;
   @Input() targetUserId: string | null = null;
@@ -29,18 +30,21 @@ export class ConnectModalComponent {
   @Input() targetCourse = '';
   @Input() targetUniversity = '';
   @Input() targetVerified = false;
+  /** The mentor's guidance areas — offered as an optional "what do you want help with" topic. */
+  @Input() targetGuidanceAreas: string[] = [];
 
   @Output() closed = new EventEmitter<void>();
   @Output() sent = new EventEmitter<void>();
 
   message = signal('');
+  topic = signal('');
   sending = signal(false);
 
   ngOnChanges(): void {
     if (this.open && this.targetName) {
-      this.message.set(
-        `Hi ${this.targetName}, I am planning to study ${this.targetCourse} at ${this.targetUniversity}. I would like to know about your student experience.`,
-      );
+      this.message.set(this.translate.instant('user.studentConnect.connectModal.prefill', {
+        name: this.targetName, course: this.targetCourse, university: this.targetUniversity,
+      }));
     }
   }
 
@@ -54,7 +58,7 @@ export class ConnectModalComponent {
     if (!text || !this.targetUserId) return;
 
     this.sending.set(true);
-    this.studentConnectService.createConnectionRequest(this.targetUserId, text).subscribe({
+    this.studentConnectService.createConnectionRequest(this.targetUserId, text, this.topic() || undefined).subscribe({
       next: () => {
         this.toast.success('user.studentConnect.connectModal.toastSent');
         this.sending.set(false);

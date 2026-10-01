@@ -37,7 +37,7 @@ export class DiscoveryService {
     return this.api.get<{ data: DiscoveryPlatformStats }>('/discovery/stats');
   }
 
-  search(q: string, countryId?: number, limit?: number): Observable<DiscoverySearchResult> {
-    return this.api.get<DiscoverySearchResult>('/discovery/search', { q, countryId, limit });
+  search(q: string, countryId?: number, limit?: number, stateId?: number, cityId?: number): Observable<DiscoverySearchResult> {
+    return this.api.get<DiscoverySearchResult>('/discovery/search', { q, countryId, stateId, cityId, limit });
   }
 }

@@ -24,6 +24,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ThemeService } from '../../../core/services/theme.service';
+import { PlatformStatsService } from '../../../core/services/platform-stats.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { LanguageToggleComponent } from '../../../shared/components/language-toggle/language-toggle.component';
 import { environment } from '../../../../environments/environment';
@@ -63,6 +64,10 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
   private route        = inject(ActivatedRoute);
   private platformId   = inject(PLATFORM_ID) as object;
   private ngZone       = inject(NgZone);
+  private platformStats = inject(PlatformStatsService);
+
+  /** Real member/community counts for the branding panel (null until loaded). */
+  readonly stats = this.platformStats.stats;
 
   /**
    * Where to send the caller after a successful login/signup, when they got
@@ -149,6 +154,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.themeService.applyDefaultIfUnset('dark');
+    this.platformStats.load();
 
     // Google username modal — debounced availability check
     this.usernameModalCheck$.pipe(

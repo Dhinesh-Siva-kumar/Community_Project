@@ -180,6 +180,10 @@
   }
 }
 
+// Three-option variant (planning / current student / graduate)
+.rw-seg--wrap { grid-template-columns: repeat(3, 1fr); .rw-seg__opt { padding: 6px 8px; line-height: 1.25; } }
+@media (max-width: 560px) { .rw-seg.rw-seg--wrap { grid-template-columns: 1fr; } }
+
 // Chips (year, languages, help areas)
 .rw-chips { display: flex; flex-wrap: wrap; gap: 8px; &--static { margin-bottom: 10px; } }
 .rw-chip {

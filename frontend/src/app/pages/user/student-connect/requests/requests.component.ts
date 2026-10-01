@@ -31,6 +31,8 @@ export class StudentRequestsComponent implements OnInit {
   @Output() pendingCountChanged = new EventEmitter<number>();
   /** Empty-state CTA: take the student to Discover. */
   @Output() discover = new EventEmitter<void>();
+  /** Open the requester's profile (destination, target course, languages). */
+  @Output() viewProfile = new EventEmitter<string>();
 
   received = signal<StudentConnectionRequest[]>([]);
   sent = signal<StudentConnectionRequest[]>([]);

@@ -51,7 +51,7 @@ export class StudentConnectLandingComponent implements OnInit {
 
     if (this.mode() === 'join') {
       // Verified students first — they're the most convincing proof.
-      this.studentConnectService.search({ verifiedOnly: true, limit: 6 }).subscribe({
+      this.studentConnectService.search({ mentorOnly: true, limit: 6 }).subscribe({
         next: (res) => {
           if (res.data.length >= PREVIEW_MIN) {
             this.preview.set(res.data);

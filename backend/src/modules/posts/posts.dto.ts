@@ -49,6 +49,12 @@ export const ListPostsQueryDto = z.object({
   communityId: z.string().uuid().optional(),
   type: z.enum(['GENERAL', 'HELP', 'EMERGENCY', 'ENQUIRY']).optional(),
   joined: z.coerce.boolean().optional(), // true = only posts from communities the caller has joined
+  // Posts have no location of their own — countryId/stateId/cityId filter
+  // via the post's community's location (see posts.service.ts findAll).
+  search: z.string().optional(),
+  countryId: z.coerce.number().int().positive().optional(),
+  stateId: z.coerce.number().int().positive().optional(),
+  cityId: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

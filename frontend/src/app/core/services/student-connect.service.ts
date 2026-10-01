@@ -20,6 +20,8 @@ import {
   StudentVerificationQueueRow,
   UploadedVerificationDocument,
   StudentConnectShowcase,
+  GraduateStatus,
+  AvailabilityStatus,
 } from '../models';
 
 export interface VerificationQueueQueryParams {
@@ -31,6 +33,8 @@ export interface VerificationQueueQueryParams {
   dateTo?: string;
   sortBy?: 'joined' | 'name' | 'submitter' | 'country';
   sortDir?: 'asc' | 'desc';
+  /** 'student' = profile verification (default); 'mentor' = mentor applications. */
+  type?: 'student' | 'mentor';
 }
 
 export interface RegisterStudentProfilePayload {
@@ -43,6 +47,8 @@ export interface RegisterStudentProfilePayload {
   universityId?: number;
   universityFreeText?: string;
   course: string;
+  courseId?: number;
+  graduateStatus?: GraduateStatus;
   studyLevel: StudyLevel;
   yearOfStudy: string;
   languages: string[];
@@ -56,7 +62,7 @@ export interface RegisterStudentProfilePayload {
 
 /** Nullable fields clear a previously saved value. */
 export type UpdateStudentProfilePayload = Partial<Omit<RegisterStudentProfilePayload,
-  'regionId' | 'cityId' | 'cityFreeText' | 'universityId' | 'universityFreeText' | 'previousCountryId' | 'photoUrl' | 'verificationDocument'>> & {
+  'regionId' | 'cityId' | 'cityFreeText' | 'universityId' | 'universityFreeText' | 'previousCountryId' | 'photoUrl' | 'verificationDocument' | 'courseId'>> & {
   regionId?: number | null;
   cityId?: number | null;
   cityFreeText?: string | null;
@@ -65,20 +71,49 @@ export type UpdateStudentProfilePayload = Partial<Omit<RegisterStudentProfilePay
   previousCountryId?: number | null;
   photoUrl?: string | null;
   verificationDocument?: string | null;
-  mentorAvailable?: boolean;
+  courseId?: number | null;
   mentoringType?: MentoringType;
 };
+
+export interface ApplyMentorPayload {
+  guidanceAreas: string[];
+  mentoringType?: MentoringType;
+  availabilityStatus?: AvailabilityStatus;
+  mentorBio?: string;
+}
+
+export interface UpdateMentorSettingsPayload {
+  guidanceAreas?: string[];
+  mentoringType?: MentoringType;
+  availabilityStatus?: AvailabilityStatus;
+  mentorBio?: string | null;
+  /** false = step back (inactive); true = come back without a new review. */
+  active?: boolean;
+}
 
 export interface SearchStudentsQueryParams {
   q?: string;
   countryId?: number;
+  regionId?: number;
+  cityId?: number;
+  universityId?: number;
+  courseId?: number;
   studyLevel?: StudyLevel;
+  graduateStatus?: GraduateStatus;
   language?: string;
+  guidanceArea?: string;
+  availability?: AvailabilityStatus;
+  mentoringType?: 'free' | 'paid';
   verifiedOnly?: boolean;
   mentorOnly?: boolean;
   freeOnly?: boolean;
   page?: number;
   limit?: number;
+}
+
+export interface StudentSearchResponse extends PaginatedResponse<StudentDirectoryEntry> {
+  /** Real verified-mentor counts for the selected university / course (null when not selected). */
+  summary?: { mentorsAtUniversity: number | null; mentorsForCourse: number | null };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -92,6 +127,9 @@ export class StudentConnectService {
   private config = signal<StudentConnectConfig | null>(null);
   chatEnabled = computed(() => this.config()?.chatEnabled ?? false);
   paidMentoringSelectable = computed(() => this.config()?.paidMentoringSelectable ?? false);
+  /** Category → guidance-area keys (server-driven); empty until config loads. */
+  guidanceAreaGroups = computed(() => Object.entries(this.config()?.guidanceAreaGroups ?? {})
+    .map(([group, keys]) => ({ group, keys })));
 
   loadConfig(): Observable<StudentConnectConfig> {
     return this.api.get<StudentConnectConfig>('/student-connect/config').pipe(
@@ -141,8 +179,17 @@ export class StudentConnectService {
   }
 
   // ── Discover ──
-  search(query: SearchStudentsQueryParams = {}): Observable<PaginatedResponse<StudentDirectoryEntry>> {
-    return this.api.get<PaginatedResponse<StudentDirectoryEntry>>('/student-connect/search', query);
+  search(query: SearchStudentsQueryParams = {}): Observable<StudentSearchResponse> {
+    return this.api.get<StudentSearchResponse>('/student-connect/search', query);
+  }
+
+  // ── Student Mentor ──
+  applyForMentor(data: ApplyMentorPayload): Observable<StudentProfile> {
+    return this.api.post<StudentProfile>('/student-connect/mentor/apply', data);
+  }
+
+  updateMentorSettings(data: UpdateMentorSettingsPayload): Observable<StudentProfile> {
+    return this.api.patch<StudentProfile>('/student-connect/mentor/me', data);
   }
 
   getProfile(userId: string): Observable<StudentPublicProfile> {
@@ -150,8 +197,8 @@ export class StudentConnectService {
   }
 
   // ── Connections ──
-  createConnectionRequest(toUserId: string, message: string): Observable<StudentConnectionRequest> {
-    return this.api.post<StudentConnectionRequest>('/student-connect/connections/requests', { toUserId, message });
+  createConnectionRequest(toUserId: string, message: string, topic?: string): Observable<StudentConnectionRequest> {
+    return this.api.post<StudentConnectionRequest>('/student-connect/connections/requests', { toUserId, message, topic });
   }
 
   listConnectionRequests(): Observable<{ received: StudentConnectionRequest[]; sent: StudentConnectionRequest[] }> {
@@ -210,8 +257,16 @@ export class StudentConnectService {
     return this.api.get<PaginatedResponse<StudentVerificationQueueRow>>('/student-connect/verification-queue', params);
   }
 
-  getVerificationQueueCount(): Observable<{ count: number }> {
-    return this.api.get<{ count: number }>('/student-connect/verification-queue-count');
+  getVerificationQueueCount(): Observable<{ count: number; mentorCount: number }> {
+    return this.api.get<{ count: number; mentorCount: number }>('/student-connect/verification-queue-count');
+  }
+
+  approveMentor(userId: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>(`/student-connect/verification-queue/${userId}/approve-mentor`);
+  }
+
+  rejectMentor(userId: string, reason: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>(`/student-connect/verification-queue/${userId}/reject-mentor`, { reason });
   }
 
   approveVerification(userId: string): Observable<{ message: string }> {

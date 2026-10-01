@@ -116,22 +116,37 @@
   </div>
 </div>
 
-<!-- ── GUEST COUNTRY PICKER — logged-in users are already scoped to their
-     own profile country automatically; a guest has none, so this lets them
-     narrow the (otherwise global-communities-only) list to a country. ── -->
-@if (!authService.isAuthenticated()) {
-  <div class="uc-guest-country">
-    <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
-    <span class="uc-guest-country__label">{{ 'user.community.browseByCountry' | translate }}</span>
-    <app-searchable-select
-      class="uc-guest-country__select"
-      [options]="countryOptions()"
-      [ngModel]="guestCountry()"
-      (ngModelChange)="onGuestCountryChange($event)"
-      [placeholder]="'user.community.allCountries' | translate">
-    </app-searchable-select>
-  </div>
-}
+<!-- ── LOCATION FILTER — Country -> State -> City, same id-based hierarchy
+     Business/Jobs use. A logged-in user is already scoped to their own
+     profile country by default (see communities.service.ts), but can
+     narrow further here; a guest has no default, so this is the only way
+     for them to leave the global-communities-only view. ── -->
+<div class="uc-guest-country">
+  <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+  <span class="uc-guest-country__label">{{ 'user.community.browseByCountry' | translate }}</span>
+  <app-searchable-select
+    class="uc-guest-country__select"
+    [options]="geoCountryOptions()"
+    [ngModel]="filterCountryIds()[0] ?? null"
+    (ngModelChange)="onFilterCountryIdsChange($event ? [$event] : [])"
+    [placeholder]="'user.community.allCountries' | translate">
+  </app-searchable-select>
+  <app-searchable-select
+    class="uc-guest-country__select"
+    [options]="divisionSelectOptions()"
+    [ngModel]="filterStateId()"
+    (ngModelChange)="onFilterStateChange($event)"
+    [placeholder]="divisionOptions().length ? ('user.jobs.state' | translate) : ('user.community.allCountries' | translate)">
+  </app-searchable-select>
+  <app-searchable-select
+    class="uc-guest-country__select"
+    [options]="[]"
+    [remoteSearchFn]="citySearchFn"
+    [ngModel]="filterCityId()"
+    (ngModelChange)="onFilterCityChange($event)"
+    [placeholder]="'user.jobs.city' | translate">
+  </app-searchable-select>
+</div>
 
 <!-- ── SUGGESTED FOR YOU ────────────────────────────────────── -->
 @if (activeTab() === 'all' && !searchTerm() && suggestedCommunities().length > 1) {

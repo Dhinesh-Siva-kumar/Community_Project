@@ -2,6 +2,11 @@
   <app-student-connect-landing mode="guest"></app-student-connect-landing>
 } @else if (profileState() === 'loading') {
   <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
+} @else if (profileState() === 'error') {
+  <div class="sc-loading sc-loading--error" role="alert">
+    <p>{{ 'user.studentConnect.loadError' | translate }}</p>
+    <button type="button" class="sc-banner__cta" (click)="loadMyProfile()">{{ 'common.retry' | translate }}</button>
+  </div>
 } @else if (profileState() === 'unregistered') {
   <app-student-registration-wizard (registered)="onRegistered()"></app-student-registration-wizard>
 } @else {
@@ -29,6 +34,9 @@
           <button type="button" class="sc-status sc-status--warn" (click)="setTab('myprofile')">
             <i class="bi bi-exclamation-circle-fill"></i> {{ 'user.studentConnect.hero.actionNeeded' | translate }}
           </button>
+        }
+        @case ('prospective') {
+          <span class="sc-status sc-status--info"><i class="bi bi-compass-fill"></i> {{ 'user.studentConnect.graduateStatus.prospective' | translate }}</span>
         }
         @case ('in_review') {
           <span class="sc-status sc-status--wait"><i class="bi bi-hourglass-split"></i> {{ 'user.studentConnect.hero.inReview' | translate }}</span>
@@ -101,7 +109,7 @@
       }
       @case ('requests') {
         <app-student-requests (connectionAccepted)="setTab('connections')" (pendingCountChanged)="onRequestsPendingCount($event)"
-          (discover)="setTab('discover')"></app-student-requests>
+          (discover)="setTab('discover')" (viewProfile)="onViewProfile($event)"></app-student-requests>
       }
       @case ('chat') {
         @if (chatEnabled()) {

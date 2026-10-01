@@ -170,3 +170,18 @@
   .mp-person { flex-direction: column; align-items: flex-start; }
   .mp-card__head { flex-wrap: wrap; }
 }
+
+// Student Mentor section
+.mp-mentor-pill {
+  padding: 4px 12px; border-radius: $radius-full; font-size: 12px; font-weight: 800; background: $color-bg-light; color: $color-text-muted;
+  &--verified { background: $color-badge-green-bg; color: $color-badge-green-text; }
+  &--pending { background: rgba(251, 191, 36, .18); color: $color-primary-darker; }
+  &--rejected { background: rgba(220, 38, 38, .1); color: $color-danger; }
+}
+.mp-group { margin-top: 10px; }
+.mp-group__title { margin-bottom: 6px; font-size: 11.5px; font-weight: 800; color: $color-text-muted; text-transform: uppercase; letter-spacing: .05em; }
+.mp-textarea {
+  width: 100%; padding: 10px 12px; border-radius: $radius-md; border: 1.5px solid $color-border; background: transparent;
+  color: inherit; font: inherit; font-size: 14px; resize: vertical;
+}
+.mp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }

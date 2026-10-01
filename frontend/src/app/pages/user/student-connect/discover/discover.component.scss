@@ -137,3 +137,44 @@
 @media (prefers-reduced-motion: reduce) {
   .sc-skel::after { animation: none; }
 }
+
+// ── Study-abroad journey bar (Country → Region → City → University → Course) ──
+.sc-journey {
+  display: flex; flex-direction: column; gap: 12px;
+  padding-bottom: 14px; border-bottom: 1px solid $color-border;
+
+  &__title { font-family: $font-family-header; font-size: 16px; font-weight: 800; color: $color-text-primary; margin: 0; }
+  &__sub { margin: 2px 0 0; font-size: 13px; color: $color-text-muted; }
+
+  &__steps {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+  }
+  &__step { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  &__label { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: $color-text-body; }
+  &__num {
+    width: 18px; height: 18px; border-radius: 50%; background: $color-text-primary; color: $color-bg-card;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800;
+  }
+  &__hint { margin: 0; font-size: 12.5px; color: $color-text-muted; }
+
+  &__notice {
+    display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: $radius-md;
+    background: $color-bg-light; border: 1px solid $color-border; font-size: 13px; font-weight: 600; color: $color-text-body;
+    i { color: $color-primary-darker; margin-top: 2px; }
+    &--none i { color: $color-text-muted; }
+  }
+}
+@media (max-width: 1000px) { .sc-journey__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .sc-journey__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sc-journey__step:first-child, .sc-journey__step:nth-child(4), .sc-journey__step:nth-child(5) { grid-column: 1 / -1; }
+}
+
+// Section headers for ranked results (same course → university → city → country)
+.sc-group-head {
+  display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px;
+  font-family: $font-family-header; font-size: 14px; font-weight: 800; color: $color-text-primary;
+  &:first-of-type { margin-top: 4px; }
+  &__icon { color: $color-primary-darker; }
+}

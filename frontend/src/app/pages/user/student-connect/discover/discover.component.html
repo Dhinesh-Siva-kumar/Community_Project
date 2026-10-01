@@ -1,4 +1,58 @@
 <div class="sc-filter-panel">
+  <!-- Study-abroad journey: catalogue-driven, works even where no student/mentor exists yet -->
+  <div class="sc-journey">
+    <div class="sc-journey__head">
+      <h2 class="sc-journey__title">{{ 'user.studentConnect.journey.title' | translate }}</h2>
+      <p class="sc-journey__sub">{{ 'user.studentConnect.journey.subtitle' | translate }}</p>
+    </div>
+    <ol class="sc-journey__steps">
+      <li class="sc-journey__step">
+        <label class="sc-journey__label"><span class="sc-journey__num">1</span>{{ 'user.studentConnect.journey.country' | translate }}</label>
+        <app-searchable-select [options]="countries()" [ngModel]="countryId()" (ngModelChange)="onCountryChange($event)"
+          [placeholder]="'user.studentConnect.discover.allCountries' | translate"></app-searchable-select>
+      </li>
+      <li class="sc-journey__step">
+        <label class="sc-journey__label"><span class="sc-journey__num">2</span>{{ 'user.studentConnect.journey.region' | translate }}</label>
+        <app-searchable-select [options]="regions()" [ngModel]="regionId()" (ngModelChange)="onRegionChange($event)"
+          [disabled]="!countryId() || regions().length === 0"
+          [placeholder]="'user.studentConnect.journey.anyRegion' | translate"></app-searchable-select>
+      </li>
+      <li class="sc-journey__step">
+        <label class="sc-journey__label"><span class="sc-journey__num">3</span>{{ 'user.studentConnect.journey.city' | translate }}</label>
+        <app-searchable-select [options]="cities()" [ngModel]="cityId()" (ngModelChange)="onCityChange($event)"
+          [disabled]="!regionId() || cities().length === 0"
+          [placeholder]="'user.studentConnect.journey.anyCity' | translate"></app-searchable-select>
+      </li>
+      <li class="sc-journey__step">
+        <label class="sc-journey__label"><span class="sc-journey__num">4</span>{{ 'user.studentConnect.journey.university' | translate }}</label>
+        <app-searchable-select [options]="universities()" [ngModel]="universityId()" (ngModelChange)="onUniversityChange($event)"
+          [disabled]="!countryId() || universities().length === 0"
+          [placeholder]="'user.studentConnect.journey.anyUniversity' | translate"></app-searchable-select>
+      </li>
+      <li class="sc-journey__step">
+        <label class="sc-journey__label"><span class="sc-journey__num">5</span>{{ 'user.studentConnect.journey.course' | translate }}</label>
+        <app-searchable-select [options]="courses()" [ngModel]="courseId()" (ngModelChange)="onCourseChange($event)"
+          [disabled]="!universityId() || courses().length === 0"
+          [placeholder]="'user.studentConnect.journey.anyCourse' | translate"></app-searchable-select>
+      </li>
+    </ol>
+    @if (countryId() && universities().length === 0) {
+      <p class="sc-journey__hint">{{ 'user.studentConnect.journey.noUniversities' | translate }}</p>
+    }
+    @if (mentorNotice(); as notice) {
+      <div class="sc-journey__notice" [class.sc-journey__notice--none]="notice.kind === 'none'" role="status">
+        <i class="bi" [ngClass]="notice.kind === 'some' ? 'bi-patch-check-fill' : 'bi-info-circle-fill'"></i>
+        <span>
+          @if (notice.kind === 'some') {
+            {{ (notice.scope === 'course' ? 'user.studentConnect.journey.mentorsForCourse' : 'user.studentConnect.journey.mentorsAtUniversity') | translate: { count: notice.count, name: notice.scope === 'course' ? selectedCourseName() : selectedUniversityName() } }}
+          } @else {
+            {{ (notice.scope === 'course' ? 'user.studentConnect.journey.noMentorCourse' : 'user.studentConnect.journey.noMentorUniversity') | translate: { name: notice.scope === 'course' ? selectedCourseName() : selectedUniversityName() } }}
+          }
+        </span>
+      </div>
+    }
+  </div>
+
   <div class="sc-filter-row">
     <div class="sc-search-wrap">
       <i class="bi bi-search sc-search-wrap__icon"></i>
@@ -26,10 +80,10 @@
       <i class="bi bi-patch-check-fill"></i> {{ 'user.studentConnect.discover.verifiedOnly' | translate }}
     </button>
     <button type="button" class="sc-quick__chip" [class.is-on]="mentorOnly()" [attr.aria-pressed]="mentorOnly()" (click)="toggleMentorOnly()">
-      <i class="bi bi-people-fill"></i> {{ 'user.studentConnect.discover.mentorAvailable' | translate }}
+      <i class="bi bi-award-fill"></i> {{ 'user.studentConnect.discover.verifiedMentorsOnly' | translate }}
     </button>
-    <button type="button" class="sc-quick__chip" [class.is-on]="freeOnly()" [attr.aria-pressed]="freeOnly()" (click)="toggleFreeOnly()">
-      <i class="bi bi-chat-heart-fill"></i> {{ 'user.studentConnect.discover.freeChat' | translate }}
+    <button type="button" class="sc-quick__chip" [class.is-on]="mentoringType() === 'free'" [attr.aria-pressed]="mentoringType() === 'free'" (click)="toggleFreeGuidance()">
+      <i class="bi bi-chat-heart-fill"></i> {{ 'user.studentConnect.discover.freeGuidance' | translate }}
     </button>
     @for (level of studyLevels; track level) {
       <button type="button" class="sc-quick__chip" [class.is-on]="studyLevel() === level" [attr.aria-pressed]="studyLevel() === level"
@@ -62,17 +116,21 @@
     </div>
     <div class="sc-adv-drawer__body">
       <div class="sc-adv-field">
-        <label class="sc-adv-label"><i class="bi bi-geo-alt"></i> {{ 'user.studentConnect.discover.location' | translate }}</label>
-        <app-searchable-select [options]="countries()" [ngModel]="countryId()" (ngModelChange)="onCountryChange($event)"
-          [placeholder]="'user.studentConnect.discover.allCountries' | translate"></app-searchable-select>
-      </div>
-
-      <div class="sc-adv-field">
         <label class="sc-adv-label"><i class="bi bi-mortarboard"></i> {{ 'user.studentConnect.discover.studyLevel' | translate }}</label>
         <div class="sc-chip-group">
           <button type="button" class="sc-chip" [class.sc-chip--active]="studyLevel() === ''" (click)="setStudyLevel('')">{{ 'common.any' | translate }}</button>
           @for (level of studyLevels; track level) {
             <button type="button" class="sc-chip" [class.sc-chip--active]="studyLevel() === level" (click)="setStudyLevel(level)">{{ level }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="sc-adv-field">
+        <label class="sc-adv-label"><i class="bi bi-person-badge"></i> {{ 'user.studentConnect.discover.studyStatus' | translate }}</label>
+        <div class="sc-chip-group">
+          <button type="button" class="sc-chip" [class.sc-chip--active]="graduateStatus() === ''" (click)="setGraduateStatus('')">{{ 'common.any' | translate }}</button>
+          @for (g of graduateOptions; track g) {
+            <button type="button" class="sc-chip" [class.sc-chip--active]="graduateStatus() === g" (click)="setGraduateStatus(g)">{{ 'user.studentConnect.graduateStatus.' + g | translate }}</button>
           }
         </div>
       </div>
@@ -88,6 +146,18 @@
       </div>
 
       <div class="sc-adv-field">
+        <label class="sc-adv-label"><i class="bi bi-lightbulb"></i> {{ 'user.studentConnect.discover.guidanceAreas' | translate }}</label>
+        <div class="sc-chip-group">
+          <button type="button" class="sc-chip" [class.sc-chip--active]="guidanceArea() === ''" (click)="setGuidanceArea('')">{{ 'common.any' | translate }}</button>
+          @for (g of guidanceGroups(); track g.group) {
+            @for (key of g.keys; track key) {
+              <button type="button" class="sc-chip" [class.sc-chip--active]="guidanceArea() === key" (click)="setGuidanceArea(key)">{{ 'user.studentConnect.guidanceArea.' + key | translate }}</button>
+            }
+          }
+        </div>
+      </div>
+
+      <div class="sc-adv-field">
         <label class="sc-adv-label"><i class="bi bi-patch-check"></i> {{ 'user.studentConnect.discover.verifiedStudent' | translate }}</label>
         <div class="sc-chip-group">
           <button type="button" class="sc-chip" [class.sc-chip--active]="!verifiedOnly()" (click)="verifiedOnly() && toggleVerifiedOnly()">{{ 'common.any' | translate }}</button>
@@ -96,18 +166,31 @@
       </div>
 
       <div class="sc-adv-field">
-        <label class="sc-adv-label"><i class="bi bi-people"></i> {{ 'user.studentConnect.discover.mentorAvailable' | translate }}</label>
+        <label class="sc-adv-label"><i class="bi bi-award"></i> {{ 'user.studentConnect.discover.mentorLabel' | translate }}</label>
         <div class="sc-chip-group">
           <button type="button" class="sc-chip" [class.sc-chip--active]="!mentorOnly()" (click)="mentorOnly() && toggleMentorOnly()">{{ 'common.any' | translate }}</button>
-          <button type="button" class="sc-chip" [class.sc-chip--active]="mentorOnly()" (click)="!mentorOnly() && toggleMentorOnly()">{{ 'user.studentConnect.discover.availableNow' | translate }}</button>
+          <button type="button" class="sc-chip" [class.sc-chip--active]="mentorOnly()" (click)="!mentorOnly() && toggleMentorOnly()">{{ 'user.studentConnect.discover.verifiedMentorsOnly' | translate }}</button>
         </div>
       </div>
 
       <div class="sc-adv-field">
-        <label class="sc-adv-label"><i class="bi bi-chat-dots"></i> {{ 'user.studentConnect.discover.mentoringType' | translate }}</label>
+        <label class="sc-adv-label"><i class="bi bi-clock"></i> {{ 'user.studentConnect.discover.availabilityLabel' | translate }}</label>
         <div class="sc-chip-group">
-          <button type="button" class="sc-chip" [class.sc-chip--active]="!freeOnly()" (click)="freeOnly() && toggleFreeOnly()">{{ 'common.any' | translate }}</button>
-          <button type="button" class="sc-chip" [class.sc-chip--active]="freeOnly()" (click)="!freeOnly() && toggleFreeOnly()">{{ 'user.studentConnect.discover.freeChat' | translate }}</button>
+          <button type="button" class="sc-chip" [class.sc-chip--active]="availability() === ''" (click)="setAvailability('')">{{ 'common.any' | translate }}</button>
+          @for (a of availabilityOptions; track a) {
+            <button type="button" class="sc-chip" [class.sc-chip--active]="availability() === a" (click)="setAvailability(a)">{{ 'user.studentConnect.availability.' + a | translate }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="sc-adv-field">
+        <label class="sc-adv-label"><i class="bi bi-chat-dots"></i> {{ 'user.studentConnect.discover.guidanceType' | translate }}</label>
+        <div class="sc-chip-group">
+          <button type="button" class="sc-chip" [class.sc-chip--active]="mentoringType() === ''" (click)="setMentoringType('')">{{ 'common.any' | translate }}</button>
+          <button type="button" class="sc-chip" [class.sc-chip--active]="mentoringType() === 'free'" (click)="setMentoringType('free')">{{ 'user.studentConnect.discover.freeGuidance' | translate }}</button>
+          @if (paidSelectable()) {
+            <button type="button" class="sc-chip" [class.sc-chip--active]="mentoringType() === 'paid'" (click)="setMentoringType('paid')">{{ 'user.studentConnect.discover.paidGuidance' | translate }}</button>
+          }
         </div>
       </div>
     </div>
@@ -139,18 +222,26 @@
 } @else if (results().length === 0) {
   <div class="sc-empty">
     <span class="sc-empty__icon"><i class="bi bi-binoculars"></i></span>
-    <h3>{{ (hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredTitle' : 'user.studentConnect.discover.emptyTitle') | translate }}</h3>
-    <p>{{ (hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredText' : 'user.studentConnect.discover.emptyText') | translate }}</p>
+    <h3>{{ (universityId() ? 'user.studentConnect.journey.emptyUniversityTitle' : hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredTitle' : 'user.studentConnect.discover.emptyTitle') | translate }}</h3>
+    <p>{{ (universityId() ? 'user.studentConnect.journey.emptyUniversityText' : hasAnyFilter() ? 'user.studentConnect.discover.emptyFilteredText' : 'user.studentConnect.discover.emptyText') | translate }}</p>
     @if (hasAnyFilter()) {
       <button type="button" class="sc-btn sc-btn--primary" (click)="resetAll()"><i class="bi bi-arrow-counterclockwise"></i> {{ 'user.studentConnect.discover.resetSearch' | translate }}</button>
     }
   </div>
 } @else {
-  <div class="sc-result-grid">
-    @for (profile of results(); track profile.userId) {
-      <app-student-card [profile]="profile" (viewProfile)="onViewProfile($event)" (toggleSave)="onToggleSave($event)"></app-student-card>
+  @for (group of groups(); track group.level) {
+    @if (group.level) {
+      <h3 class="sc-group-head">
+        <i class="bi sc-group-head__icon" [ngClass]="groupIcon[group.level]"></i>
+        {{ 'user.studentConnect.discover.match.' + group.level | translate }}
+      </h3>
     }
-  </div>
+    <div class="sc-result-grid">
+      @for (profile of group.items; track profile.userId) {
+        <app-student-card [profile]="profile" (viewProfile)="onViewProfile($event)" (toggleSave)="onToggleSave($event)"></app-student-card>
+      }
+    </div>
+  }
 
   @if (page() < totalPages()) {
     <div class="sc-load-more">

@@ -137,6 +137,14 @@
       <app-theme-toggle></app-theme-toggle>
 
       @if (authService.isAuthenticated()) {
+        <!-- ── Navbar search — icon only, between the theme toggle and
+             the notification bell. Opens the combined Jobs/Businesses/
+             Communities/Posts/Members results page (see pages/user/search),
+             where the page's own search box takes typing over from here. ── -->
+        <a class="header-search-icon-btn" routerLink="/user/search" [attr.aria-label]="'nav.search' | translate" [title]="'nav.search' | translate">
+          <i class="bi bi-search" aria-hidden="true"></i>
+        </a>
+
         <!-- Notification bell -->
         <app-notification-panel [isAdmin]="false"></app-notification-panel>
 

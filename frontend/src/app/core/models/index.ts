@@ -206,7 +206,8 @@ export type NotificationType =
   | 'WELCOME'
   // Student Connect & Mentor
   | 'STUDENT_CONNECTION_REQUEST' | 'STUDENT_CONNECTION_ACCEPTED'
-  | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE';
+  | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE'
+  | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -223,6 +224,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'COMMUNITY_MEMBER_JOINED', 'WELCOME',
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
+  'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
 ];
 
 export interface NotificationPreferences {
@@ -768,12 +770,26 @@ export interface PostPreview {
   commentCount: number;
 }
 
+export interface MemberPreview {
+  id: string;
+  displayName: string;
+  userName: string;
+  avatar?: string | null;
+  occupation?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+}
+
 export interface DiscoverySearchResult {
   query: string;
   jobs: JobPreview[];
   businesses: BusinessPreview[];
   events: EventPreview[];
   communities: CommunityPreview[];
+  posts: PostPreview[];
+  /** Empty for a guest — Members is deliberately login-gated (see discovery.service.ts). */
+  members: MemberPreview[];
 }
 
 export interface DiscoveryPlatformStats {
@@ -782,6 +798,8 @@ export interface DiscoveryPlatformStats {
   jobs: number;
   businesses: number;
   events: number;
+  members: number;
+  recentMemberInitials: string[];
 }
 
 // ============================================================
@@ -793,7 +811,17 @@ export interface StudentConnectConfig {
   model: StudentConnectModel;
   chatEnabled: boolean;
   paidMentoringSelectable: boolean;
+  /** Category → guidance-area keys. Server-driven so new areas need no redesign. */
+  guidanceAreaGroups?: Record<string, string[]>;
 }
+
+/** prospective = planning to study abroad (no verification, never a mentor, not listed in discovery). */
+export type GraduateStatus = 'prospective' | 'current_student' | 'graduate';
+/** none = ordinary student; only `verified` is ever shown as a Verified Student Mentor. */
+export type MentorStatus = 'none' | 'pending' | 'verified' | 'rejected' | 'inactive';
+export type AvailabilityStatus = 'available' | 'busy' | 'unavailable';
+/** How closely a result matches the selected destination/university/course. */
+export type MatchLevel = 'course' | 'university' | 'city' | 'country' | 'other';
 
 export type StudyLevel = "Bachelor's" | "Master's" | 'PhD' | 'Diploma';
 export type MentoringType = 'free_chat' | 'paid_chat' | 'paid_call';
@@ -812,15 +840,24 @@ export interface StudentProfile {
   universityId?: number | null;
   universityFreeText?: string | null;
   course: string;
+  courseId?: number | null;
   studyLevel: StudyLevel;
   yearOfStudy: string;
+  graduateStatus: GraduateStatus;
   languages: string[];
   shortIntro: string;
   previousCountryId?: number | null;
   academicBackground?: string | null;
   areasOfHelp: string[];
   mentorAvailable: boolean;
-  mentoringType: MentoringType;
+  mentorStatus: MentorStatus;
+  /** Owner / admin views only. */
+  mentorRejectionReason?: string | null;
+  mentorVerifiedAt?: string | null;
+  mentorBio?: string | null;
+  guidanceAreas: string[];
+  availabilityStatus: AvailabilityStatus | null;
+  mentoringType: MentoringType | null;
   consultationPrice?: number | null;
   verificationStatus: VerificationStatus;
   verificationMethod?: string | null;
@@ -856,6 +893,8 @@ export interface UploadedVerificationDocument extends StudentVerificationDocumen
 export interface StudentDirectoryEntry extends StudentProfile {
   universityName?: string | null;
   countryName?: string | null;
+  /** Null when no destination/university/course was selected. */
+  matchLevel?: MatchLevel | null;
   isConnected: boolean;
   isSaved: boolean;
 }
@@ -873,6 +912,8 @@ export interface StudentConnectionRequest {
   fromUserId: string;
   toUserId: string;
   message: string;
+  /** Guidance-area key the sender wants help with. */
+  topic?: string | null;
   status: 'pending' | 'accepted' | 'declined';
   createdAt: string;
   respondedAt?: string | null;
@@ -931,6 +972,8 @@ export interface StudentChatMessage {
 export interface StudentVerificationQueueRow extends StudentProfile {
   /** NEEDS_INFO = admin requested more info; waiting on the student. */
   status: 'PENDING' | 'NEEDS_INFO';
+  /** Which queue the row came from: profile verification or a mentor application. */
+  queueType?: 'student' | 'mentor';
   user: { id: string; userName?: string; displayName?: string; avatar?: string | null };
   displayName: string;
   avatar: string | null;
@@ -943,7 +986,7 @@ export interface StudentVerificationQueueRow extends StudentProfile {
 }
 
 // ── Admin — Student Module ──
-export type AdminStudentStatus = 'verified' | 'pending' | 'needs_info';
+export type AdminStudentStatus = 'verified' | 'pending' | 'needs_info' | 'prospective';
 
 export interface AdminStudentStats {
   total: number;
@@ -956,6 +999,7 @@ export interface AdminStudentStats {
   pendingRequests: number;
   openReports: number;
   chatThreads: number | null;
+  pendingMentors: number;
   chatEnabled: boolean;
   topCountries: { name: string; count: number }[];
   studyLevels: { name: string; count: number }[];
@@ -1010,6 +1054,14 @@ export interface AdminUniversity {
   cityId: number | null;
   cityName: string | null;
   studentCount: number;
+  courseCount: number;
+}
+
+export interface AdminUniversityCourse {
+  id: number;
+  courseId: number;
+  courseName: string;
+  studyLevel: StudyLevel | null;
 }
 
 export interface AdminCourse {

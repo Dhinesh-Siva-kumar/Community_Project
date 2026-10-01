@@ -53,6 +53,7 @@
             <th>{{ 'admin.students.masterData.name' | translate }}</th>
             <th>{{ 'admin.students.cols.country' | translate }}</th>
             <th>{{ 'admin.students.masterData.regionCity' | translate }}</th>
+            <th class="sm-th--num">{{ 'admin.students.masterData.courses' | translate }}</th>
             <th class="sm-th--num">{{ 'admin.students.masterData.students' | translate }}</th>
             <th class="sm-th--actions">{{ 'admin.students.cols.actions' | translate }}</th>
           </tr>
@@ -63,8 +64,10 @@
               <td class="sm-cell-main">{{ u.name }}</td>
               <td>{{ u.countryName ?? '—' }}</td>
               <td>{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
+              <td class="sm-td--num">{{ u.courseCount }}</td>
               <td class="sm-td--num">{{ u.studentCount }}</td>
               <td class="sm-td--actions">
+                <button type="button" class="sm-iab" [title]="'admin.students.masterData.manageCourses' | translate" (click)="openLinks(u)"><i class="bi bi-journal-bookmark"></i></button>
                 <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openUniForm(u)"><i class="bi bi-pencil"></i></button>
                 <button type="button" class="sm-iab sm-iab--danger" [title]="'common.delete' | translate"
                   [disabled]="u.studentCount > 0" (click)="requestDelete('universities', u)"><i class="bi bi-trash"></i></button>
@@ -145,6 +148,54 @@
         </button>
       </div>
     </form>
+  </div>
+}
+
+<!-- University ↔ Course links -->
+@if (linkTarget(); as lt) {
+  <div class="sm-backdrop sm-backdrop--top" appScrollLock (click)="closeLinks()">
+    <div class="sm-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="sm-dialog__title">{{ 'admin.students.masterData.coursesAt' | translate: { name: lt.name } }}</h2>
+      <p class="sm-dialog__text">{{ 'admin.students.masterData.linksNote' | translate }}</p>
+
+      @if (linksLoading()) {
+        <div class="sm-loading"><app-inline-spinner size="md"></app-inline-spinner></div>
+      } @else if (links().length === 0) {
+        <p class="sm-dialog__text">{{ 'admin.students.masterData.noLinks' | translate }}</p>
+      } @else {
+        <ul class="sm-linklist">
+          @for (l of links(); track l.id) {
+            <li>
+              <span class="sm-cell-main">{{ l.courseName }}</span>
+              <span>{{ l.studyLevel ?? ('admin.students.masterData.anyLevel' | translate) }}</span>
+              <button type="button" class="sm-iab sm-iab--danger" [title]="'common.delete' | translate" [disabled]="saving()" (click)="removeLink(l)"><i class="bi bi-x-lg"></i></button>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="sm-field-row">
+        <div class="sm-field">
+          <span class="sm-field__label">{{ 'admin.students.masterData.course' | translate }}</span>
+          <app-searchable-select name="linkCourse" [options]="linkCourseOptions()" [ngModel]="linkCourseId() ?? ''"
+            (ngModelChange)="linkCourseId.set($event ? +$event : null)" [placeholder]="'admin.students.masterData.selectCourse' | translate"></app-searchable-select>
+        </div>
+        <div class="sm-field">
+          <span class="sm-field__label">{{ 'admin.students.masterData.studyLevel' | translate }}</span>
+          <select class="sm-input" name="linkLevel" [ngModel]="linkLevel()" (ngModelChange)="linkLevel.set($event)">
+            <option value="">{{ 'admin.students.masterData.anyLevel' | translate }}</option>
+            @for (lv of studyLevels; track lv) { <option [value]="lv">{{ lv }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="sm-dialog__actions">
+        <button type="button" class="sm-btn sm-btn--ghost" (click)="closeLinks()">{{ 'common.close' | translate }}</button>
+        <button type="button" class="sm-btn sm-btn--primary" [disabled]="saving() || !linkCourseId()" (click)="addLink()">
+          @if (saving()) { <app-inline-spinner></app-inline-spinner> }
+          <i class="bi bi-plus-lg"></i> {{ 'admin.students.masterData.linkCourse' | translate }}
+        </button>
+      </div>
+    </div>
   </div>
 }
 

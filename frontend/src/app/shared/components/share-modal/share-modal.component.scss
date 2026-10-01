@@ -68,6 +68,30 @@
 .shr-preview-image { width: 100%; height: 150px; object-fit: cover; display: block; }
 .shr-preview-text { font-size: 13px; line-height: 1.55; color: $color-stone-700; margin: 0; }
 
+// ── Link preview row — shows exactly what's being shared, with its own
+// one-tap copy button (same pattern Notion/Linear-style share sheets use). ──
+.shr-url-row {
+  display: flex; align-items: center; gap: 8px;
+  background: $color-bg-page; border: 1px solid $color-border; border-radius: $radius-md;
+  padding: 9px 8px 9px 12px;
+
+  i.bi-link-45deg { color: $color-text-muted; font-size: 15px; flex-shrink: 0; }
+}
+
+.shr-url-text {
+  flex: 1; min-width: 0;
+  font-size: 12.5px; color: $color-text-body; font-family: monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.shr-url-copy {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: $radius-sm;
+  border: none; background: $color-bg-card; color: $color-text-muted; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+  &:hover { background: $color-primary-light; color: $color-primary-dark; }
+}
+
 .shr-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -75,30 +99,45 @@
 }
 
 .shr-btn {
-  height: 64px;
-  border-radius: 12px;
+  height: 84px;
+  border-radius: 14px;
   border: 1px solid $color-border;
   background: $color-bg-page;
-  color: $color-text-body;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: $font-weight-semibold;
+  gap: 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 
-  .bi { font-size: 1.2rem; }
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(28, 25, 23, 0.1);
+    border-color: transparent;
+    .shr-btn__icon { transform: scale(1.08); }
+  }
+  &:active { transform: translateY(0) scale(0.98); }
+}
 
-  &:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(28, 25, 23, 0.1); }
+.shr-btn__icon {
+  width: 42px; height: 42px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.15rem; color: #fff;
+  transition: transform 0.15s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 
-  &--copy { color: $color-stone-700; }
-  &--whatsapp { color: #0F9F5E; border-color: rgba(16, 185, 129, 0.35); background: #F0FDF4; }
-  &--other { color: $color-primary-dark; border-color: rgba($color-primary-dark, 0.3); background: $color-primary-light; }
+  &--copy      { background: linear-gradient(135deg, #78716C, #57534E); }
+  &--whatsapp  { background: linear-gradient(135deg, #25D366, #128C4A); }
+  &--other     { background: linear-gradient(135deg, $color-primary, $color-primary-darker); }
+}
+
+.shr-btn__label {
+  font-size: 11.5px; font-weight: $font-weight-semibold; color: $color-text-body;
 }
 
 @include media-sm-max {
-  .shr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .shr-btn { height: 76px; }
+  .shr-btn__icon { width: 38px; height: 38px; font-size: 1.05rem; }
 }

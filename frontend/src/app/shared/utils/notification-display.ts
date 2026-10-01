@@ -52,6 +52,8 @@ const ICONS: Record<NotificationType, string> = {
   STUDENT_VERIFICATION_APPROVED: 'bi-patch-check-fill',
   STUDENT_VERIFICATION_REJECTED: 'bi-question-circle-fill',
   STUDENT_CHAT_MESSAGE: 'bi-chat-left-text-fill',
+  STUDENT_MENTOR_APPROVED: 'bi-award-fill',
+  STUDENT_MENTOR_REJECTED: 'bi-question-circle-fill',
 };
 
 const COLORS: Record<NotificationType, string> = {
@@ -99,6 +101,8 @@ const COLORS: Record<NotificationType, string> = {
   STUDENT_VERIFICATION_APPROVED: '#16A34A',
   STUDENT_VERIFICATION_REJECTED: '#7C3AED',
   STUDENT_CHAT_MESSAGE: '#0284C7',
+  STUDENT_MENTOR_APPROVED: '#16A34A',
+  STUDENT_MENTOR_REJECTED: '#7C3AED',
 };
 
 const LABELS: Record<NotificationType, string> = {
@@ -146,6 +150,8 @@ const LABELS: Record<NotificationType, string> = {
   STUDENT_VERIFICATION_APPROVED: 'Your student verification is approved',
   STUDENT_VERIFICATION_REJECTED: 'Your student verification needs more information',
   STUDENT_CHAT_MESSAGE: 'A connection sends you a chat message',
+  STUDENT_MENTOR_APPROVED: 'Your mentor application is approved',
+  STUDENT_MENTOR_REJECTED: 'Your mentor application needs attention',
 };
 
 export function notificationTypeLabel(type: NotificationType): string {

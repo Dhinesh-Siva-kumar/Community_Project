@@ -14,6 +14,8 @@ import type {
   UpdateStudentProfileDtoType,
   SearchStudentsQueryDtoType,
   CreateConnectionRequestDtoType,
+  ApplyMentorDtoType,
+  UpdateMentorSettingsDtoType,
   CreateStudentReportDtoType,
   ListChatMessagesQueryDtoType,
   VerificationQueueQueryDtoType,
@@ -21,6 +23,7 @@ import type {
   AdminListReportsQueryDtoType,
   AdminResolveReportDtoType,
 } from './student-connect.dto';
+import { GUIDANCE_AREA_GROUPS, type MatchLevel } from './student-connect.constants';
 
 // ============================================================
 // Dual-model toggle (STUDENT_CONNECT_SPEC.md §2) — every branch point in
@@ -36,6 +39,8 @@ export function getConfig() {
     model: env.STUDENT_CONNECT_MODEL,
     chatEnabled: isChatModel(),
     paidMentoringSelectable: isChatModel(),
+    // Single source of truth for the guidance-area keys the UI renders.
+    guidanceAreaGroups: GUIDANCE_AREA_GROUPS,
   };
 }
 
@@ -45,11 +50,13 @@ export function getConfig() {
  * photos or any per-student data, so it's safe without authentication.
  */
 export async function getShowcase() {
-  const active = () => db('student_profiles').where('is_active', true);
+  // Prospective students have no experience to offer, so they are never counted as "students" here.
+  const active = () => db('student_profiles').where('is_active', true).whereNot('graduate_status', 'prospective');
   const [students, verified, mentors, countries, universities] = await Promise.all([
     active().count({ total: '*' }).first(),
     active().where('verification_status', 'verified').count({ total: '*' }).first(),
-    active().where('mentor_available', true).count({ total: '*' }).first(),
+    // Verified mentors only — an unverified "available" flag never counts.
+    active().where('mentor_status', 'verified').count({ total: '*' }).first(),
     active().countDistinct({ total: 'country_id' }).first(),
     active().whereNotNull('university_id').countDistinct({ total: 'university_id' }).first(),
   ]) as Array<{ total: string | number } | undefined>;
@@ -82,14 +89,23 @@ function mapProfileRow(row: Record<string, unknown>) {
     universityId: row['university_id'],
     universityFreeText: row['university_free_text'],
     course: row['course'],
+    courseId: row['course_id'] ?? null,
     studyLevel: row['study_level'],
     yearOfStudy: row['year_of_study'],
+    graduateStatus: row['graduate_status'] ?? 'current_student',
     languages: row['languages'] ?? [],
     shortIntro: row['short_intro'],
     previousCountryId: row['previous_country_id'],
     academicBackground: row['academic_background'],
     areasOfHelp: row['areas_of_help'] ?? [],
     mentorAvailable: row['mentor_available'],
+    mentorStatus: row['mentor_status'] ?? 'none',
+    mentorRejectionReason: row['mentor_rejection_reason'] ?? null,
+    mentorAppliedAt: row['mentor_applied_at'] ?? null,
+    mentorVerifiedAt: row['mentor_verified_at'] ?? null,
+    mentorBio: row['mentor_bio'] ?? null,
+    guidanceAreas: row['guidance_areas'] ?? [],
+    availabilityStatus: row['availability_status'] ?? 'available',
     mentoringType: row['mentoring_type'],
     consultationPrice: row['consultation_price'],
     verificationStatus: row['verification_status'],
@@ -108,8 +124,24 @@ function mapProfileRow(row: Record<string, unknown>) {
  * notes (reason / method). The verification document is never mapped by
  * mapProfileRow in the first place. */
 function mapPublicProfileRow(row: Record<string, unknown>) {
-  const { lastRejectionReason: _reason, verificationMethod: _method, ...rest } = mapProfileRow(row);
-  return rest;
+  const {
+    lastRejectionReason: _reason, verificationMethod: _method,
+    mentorRejectionReason: _mReason, mentorAppliedAt: _mApplied, ...rest
+  } = mapProfileRow(row);
+  // Only a VERIFIED mentor is ever presented as a mentor to other users.
+  // Pending / rejected / inactive applicants look like ordinary students, so
+  // nobody can be mistaken for (or pose as) a verified mentor.
+  const isMentor = rest.mentorStatus === 'verified';
+  return {
+    ...rest,
+    mentorStatus: isMentor ? 'verified' : 'none',
+    mentorAvailable: isMentor && rest.mentorAvailable === true,
+    mentorVerifiedAt: isMentor ? rest.mentorVerifiedAt : null,
+    mentorBio: isMentor ? rest.mentorBio : null,
+    guidanceAreas: isMentor ? rest.guidanceAreas : [],
+    availabilityStatus: isMentor ? rest.availabilityStatus : null,
+    mentoringType: isMentor ? rest.mentoringType : null,
+  };
 }
 
 /** The owner's own view — adds the attached verification document's
@@ -151,6 +183,7 @@ function mapConnectionRequestRow(row: Record<string, unknown>) {
     fromUserId: row['from_user_id'],
     toUserId: row['to_user_id'],
     message: row['message'],
+    topic: row['topic'] ?? null,
     status: row['status'],
     createdAt: row['created_at'],
     respondedAt: row['responded_at'],
@@ -193,11 +226,18 @@ export async function getMyProfile(userId: string) {
   return mapOwnProfileRow(row as Record<string, unknown>);
 }
 
+async function assertCourseExists(courseId: number): Promise<void> {
+  const course = await db('master_courses').where({ id: courseId }).first();
+  if (!course) throw new AppError(400, 'Course not found', 'COURSE_NOT_FOUND');
+}
+
 export async function registerProfile(userId: string, dto: RegisterStudentProfileDtoType) {
   const existing = await db('student_profiles').where({ user_id: userId }).first();
   if (existing) throw new AppError(409, 'Student profile already exists', 'STUDENT_PROFILE_ALREADY_EXISTS');
 
   const document = dto.verificationDocument ? await resolveVerificationDocument(userId, dto.verificationDocument) : null;
+
+  if (dto.courseId) await assertCourseExists(dto.courseId);
 
   const [row] = await db('student_profiles')
     .insert({
@@ -211,6 +251,8 @@ export async function registerProfile(userId: string, dto: RegisterStudentProfil
       university_id: dto.universityId ?? null,
       university_free_text: dto.universityFreeText ?? null,
       course: dto.course,
+      course_id: dto.courseId ?? null,
+      graduate_status: dto.graduateStatus,
       study_level: dto.studyLevel,
       year_of_study: dto.yearOfStudy,
       languages: dto.languages,
@@ -219,7 +261,7 @@ export async function registerProfile(userId: string, dto: RegisterStudentProfil
       academic_background: dto.academicBackground ?? null,
       areas_of_help: dto.areasOfHelp ?? [],
       verification_status: 'pending',
-      verification_method: document ? 'student_id' : 'manual_admin',
+      verification_method: dto.graduateStatus === 'prospective' ? 'not_required' : document ? 'student_id' : 'manual_admin',
       verification_document: document?.file ?? null,
       verification_document_name: document?.name ?? null,
       verification_document_mime: document?.mimeType ?? null,
@@ -248,6 +290,27 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
   if (dto.universityId !== undefined) updates['university_id'] = dto.universityId;
   if (dto.universityFreeText !== undefined) updates['university_free_text'] = dto.universityFreeText;
   if (dto.course !== undefined) updates['course'] = dto.course;
+  if (dto.courseId !== undefined) {
+    if (dto.courseId) await assertCourseExists(dto.courseId);
+    updates['course_id'] = dto.courseId;
+  } else if (dto.course !== undefined) {
+    // Free-text course edited without a catalogue pick: drop the stale link.
+    updates['course_id'] = null;
+  }
+  if (dto.graduateStatus !== undefined && dto.graduateStatus !== existing['graduate_status']) {
+    if (dto.graduateStatus === 'prospective') {
+      // A student who already earned a verified status can't become "prospective" again.
+      if (existing['verification_status'] === 'verified' || existing['mentor_status'] !== 'none') {
+        throw new AppError(400, 'A verified student cannot switch back to prospective', 'STUDENT_CANNOT_REVERT_TO_PROSPECTIVE');
+      }
+      updates['verification_method'] = 'not_required';
+    } else if (existing['graduate_status'] === 'prospective') {
+      // Started studying: enters the normal verification queue.
+      updates['verification_method'] = existing['verification_document'] || dto.verificationDocument ? 'student_id' : 'manual_admin';
+      updates['last_rejection_reason'] = null;
+    }
+    updates['graduate_status'] = dto.graduateStatus;
+  }
   if (dto.studyLevel !== undefined) updates['study_level'] = dto.studyLevel;
   if (dto.yearOfStudy !== undefined) updates['year_of_study'] = dto.yearOfStudy;
   if (dto.languages !== undefined) updates['languages'] = dto.languages;
@@ -255,7 +318,6 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
   if (dto.previousCountryId !== undefined) updates['previous_country_id'] = dto.previousCountryId;
   if (dto.academicBackground !== undefined) updates['academic_background'] = dto.academicBackground;
   if (dto.areasOfHelp !== undefined) updates['areas_of_help'] = dto.areasOfHelp;
-  if (dto.mentorAvailable !== undefined) updates['mentor_available'] = dto.mentorAvailable;
 
   if (dto.verificationDocument !== undefined && dto.verificationDocument !== existing['verification_document']) {
     const document = dto.verificationDocument
@@ -284,7 +346,7 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
   // admin queue until the student edits it — editing profile content IS the
   // resubmission, so clearing the reason puts it back in the actionable
   // queue. Mentoring toggles alone don't count.
-  const MENTORING_ONLY = new Set(['mentor_available', 'mentoring_type', 'areas_of_help']);
+  const MENTORING_ONLY = new Set(['mentoring_type', 'areas_of_help']);
   const editsProfileContent = Object.keys(updates).some((k) => !MENTORING_ONLY.has(k));
   if (existing['verification_status'] === 'pending' && existing['last_rejection_reason'] && editsProfileContent) {
     updates['last_rejection_reason'] = null;
@@ -296,42 +358,189 @@ export async function updateMyProfile(userId: string, dto: UpdateStudentProfileD
 }
 
 // ============================================================
+// Student Mentor — a student is never a mentor by default. Lifecycle:
+//   none → (apply) pending → (admin approve) verified → (self) inactive ⇄ verified
+//                          ↘ (admin reject / revoke) rejected → (re-apply) pending
+// Only `verified` is ever shown to other users as a Verified Student Mentor.
+// ============================================================
+function assertPaidMentoringAllowed(type: string | undefined): void {
+  if (type && type !== 'free_chat' && !isChatModel()) {
+    throw new AppError(400, 'Paid mentoring is not available', 'STUDENT_CONNECT_PAID_MENTORING_DISABLED');
+  }
+}
+
+async function getOwnProfileRow(userId: string): Promise<Record<string, unknown>> {
+  const row = await db('student_profiles').where({ user_id: userId }).first() as Record<string, unknown> | undefined;
+  if (!row) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+  return row;
+}
+
+export async function applyForMentor(userId: string, dto: ApplyMentorDtoType) {
+  const profile = await getOwnProfileRow(userId);
+  if (!profile['is_active'] || profile['verification_status'] !== 'verified') {
+    throw new AppError(403, 'Only verified students can apply to become a mentor', 'STUDENT_MENTOR_REQUIRES_VERIFIED');
+  }
+  if (profile['graduate_status'] === 'prospective') {
+    throw new AppError(403, 'Mentoring is for current students and graduates', 'STUDENT_MENTOR_REQUIRES_STUDENT');
+  }
+  const status = profile['mentor_status'];
+  if (status === 'pending') throw new AppError(409, 'Your mentor application is already under review', 'STUDENT_MENTOR_ALREADY_PENDING');
+  if (status === 'verified' || status === 'inactive') {
+    throw new AppError(409, 'You are already a mentor', 'STUDENT_MENTOR_ALREADY_APPROVED');
+  }
+  assertPaidMentoringAllowed(dto.mentoringType);
+
+  await db('student_profiles').where({ user_id: userId }).update({
+    mentor_status: 'pending',
+    mentor_applied_at: db.fn.now(),
+    mentor_rejection_reason: null,
+    mentor_available: false,
+    guidance_areas: dto.guidanceAreas,
+    mentoring_type: dto.mentoringType,
+    availability_status: dto.availabilityStatus,
+    mentor_bio: dto.mentorBio ?? null,
+    updated_at: db.fn.now(),
+  });
+  await logAudit(userId, 'STUDENT_MENTOR_APPLIED', { areas: dto.guidanceAreas }, 'student_profiles', profile['id'] as string);
+  return getMyProfile(userId);
+}
+
+export async function updateMentorSettings(userId: string, dto: UpdateMentorSettingsDtoType) {
+  const profile = await getOwnProfileRow(userId);
+  const status = profile['mentor_status'];
+  if (status !== 'verified' && !(status === 'inactive' && profile['mentor_verified_at'])) {
+    throw new AppError(403, 'Only approved mentors can change mentor settings', 'STUDENT_NOT_A_MENTOR');
+  }
+  assertPaidMentoringAllowed(dto.mentoringType);
+
+  const updates: Record<string, unknown> = { updated_at: db.fn.now() };
+  if (dto.guidanceAreas !== undefined) updates['guidance_areas'] = dto.guidanceAreas;
+  if (dto.mentoringType !== undefined) updates['mentoring_type'] = dto.mentoringType;
+  if (dto.availabilityStatus !== undefined) updates['availability_status'] = dto.availabilityStatus;
+  if (dto.mentorBio !== undefined) updates['mentor_bio'] = dto.mentorBio;
+
+  if (dto.active === false) {
+    updates['mentor_status'] = 'inactive';
+    updates['mentor_available'] = false;
+  } else if (dto.active === true && status === 'inactive') {
+    if (!profile['mentor_verified_at']) {
+      throw new AppError(403, 'Mentor approval is required first', 'STUDENT_NOT_A_MENTOR');
+    }
+    // Stepping back in needs no new review — but never while the student
+    // verification itself is revoked.
+    if (profile['verification_status'] !== 'verified' || !profile['is_active']) {
+      throw new AppError(403, 'Your student verification must be active to mentor', 'STUDENT_MENTOR_REQUIRES_VERIFIED');
+    }
+    updates['mentor_status'] = 'verified';
+    updates['mentor_available'] = true;
+  }
+
+  await db('student_profiles').where({ user_id: userId }).update(updates);
+  await logAudit(userId, 'STUDENT_MENTOR_SETTINGS_UPDATED', { fields: Object.keys(updates) }, 'student_profiles', profile['id'] as string);
+  return getMyProfile(userId);
+}
+
+// ============================================================
 // Discover search — query contract matches STUDENT_CONNECT_SPEC.md §8.5
 // ============================================================
 export async function searchStudents(viewerId: string, query: SearchStudentsQueryDtoType) {
-  const { q, countryId, studyLevel, language, verifiedOnly, mentorOnly, freeOnly, page, limit } = query;
+  const {
+    q, regionId, studyLevel, graduateStatus, language, guidanceArea, availability, mentoringType,
+    verifiedOnly, mentorOnly, freeOnly, page, limit,
+  } = query;
+  let { countryId, cityId } = query;
+  const { universityId, courseId } = query;
   const offset = (page - 1) * limit;
 
+  // Journey targets. A university implies its country/city, so picking only a
+  // university still ranks same-city and same-country students correctly.
+  let courseName: string | null = null;
+  if (universityId) {
+    const univ = await db('master_universities').where({ id: universityId }).first() as Record<string, unknown> | undefined;
+    if (univ) {
+      countryId = countryId ?? (univ['country_id'] as number);
+      cityId = cityId ?? ((univ['city_id'] as number | null) ?? undefined);
+    }
+  }
+  if (courseId) {
+    const course = await db('master_courses').where({ id: courseId }).first() as Record<string, unknown> | undefined;
+    courseName = (course?.['name'] as string | undefined) ?? null;
+  }
+  const hasTarget = !!(countryId || cityId || universityId || courseId);
+
+  // Verified mentors only for any mentor-specific filter.
+  const mentorFilter = !!(mentorOnly || freeOnly || availability || guidanceArea || mentoringType);
+
   function applyFilters(qb: Knex.QueryBuilder): void {
-    qb.where('sp.is_active', true).whereNot('sp.user_id', viewerId);
+    qb.where('sp.is_active', true).whereNot('sp.user_id', viewerId).whereNot('sp.graduate_status', 'prospective');
     qb.whereNotExists(function (this: Knex.QueryBuilder) {
       this.select(1).from('student_blocks as b').whereRaw(
         '(b.blocker_user_id = ? AND b.blocked_user_id = sp.user_id) OR (b.blocker_user_id = sp.user_id AND b.blocked_user_id = ?)',
         [viewerId, viewerId],
       );
     });
+    // Country is the destination (hard scope). Region/city/university/course
+    // only RANK results (see matchLevel) so a mentor-less university never
+    // produces an empty dead end — broader relevant students still appear.
     if (countryId) qb.where('sp.country_id', countryId);
+    if (regionId) qb.where('sp.region_id', regionId);
     if (studyLevel) qb.where('sp.study_level', studyLevel);
+    if (graduateStatus) qb.where('sp.graduate_status', graduateStatus);
     if (language) qb.whereRaw('? = ANY(sp.languages)', [language]);
     if (verifiedOnly) qb.where('sp.verification_status', 'verified');
-    if (mentorOnly) qb.where('sp.mentor_available', true);
-    if (freeOnly) qb.where('sp.mentor_available', true).where('sp.mentoring_type', 'free_chat');
+    if (mentorFilter) qb.where('sp.mentor_status', 'verified');
+    if (freeOnly) qb.where('sp.mentoring_type', 'free_chat');
+    if (mentoringType === 'free') qb.where('sp.mentoring_type', 'free_chat');
+    if (mentoringType === 'paid') qb.whereNot('sp.mentoring_type', 'free_chat');
+    if (availability) qb.where('sp.availability_status', availability);
+    if (guidanceArea) qb.whereRaw('? = ANY(sp.guidance_areas)', [guidanceArea]);
     if (q) {
       qb.where((b) => {
         b.whereILike('sp.first_name', `%${q}%`)
           .orWhereILike('sp.course', `%${q}%`)
-          .orWhereILike('univ.name', `%${q}%`);
+          .orWhereILike('univ.name', `%${q}%`)
+          .orWhereILike('sp.university_free_text', `%${q}%`)
+          .orWhereILike('sp.city_free_text', `%${q}%`)
+          .orWhereILike('ct.name', `%${q}%`);
       });
     }
   }
 
   const baseQuery = () => db('student_profiles as sp')
     .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
-    .leftJoin('master_countries as c', 'sp.country_id', 'c.id');
+    .leftJoin('master_countries as c', 'sp.country_id', 'c.id')
+    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id');
+
+  // Relevance tier, most specific first. Built with bindings, never string-interpolated.
+  const courseMatchSql = courseId
+    ? '(sp.course_id = ? OR lower(sp.course) = lower(?))'
+    : null;
+  const tierParts: Array<{ sql: string; bindings: unknown[]; level: MatchLevel }> = [];
+  if (courseMatchSql) {
+    tierParts.push({
+      sql: universityId ? `(sp.university_id = ? AND ${courseMatchSql})` : courseMatchSql,
+      bindings: universityId ? [universityId, courseId, courseName ?? ''] : [courseId, courseName ?? ''],
+      level: 'course',
+    });
+  }
+  if (universityId) tierParts.push({ sql: 'sp.university_id = ?', bindings: [universityId], level: 'university' });
+  if (cityId) tierParts.push({ sql: 'sp.city_id = ?', bindings: [cityId], level: 'city' });
+  if (countryId) tierParts.push({ sql: 'sp.country_id = ?', bindings: [countryId], level: 'country' });
+
+  const tierCase = tierParts.length
+    ? db.raw(
+      `CASE ${tierParts.map((t, i) => `WHEN ${t.sql} THEN ${i}`).join(' ')} ELSE ${tierParts.length} END`,
+      tierParts.flatMap((t) => t.bindings) as Knex.RawBinding[],
+    )
+    : null;
 
   const dataQuery = baseQuery()
-    .leftJoin('master_cities as ct', 'sp.city_id', 'ct.id')
-    .select('sp.*', 'univ.name as university_name', 'c.name as country_name', 'ct.name as city_name')
+    .select('sp.*', 'univ.name as university_name', 'c.name as country_name', 'ct.name as city_name');
+  if (tierCase) dataQuery.select(db.raw('(?) as match_tier', [tierCase]));
+  if (tierCase) dataQuery.orderByRaw('(?) asc', [tierCase]);
+  dataQuery
+    .orderByRaw("(sp.mentor_status = 'verified') desc")
+    .orderByRaw("(sp.verification_status = 'verified') desc")
     .orderBy('sp.created_at', 'desc')
     .limit(limit)
     .offset(offset);
@@ -341,6 +550,19 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
 
   const [rows, countRows] = await Promise.all([dataQuery, countQuery]);
   const total = Number((countRows[0] as { total: string | number })?.total ?? 0);
+
+  // Truthful "is there anyone with real experience here?" numbers for the
+  // selected university / course — drives the no-mentor empty state.
+  const verifiedMentors = () => db('student_profiles').where({ is_active: true, mentor_status: 'verified' })
+    .whereNot('user_id', viewerId);
+  const [mentorsAtUniversity, mentorsForCourse] = await Promise.all([
+    universityId ? countOf(verifiedMentors().where('university_id', universityId)) : Promise.resolve(null),
+    courseId
+      ? countOf(verifiedMentors()
+        .where((b) => b.where('course_id', courseId).orWhereRaw('lower(course) = lower(?)', [courseName ?? '']))
+        .modify((qb) => { if (universityId) qb.where('university_id', universityId); }))
+      : Promise.resolve(null),
+  ]);
 
   const userIds = (rows as Array<Record<string, unknown>>).map((r) => r['user_id'] as string);
   const [connectionRows, savedRows] = userIds.length
@@ -363,11 +585,16 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
     ...mapPublicProfileRow(r),
     universityName: r['university_name'] ?? r['university_free_text'],
     countryName: r['country_name'],
+    cityName: r['city_name'] ?? r['city_free_text'] ?? null,
+    matchLevel: hasTarget ? (tierParts[Number(r['match_tier'])]?.level ?? 'other') : null,
     isConnected: connectedUserIds.has(r['user_id'] as string),
     isSaved: savedUserIds.has(r['user_id'] as string),
   }));
 
-  return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  return {
+    data, total, page, limit, totalPages: Math.ceil(total / limit),
+    summary: { mentorsAtUniversity, mentorsForCourse },
+  };
 }
 
 // ============================================================
@@ -430,8 +657,17 @@ export async function createConnectionRequest(fromUserId: string, dto: CreateCon
     .first();
   if (existingPending) throw new AppError(409, 'Request already pending', 'STUDENT_CONNECT_REQUEST_PENDING');
 
+  const sender = await db('student_profiles').where({ user_id: fromUserId, is_active: true }).first();
+  if (!sender) throw new AppError(403, 'Create your student profile before sending requests', 'STUDENT_PROFILE_REQUIRED');
+
+  const target = await db('student_profiles').where({ user_id: dto.toUserId, is_active: true }).first();
+  if (!target) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+
   const [row] = await db('student_connection_requests')
-    .insert({ from_user_id: fromUserId, to_user_id: dto.toUserId, message: dto.message, status: 'pending' })
+    .insert({
+      from_user_id: fromUserId, to_user_id: dto.toUserId, message: dto.message,
+      topic: dto.topic ?? null, status: 'pending',
+    })
     .returning('*');
 
   const senderProfile = await db('student_profiles').where({ user_id: fromUserId }).select('first_name').first() as
@@ -713,11 +949,12 @@ export async function markThreadRead(userId: string, threadId: string) {
 // other module's convention (no /api/admin namespace exists in this repo).
 // ============================================================
 export async function listVerificationQueue(query: VerificationQueueQueryDtoType) {
-  const { page, limit, search, country, dateFrom, dateTo, sortBy, sortDir } = query;
+  const { page, limit, search, country, dateFrom, dateTo, sortBy, sortDir, type } = query;
   const offset = (page - 1) * limit;
 
   const applyFilters = (qb: Knex.QueryBuilder) => {
-    qb.where('sp.verification_status', 'pending');
+    if (type === 'mentor') qb.where('sp.mentor_status', 'pending').where('sp.is_active', true);
+    else qb.where('sp.verification_status', 'pending').whereNot('sp.graduate_status', 'prospective');
     if (search) {
       const term = `%${search}%`;
       qb.andWhere((b) => {
@@ -768,7 +1005,8 @@ export async function listVerificationQueue(query: VerificationQueueQueryDtoType
       ...mapProfileRow(r),
       // Same NEEDS_INFO convention the other Approval-page lists use: a row
       // waiting on the student to resubmit is shown read-only.
-      status: r['last_rejection_reason'] ? 'NEEDS_INFO' : 'PENDING',
+      status: type === 'student' && r['last_rejection_reason'] ? 'NEEDS_INFO' : 'PENDING',
+      queueType: type,
       user: { id: r['user_id'], userName: r['user_name'], displayName: r['display_name'], avatar: r['avatar'] },
       displayName: r['display_name'],
       avatar: r['avatar'],
@@ -792,9 +1030,78 @@ export async function listVerificationQueue(query: VerificationQueueQueryDtoType
 export async function getVerificationQueueCount() {
   const [{ total }] = await db('student_profiles')
     .where('verification_status', 'pending')
+    .whereNot('graduate_status', 'prospective')
     .whereNull('last_rejection_reason')
     .count({ total: '*' });
-  return { count: Number(total) };
+  const [{ total: mentorTotal }] = await db('student_profiles')
+    .where({ mentor_status: 'pending', is_active: true })
+    .count({ total: '*' });
+  return { count: Number(total), mentorCount: Number(mentorTotal) };
+}
+
+export async function approveMentor(userId: string, adminId: string) {
+  const profile = await getOwnProfileRow(userId);
+  if (profile['mentor_status'] !== 'pending') {
+    throw new AppError(400, 'No pending mentor application', 'STUDENT_MENTOR_NOT_PENDING');
+  }
+  if (profile['verification_status'] !== 'verified') {
+    throw new AppError(400, 'Student must be verified before becoming a mentor', 'STUDENT_NOT_VERIFIED');
+  }
+  await db('student_profiles').where({ user_id: userId }).update({
+    mentor_status: 'verified',
+    mentor_available: true,
+    mentor_verified_at: db.fn.now(),
+    mentor_rejection_reason: null,
+    updated_at: db.fn.now(),
+  });
+  await notificationsService.create(
+    userId,
+    'STUDENT_MENTOR_APPROVED',
+    'Your mentor application has been approved — the Verified Student Mentor badge is now live.',
+  );
+  await logAudit(adminId, 'STUDENT_MENTOR_APPROVED', {}, 'student_profiles', profile['id'] as string);
+  return { message: 'Mentor approved' };
+}
+
+export async function rejectMentor(userId: string, adminId: string, reason: string) {
+  const profile = await getOwnProfileRow(userId);
+  if (profile['mentor_status'] !== 'pending') {
+    throw new AppError(400, 'No pending mentor application', 'STUDENT_MENTOR_NOT_PENDING');
+  }
+  await db('student_profiles').where({ user_id: userId }).update({
+    mentor_status: 'rejected',
+    mentor_available: false,
+    mentor_rejection_reason: reason,
+    updated_at: db.fn.now(),
+  });
+  await notificationsService.create(
+    userId,
+    'STUDENT_MENTOR_REJECTED',
+    `Your mentor application was not approved: ${reason}`,
+  );
+  await logAudit(adminId, 'STUDENT_MENTOR_REJECTED', { reason }, 'student_profiles', profile['id'] as string);
+  return { message: 'Mentor application rejected' };
+}
+
+/** Removes an approved mentor's badge; they must re-apply (→ pending). */
+export async function adminRevokeMentor(userId: string, adminId: string, reason: string) {
+  const profile = await getOwnProfileRow(userId);
+  if (profile['mentor_status'] !== 'verified' && profile['mentor_status'] !== 'inactive') {
+    throw new AppError(400, 'Student is not an approved mentor', 'STUDENT_NOT_A_MENTOR');
+  }
+  await db('student_profiles').where({ user_id: userId }).update({
+    mentor_status: 'rejected',
+    mentor_available: false,
+    mentor_rejection_reason: reason,
+    updated_at: db.fn.now(),
+  });
+  await notificationsService.create(
+    userId,
+    'STUDENT_MENTOR_REJECTED',
+    `Your Verified Student Mentor badge has been removed: ${reason}`,
+  );
+  await logAudit(adminId, 'STUDENT_MENTOR_REVOKED', { reason }, 'student_profiles', profile['id'] as string);
+  return { message: 'Mentor status revoked' };
 }
 
 export async function approveVerification(userId: string, adminId: string) {
@@ -847,18 +1154,19 @@ async function countOf(qb: Knex.QueryBuilder): Promise<number> {
 export async function getAdminStats() {
   const [
     total, verified, pending, needsInfo, inactive, mentors,
-    connections, pendingRequests, openReports, chatThreads,
+    connections, pendingRequests, openReports, chatThreads, pendingMentors,
   ] = await Promise.all([
     countOf(db('student_profiles')),
     countOf(db('student_profiles').where('verification_status', 'verified')),
-    countOf(db('student_profiles').where('verification_status', 'pending').whereNull('last_rejection_reason')),
-    countOf(db('student_profiles').where('verification_status', 'pending').whereNotNull('last_rejection_reason')),
+    countOf(db('student_profiles').where('verification_status', 'pending').whereNot('graduate_status', 'prospective').whereNull('last_rejection_reason')),
+    countOf(db('student_profiles').where('verification_status', 'pending').whereNot('graduate_status', 'prospective').whereNotNull('last_rejection_reason')),
     countOf(db('student_profiles').where('is_active', false)),
-    countOf(db('student_profiles').where('mentor_available', true)),
+    countOf(db('student_profiles').where('mentor_status', 'verified')),
     countOf(db('student_connections')),
     countOf(db('student_connection_requests').where('status', 'pending')),
     countOf(db('student_reports').where('status', 'open')),
     isChatModel() ? countOf(db('student_chat_threads')) : Promise.resolve(null),
+    countOf(db('student_profiles').where({ mentor_status: 'pending', is_active: true })),
   ]);
 
   const [byCountry, byStudyLevel] = await Promise.all([
@@ -878,7 +1186,7 @@ export async function getAdminStats() {
 
   return {
     total, verified, pending, needsInfo, inactive, mentors,
-    connections, pendingRequests, openReports, chatThreads,
+    connections, pendingRequests, openReports, chatThreads, pendingMentors,
     chatEnabled: isChatModel(),
     topCountries: byCountry.map((r) => ({ name: r.country ?? '—', count: Number(r.total) })),
     studyLevels: byStudyLevel.map((r) => ({ name: r.study_level, count: Number(r.total) })),
@@ -889,6 +1197,7 @@ function mapAdminStudentRow(r: Record<string, unknown>) {
   return {
     ...mapProfileRow(r),
     status: r['verification_status'] === 'verified' ? 'verified'
+      : r['graduate_status'] === 'prospective' ? 'prospective'
       : r['last_rejection_reason'] ? 'needs_info' : 'pending',
     displayName: r['display_name'],
     userName: r['user_name'],
@@ -901,7 +1210,7 @@ function mapAdminStudentRow(r: Record<string, unknown>) {
 }
 
 export async function adminListStudents(query: AdminListStudentsQueryDtoType) {
-  const { page, limit, search, status, active, countryId, studyLevel, mentorOnly, sortBy, sortDir } = query;
+  const { page, limit, search, status, active, countryId, studyLevel, mentorOnly, mentorStatus, sortBy, sortDir } = query;
   const offset = (page - 1) * limit;
 
   const applyFilters = (qb: Knex.QueryBuilder) => {
@@ -918,12 +1227,14 @@ export async function adminListStudents(query: AdminListStudentsQueryDtoType) {
       });
     }
     if (status === 'verified') qb.where('sp.verification_status', 'verified');
-    if (status === 'pending') qb.where('sp.verification_status', 'pending').whereNull('sp.last_rejection_reason');
-    if (status === 'needs_info') qb.where('sp.verification_status', 'pending').whereNotNull('sp.last_rejection_reason');
+    if (status === 'pending') qb.where('sp.verification_status', 'pending').whereNot('sp.graduate_status', 'prospective').whereNull('sp.last_rejection_reason');
+    if (status === 'needs_info') qb.where('sp.verification_status', 'pending').whereNot('sp.graduate_status', 'prospective').whereNotNull('sp.last_rejection_reason');
+    if (status === 'prospective') qb.where('sp.graduate_status', 'prospective');
     if (active) qb.where('sp.is_active', active === 'true');
     if (countryId) qb.where('sp.country_id', countryId);
     if (studyLevel) qb.where('sp.study_level', studyLevel);
-    if (mentorOnly === 'true') qb.where('sp.mentor_available', true);
+    if (mentorOnly === 'true') qb.where('sp.mentor_status', 'verified');
+    if (mentorStatus) qb.where('sp.mentor_status', mentorStatus);
   };
 
   const baseQuery = () => db('student_profiles as sp')
@@ -1012,6 +1323,10 @@ export async function adminRevokeVerification(userId: string, adminId: string, r
   await db('student_profiles').where({ user_id: userId }).update({
     verification_status: 'pending',
     last_rejection_reason: reason,
+    // A mentor can't stay verified once the underlying student verification is gone.
+    // A pending application goes back to 'none' so it must be re-filed.
+    ...(profile['mentor_status'] === 'verified' ? { mentor_status: 'inactive', mentor_available: false } : {}),
+    ...(profile['mentor_status'] === 'pending' ? { mentor_status: 'none', mentor_available: false } : {}),
     updated_at: db.fn.now(),
   });
   await notificationsService.create(

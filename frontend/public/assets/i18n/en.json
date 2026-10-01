@@ -77,7 +77,8 @@
     "countApproved": "{{count}} Approved",
     "countRejected": "{{count}} Rejected",
     "postalFormatMismatch": "Doesn't match the expected format{{suffix}}.",
-    "pendingApproval": "Pending Approval"
+    "pendingApproval": "Pending Approval",
+    "any": "Any"
   },
   "auth": {
     "adminLogin": {
@@ -103,10 +104,13 @@
       "headlinePre": "Welcome back!",
       "headlineSub": "Reconnect with your Tamil community.",
       "brandDesc": "Sign in to reconnect with your communities, catch up on discussions, and keep the conversation going.",
-      "feature1": "10,000+ active members across the UK",
-      "feature2": "500+ communities across every topic",
+      "feature1": "Our community has {{count}} members and is growing",
+      "feature1Fallback": "A growing community of members",
+      "feature2": "Explore {{count}} communities across every topic",
+      "feature2Fallback": "Communities across every topic",
       "feature3": "Free to Join — No Credit Card Required",
-      "avatarRowText": "Join thousands already connected",
+      "avatarRowText": "Join {{count}} members already connected",
+      "avatarRowFallback": "Join the members already connected",
       "cardTitle": "Sign in to your account",
       "cardSubtitle": "",
       "usernameLabel": "User Name",
@@ -213,10 +217,13 @@
       "formHeadlinePre": "Start your journey",
       "formHeadlineSub": "today. It's free.",
       "formBrandDesc": "Create your account in seconds and join thousands of passionate people building meaningful connections.",
-      "formFeature1": "10,000+ active members across the UK",
-      "formFeature2": "500+ communities across every topic",
+      "formFeature1": "Our community has {{count}} members and is growing",
+      "formFeature1Fallback": "A growing community of members",
+      "formFeature2": "Explore {{count}} communities across every topic",
+      "formFeature2Fallback": "Communities across every topic",
       "formFeature3": "Free forever — no credit card needed",
-      "avatarRowText": "Join thousands already connected",
+      "avatarRowText": "Join {{count}} members already connected",
+      "avatarRowFallback": "Join the members already connected",
       "otpHeadlinePre": "One last step!",
       "otpHeadlineSub": "Verify your identity.",
       "otpBrandDesc": "Enter the OTP we sent to your phone number to confirm your identity.",
@@ -317,6 +324,7 @@
     "community": "Community",
     "business": "Business",
     "jobs": "Jobs",
+    "search": "Search",
     "studentConnect": "Student Connect",
     "students": "Students",
     "new": "NEW",
@@ -549,7 +557,15 @@
       "UPLOAD_LIMIT_FILE_COUNT": "Too many files in one upload.",
       "UPLOAD_INVALID_TYPE": "That file type is not supported.",
       "POST_MEDIA_CONFLICT": "A post can have either images or a video, not both.",
-      "IMAGE_VALIDATION_FAILED": "That image could not be processed. Please try a different file."
+      "IMAGE_VALIDATION_FAILED": "That image could not be processed. Please try a different file.",
+      "STUDENT_MENTOR_REQUIRES_VERIFIED": "Only verified students can become mentors.",
+      "STUDENT_MENTOR_ALREADY_PENDING": "Your mentor application is already under review.",
+      "STUDENT_MENTOR_ALREADY_APPROVED": "You are already a mentor.",
+      "STUDENT_NOT_A_MENTOR": "Only approved mentors can do this.",
+      "STUDENT_MENTOR_NOT_PENDING": "There is no pending mentor application.",
+      "COURSE_NOT_FOUND": "Course not found.",
+      "UNIVERSITY_COURSE_EXISTS": "This course is already linked at this study level.",
+      "UNIVERSITY_COURSE_NOT_FOUND": "Link not found."
     }
   },
   "landing": {
@@ -2192,15 +2208,15 @@
     "studentConnect": {
       "landing": {
         "eyebrow": "Student Connect",
-        "title": "Study abroad with people who have been there",
-        "lead": "Connect with Tamil students at your university or in your future city. Ask real questions, get honest answers, and find your community before you even land.",
+        "title": "Find students who have real experience with your destination, university and course",
+        "lead": "Planning to study abroad? Choose your country, university and course, then connect with verified current students and graduates who can give you practical, first-hand guidance.",
         "ctaJoin": "Create my student profile",
         "ctaMeta": "Free · about 3 minutes",
         "ctaGuest": "Join free",
         "ctaLogin": "I already have an account",
-        "trust1": "Admin-verified students",
+        "trust1": "Admin-verified mentors",
         "trust2": "Contact details stay private",
-        "trust3": "100% free",
+        "trust3": "Free guidance available",
         "statsLabel": "Student Connect in numbers",
         "statStudents": "Students",
         "statVerified": "Verified",
@@ -2208,30 +2224,30 @@
         "statMentors": "Mentors",
         "earlyTitle": "Be one of the first students here",
         "earlyText": "Student Connect is just getting started. Join now and be the person new students find first.",
-        "previewTitle": "Students already here",
-        "previewText": "Real, reviewed profiles — join to connect with them.",
-        "benefitsTitle": "Why students join",
-        "b1Title": "Find your people",
-        "b1Text": "Search by country, university, course and language to find students on the same path.",
-        "b2Title": "Get real answers",
-        "b2Text": "Admissions, accommodation, part-time work, settling in — ask someone who has done it.",
-        "b3Title": "Safe by design",
-        "b3Text": "Every profile is reviewed. Your email and phone are never shown until you both agree to connect.",
+        "previewTitle": "Verified mentors already here",
+        "previewText": "Reviewed mentors with first-hand experience — join to connect with them.",
+        "benefitsTitle": "Why prospective students join",
+        "b1Title": "Start from your journey",
+        "b1Text": "Pick your country, city, university and course, and see who has been there.",
+        "b2Title": "Get practical answers",
+        "b2Text": "Applications, visas, accommodation, part-time work, settling in — ask someone who has done it.",
+        "b3Title": "Trust you can check",
+        "b3Text": "Mentors are reviewed before they get the Verified Mentor badge. Your email and phone stay private until you both agree to connect.",
         "b4Title": "Give back",
-        "b4Text": "Once you are settled, become a mentor and help the next student find their feet.",
+        "b4Text": "Once you are settled, apply to become a Student Mentor and help the next student.",
         "howTitle": "How it works",
-        "s1Title": "Create your profile",
-        "s1Text": "Tell us where and what you study — it takes about 3 minutes.",
-        "s2Title": "Get verified",
-        "s2Text": "Our team reviews your profile, usually within 1–2 business days.",
-        "s3Title": "Start connecting",
-        "s3Text": "Browse students, send requests and get the guidance you need.",
-        "finalTitle": "Your next step abroad is easier with the right people.",
+        "s1Title": "Choose your destination",
+        "s1Text": "Country, city, university and course — browse the full catalogue.",
+        "s2Title": "Find relevant students",
+        "s2Text": "We show mentors from your course and university first, then the same city or country.",
+        "s3Title": "Connect and ask",
+        "s3Text": "Send a request, pick a topic, and get practical guidance.",
+        "finalTitle": "Your journey abroad is easier with the right people.",
         "privacy": "Only your first name, location, university, course and languages are shown. Your ID document and contact details are never public."
       },
       "hero": {
         "greeting": "Hi {{name}}, welcome back",
-        "sub": "Find students on the same path, or help someone just starting theirs.",
+        "sub": "Find verified students and mentors who know your destination, university and course.",
         "inReview": "Verification in review",
         "actionNeeded": "Action needed",
         "newRequests": "{{count}} new request(s)"
@@ -2277,7 +2293,8 @@
         },
         "step2": {
           "name": "Education",
-          "lead": "Where and what are you studying? This is how other students find you."
+          "lead": "Where and what are you studying? This is how other students find you.",
+          "leadProspective": "Where do you want to study? Pick from our catalogue, or type it if it is not listed."
         },
         "step3": {
           "name": "Your profile",
@@ -2285,7 +2302,8 @@
         },
         "step4": {
           "name": "Verify & submit",
-          "lead": "Almost done! Add proof of student status for faster approval, then check your details."
+          "lead": "Almost done! Add proof of student status for faster approval, then check your details.",
+          "leadProspective": "Almost done! Check your details, then start finding mentors."
         },
         "draftRestored": "We restored the details you entered last time.",
         "startOver": "Start over",
@@ -2374,8 +2392,17 @@
           "step2Sub": "Usually within 1–2 business days",
           "step3": "Verified Student badge",
           "step3Sub": "Shown on your profile once approved",
-          "cta": "Start exploring"
-        }
+          "cta": "Start exploring",
+          "textProspective": "Your profile is ready. Find verified students and graduates who know your destination, university and course."
+        },
+        "studyStatus": "What best describes you?",
+        "prospectiveHint": "No verification needed. Mentors will see where you want to study so they can give relevant advice.",
+        "destinationCountry": "Country you want to study in",
+        "destinationCountryHint": "Your preferred study destination. You can change it later.",
+        "targetUniversity": "University / college you are considering",
+        "targetCourse": "Course you want to study",
+        "targetLevel": "Study level you are planning",
+        "confirmProspective": "I confirm the information above is accurate."
       },
       "discover": {
         "quickFilters": "Quick filters",
@@ -2386,7 +2413,7 @@
         "emptyFilteredTitle": "No students match your search",
         "emptyFilteredText": "Try removing a filter or searching for a different university or course.",
         "resetSearch": "Reset search",
-        "searchPlaceholder": "Search by name, university or course",
+        "searchPlaceholder": "Search by name, university, city or course",
         "advancedFilters": "Advanced Filters",
         "active": "Active",
         "clearAll": "Clear all",
@@ -2404,7 +2431,22 @@
         "noResults": "No students match these filters — try adjusting Advanced Filters.",
         "loadMore": "Load more",
         "loadFailed": "Couldn't load results — please try again.",
-        "saveFailed": "Couldn't update saved — please try again."
+        "saveFailed": "Couldn't update saved — please try again.",
+        "verifiedMentorsOnly": "Verified mentors only",
+        "mentorLabel": "Mentor",
+        "freeGuidance": "Free guidance",
+        "paidGuidance": "Paid guidance",
+        "guidanceType": "Guidance",
+        "studyStatus": "Current student / Graduate",
+        "guidanceAreas": "Guidance areas",
+        "availabilityLabel": "Availability",
+        "match": {
+          "course": "Same university & course",
+          "university": "Same university (different course)",
+          "city": "Same city",
+          "country": "Same country",
+          "other": "Other students"
+        }
       },
       "profile": {
         "backToDiscover": "Back to Discover",
@@ -2435,7 +2477,8 @@
         "chatLockedHint": "Chat unlocks once {{name}} accepts a connection request. Contact details are never shared, even after connecting.",
         "chatUnlocked": "Connected — chat unlocked",
         "openChat": "Open Chat",
-        "chatNeverContact": "Contact details are never shared — the whole conversation stays inside Tamilya."
+        "chatNeverContact": "Contact details are never shared — the whole conversation stays inside Tamilya.",
+        "studyStatus": "Status"
       },
       "myProfile": {
         "profileTitle": "Your profile",
@@ -2453,7 +2496,10 @@
           "stepNeedsInfo": "More info needed",
           "trackLabel": "Verification progress",
           "docTip": "Speed up your verification by adding your student ID or enrolment letter.",
-          "addDocument": "Add document"
+          "addDocument": "Add document",
+          "prospectiveTitle": "You're exploring as a prospective student",
+          "prospectiveText": "No verification is needed. Browse mentors, send requests and ask your questions.",
+          "startedStudying": "I've started studying"
         },
         "verificationPending": "Verification pending",
         "verificationPendingHint": "An admin reviews new student profiles before the Verified Student badge is shown — you can still browse and connect while this is in progress.",
@@ -2489,7 +2535,8 @@
         "noneSent": "No connection requests sent yet — find a student in Discover.",
         "acceptedToast": "You're now connected",
         "declinedToast": "Request declined",
-        "actionFailed": "Couldn't complete that action — please try again."
+        "actionFailed": "Couldn't complete that action — please try again.",
+        "viewProfile": "View profile"
       },
       "chat": {
         "noThreads": "No connections yet — accept a request to start chatting.",
@@ -2516,7 +2563,10 @@
         "send": "Send Request",
         "sending": "Sending...",
         "toastSent": "Connection request sent",
-        "toastFailed": "Couldn't send your request — please try again."
+        "toastFailed": "Couldn't send your request — please try again.",
+        "prefill": "Hi {{name}}, I am planning to study {{course}} at {{university}}. I would like to know about your experience.",
+        "topicLabel": "What would you like help with?",
+        "topicAny": "General guidance"
       },
       "reportModal": {
         "title": "Report this profile",
@@ -2532,7 +2582,94 @@
         "submitting": "Submitting...",
         "toastSubmitted": "Report submitted — our admin team will review it",
         "toastFailed": "Couldn't submit your report — please try again."
-      }
+      },
+      "journey": {
+        "title": "Where do you want to study?",
+        "subtitle": "Choose your destination, university and course to see who has real experience there.",
+        "country": "Country",
+        "region": "Region / State",
+        "city": "City",
+        "university": "University / College",
+        "course": "Course",
+        "anyRegion": "Any region",
+        "anyCity": "Any city",
+        "anyUniversity": "Any university",
+        "anyCourse": "Any course",
+        "noUniversities": "No universities have been added for this destination yet.",
+        "mentorsForCourse": "{{count}} verified mentor(s) for {{name}}.",
+        "mentorsAtUniversity": "{{count}} verified mentor(s) at {{name}}.",
+        "noMentorCourse": "No verified mentor is currently available for {{name}}. Showing students from the same university, city or country instead.",
+        "noMentorUniversity": "No verified mentor is currently available at {{name}}. Showing students from the same city or country instead.",
+        "emptyUniversityTitle": "No students here yet",
+        "emptyUniversityText": "This university is in our catalogue, but nobody has registered for it yet. Try a nearby city or the whole country."
+      },
+      "graduateStatus": {
+        "current_student": "Current student",
+        "graduate": "Graduate",
+        "prospective": "Planning to study abroad"
+      },
+      "availability": {
+        "available": "Available",
+        "busy": "Busy",
+        "unavailable": "Unavailable"
+      },
+      "guidanceGroup": {
+        "university_course": "University & course",
+        "application_admission": "Application & admission",
+        "visa_preparation": "Visa & preparation",
+        "accommodation_travel": "Accommodation & travel",
+        "student_life": "Student life"
+      },
+      "guidanceArea": {
+        "choosing_university": "Choosing a university",
+        "choosing_course": "Choosing a course",
+        "entry_requirements": "Entry requirements",
+        "application_process": "Application process",
+        "required_documents": "Required documents",
+        "admission_process": "Admission process",
+        "visa_preparation": "Visa preparation",
+        "pre_departure": "Pre-departure preparation",
+        "accommodation": "Accommodation",
+        "travel_arrival": "Travel & arrival",
+        "transport": "Transport",
+        "student_life": "Student life",
+        "part_time_work": "Part-time work",
+        "local_community": "Local community"
+      },
+      "mentor": {
+        "verifiedBadge": "Verified Mentor",
+        "verifiedMentor": "Verified Student Mentor",
+        "student": "Student",
+        "canHelpWith": "Can help with",
+        "title": "Student Mentor",
+        "status": {
+          "none": "Not a mentor",
+          "pending": "Under review",
+          "verified": "Verified Mentor",
+          "rejected": "Not approved",
+          "inactive": "Paused"
+        },
+        "intro": "Share your own experience with prospective students. Mentoring is optional and needs a quick admin review before the Verified Mentor badge appears.",
+        "needVerified": "Get your student profile verified first — only verified students can apply to be a mentor.",
+        "pendingText": "Your application is being reviewed. You will be notified once it is approved.",
+        "rejectedText": "You can update your details and apply again.",
+        "inactiveText": "Your mentor profile is hidden. Resume any time — no new review needed.",
+        "verifiedText": "You are a Verified Student Mentor. Prospective students can now find and connect with you.",
+        "resume": "Resume mentoring",
+        "pause": "Pause mentoring",
+        "availabilityTitle": "Availability",
+        "bioLabel": "About your guidance",
+        "bioPlaceholder": "What can you help with, based on your own experience?",
+        "apply": "Apply to become a mentor",
+        "reapply": "Apply again",
+        "reviewNote": "An admin will review your application.",
+        "saveSettings": "Save mentor settings",
+        "toastApplied": "Application sent for review.",
+        "toastSaved": "Mentor settings saved.",
+        "planning": "Planning",
+        "prospectiveNote": "Mentoring is for current students and graduates. When you start studying, update your status in your profile and you can apply to become a mentor."
+      },
+      "loadError": "We couldn't load your Student Connect profile. Please check your connection and try again."
     },
     "dashboard": {
       "writeComment": "Write a comment...",
@@ -2974,6 +3111,7 @@
     "jobs": {
       "sortNewest": "Sort: Newest",
       "country": "Country",
+      "state": "State",
       "companyName": "Company name",
       "skillsSearchPlaceholder": "e.g. React, Excel, Forklift",
       "anyEducation": "Any education",
@@ -3330,6 +3468,49 @@
       "confirmDeleteJob": "Delete this job?",
       "confirmDeletePost": "Delete this post?",
       "confirmDeleteEvent": "Delete this event?"
+    },
+    "search": {
+      "placeholder": "Search jobs, businesses, communities, posts, members…",
+      "searchBtn": "Search",
+      "location": "Location:",
+      "country": "Country",
+      "reset": "Reset",
+      "sortBy": "Sort by:",
+      "sortRelevant": "Most Relevant",
+      "sortLatest": "Latest Published",
+      "startTypingTitle": "Start your search",
+      "startTyping": "Start typing to search across Jobs, Businesses, Communities, Posts and Members.",
+      "noResultsTitle": "No results found",
+      "noResults": "No results for \"{{query}}\"",
+      "resultsPrefix": "Showing {{count}} results matching keyword",
+      "resultsIn": "in {{location}}",
+      "saveAlert": "Save Search Alert",
+      "saveAlertComingSoon": "Search alerts are coming soon",
+      "connectComingSoon": "Connecting with members is coming soon",
+      "profileComingSoon": "Member profiles are coming soon",
+      "all": "All",
+      "jobs": "Jobs",
+      "jobsSubtitle": "Career opportunities matching your search",
+      "viewAllJobs": "View all {{count}} jobs",
+      "businesses": "Businesses",
+      "businessesSubtitle": "Local businesses matching your search",
+      "viewAllBusinesses": "View all {{count}} businesses",
+      "communities": "Communities",
+      "community": "Community",
+      "communitiesSubtitle": "Interest groups matching your search",
+      "viewAllCommunities": "View all {{count}} communities",
+      "posts": "Posts",
+      "postsSubtitle": "Community discussions and shared posts",
+      "viewAllPosts": "View all {{count}} posts",
+      "by": "by",
+      "in": "in",
+      "likes": "Likes",
+      "comments": "Comments",
+      "members": "Members",
+      "membersSubtitle": "Professionals and students in your network",
+      "viewAllMembers": "View all {{count}} members",
+      "connect": "Connect",
+      "joinGroup": "Join Group"
     }
   },
   "admin": {
@@ -3354,7 +3535,8 @@
         "pendingRequests": "Pending requests",
         "inactive": "Deactivated",
         "openReports": "Open reports",
-        "chatThreads": "Chat threads"
+        "chatThreads": "Chat threads",
+        "pendingMentors": "Mentor applications"
       },
       "overview": {
         "pendingCallout": "{{count}} verification(s) awaiting review",
@@ -3383,7 +3565,9 @@
         "pending": "Pending",
         "needs_info": "Needs info",
         "inactive": "Deactivated",
-        "mentor": "Available as mentor"
+        "mentor": "Available as mentor",
+        "mentorPending": "Mentor application pending",
+        "prospective": "Prospective"
       },
       "cols": {
         "student": "Student",
@@ -3409,7 +3593,9 @@
         "review": "Review verification",
         "revoke": "Revoke verification",
         "activate": "Activate",
-        "deactivate": "Deactivate"
+        "deactivate": "Deactivate",
+        "reviewMentor": "Review mentor application",
+        "revokeMentor": "Remove mentor status"
       },
       "dialogs": {
         "deactivateTitle": "Deactivate student profile?",
@@ -3418,7 +3604,10 @@
         "activateText": "{{name}}'s profile will be visible in Student Connect search again.",
         "revokeTitle": "Revoke verification?",
         "revokeText": "{{name}} will lose the Verified Student badge and return to the verification queue until they update their profile. They'll be notified with your reason.",
-        "revokePlaceholder": "Reason (shared with the student)"
+        "revokePlaceholder": "Reason (shared with the student)",
+        "revokeMentorTitle": "Remove Verified Mentor status?",
+        "revokeMentorText": "{{name}} will lose the Verified Mentor badge and must apply again. They will see your reason.",
+        "mentorReason": "Mentor note"
       },
       "reports": {
         "searchPlaceholder": "Search reported student or reporter…",
@@ -3473,7 +3662,16 @@
         "renameCourseNote": "Renaming doesn't change existing student profiles — they keep the course name they chose.",
         "deleteTitle": "Delete \"{{name}}\"?",
         "deleteText": "This removes it from the registration options. This cannot be undone.",
-        "deleteCourseInUse": "{{count}} student profile(s) list this course; they keep it as text, but it will no longer be offered at registration."
+        "deleteCourseInUse": "{{count}} student profile(s) list this course; they keep it as text, but it will no longer be offered at registration.",
+        "manageCourses": "Manage courses",
+        "coursesAt": "Courses at {{name}}",
+        "linksNote": "Students choosing this university can pick these courses. With none linked, the full course list is offered.",
+        "noLinks": "No courses linked yet.",
+        "anyLevel": "Any level",
+        "course": "Course",
+        "selectCourse": "Select a course",
+        "studyLevel": "Study level",
+        "linkCourse": "Link course"
       },
       "toast": {
         "activated": "Student profile activated",
@@ -3486,7 +3684,10 @@
         "universityDeleted": "University deleted",
         "courseCreated": "Course added",
         "courseUpdated": "Course updated",
-        "courseDeleted": "Course deleted"
+        "courseDeleted": "Course deleted",
+        "mentorRevoked": "Mentor status removed",
+        "courseLinked": "Course linked",
+        "courseUnlinked": "Course unlinked"
       }
     },
     "dashboard": {
@@ -4621,7 +4822,13 @@
         "date": "Date",
         "time": "Time",
         "timezone": "Timezone",
-        "link": "Link"
+        "link": "Link",
+        "mentorStatus": "Mentor status",
+        "studyStatus": "Current student / Graduate",
+        "guidanceAreas": "Guidance areas",
+        "availability": "Availability",
+        "guidanceType": "Guidance type",
+        "mentorBio": "Mentor bio"
       },
       "searchSubmissions": "Search {{tab}} submissions…",
       "allReviewed": "All {{tab}} submissions have been reviewed.",
@@ -4668,7 +4875,12 @@
       "critical": "Critical",
       "criticalHint": "This business is in a critical category — review it with priority",
       "criticalPendingCount": "{{count}} critical pending",
-      "criticalViewNote": "\"{{category}}\" is a critical category. Please review this submission with priority."
+      "criticalViewNote": "\"{{category}}\" is a critical category. Please review this submission with priority.",
+      "studentQueues": "Student queues",
+      "queue": {
+        "verification": "Profile verification",
+        "mentors": "Mentor applications"
+      }
     },
     "analytics": {
       "fromDate": "From date",

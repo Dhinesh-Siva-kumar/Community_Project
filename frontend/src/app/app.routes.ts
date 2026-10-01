@@ -233,6 +233,13 @@ export const routes: Routes = [
         pathMatch: 'full',
       },
       {
+        path: 'search',
+        loadComponent: () =>
+          import('./pages/user/search/search-results.component').then(
+            (m) => m.SearchResultsComponent
+          ),
+      },
+      {
         path: 'community',
         loadComponent: () =>
           import('./pages/user/community/user-community.component').then(

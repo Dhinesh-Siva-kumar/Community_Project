@@ -32,6 +32,12 @@ export const CreateCourseDto = z.object({
 
 export const UpdateCourseDto = CreateCourseDto;
 
+export const LinkUniversityCourseDto = z.object({
+  courseId:   z.coerce.number().int().positive(),
+  studyLevel: z.enum(["Bachelor's", "Master's", 'PhD', 'Diploma']).nullable().optional(),
+});
+
+export type LinkUniversityCourseDtoType = z.infer<typeof LinkUniversityCourseDto>;
 export type AdminListUniversitiesQueryDtoType = z.infer<typeof AdminListUniversitiesQueryDto>;
 export type CreateUniversityDtoType = z.infer<typeof CreateUniversityDto>;
 export type UpdateUniversityDtoType = z.infer<typeof UpdateUniversityDto>;
