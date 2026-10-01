@@ -102,12 +102,15 @@ export async function getOverview(params: AnalyticsOverviewQueryDtoType) {
     db('businesses').where({ is_active: true }).count({ active: '*' }),
     db('businesses').where({ status: 'APPROVED' }).count({ verified: '*' }),
     db('businesses').count({ total: '*' }),
-    // Retention cohort: users who registered more than 30 days ago.
-    db('users').where('created_at', '<=', db.raw("NOW() - INTERVAL '30 days'")).count({ eligible: '*' }),
-    // ...of that cohort, how many have been active in the last 30 days.
+    // Retention cohort: users who registered at least a day ago (i.e. had a chance to come back).
+    // A fixed "30 days old" cohort made the rate 0% for any platform younger than 30 days.
+    db('users').where('created_at', '<=', db.raw("NOW() - INTERVAL '1 day'")).count({ eligible: '*' }),
+    // ...of that cohort, how many came back: active in the last 30 days and at least a day
+    // after signing up (signup/login on day one doesn't count as a return).
     db('users')
-      .where('created_at', '<=', db.raw("NOW() - INTERVAL '30 days'"))
+      .where('created_at', '<=', db.raw("NOW() - INTERVAL '1 day'"))
       .andWhere('last_active_at', '>=', db.raw("NOW() - INTERVAL '30 days'"))
+      .andWhereRaw("last_active_at >= created_at + INTERVAL '1 day'")
       .count({ returned: '*' }),
   ]);
 

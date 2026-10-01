@@ -42,8 +42,21 @@ export function applyJobVisibilityRestriction(
       this.orWhere(function (this: Knex.QueryBuilder) {
         this.where(`${prefix}visibility_type`, 'COUNTRY')
           .whereNull(`${prefix}country_id`)
-          .andWhereRaw(`LOWER(${prefix}country) = LOWER(?)`, [scope.countryName]);
+          .andWhereRaw(`LOWER(TRIM(${prefix}country)) = LOWER(TRIM(?))`, [scope.countryName]);
       });
+
+      // Viewer has no country_id on their profile (only the free-text name,
+      // e.g. older or social-login accounts) but the job stores one: resolve
+      // the viewer's name to master_countries so those jobs aren't hidden.
+      if (!scope.countryId) {
+        this.orWhere(function (this: Knex.QueryBuilder) {
+          this.where(`${prefix}visibility_type`, 'COUNTRY')
+            .whereIn(`${prefix}country_id`, function (this: Knex.QueryBuilder) {
+              this.select('id').from('master_countries')
+                .whereRaw('LOWER(TRIM(name)) = LOWER(TRIM(?))', [scope.countryName]);
+            });
+        });
+      }
     }
   });
 }
