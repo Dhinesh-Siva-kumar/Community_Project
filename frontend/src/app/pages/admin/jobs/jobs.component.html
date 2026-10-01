@@ -715,6 +715,11 @@
                      (click)="$event.stopPropagation()" [title]="'admin.jobs.goApprovalPage' | translate">
                     <i class="bi bi-hourglass-split"></i> {{ 'admin.jobs.pendingApproval' | translate }}
                   </a>
+                } @else if (job.status === 'NEEDS_INFO' || job.status === 'REJECTED') {
+                  <span class="jbd-status-badge" [class.jbd-status-badge--rejected]="job.status === 'REJECTED'"
+                        title="Not visible to users until approved">
+                    <i class="bi bi-eye-slash"></i> {{ job.status === 'NEEDS_INFO' ? 'Needs info' : 'Rejected' }} · hidden from users
+                  </span>
                 }
                 <div class="jb-card__badges">
                   @if (job.jobType) { <span class="{{ getJobTypeBadgeClass(job.jobType) }}">{{ job.jobType | enumLabel:'jobType' }}</span> }
@@ -953,7 +958,7 @@
                     </a>
                   } @else {
                     <span class="jbd-status-badge" [class.jbd-status-badge--approved]="job.status === 'APPROVED'" [class.jbd-status-badge--rejected]="job.status === 'REJECTED'">
-                      {{ job.status | enumLabel:'activeStatus' }}
+                      {{ job.status === 'NEEDS_INFO' ? 'Needs info' : (job.status | enumLabel:'activeStatus') }}
                     </span>
                   }
                 </td>
