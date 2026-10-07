@@ -16,7 +16,7 @@ const guidanceAreaKey = z.string().refine((v) => GUIDANCE_AREAS.includes(v), 'Un
 
 export const STUDY_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma'] as const;
 export const MENTORING_TYPES = ['free_chat', 'paid_chat', 'paid_call'] as const;
-export const REPORT_REASONS = ['spam', 'harassment', 'misleading', 'fake_profile', 'other'] as const;
+export const REPORT_REASONS = ['SPAM', 'FAKE_SCAM', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'OTHER'] as const;
 
 // ─────────────────────────────────────────────────────────────
 // RegisterStudentProfileDto — the 4-step registration wizard's payload

@@ -59,6 +59,10 @@ export type AuditAction =
   | 'JOB_APPROVED'
   | 'JOB_REJECTED'
   | 'JOB_NEEDS_INFO'
+  // Reports (generic)
+  | 'REPORT_FILED'
+  | 'REPORT_REVIEWED'
+  | 'REPORT_DISMISSED'
   // Student Connect & Mentor
   | 'STUDENT_PROFILE_REGISTERED'
   | 'STUDENT_PROFILE_UPDATED'

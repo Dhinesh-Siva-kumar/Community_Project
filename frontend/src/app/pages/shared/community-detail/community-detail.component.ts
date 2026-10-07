@@ -2,6 +2,7 @@ import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, Envir
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
@@ -10,7 +11,9 @@ import { ToastService } from '../../../core/services/toast.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
-import { Community, CommunityMember, Post, Comment, PostType } from '../../../core/models';
+import { Community, CommunityMember, Post, Comment, PostType, ReportReason } from '../../../core/models';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
 import { AnimateOnScrollDirective } from '../../../shared/directives/animate-on-scroll.directive';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
@@ -36,7 +39,7 @@ type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, GuestPreviewBannerComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -49,6 +52,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private postService = inject(PostService);
   authService = inject(AuthService);
   private toast = inject(ToastService);
+  private reportService = inject(ReportService);
   protected shareSvc = inject(ShareService);
   private fb = inject(FormBuilder);
   private appRef = inject(ApplicationRef);
@@ -280,6 +284,11 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
 
   // Post options menu (three-dot)
   postMenuOpenId = signal<string | null>(null);
+
+  // Report modal — shared between "Report Post" and "Report User"
+  reportModalOpen = signal(false);
+  reportTarget = signal<{ type: 'POST' | 'USER'; id: string } | null>(null);
+  reportSubmitting = signal(false);
 
   // Overflow ("More") menu for tabs that don't fit in the tab bar
   moreTabsMenuOpen = signal(false);
@@ -1153,9 +1162,40 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
 
   reportPost(post: Post): void {
     this.postMenuOpenId.set(null);
-    this.postService.reportPost(post.id).subscribe({
-      next: () => this.toast.success('shared.communityDetail.toast.postReportedOurTeamWill'),
-      error: () => this.toast.error('shared.communityDetail.toast.failedReportPost'),
+    this.reportTarget.set({ type: 'POST', id: post.id });
+    this.reportModalOpen.set(true);
+  }
+
+  reportUser(userId: string | undefined, event: Event): void {
+    event.stopPropagation();
+    if (!userId) return;
+    this.postMenuOpenId.set(null);
+    this.reportTarget.set({ type: 'USER', id: userId });
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTarget.set(null);
+  }
+
+  submitReport(payload: { reason: ReportReason; details?: string }): void {
+    const target = this.reportTarget();
+    if (!target) return;
+    this.reportSubmitting.set(true);
+    const request: Observable<unknown> = target.type === 'POST'
+      ? this.postService.reportPost(target.id, payload.reason, payload.details)
+      : this.reportService.createReport('USER', target.id, payload.reason, payload.details);
+    request.subscribe({
+      next: () => {
+        this.toast.success('shared.communityDetail.toast.postReportedOurTeamWill');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('shared.communityDetail.toast.failedReportPost');
+        this.reportSubmitting.set(false);
+      },
     });
   }
 

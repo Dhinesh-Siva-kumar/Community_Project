@@ -1043,6 +1043,9 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportPost(post)">
                                 <i class="bi bi-flag-fill"></i>{{ 'shared.communityDetail.report' | translate }}
                               </button>
+                              <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
+                                <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
+                              </button>
                             }
                           </div>
                         }
@@ -1313,6 +1316,9 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportPost(post)">
                                 <i class="bi bi-flag-fill"></i>{{ 'shared.communityDetail.report' | translate }}
                               </button>
+                              <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
+                                <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
+                              </button>
                             }
                           </div>
                         }
@@ -1548,6 +1554,9 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportPost(post)">
                                 <i class="bi bi-flag-fill"></i>{{ 'shared.communityDetail.report' | translate }}
                               </button>
+                              <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
+                                <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
+                              </button>
                             }
                           </div>
                         }
@@ -1782,6 +1791,9 @@
                             } @else {
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportPost(post)">
                                 <i class="bi bi-flag-fill"></i>{{ 'shared.communityDetail.report' | translate }}
+                              </button>
+                              <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
+                                <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
                             }
                           </div>
@@ -2578,6 +2590,14 @@
       [shareText]="shareCommunityData.name"
       (closed)="closeShareModal()">
     </app-share-modal>
+  }
+
+  @if (reportModalOpen()) {
+    <app-report-modal [open]="true"
+      [heading]="(reportTarget()?.type === 'USER' ? 'shared.report.titleUser' : 'shared.report.titlePost') | translate"
+      [submitting]="reportSubmitting()"
+      (closed)="closeReportModal()" (submit)="submitReport($event)">
+    </app-report-modal>
   }
 
   <!-- ═══════════════════════════════════════════════════════════

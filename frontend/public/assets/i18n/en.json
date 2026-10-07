@@ -336,6 +336,7 @@
     "getStarted": "Get Started",
     "userManagement": "User Management",
     "approval": "Approval",
+    "reports": "Reported Content",
     "analytics": "Analytics",
     "auditLog": "Audit Log",
     "notifications": "Notifications",
@@ -350,7 +351,8 @@
     "userMenu": "User menu — {{name}}",
     "accountOptions": "User account options",
     "platform": "Platform",
-    "pendingApprovals": "Pending approvals"
+    "pendingApprovals": "Pending approvals",
+    "pendingReports": "Pending reported content"
   },
   "home": {
     "header": {
@@ -2036,6 +2038,30 @@
       "failedCopyLink": "Failed to copy link.",
       "close": "Close"
     },
+    "report": {
+      "action": "Report",
+      "reportUser": "Report User",
+      "title": "Report this",
+      "subtitle": "Our admin team reviews every report.",
+      "titlePost": "Report this post",
+      "titleUser": "Report this user",
+      "titleJob": "Report this job",
+      "titleEvent": "Report this event",
+      "titleBusiness": "Report this business",
+      "titleCommunity": "Report this community",
+      "detailsPlaceholder": "Add any extra details (optional)",
+      "submit": "Submit Report",
+      "submitting": "Submitting...",
+      "toastSubmitted": "Report submitted — our admin team will review it",
+      "toastFailed": "Couldn't submit your report — please try again.",
+      "reasons": {
+        "spam": "Spam",
+        "fakeScam": "Fake or Scam",
+        "inappropriateContent": "Inappropriate Content",
+        "harassment": "Harassment",
+        "other": "Other"
+      }
+    },
     "guestPreview": {
       "title": "You're not registered or logged in",
       "message": "Register or log in to save, apply, or interact with this.",
@@ -2571,13 +2597,6 @@
       "reportModal": {
         "title": "Report this profile",
         "subtitle": "Our admin team reviews every report.",
-        "reasons": {
-          "spam": "Spam",
-          "harassment": "Harassment",
-          "misleading": "Misleading information",
-          "fakeProfile": "Fake profile",
-          "other": "Other"
-        },
         "submit": "Submit Report",
         "submitting": "Submitting...",
         "toastSubmitted": "Report submitted — our admin team will review it",
@@ -3617,13 +3636,6 @@
           "open": "Open",
           "reviewed": "Reviewed",
           "dismissed": "Dismissed"
-        },
-        "reason": {
-          "spam": "Spam",
-          "harassment": "Harassment",
-          "misleading": "Misleading",
-          "fake_profile": "Fake profile",
-          "other": "Other"
         },
         "cols": {
           "reported": "Reported student",
@@ -4881,6 +4893,45 @@
         "verification": "Profile verification",
         "mentors": "Mentor applications"
       }
+    },
+    "reports": {
+      "title": "Reported Content",
+      "subtitle": "Review and act on reports filed against users, posts, businesses, jobs, communities, and events.",
+      "report": "report",
+      "reportsPlural": "reports",
+      "searchPlaceholder": "Search by reporter name or username…",
+      "allStatuses": "All statuses",
+      "allTargetTypes": "All types",
+      "allReasons": "All reasons",
+      "status": {
+        "pending": "Pending",
+        "reviewed": "Reviewed",
+        "dismissed": "Dismissed"
+      },
+      "targetType": {
+        "USER": "User",
+        "POST": "Post",
+        "BUSINESS": "Business",
+        "JOB": "Job",
+        "COMMUNITY": "Community",
+        "EVENT": "Event"
+      },
+      "cols": {
+        "target": "Reported item",
+        "reason": "Reason",
+        "reporter": "Reported by",
+        "status": "Status",
+        "filed": "Filed",
+        "actions": "Actions"
+      },
+      "empty": "No reported content matches these filters.",
+      "pages": "Pages",
+      "markReviewed": "Mark as reviewed",
+      "dismiss": "Dismiss",
+      "reviewText": "Confirm you have reviewed this report about {{target}}.",
+      "dismissText": "Dismiss this report about {{target}} as not needing action.",
+      "notePlaceholder": "Internal note (optional)",
+      "blockTarget": "Also block this user"
     },
     "analytics": {
       "fromDate": "From date",

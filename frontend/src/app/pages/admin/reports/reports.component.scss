@@ -1,0 +1,272 @@
+@use '../../../../assets/styles/index' as *;
+
+$_r:  $radius-lg;
+$_rm: $radius-md;
+$_rs: $radius-sm;
+$_t:  0.2s ease;
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.ar-layout {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  animation: fadeIn 0.25s ease;
+}
+
+// ═════════════════════════════════════════════════════════════
+// SHARED "jb-*" DESIGN-SYSTEM PRIMITIVES
+// (mirrors audit-log/approval/business/jobs so this page matches
+// the rest of the admin console — each admin page scopes its own
+// copy since these are component-encapsulated styles)
+// ═════════════════════════════════════════════════════════════
+.jb-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: $spacing-md $spacing-xl;
+  background: linear-gradient(135deg, rgba(251,191,36,0.08) 0%, rgba(249,115,22,0.05) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: $radius-lg;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
+
+  &__left { min-width: 0; }
+  &__title {
+    font-family: $font-family-header;
+    font-size: clamp(1.15rem, 2vw, 1.4rem);
+    font-weight: 800;
+    color: $color-stone-900;
+    letter-spacing: -0.02em;
+    margin: 0 0 2px;
+  }
+  &__sub { font-size: $font-size-xs; color: $color-text-muted; margin: 0; }
+}
+
+.jb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: $radius-md;
+  font-family: $font-family-body;
+  font-weight: $font-weight-bold;
+  font-size: $font-size-sm;
+  cursor: pointer;
+  border: none;
+  text-decoration: none;
+  @include transition-short(all);
+
+  &--ghost {
+    background: transparent;
+    border: 1.5px solid rgba(251, 191, 36, 0.40);
+    color: $color-primary-darker;
+    &:hover { border-color: $color-primary; background: rgba(251, 191, 36, 0.08); }
+    &:disabled { opacity: 0.55; cursor: not-allowed; }
+  }
+  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
+}
+
+.jb-filter-panel {
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: $spacing-md $spacing-lg;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: $spacing-md;
+  align-items: center;
+}
+
+.jb-select-wrap { width: 170px; flex-shrink: 0; }
+
+// ── Search input (same visual language as .jb-filter-panel siblings) ──
+.ar-search-wrap {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  border: 1.5px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-page;
+  color: $color-text-muted;
+  transition: border-color $duration-short $easing-standard;
+  &:focus-within { border-color: $color-primary; }
+
+  &__input {
+    flex: 1; border: none; outline: none; background: transparent; font-size: $font-size-sm; color: $color-text-body;
+    &::placeholder { color: $color-text-muted; }
+  }
+}
+
+// ── Table toolbar / section ─────────────────────────────────────
+.ar-section { display: flex; flex-direction: column; gap: $spacing-sm; }
+
+.ar-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  &__count { font-size: $font-size-sm; color: $color-text-muted; }
+}
+
+// ── Empty / loading state ────────────────────────────────────────
+.ar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-3xl $spacing-lg;
+  text-align: center;
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+
+  &__icon {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: $color-bg-light; color: $color-stone-400; font-size: 1.4rem;
+  }
+  &__title { margin: 0; font-weight: 700; color: $color-stone-800; }
+  &__desc { margin: 0; font-size: $font-size-sm; color: $color-text-muted; }
+}
+
+// ── Table ─────────────────────────────────────────────────────────
+.ar-table-card {
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+  &--busy { opacity: 0.6; pointer-events: none; }
+}
+
+.ar-table { width: 100%; border-collapse: collapse; }
+
+.ar-th {
+  text-align: left;
+  padding: $spacing-sm $spacing-md;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+  color: $color-text-muted;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: $color-bg-light;
+  border-bottom: 1px solid $color-border;
+  white-space: nowrap;
+  &--actions { text-align: right; }
+}
+
+.ar-tr {
+  border-bottom: 1px solid $color-border;
+  transition: background-color $_t;
+  &:hover { background: rgba(251, 191, 36, 0.05); }
+  &:last-child { border-bottom: none; }
+}
+
+.ar-td {
+  padding: $spacing-sm $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-stone-800;
+  vertical-align: middle;
+  &--time { color: $color-text-muted; white-space: nowrap; font-size: $font-size-xs; }
+  &--actions { text-align: right; white-space: nowrap; }
+}
+
+.ar-target-cell { display: flex; align-items: flex-start; gap: $spacing-sm; }
+.ar-target-icon {
+  width: 32px; height: 32px; border-radius: $radius-sm; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(2, 132, 199, 0.1); color: #0284c7; font-size: 0.85rem;
+}
+.ar-target-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ar-target-type { font-weight: $font-weight-semibold; font-size: $font-size-xs; color: $color-text-muted; text-transform: uppercase; letter-spacing: 0.02em; }
+
+.ar-cell-main { display: block; font-weight: $font-weight-semibold; color: $color-text-body; }
+.ar-cell-sub { display: block; font-size: 12px; color: $color-text-muted; margin-top: 2px; }
+.ar-quote { font-style: italic; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ar-link {
+  display: block; background: none; border: none; padding: 0; cursor: pointer;
+  color: $color-primary-darker; font-size: $font-size-sm; font-weight: $font-weight-semibold; text-decoration: underline;
+  &:hover { color: $color-primary-dark; }
+}
+
+.ar-status {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: $radius-full;
+  font-size: 11px; font-weight: $font-weight-semibold; text-transform: uppercase; letter-spacing: 0.02em;
+  background: $color-bg-page; color: $color-text-muted;
+  &--rose { background: rgba(220, 38, 38, 0.1); color: $color-danger; }
+  &--green { background: rgba(22, 163, 74, 0.1); color: #16a34a; }
+  &--gray { background: $color-bg-light; color: $color-text-muted; }
+}
+
+.ar-iab {
+  width: 32px; height: 32px; border-radius: $_rs; border: 1px solid $color-border;
+  background: $color-bg-card; color: $color-text-muted; cursor: pointer; margin-left: 6px;
+  display: inline-flex; align-items: center; justify-content: center; transition: all $_t;
+  &:hover { border-color: $color-primary; color: $color-primary-dark; }
+  &--green:hover { border-color: #16a34a; color: #16a34a; }
+}
+
+// ── Pagination ────────────────────────────────────────────────────
+.ar-pagination { display: flex; align-items: center; justify-content: center; gap: 4px; padding: $spacing-xs; }
+
+.ar-pg-btn {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 32px; height: 32px; padding: 0 6px;
+  border: 1px solid $color-border; border-radius: $_rs;
+  background: $color-bg-card; color: $color-text-body; font-size: $font-size-xs; cursor: pointer;
+  transition: all $_t;
+  &:hover:not(:disabled) { border-color: $color-primary; background: rgba(251, 191, 36, 0.08); }
+  &:disabled { opacity: 0.4; cursor: not-allowed; }
+  &--active { background: $color-dark; color: $color-white; border-color: $color-dark; }
+}
+
+// ── Resolve dialog ───────────────────────────────────────────────
+.ar-backdrop {
+  position: fixed; inset: 0; background: rgba(28, 25, 23, 0.55); backdrop-filter: blur(3px);
+  z-index: $z-modal-backdrop; display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.ar-dialog {
+  width: min(420px, 100%); background: $color-bg-card; border-radius: $radius-xl; padding: 24px;
+  box-shadow: 0 32px 64px rgba(28, 25, 23, 0.22);
+}
+.ar-dialog__title { font-family: $font-family-header; font-size: $font-size-lg; font-weight: $font-weight-bold; margin: 0 0 8px; }
+.ar-dialog__text { font-size: $font-size-sm; color: $color-text-muted; margin: 0 0 14px; }
+.ar-textarea {
+  width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid $color-border; border-radius: $radius-md;
+  font-size: $font-size-sm; font-family: inherit; color: $color-text-body; margin-bottom: 12px;
+  &:focus { outline: none; border-color: $color-primary; }
+}
+.ar-check { display: flex; align-items: center; gap: 8px; font-size: $font-size-sm; color: $color-text-body; margin-bottom: 16px; cursor: pointer; }
+.ar-dialog__actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+.ar-btn {
+  height: 44px; padding: 0 20px; border-radius: $radius-md; border: 1.5px solid transparent;
+  font-size: $font-size-sm; font-weight: $font-weight-semibold; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+  &--success { background: #16a34a; border-color: #16a34a; color: $white; }
+  &--primary { background: $color-primary; border-color: $color-primary; color: $white; }
+}
+
+// ─────────────────────────────────────────────────────────────
+// RESPONSIVE
+// ─────────────────────────────────────────────────────────────
+@include media-lg-max {
+  .jb-select-wrap { width: 150px; }
+}
+@include media-md-max {
+  .jb-page-header { flex-wrap: wrap; padding: $spacing-md; }
+  .jb-filter-panel { padding: $spacing-md; }
+}
+@include media-sm-max {
+  .jb-filter-panel { padding: $spacing-sm; gap: $spacing-sm; }
+  .jb-select-wrap { width: auto; flex: 1 1 130px; }
+}

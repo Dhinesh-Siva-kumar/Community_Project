@@ -31,6 +31,9 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
 import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportReason } from '../../../core/models';
 import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
 import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
@@ -53,7 +56,7 @@ const BUSINESS_PAGE_SIZE = 20;
 @Component({
   selector: 'app-user-business',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, GuestPreviewBannerComponent],
+  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent],
   templateUrl: './business.component.html',
   styleUrls: ['./business.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -67,6 +70,7 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   private layoutService     = inject(LayoutService);
   private toast             = inject(ToastService);
   protected shareSvc         = inject(ShareService);
+  private reportService      = inject(ReportService);
   private route             = inject(ActivatedRoute);
   private router            = inject(Router);
   private geographyService  = inject(GeographyService);
@@ -123,6 +127,10 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   selectedBusiness = signal<Business | null>(null);
   shareModalOpen = signal(false);
   shareTargetBusiness = signal<Business | null>(null);
+
+  reportModalOpen = signal(false);
+  reportTargetBusiness = signal<Business | null>(null);
+  reportSubmitting = signal(false);
   showDeleteModal = signal(false);
   businessToDelete = signal<Business | null>(null);
   /** id of the card whose owner action menu (Edit/Delete) is currently open — only one at a time. */
@@ -1153,6 +1161,35 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
 
   getShareUrl(biz: Business): string {
     return this.shareSvc.getShareUrl('business', biz.id);
+  }
+
+  reportBusiness(biz: Business, event: Event): void {
+    event.stopPropagation();
+    this.openMenuId.set(null);
+    this.reportTargetBusiness.set(biz);
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTargetBusiness.set(null);
+  }
+
+  submitBusinessReport(payload: { reason: ReportReason; details?: string }): void {
+    const biz = this.reportTargetBusiness();
+    if (!biz) return;
+    this.reportSubmitting.set(true);
+    this.reportService.createReport('BUSINESS', biz.id, payload.reason, payload.details).subscribe({
+      next: () => {
+        this.toast.success('shared.report.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('shared.report.toastFailed');
+        this.reportSubmitting.set(false);
+      },
+    });
   }
 
   @HostListener('document:click')
