@@ -1,0 +1,81 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/repositories/auth_repository_impl.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/entities/auth_entities.dart';
+import '../../domain/repositories/auth_repository.dart';
+
+/// App-wide session state. The router redirects purely off this.
+sealed class AuthState {
+  const AuthState();
+}
+
+/// Splash is still checking the stored token.
+final class AuthUnknown extends AuthState {
+  const AuthUnknown();
+}
+
+final class Authenticated extends AuthState {
+  const Authenticated(this.user);
+  final AppUser user;
+}
+
+final class Unauthenticated extends AuthState {
+  const Unauthenticated({this.sessionExpired = false});
+
+  /// True when we got here because the refresh token was rejected, so the
+  /// Greeting screen can explain why the user was signed out.
+  final bool sessionExpired;
+}
+
+class AuthController extends Notifier<AuthState> {
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
+
+  @override
+  AuthState build() => const AuthUnknown();
+
+  /// Splash: stored token → `GET /auth/me`. Throws `ApiException` when the
+  /// server can't be reached so the splash screen can offer a retry.
+  Future<void> restoreSession() async {
+    final user = await _repo.restoreSession();
+    state = user != null ? Authenticated(user) : const Unauthenticated();
+  }
+
+  Future<void> login({required String identifier, required String password}) async {
+    final user = await _repo.login(identifier: identifier, password: password);
+    state = Authenticated(user);
+  }
+
+  Future<void> register(RegistrationData data) async {
+    final user = await _repo.register(data);
+    state = Authenticated(user);
+  }
+
+  Future<void> logout() async {
+    await _repo.logout();
+    state = const Unauthenticated();
+  }
+
+  /// Called by `AuthInterceptor` when the refresh token is rejected.
+  void onSessionExpired() {
+    if (state is Authenticated) {
+      state = const Unauthenticated(sessionExpired: true);
+    }
+  }
+}
+
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
+
+/// The signed-in user, or null while signed out / still restoring.
+final currentUserProvider = Provider<AppUser?>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  return auth is Authenticated ? auth.user : null;
+});
+
+/// Country list for the register form (public endpoint, cached for the
+/// lifetime of the app).
+final countriesProvider = FutureProvider<List<Country>>((ref) {
+  return ref.watch(authRepositoryProvider).getCountries();
+});

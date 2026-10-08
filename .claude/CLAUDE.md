@@ -27,6 +27,9 @@ in the prompt, not here.
 - **Key frontend libraries:** `@angular/material`, `@angular/cdk`, `@angular/google-maps`,
   `bootstrap`, `@ngx-translate/core` (i18n), `socket.io-client`, `libphonenumber-js`, `rxjs`.
 - **Package manager:** npm (separate `package.json` in `backend/` and `frontend/`).
+- **Mobile app:** Flutter 3.47 / Dart 3.13 in `mobile-app/` (Android + iOS) — `flutter_riverpod` 3,
+  `go_router`, `dio`, `flutter_secure_storage`, `freezed` + `json_serializable`, `flutter_svg`,
+  `intl`, `fl_chart`; dev: `mocktail`, `flutter_lints`. Bundle ID `tech.infort.tamilya`.
 
 ## 3. Project Structure
 
@@ -77,6 +80,11 @@ pages/
 app.routes.ts    → route table   app.config.ts → providers   app.component.* → root shell
 ```
 
+### Mobile app (`mobile-app/`)
+Feature-first clean architecture: `lib/core/` (config, network, storage, router, theme, utils,
+widgets) and `lib/features/<feature>/{data,domain,presentation}/`. Consumes the **same** backend
+API — never add mobile-only business logic or schema changes. Full guide: `mobile-app/README.md`.
+
 ### Where new code goes
 - **New backend feature:** create `src/modules/<feature>/` with the four files above; mount its
   router in `app.ts` under `/api/<feature>`.
@@ -100,6 +108,15 @@ migrate:rollback   npm run migrate:rollback # knex migrate:rollback
 seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
 delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
+```
+
+### Mobile app (run from `mobile-app/`)
+```
+codegen   dart run build_runner build                        # after changing @freezed models
+dev       flutter run --dart-define-from-file=env/dev.json   # env/dev.json is git-ignored
+analyze   flutter analyze                                    # must be zero issues
+test      flutter test
+release   flutter build apk|appbundle|ipa --release --dart-define-from-file=env/prod.json
 ```
 
 ### Frontend (run from `frontend/`)
@@ -175,6 +192,13 @@ test      npm test           # ng test (Karma + Jasmine)
   and the backend's `GOOGLE_MAPS_GEOCODING_API_KEY` (Geocoding API, IP-restricted,
   server-only — used by `backend/src/services/geocoding.service.ts` to auto-fill a
   business's `latitude`/`longitude` from its address on create/update).
+
+- **Mobile app API URL** comes only from `mobile-app/env/*.json` via `--dart-define-from-file`
+  (Android emulator → `10.0.2.2`, physical phone → laptop LAN IP). Plain HTTP is allowed in
+  **debug builds only** (Android `src/debug` network config; iOS "Debug Network Exceptions" build
+  phase). Release Android builds still use the debug signing key until a keystore is configured.
+- **One refresh token per user:** `users.refresh_token` is a single column, so a login on mobile
+  invalidates the web session's refresh token and vice versa.
 
 - **Private uploads:** student verification documents (ID card / enrolment letter) are stored in
   `backend/private-uploads/student-verification/<userId>/`, **outside** the public `/uploads` static

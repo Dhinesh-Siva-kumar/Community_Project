@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/network/api_exception.dart';
+import '../../../../core/utils/date_utils.dart';
+import '../../../../core/utils/extensions.dart';
+import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/async_section.dart';
+import '../controllers/comments_controller.dart';
+
+/// Inline comments under a post: a compose box plus the latest comments.
+class CommentsPanel extends ConsumerStatefulWidget {
+  const CommentsPanel({super.key, required this.postId});
+
+  final String postId;
+
+  @override
+  ConsumerState<CommentsPanel> createState() => _CommentsPanelState();
+}
+
+class _CommentsPanelState extends ConsumerState<CommentsPanel> {
+  final _controller = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_controller.text.trim().isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await ref.read(postCommentsProvider(widget.postId).notifier).add(_controller.text);
+      _controller.clear();
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final comments = ref.watch(postCommentsProvider(widget.postId));
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 20),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                maxLength: CommentsController.maxLength,
+                minLines: 1,
+                maxLines: 4,
+                enabled: !_sending,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                decoration: const InputDecoration(
+                  hintText: 'Write a comment…',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Send comment',
+              onPressed: _sending ? null : _send,
+              icon: _sending
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send_rounded),
+            ),
+          ],
+        ),
+        AsyncSection(
+          value: comments,
+          skeletonHeight: 48,
+          onRetry: () => ref.invalidate(postCommentsProvider(widget.postId)),
+          data: (list) => list.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'No comments yet. Be the first!',
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final c in list)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppAvatar(
+                              name: c.author?.name ?? '?',
+                              imagePath: c.author?.avatar,
+                              size: 30,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      [
+                                        c.author?.name ?? 'Member',
+                                        if (c.createdAt != null) timeAgo(c.createdAt!),
+                                      ].join(' · '),
+                                      style: theme.textTheme.labelMedium,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(c.content),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}

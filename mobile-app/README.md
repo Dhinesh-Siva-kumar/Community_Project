@@ -1,0 +1,290 @@
+# Tamilya — mobile app (Flutter)
+
+Android + iOS client for the Tamilya community platform. It talks to the
+**same Express API and database** as the Angular web app (`../backend`,
+`../frontend`) — no separate backend, no duplicated business logic.
+
+**Phase 1 (done):** project setup, environment config, Splash, Greeting,
+Login, Register (with phone OTP), Forgot/Reset password (with OTP).
+
+**Phase 2 (current):** role-aware landing after sign-in, mirroring the web app —
+**ADMIN → Admin Dashboard**, everyone else → **Home** — each inside a
+bottom-navigation shell (see §8a). Tabs whose module isn't built on mobile yet
+show a "Coming soon" page.
+
+| | |
+|---|---|
+| App name / bundle ID | **Tamilya** / `tech.infort.tamilya` (Android `applicationId` and iOS bundle identifier) |
+| Flutter / Dart | 3.47.5 stable / 3.13 |
+| Min platforms | Android 7.0 (API **24**), iOS **15.0** |
+| State / routing / HTTP | `flutter_riverpod` 3, `go_router`, `dio` |
+| Token storage | `flutter_secure_storage` (Keychain / Android Keystore) — never SharedPreferences |
+| Models | `freezed` + `json_serializable` (code-generated) |
+| Other | `flutter_svg` (logo), `intl` (dates/numbers), `fl_chart` (admin growth chart); dev-only: `mocktail` |
+
+---
+
+## 1. One-time setup
+
+```bash
+cd mobile-app
+flutter pub get
+dart run build_runner build      # generates *.freezed.dart / *.g.dart
+cp env/dev.example.json env/dev.json
+```
+
+> `build_runner` 2.16+ always overwrites conflicting outputs, so the old
+> `--delete-conflicting-outputs` flag is no longer needed (it's ignored with
+> a warning). Re-run the command after changing any `@freezed` model; use
+> `dart run build_runner watch` while editing models.
+
+## 2. Environment files (`env/`)
+
+Nothing environment-specific is hard-coded — URLs come from
+`--dart-define-from-file`:
+
+| File | Committed? | Purpose |
+|---|---|---|
+| `env/dev.example.json` | yes | Template for local development |
+| `env/dev.json` | **no** (git-ignored — holds your LAN IP) | Your laptop's backend |
+| `env/prod.json` | yes (public URL only) | Published backend |
+
+```json
+{ "ENV": "dev", "API_BASE_URL": "http://10.0.2.2:3000/api" }
+```
+
+`API_BASE_URL` must include the `/api` prefix. If you forget
+`--dart-define-from-file`, the app shows an "App configuration missing"
+screen instead of crashing.
+
+**Before the first release build, replace the placeholder in
+`env/prod.json`** with your published domain, e.g.
+`"https://tamilya.example.com/api"`. In production the backend serves the
+web app and the API on the same origin, so this is the same domain users
+visit in the browser, plus `/api`.
+
+### Which `API_BASE_URL` for development?
+
+The backend listens on `PORT` from `backend/.env` (default **3000**) on all
+network interfaces (`httpServer.listen(PORT)` with no host — nothing to change).
+
+| Running on | `API_BASE_URL` | Notes |
+|---|---|---|
+| Android emulator | `http://10.0.2.2:3000/api` | `10.0.2.2` is the emulator's alias for your laptop. `localhost` would be the emulator itself. |
+| iOS simulator (Mac) | `http://localhost:3000/api` | The simulator shares the Mac's network. |
+| Physical phone | `http://<laptop-LAN-IP>:3000/api` | Phone and laptop on the **same Wi-Fi**. Find the IP with `ipconfig` (Windows → "IPv4 Address") or `ipconfig getifaddr en0` (macOS). |
+
+**Physical phone on Windows — allow the port through the firewall** (run once
+in an *Administrator* PowerShell; it only applies to Private networks):
+
+```powershell
+New-NetFirewallRule -DisplayName "Tamilya backend (dev)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
+```
+
+Then open `http://<laptop-LAN-IP>:3000/health` in the phone's browser — you
+should see `{"status":"ok",...}`. If not, the app can't reach it either
+(check same Wi-Fi, firewall, and that the Wi-Fi is marked *Private* in Windows).
+
+If the app can't reach the server in a dev build, the error message shows
+the exact URL it tried.
+
+### Plain HTTP is allowed in DEBUG builds only
+
+- **Android:** `android/app/src/debug/AndroidManifest.xml` +
+  `src/debug/res/xml/network_security_config.xml` permit cleartext. Those
+  files are merged into debug builds only; release/profile builds keep
+  Android's default of **HTTPS only**.
+- **iOS:** the Xcode build phase *Debug Network Exceptions*
+  (`ios/scripts/debug_network_exceptions.sh`) adds ATS exceptions
+  (`NSAllowsLocalNetworking`, `NSAllowsArbitraryLoads`) and a local-network
+  usage description to the **built** `Info.plist` when
+  `CONFIGURATION == Debug`. The source `Info.plist` has no exceptions, so
+  release builds stay **HTTPS only**.
+
+## 3. Develop (hot reload, local backend)
+
+```bash
+# Terminal 1 — backend (see ../backend/.env; PostgreSQL must be running)
+cd backend
+npm run dev
+
+# Terminal 2 — start an emulator/simulator or plug in a phone, then:
+cd mobile-app
+flutter devices                                    # pick one if several
+flutter run --dart-define-from-file=env/dev.json   # r = hot reload, R = restart
+```
+
+**VS Code:** use the Run and Debug configurations **"Mobile (dev)"** and
+**"Mobile (prod)"**. They're defined in both `../.vscode/launch.json` (repo
+root opened) and `mobile-app/.vscode/launch.json` (this folder opened).
+
+**OTP in development:** registration and password reset text a 6-digit code
+via Twilio. When the backend runs with `NODE_ENV=development` **or** has no
+Twilio credentials, it returns the code as `devOtp`, and the app shows it in
+a "Development code" banner — no real SMS needed.
+
+**Rate limits:** the backend allows 10 requests/min per IP to `/api/auth/*`
+and to the OTP endpoints. Rapid manual testing can hit `429 Too many
+requests` — wait a minute.
+
+## 4. Release builds (published backend)
+
+```bash
+# Android APK (sideload / testers). Add --split-per-abi for ~3× smaller APKs.
+flutter build apk --release --dart-define-from-file=env/prod.json
+
+# Android App Bundle (Google Play)
+flutter build appbundle --release --dart-define-from-file=env/prod.json
+
+# iOS (macOS + Xcode only)
+flutter build ipa --release --dart-define-from-file=env/prod.json
+```
+
+Outputs: `build/app/outputs/flutter-apk/`, `build/app/outputs/bundle/release/`,
+`build/ios/ipa/`.
+
+### ⚠ Android release signing — required before Play Store upload
+
+`android/app/build.gradle.kts` still signs release builds with the **debug
+key** (Flutter's default), which is fine for testing but **Google Play will
+reject it**. Before publishing:
+
+1. Create an upload keystore (keep it and its passwords safe — losing it means
+   you can't update the app):
+   `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+2. Add `android/key.properties` (git-ignored) and wire a `release`
+   `signingConfig` — see <https://docs.flutter.dev/deployment/android#sign-the-app>.
+
+## 5. iOS on Windows
+
+You develop on Windows, so you can build and run **Android** locally, but
+**iOS simulators and iOS builds need macOS + Xcode** (Apple's restriction).
+The iOS project is fully configured so it builds as-is on a Mac or a CI
+service such as **Codemagic** or GitHub Actions (`macos-latest`):
+
+- Bundle ID `tech.infort.tamilya`, display name **Tamilya**, deployment target iOS 15.0
+- Plugins via Swift Package Manager (Flutter's default; CocoaPods is used
+  automatically only if a plugin needs it)
+- Debug-only ATS / local-network exceptions (see §2)
+- Keychain items use `first_unlock_this_device`
+
+On the Mac (or in CI) you still need to: open `ios/Runner.xcworkspace` →
+*Runner* target → *Signing & Capabilities* → choose your **Apple Developer
+Team**, then run the `flutter build ipa` command above. On Codemagic, set the
+build arguments to `--dart-define-from-file=env/prod.json` and configure
+automatic code signing with an App Store Connect API key.
+
+## 6. Quality checks
+
+```bash
+flutter analyze          # must report "No issues found!"
+flutter test             # unit + widget tests
+```
+
+Tests cover the validators (mirroring the backend's Zod rules), `ApiException`
+parsing of all backend error shapes, the router's auth guard, the auth
+repository end-to-end through the real Dio pipeline (Dio's HTTP transport is
+mocked with `mocktail`; includes token refresh, concurrent-401 single refresh,
+session expiry and offline-refresh behaviour), and widget flows on a small
+phone with large text in dark mode. Phase 2 adds repository tests for the
+feed / home / admin endpoints (query parameters and response parsing), the
+feed controller's optimistic like/save with rollback, role-based redirects,
+and `shell_flow_test.dart` (both dashboards, tabs, More sheet, logout, small
+dark screen). Shared helpers live in `test/helpers/` (`api_harness.dart` = real
+Dio over a scripted fake backend, `fakes.dart`, `fixtures.dart`).
+
+## 7. Project structure
+
+```
+mobile-app/
+  env/                     dev.example.json, dev.json (ignored), prod.json
+  assets/
+    fonts/                 Poppins + Inter (static TTFs, SIL OFL 1.1 — see OFL-*.txt)
+    images/logo.svg        mobile copy of frontend/public/logo.svg (flutter_svg-safe)
+  lib/
+    main.dart              config check → ProviderScope → TamilyaApp
+    app.dart               MaterialApp.router, light/dark themes
+    core/
+      config/              AppConfig (reads --dart-define values)
+      constants/           app-wide constants (OTP timings mirror backend .env)
+      network/             Dio client, AuthInterceptor (bearer + refresh), ApiException, endpoints
+      storage/             TokenStorage (flutter_secure_storage wrapper)
+      router/              go_router: role-aware redirect guard + user/admin bottom-nav shells
+      theme/               colours/typography copied from the web app
+      utils/               validators, phone rules, extensions, date_utils, media_url
+      widgets/             logo, form scaffold, buttons, banners, dashboard building blocks
+                           (SectionCard, AsyncSection, StatTile, DashboardHero, ComingSoon…)
+    features/
+      greeting/presentation/   splash_screen, greeting_screen
+      auth/
+        domain/            entities (AppUser, Country, …), AuthRepository interface
+        data/              DTOs (freezed/json), remote data source, repository impl
+        presentation/      AuthController (session state), screens, widgets
+      shell/presentation/  AppShell (app bar, bell, account menu, NavigationBar), NavConfig, More sheet
+      feed/                community stream: posts, like/save, comments (reused by later Community tab)
+      home/                user Home: activity stats, stream, jobs, suggested communities, events, businesses
+      admin_dashboard/     admin Dashboard: overview, queues, growth chart, activity, audit log
+      notifications/       unread count for the bell
+  test/
+```
+
+## 8. How auth works (same API as the web app)
+
+| Screen | Calls |
+|---|---|
+| Splash | stored token? → `GET /api/auth/me` → Home, else Greeting |
+| Login | `POST /api/auth/login` `{ identifier, password }` (username **or** email) |
+| Register | `GET /api/master-data/countries`, `GET /api/auth/check-username/:u` → `POST /api/send-otp` `{ mobile }` → `POST /api/verify-otp` → `POST /api/auth/register` `{ user_name, display_name, phone_no, password, country_id, email? }` |
+| Forgot password | `GET /api/auth/lookup-user?q=` → `POST /api/auth/forgot-password/send-otp` → `POST /api/auth/reset-password/verify` |
+| Account menu / More → Logout | `POST /api/auth/logout`, then local tokens cleared |
+
+- Tokens come back in the JSON body (`accessToken` 7 d, `refreshToken` 30 d by
+  default) and are sent as `Authorization: Bearer …`. No cookies.
+- On a `401` the interceptor calls `POST /api/auth/refresh` once (shared by
+  concurrent requests) and replays the request. If the server rejects the
+  refresh token, the user is returned to Greeting with a "session expired"
+  message. If the refresh fails because you're offline, the session is kept.
+- Server errors are shown under the matching field (Zod `fields`, or codes
+  like `USERNAME_ALREADY_TAKEN`) or as a banner.
+- Requests send `Accept-Language: en` (Phase 1 is English-only).
+
+## 8a. After sign-in (Phase 2)
+
+`AppRoutes.redirect` sends an ADMIN to `/admin/dashboard` and everyone else to
+`/home`, and keeps each role out of the other's paths (`/admin/*` vs the rest),
+like the web `adminGuard` / `noAdminGuard`. `/notifications` is open to both.
+
+| Role | Bottom tabs | "More" sheet |
+|---|---|---|
+| User | **Home**, Community, Business, Jobs | Events, Student Connect, Profile, Logout |
+| Admin | **Dashboard**, Community, Approval (red badge = pending total), Users | Business, Jobs, Events, Students, Analytics, Audit Log, Profile, Logout |
+
+Only **Home** and **Dashboard** are built; the rest show "Coming soon".
+
+| Screen | Calls |
+|---|---|
+| App bar bell | `GET /api/notifications/unread-count` |
+| Home | `GET /api/users/dashboard`, `GET /api/posts?joined=true&limit=20`, `POST/DELETE /api/posts/:id/like`, `POST/DELETE /api/posts/:id/save`, `GET/POST /api/posts/:id/comments`, `GET /api/jobs?limit=4&sortBy=newest`, `GET /api/communities/suggested?limit=3`, `POST /api/communities/:id/join`, `GET /api/events?status=upcoming&country=…`, `GET /api/business?limit=3&sortBy=joined` |
+| Admin Dashboard | `GET /api/users/dashboard`, `GET /api/users/charts?from&to`, `GET /api/communities/analytics`, `GET /api/users/audit-logs?limit=5`; Approval badge: `GET /api/{posts,communities,business,jobs,events}/pending-count` + `/api/student-connect/verification-queue-count` |
+
+- Every dashboard section loads independently — one failing endpoint shows a
+  retry row in its own card only. Pull down to refresh everything.
+- Like and save update instantly and roll back if the server refuses.
+- Uploaded images come back as `/uploads/...` paths and are loaded from the API
+  origin (`API_BASE_URL` without `/api`), like the web `ImageUrlPipe`.
+- `GET /users/audit-logs` returns JS `Date.toString()` timestamps rather than
+  ISO-8601; `parseServerDate` (`core/utils/date_utils.dart`) reads both.
+- Not yet on mobile: post sharing, image lightbox, video playback, Tamil
+  machine translation of posts.
+
+## 9. Known limitations
+
+- **One refresh token per user (backend design).** `users.refresh_token` holds
+  a single value, so signing in on the phone invalidates the web session's
+  refresh token and vice versa. Access tokens last 7 days, so it's rarely
+  noticeable. Fixing it needs a schema change (out of scope).
+- **Google sign-in is not in Phase 1.** The backend verifies Google ID tokens
+  against the *web* client ID only; supporting the mobile clients needs a
+  small backend change plus the `google_sign_in` package.
+- **Tamil UI** (the web app's second language) is not yet translated in the app.
+- Launcher icon and native splash are still Flutter defaults.

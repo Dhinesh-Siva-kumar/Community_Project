@@ -1,0 +1,59 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/json_utils.dart';
+import '../models/post_dtos.dart';
+
+/// HTTP wrapper over the backend posts endpoints. Throws `ApiException`.
+class FeedRemoteDataSource {
+  FeedRemoteDataSource(this._dio);
+
+  final Dio _dio;
+
+  Future<List<PostDto>> joinedPosts({required int limit}) => guardApi(() async {
+        final res = await _dio.get<Object?>(
+          ApiEndpoints.posts,
+          // Only ever send `joined=true`: the backend coerces any non-empty
+          // string (including "false") to true.
+          queryParameters: {'joined': 'true', 'limit': limit},
+        );
+        return parseDataList(res.data, PostDto.fromJson);
+      });
+
+  Future<int> like(String postId) => _likeCount(_dio.post<Object?>(ApiEndpoints.postLike(postId)));
+
+  Future<int> unlike(String postId) =>
+      _likeCount(_dio.delete<Object?>(ApiEndpoints.postLike(postId)));
+
+  Future<void> save(String postId) => guardApi(() async {
+        await _dio.post<Object?>(ApiEndpoints.postSave(postId));
+      });
+
+  Future<void> unsave(String postId) => guardApi(() async {
+        await _dio.delete<Object?>(ApiEndpoints.postSave(postId));
+      });
+
+  Future<List<CommentDto>> comments(String postId, {required int page, required int limit}) =>
+      guardApi(() async {
+        final res = await _dio.get<Object?>(
+          ApiEndpoints.postComments(postId),
+          queryParameters: {'page': page, 'limit': limit},
+        );
+        return parseDataList(res.data, CommentDto.fromJson);
+      });
+
+  Future<CommentDto> addComment(String postId, String content) => guardApi(() async {
+        final res = await _dio.post<Object?>(
+          ApiEndpoints.postComments(postId),
+          data: {'content': content},
+        );
+        return CommentDto.fromJson(jsonObject(res.data));
+      });
+
+  /// Like/unlike answer `{ message, likeCount }`.
+  static Future<int> _likeCount(Future<Response<Object?>> request) => guardApi(() async {
+        final count = jsonObject((await request).data)['likeCount'];
+        return (count as num).toInt();
+      });
+}
