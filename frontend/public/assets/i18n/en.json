@@ -585,10 +585,50 @@
     "hero_h1_accent": "Tamils",
     "hero_h1_post": "Living Abroad",
     "hero_h1_sub": "Whether you are from Tamil Nadu or Sri Lanka — students, workers, professionals, and families — this platform is for all Tamils.",
-    "hero_motto": "You are not alone abroad — your Tamil community is already waiting for you.",
+    "hero_motto": "One home, wherever the world takes you",
+    "hero_desc": "You are not alone abroad — your Tamil community is already waiting for you.",
     "hero_power_line": "Everything you need to begin your journey in a new country — by Tamils, for Tamils.",
     "hero_support_line": "Jobs, friends, housing, guidance, and emergency support — everything you need abroad, all in one place.",
-    "hero_join_community": "Join Free",
+    "hero_join_community": "Join the community",
+    "hero_explore_btn": "Explore",
+    "hero_stage_badge": "One platform, every page",
+    "hero_stage_home_label": "Home",
+    "hero_stage_communities_label": "Communities",
+    "hero_stage_business_label": "Business",
+    "hero_stage_posts_empty": "No posts yet — be the first to share something with the community.",
+    "hero_stage_communities_empty": "No communities yet — start the first one.",
+    "hero_stage_business_empty": "No businesses listed yet — add yours.",
+    "hero_stage_demo_posts": [
+      {
+        "name": "Priya Raman",
+        "community": "UK Tamils Community",
+        "time": "2h",
+        "type": "GENERAL",
+        "content": "Just moved to Manchester for my Master's — would love tips on finding Tamil grocery stores and a good temple nearby!",
+        "likes": "34",
+        "comments": "12"
+      },
+      {
+        "name": "Arun Kumaresan",
+        "community": "Toronto Tamil Network",
+        "time": "5h",
+        "type": "HELP",
+        "content": "Does anyone know a reliable immigration consultant in Toronto? Renewing my work permit and could use some guidance.",
+        "likes": "18",
+        "comments": "9"
+      }
+    ],
+    "hero_stage_demo_communities": [
+      { "name": "UK Tamils Community", "members": "2.4K", "country": "United Kingdom" },
+      { "name": "Toronto Tamil Network", "members": "1.8K", "country": "Canada" },
+      { "name": "Berlin Tamil Society", "members": "920", "country": "Germany" },
+      { "name": "Sydney Tamil Connect", "members": "1.3K", "country": "Australia" }
+    ],
+    "hero_stage_demo_business": [
+      { "name": "Saravana Bhavan", "category": "Restaurant", "city": "London" },
+      { "name": "Tamil Legal Associates", "category": "Solicitor", "city": "Toronto" },
+      { "name": "Chennai Silks", "category": "Grocery & Fashion", "city": "Berlin" }
+    ],
     "hero_how_it_works": "How it Works",
     "pill_jobs_label": "Jobs",
     "pill_jobs_stat": "2.5K+ listings",

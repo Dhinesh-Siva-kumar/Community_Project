@@ -55,126 +55,113 @@
 </div>
 
 
-<!-- ═══ 2. HERO ═══ -->
-<section class="lp-hero" id="home">
+<!-- ═══ HERO — fanned stack of real app-page previews ═══
+     Same layout concept as Variant 11 (Home front, Communities mid,
+     Business back), restyled onto the page's own amber/saffron brand
+     instead of the concept doc's red/black, and filled with real content
+     from the public discovery-preview endpoints instead of skeleton bars —
+     an actual look inside the app, not a mock-up of one. ═══ -->
+<section class="hero-v11" id="home">
+  <div class="v11-grid">
 
-  <div class="lp-hero-bg-gradient"></div>
-
-  <!-- World map image background -->
-  <div class="lp-hero-worldmap"></div>
-
-  <!-- ── Zone 1: Above the rings — Eyebrow · H1 · Motto · Desc ── -->
-  <div class="lp-hero-above rv">
-
-    <!-- Headline -->
-    <h1 class="lp-hero-h1">
-      <span class="lp-hero-h1-line1">{{ 'landing.hero_h1_pre' | translate }} <br><span class="lp-hero-h1-accent">{{ 'landing.hero_h1_accent' | translate }}</span> {{ 'landing.hero_h1_post' | translate }}</span><br>
-      <!-- <span class="lp-hero-h1-sub">{{ 'landing.hero_h1_sub' | translate }}</span> -->
-    </h1>
-
-    <!-- Power Line -->
-    <!-- <p class="lp-hero-power-line">{{ 'landing.hero_power_line' | translate }}</p> -->
-
-    <!-- Motto with flanking lines -->
-    <div class="lp-hero-motto">
-      <span class="lp-hero-motto-line"></span>
-      <span class="lp-hero-motto-text">{{ 'landing.hero_motto' | translate }}</span>
-      <span class="lp-hero-motto-line"></span>
-    </div>
-
-    <!-- Supporting description line -->
-    <!-- <p class="lp-hero-support">{{ 'landing.hero_support_line' | translate }}</p> -->
-
-    <!-- Description -->
-    <!-- <p class="lp-hero-desc">
-      {{ t.hero_desc1 }}<br class="lp-br-desk">
-      {{ t.hero_desc2 }}
-    </p> -->
-
-  </div>
-
-  <!-- ── Zone 2: Orbital ring system ── -->
-  <div class="lp-hero-orbit-system">
-
-    <!-- Stadium orbit rings -->
-    <div class="lp-hero-ring lp-hero-ring-outer"></div>
-    <div class="lp-hero-ring lp-hero-ring-inner"></div>
-    <div class="lp-hero-ring lp-hero-ring-core"></div>
-
-    <!-- CTAs — centered inside rings -->
-    <div class="lp-hero-content">
-      <div class="lp-hero-ctas">
-        <a routerLink="/auth/register" class="lp-hbtn lp-hbtn-primary">
+    <div class="v11-copy rv">
+      <div class="motto">{{ 'landing.hero_motto' | translate }}</div>
+      <h1>{{ 'landing.hero_h1_pre' | translate }} <span>{{ 'landing.hero_h1_accent' | translate }}</span> {{ 'landing.hero_h1_post' | translate }}</h1>
+      <p class="desc">{{ 'landing.hero_desc' | translate }}</p>
+      <div class="ctas">
+        <a routerLink="/auth/register" class="hbtn hbtn-primary">
           <i class="bi bi-people-fill"></i> {{ 'landing.hero_join_community' | translate }}
         </a>
-        <a routerLink="/home" class="lp-hbtn lp-hbtn-outline">
-          {{ 'landing.nav_explore' | translate }} <i class="bi bi-compass-fill"></i>
+        <a routerLink="/home" class="hbtn hbtn-outline-dark">
+          {{ 'landing.hero_explore_btn' | translate }} <i class="bi bi-arrow-right"></i>
         </a>
       </div>
+
+      <div class="v11-trust">
+        <span><i class="bi bi-shield-fill-check"></i> {{ 'landing.trust_secure' | translate }}</span>
+        <span><i class="bi bi-globe2"></i> {{ 'landing.trust_free' | translate }}</span>
+        <span><i class="bi bi-heart-fill"></i> {{ 'landing.trust_worldwide' | translate }}</span>
+      </div>
     </div>
 
-    <!-- Feature pills — absolute on desktop, flex-wrap on mobile -->
-    <div class="lp-pills-wrap">
+    <div class="v11-stage rv">
+      <span class="v11-badge"><span class="dot"></span>{{ 'landing.hero_stage_badge' | translate }}</span>
 
-      <div class="lp-feature-pill lp-fp-jobs">
-        <div class="lp-fp-icon"><i class="bi bi-briefcase-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_jobs_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_jobs_stat' | translate }}</span> -->
+      <!-- back: Business — curated sample listings (landing.hero_stage_demo_business) -->
+      <div class="v11-page back">
+        <div class="v11-page__bar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <span class="v11-page__label">{{ 'landing.hero_stage_business_label' | translate }}</span>
+        </div>
+        <div class="v11-page__body">
+          <div class="v11-biz-grid">
+            @for (biz of ('landing.hero_stage_demo_business' | translate); track biz.name) {
+              <div class="v11-biz-tile">
+                <span class="v11-tile-icon">{{ initialFor(biz.name) }}</span>
+                <div class="lines">
+                  <span class="v11-tile-title">{{ biz.name }}</span>
+                  <span class="v11-tile-sub">{{ biz.category }} &#183; {{ biz.city }}</span>
+                </div>
+              </div>
+            }
+          </div>
         </div>
       </div>
 
-      <div class="lp-feature-pill lp-fp-communities">
-        <div class="lp-fp-icon"><i class="bi bi-people-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_communities_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_communities_stat' | translate }}</span> -->
+      <!-- mid: Communities — curated sample groups (landing.hero_stage_demo_communities) -->
+      <div class="v11-page mid">
+        <div class="v11-page__bar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <span class="v11-page__label">{{ 'landing.hero_stage_communities_label' | translate }}</span>
+        </div>
+        <div class="v11-page__body">
+          <div class="v11-comm-grid">
+            @for (comm of ('landing.hero_stage_demo_communities' | translate); track comm.name) {
+              <div class="v11-comm-tile">
+                <span class="v11-tile-icon v11-tile-icon--round">{{ initialFor(comm.name) }}</span>
+                <span class="v11-tile-title">{{ comm.name }}</span>
+                <span class="v11-tile-sub">{{ comm.members }}&#32;&#8226;&#32;{{ comm.country }}</span>
+              </div>
+            }
+          </div>
         </div>
       </div>
 
-      <div class="lp-feature-pill lp-fp-events">
-        <div class="lp-fp-icon"><i class="bi bi-calendar-event-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_events_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_events_stat' | translate }}</span> -->
+      <!-- front: Home — curated sample feed (landing.hero_stage_demo_posts) -->
+      <div class="v11-page front">
+        <div class="v11-page__bar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <span class="v11-page__label">{{ 'landing.hero_stage_home_label' | translate }}</span>
         </div>
-      </div>
-
-      <div class="lp-feature-pill lp-fp-support">
-        <div class="lp-fp-icon"><i class="bi bi-headset"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_support_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_support_stat' | translate }}</span> -->
-        </div>
-      </div>
-
-      <div class="lp-feature-pill lp-fp-help">
-        <div class="lp-fp-icon"><i class="bi bi-heart-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_help_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_help_stat' | translate }}</span> -->
-        </div>
-      </div>
-
-      <div class="lp-feature-pill lp-fp-business">
-        <div class="lp-fp-icon"><i class="bi bi-shop"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_business_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_business_stat' | translate }}</span> -->
+        <div class="v11-page__body">
+          @for (post of ('landing.hero_stage_demo_posts' | translate); track post.name) {
+            <article class="v11-post">
+              <div class="v11-post-top">
+                <span class="v11-tile-icon v11-tile-icon--round">{{ initialFor(post.name) }}</span>
+                <div class="v11-post-who">
+                  <span class="v11-post-name">{{ post.name }}</span>
+                  <span class="v11-post-meta">{{ post.community }} &#183; {{ post.time }}</span>
+                </div>
+                <span class="v11-post-badge" [style.background]="postBadge(post.type).bg" [style.color]="postBadge(post.type).color">
+                  {{ postBadge(post.type).labelKey | translate }}
+                </span>
+              </div>
+              <hr class="v11-post-divider" />
+              <p class="v11-post-text">{{ post.content }}</p>
+              <hr class="v11-post-divider" />
+              <div class="v11-post-actions">
+                <span><i class="bi bi-heart"></i> {{ post.likes }}</span>
+                <span><i class="bi bi-chat-dots"></i> {{ post.comments }}</span>
+                <span><i class="bi bi-share"></i></span>
+              </div>
+            </article>
+          }
         </div>
       </div>
 
     </div>
 
   </div>
-
-  <!-- ── Trust microcopy — end of hero section ── -->
-  <div class="lp-hero-trust-line">
-    <span><i class="bi bi-shield-fill-check"></i> {{ 'landing.trust_secure' | translate }}</span>
-    <span><i class="bi bi-globe2"></i> {{ 'landing.trust_free' | translate }}</span>
-    <span><i class="bi bi-heart-fill"></i> {{ 'landing.trust_worldwide' | translate }}</span>
-  </div>
-
 </section>
 
 <div class="lp-section-divider"></div>

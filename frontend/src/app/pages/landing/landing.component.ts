@@ -11,6 +11,16 @@ import { LanguageService } from '../../core/services/language.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../shared/components/searchable-select/searchable-select.component';
 
+/** Mirrors UserDashboardComponent.getPostTypeBadge() — same i18n keys and
+ * colors as the real post-type badge, so the hero's mini preview matches
+ * the actual app instead of inventing its own palette. */
+const POST_TYPE_BADGE: Record<string, { labelKey: string; bg: string; color: string }> = {
+  EMERGENCY: { labelKey: 'user.dashboard.postType.emergency', bg: '#fef2f2', color: '#b91c1c' },
+  HELP:      { labelKey: 'user.dashboard.postType.help',      bg: '#fffbeb', color: '#a16207' },
+  ENQUIRY:   { labelKey: 'user.dashboard.postType.enquiry',   bg: '#f5f3ff', color: '#6d28d9' },
+  GENERAL:   { labelKey: 'user.dashboard.postType.general',   bg: '#eff6ff', color: '#1d4ed8' },
+};
+
 /** One entry of the animated `landing.aboutStats` counter deck. */
 interface AboutStat {
   value: string;
@@ -43,6 +53,24 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     private translate: TranslateService,
     private themeService: ThemeService,
   ) {}
+
+  // ── The hero's "stage" cards show curated sample content rather than
+  // live data — the real dev database is too sparse/repetitive to make a
+  // good first impression, so this is a deliberately polished look at what
+  // the product looks like in use. Content lives in i18n (landing.
+  // hero_stage_demo_*), read directly via the translate pipe in the
+  // template — same convention as mainCategories/testimonials/etc. below. ──
+
+  /** First-letter avatar fallback for a stage-card row. */
+  initialFor(name: string | undefined | null): string {
+    const trimmed = (name ?? '').trim();
+    return trimmed ? trimmed.charAt(0).toUpperCase() : '?';
+  }
+
+  /** Post-type badge (label key + colors) for the Home stage card — see POST_TYPE_BADGE above. */
+  postBadge(type: string | undefined): { labelKey: string; bg: string; color: string } {
+    return POST_TYPE_BADGE[type ?? 'GENERAL'] ?? POST_TYPE_BADGE['GENERAL'];
+  }
 
   // ── Theme — delegates to the shared ThemeService (see theme.service.ts);
   // this page still binds its own host attribute since landing.component.scss's
