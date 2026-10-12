@@ -447,13 +447,21 @@
               <!-- Badge row: Hub, then Visibility, then Default, then Community Mode -->
               <div class="cc-badge-row">
 
+                @if (community.is_readonly) {
+                  <span class="cc-hub-badge">
+                    <i class="bi bi-patch-check-fill"></i> {{ 'shared.communityDetail.official' | translate }}
+                  </span>
+                }
+
                 @if (community.community_type === 'HUB') {
                   <span class="cc-hub-badge">
                     <i class="bi bi-globe-americas"></i> {{ 'admin.community.label.hubCommunity' | translate }}
                   </span>
                 }
 
-                @if (community.is_private) {
+                @if (community.is_readonly) {
+                  <!-- Official community: no visibility setting to show -->
+                } @else if (community.is_private) {
                   <span class="cc-visibility-badge cc-visibility-badge--private">
                     <i class="bi bi-lock-fill"></i> {{ 'admin.community.private' | translate }}
                   </span>
@@ -463,7 +471,7 @@
                   </span>
                 }
 
-                @if (community.is_default) {
+                @if (community.is_default && !community.is_readonly) {
                   <span class="cc-default-badge">
                     <i class="bi bi-star-fill"></i> {{ 'admin.community.default' | translate }}
                   </span>
@@ -495,9 +503,11 @@
                 <button class="cc-icon-action cc-icon-action--edit" [title]="'admin.community.editCommunity' | translate" (click)="$event.stopPropagation(); openEditModal(community)">
                   <i class="bi bi-pencil-fill"></i>
                 </button>
-                <button class="cc-icon-action cc-icon-action--delete" [title]="'admin.community.deleteCommunity' | translate" (click)="$event.stopPropagation(); confirmDelete(community)">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
+                @if (!community.is_readonly) {
+                  <button class="cc-icon-action cc-icon-action--delete" [title]="'admin.community.deleteCommunity' | translate" (click)="$event.stopPropagation(); confirmDelete(community)">
+                    <i class="bi bi-trash-fill"></i>
+                  </button>
+                }
               </div>
             </div>
 
@@ -647,17 +657,22 @@
                 </td>
                 <td class="um-td">
                   <span class="um-user-name">{{ community.name }}</span>
+                  @if (community.is_readonly) {
+                    <span class="cc-hub-badge"><i class="bi bi-patch-check-fill"></i> {{ 'shared.communityDetail.official' | translate }}</span>
+                  }
                   @if (community.community_type === 'HUB') {
                     <span class="um-badge um-badge--hub"><i class="bi bi-globe-americas"></i> {{ 'admin.community.label.hubCommunity' | translate }}</span>
                   }
-                  @if (community.is_default) {
+                  @if (community.is_default && !community.is_readonly) {
                     <span class="um-badge um-badge--trusted"><i class="bi bi-star-fill"></i> {{ 'admin.community.default' | translate }}</span>
                   }
                 </td>
                 <td class="um-td d-none d-md-table-cell"><span class="um-td-text">{{ community.category_name || '—' }}</span></td>
-                <td class="um-td d-none d-lg-table-cell"><span class="um-td-text">{{ community.country || 'Not Specified' }}</span></td>
+                <td class="um-td d-none d-lg-table-cell"><span class="um-td-text">{{ community.is_readonly ? '—' : (community.country || 'Not Specified') }}</span></td>
                 <td class="um-td">
-                  @if (community.is_private) {
+                  @if (community.is_readonly) {
+                    <span class="um-td-text">—</span>
+                  } @else if (community.is_private) {
                     <span class="cc-visibility-badge cc-visibility-badge--private"><i class="bi bi-lock-fill"></i> {{ 'admin.community.private' | translate }}</span>
                   } @else if (community.is_global) {
                     <span class="cc-visibility-badge cc-visibility-badge--global"><i class="bi bi-globe2"></i> {{ 'admin.community.global' | translate }}</span>
@@ -691,7 +706,9 @@
                   <div class="um-actions-row">
                     <a [routerLink]="['/admin/community', community.id]" class="um-iab um-iab--view" data-tip="View"><i class="bi bi-eye"></i></a>
                     <button class="um-iab um-iab--edit" data-tip="Edit" (click)="openEditModal(community)"><i class="bi bi-pencil"></i></button>
-                    <button class="um-iab um-iab--delete" data-tip="Delete" (click)="confirmDelete(community)"><i class="bi bi-trash3"></i></button>
+                    @if (!community.is_readonly) {
+                      <button class="um-iab um-iab--delete" data-tip="Delete" (click)="confirmDelete(community)"><i class="bi bi-trash3"></i></button>
+                    }
                   </div>
                 </td>
               </tr>
@@ -888,108 +905,111 @@
               </div>
             </div>
 
-            <!-- ── SECTION 2: Settings ── -->
-            <div class="cm-section">
-              <div class="cm-section-header">
-                <span class="cm-section-badge">
-                  <i class="bi bi-gear-fill"></i>
-                </span>
-                <span class="cm-section-title">{{ 'admin.community.settings' | translate }}</span>
-              </div>
-
-              <div class="cm-field-row">
-                <!-- Country -->
-                <div class="cm-field-group" [class.cm-field-group--error]="f['countryId'].touched && f['countryId'].invalid">
-                  <label class="cm-label">{{ 'admin.community.country' | translate }} <span class="cm-required">*</span></label>
-                  <app-searchable-select
-                    formControlName="countryId"
-                    [options]="countryOptions"
-                    [placeholder]="'admin.community.selectCountry' | translate"
-                  ></app-searchable-select>
-                  @if (f['countryId'].touched && f['countryId'].invalid) {
-                    <div class="cm-error-msg">
-                      <i class="bi bi-exclamation-circle me-1"></i>{{ 'admin.community.pleaseSelectCountry' | translate }}
-                    </div>
-                  }
+            <!-- Settings are locked for an official read-only community (e.g. Tamilya). -->
+            @if (!isReadOnlyEdit()) {
+              <!-- ── SECTION 2: Settings ── -->
+              <div class="cm-section">
+                <div class="cm-section-header">
+                  <span class="cm-section-badge">
+                    <i class="bi bi-gear-fill"></i>
+                  </span>
+                  <span class="cm-section-title">{{ 'admin.community.settings' | translate }}</span>
                 </div>
 
-                <!-- Visibility Toggles -->
-                <div class="cm-field-group">
-                  <label class="cm-label">{{ 'admin.community.visibility' | translate }} <span class="cm-required">*</span></label>
-                  <app-radio-group
-                    formControlName="visibility"
-                    [options]="visibilityOptions"
-                    [invalid]="formSubmitAttempted() && !isEditing() && !f['visibility'].value"
-                    [ariaLabel]="'admin.community.visibility' | translate">
-                  </app-radio-group>
-                  @if (formSubmitAttempted() && !isEditing() && !f['visibility'].value) {
-                    <div class="cm-error-msg">
-                      <i class="bi bi-exclamation-circle me-1"></i>{{ 'admin.community.pleaseSelectVisibilityOption' | translate }}
-                    </div>
-                  }
-                </div>
-              </div>
+                <div class="cm-field-row">
+                  <!-- Country -->
+                  <div class="cm-field-group" [class.cm-field-group--error]="f['countryId'].touched && f['countryId'].invalid">
+                    <label class="cm-label">{{ 'admin.community.country' | translate }} <span class="cm-required">*</span></label>
+                    <app-searchable-select
+                      formControlName="countryId"
+                      [options]="countryOptions"
+                      [placeholder]="'admin.community.selectCountry' | translate"
+                    ></app-searchable-select>
+                    @if (f['countryId'].touched && f['countryId'].invalid) {
+                      <div class="cm-error-msg">
+                        <i class="bi bi-exclamation-circle me-1"></i>{{ 'admin.community.pleaseSelectCountry' | translate }}
+                      </div>
+                    }
+                  </div>
 
-              <div class="cm-field-row">
-                <!-- Community Mode — multi-select: any combination of Help/Emergency/Enquire -->
-                <div class="cm-field-group" [class.cm-field-group--error]="formSubmitAttempted() && !f['communityModes'].value?.length">
-                  <label class="cm-label">{{ 'admin.community.communityMode2' | translate }} <span class="cm-required">*</span></label>
-                  <app-checkbox-group
-                    formControlName="communityModes"
-                    [options]="communityModeOptions"
-                    [invalid]="formSubmitAttempted() && !f['communityModes'].value?.length"
-                    [ariaLabel]="'admin.community.communityMode' | translate">
-                  </app-checkbox-group>
-                  <div class="cm-default-hint">{{ 'components.communityForm.modeMultiHint' | translate }}</div>
-                  @if (formSubmitAttempted() && !f['communityModes'].value?.length) {
-                    <div class="cm-error-msg">
-                      <i class="bi bi-exclamation-circle me-1"></i>Please select at least one community mode.
-                    </div>
-                  }
-                </div>
-
-                <!-- Community Type — admin-only; user-side communities are always Individual -->
-                <div class="cm-field-group">
-                  <label class="cm-label">{{ 'admin.community.communityType' | translate }} <span class="cm-required">*</span></label>
-                  <app-radio-group
-                    formControlName="communityType"
-                    [options]="communityTypeOptions"
-                    [ariaLabel]="'admin.community.communityType' | translate">
-                  </app-radio-group>
-                  <div class="cm-default-hint">
-                    @if (f['communityType'].value === 'HUB') {
-                      {{ 'admin.community.hubCommunityHint' | translate }}
-                    } @else {
-                      {{ 'admin.community.individualCommunityHint' | translate }}
+                  <!-- Visibility Toggles -->
+                  <div class="cm-field-group">
+                    <label class="cm-label">{{ 'admin.community.visibility' | translate }} <span class="cm-required">*</span></label>
+                    <app-radio-group
+                      formControlName="visibility"
+                      [options]="visibilityOptions"
+                      [invalid]="formSubmitAttempted() && !isEditing() && !f['visibility'].value"
+                      [ariaLabel]="'admin.community.visibility' | translate">
+                    </app-radio-group>
+                    @if (formSubmitAttempted() && !isEditing() && !f['visibility'].value) {
+                      <div class="cm-error-msg">
+                        <i class="bi bi-exclamation-circle me-1"></i>{{ 'admin.community.pleaseSelectVisibilityOption' | translate }}
+                      </div>
                     }
                   </div>
                 </div>
-              </div>
 
-              <!-- Default Community toggle — independent of visibility; locked ON for Hub -->
-              <div class="cm-default-row">
-                <div class="cm-default-label">
-                  <i class="bi bi-star-fill"></i>
-                  <span>{{ 'admin.community.defaultCommunity2' | translate }}</span>
-                  <span class="cm-default-hint">
-                    @if (f['communityType'].value === 'HUB') {
-                      {{ 'admin.community.defaultHubLockedHint' | translate }}
-                    } @else {
-                      {{ 'admin.community.markAsDefaultCommunityNew' | translate }}
+                <div class="cm-field-row">
+                  <!-- Community Mode — multi-select: any combination of Help/Emergency/Enquire -->
+                  <div class="cm-field-group" [class.cm-field-group--error]="formSubmitAttempted() && !f['communityModes'].value?.length">
+                    <label class="cm-label">{{ 'admin.community.communityMode2' | translate }} <span class="cm-required">*</span></label>
+                    <app-checkbox-group
+                      formControlName="communityModes"
+                      [options]="communityModeOptions"
+                      [invalid]="formSubmitAttempted() && !f['communityModes'].value?.length"
+                      [ariaLabel]="'admin.community.communityMode' | translate">
+                    </app-checkbox-group>
+                    <div class="cm-default-hint">{{ 'components.communityForm.modeMultiHint' | translate }}</div>
+                    @if (formSubmitAttempted() && !f['communityModes'].value?.length) {
+                      <div class="cm-error-msg">
+                        <i class="bi bi-exclamation-circle me-1"></i>Please select at least one community mode.
+                      </div>
                     }
-                  </span>
-                </div>
-                <app-toggle formControlName="isDefault" [ariaLabel]="'admin.community.defaultCommunity' | translate"></app-toggle>
-              </div>
+                  </div>
 
-              <!-- One Hub per country — surfaced from the backend's 409 on submit -->
-              @if (hubCountryConflict()) {
-                <div class="cm-hub-conflict-banner">
-                  <i class="bi bi-exclamation-triangle-fill"></i>
-                  <span class="cm-error-msg">{{ hubCountryConflict() }}</span>
+                  <!-- Community Type — admin-only; user-side communities are always Individual -->
+                  <div class="cm-field-group">
+                    <label class="cm-label">{{ 'admin.community.communityType' | translate }} <span class="cm-required">*</span></label>
+                    <app-radio-group
+                      formControlName="communityType"
+                      [options]="communityTypeOptions"
+                      [ariaLabel]="'admin.community.communityType' | translate">
+                    </app-radio-group>
+                    <div class="cm-default-hint">
+                      @if (f['communityType'].value === 'HUB') {
+                        {{ 'admin.community.hubCommunityHint' | translate }}
+                      } @else {
+                        {{ 'admin.community.individualCommunityHint' | translate }}
+                      }
+                    </div>
+                  </div>
                 </div>
-              }
-            </div>
+
+                <!-- Default Community toggle — independent of visibility; locked ON for Hub -->
+                <div class="cm-default-row">
+                  <div class="cm-default-label">
+                    <i class="bi bi-star-fill"></i>
+                    <span>{{ 'admin.community.defaultCommunity2' | translate }}</span>
+                    <span class="cm-default-hint">
+                      @if (f['communityType'].value === 'HUB') {
+                        {{ 'admin.community.defaultHubLockedHint' | translate }}
+                      } @else {
+                        {{ 'admin.community.markAsDefaultCommunityNew' | translate }}
+                      }
+                    </span>
+                  </div>
+                  <app-toggle formControlName="isDefault" [ariaLabel]="'admin.community.defaultCommunity' | translate"></app-toggle>
+                </div>
+
+                <!-- One Hub per country — surfaced from the backend's 409 on submit -->
+                @if (hubCountryConflict()) {
+                  <div class="cm-hub-conflict-banner">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span class="cm-error-msg">{{ hubCountryConflict() }}</span>
+                  </div>
+                }
+              </div>
+            }
 
             <!-- ── SECTION 3: Rules ── -->
             <div class="cm-section">

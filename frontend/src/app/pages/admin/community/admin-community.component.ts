@@ -313,6 +313,8 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
   hasActiveFilters = computed(() => this.activeFilterCount() > 0);
 
   isEditing  = computed(() => !!this.editingCommunity());
+  /** Editing an official read-only community (e.g. Tamilya) — its Settings are locked. */
+  isReadOnlyEdit = computed(() => !!this.editingCommunity()?.is_readonly);
   modalTitle = computed(() => (this.isEditing() ? 'Edit Community' : 'Create Community'));
 
   // ── Form ─────────────────────────────────────────────────────
@@ -835,6 +837,18 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
     this.communityForm.markAllAsTouched();
     this.hubCountryConflict.set(null);
 
+    // Official read-only community (e.g. Tamilya): the Settings section is
+    // hidden and never sent, so only the basic fields need to be valid.
+    if (this.isReadOnlyEdit()) {
+      const c = this.communityForm.controls;
+      if (c['communityName'].invalid || c['description'].invalid) {
+        this.scrollToFirstError();
+        return;
+      }
+      this.performSubmit();
+      return;
+    }
+
     const formData = this.communityForm.value;
 
     // Image required on create — except for Hub communities, where it's optional.
@@ -994,6 +1008,12 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
       image = newImageUrl;
     } else if (this.isEditing() && !this.selectedImage()) {
       image = this.editingCommunity()?.image ?? undefined;
+    }
+
+    // Official read-only community (e.g. Tamilya): its settings are locked —
+    // send only the editable basics (the backend whitelists these too).
+    if (this.isReadOnlyEdit()) {
+      return { name: form.communityName, description: form.description || undefined, image, rules: form.rules ?? [] };
     }
 
     // Hub communities carry no category at all, regardless of what's left

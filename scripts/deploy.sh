@@ -33,6 +33,14 @@ echo "==> Importing/refreshing geography data (countries/states/cities)"
 # rows; it only fills in what's missing and refreshes existing rows in place.
 NODE_ENV=production npm run import:geo-data
 
+echo "==> Ensuring the official Tamilya community exists"
+# Idempotent — safe to run on every deploy. Creates the worldwide read-only
+# "Tamilya" community on the first run; afterwards it leaves the existing
+# community untouched (admin edits are kept) and only enrols any users not yet
+# members (see backend/scripts/create-tamilya-community.ts). Must run after
+# migrate (needs communities.is_readonly) and seed (needs an ADMIN user).
+NODE_ENV=production npm run create:tamilya-community
+
 echo "==> Building backend"
 NODE_ENV=production npm run build
 

@@ -95,6 +95,14 @@ async function assertCommunityMember(communityId: string, userId: string, action
   const user = await db('users').where({ id: userId }).select('role').first() as { role?: string } | undefined;
   if (user?.['role'] === 'ADMIN') return;
 
+  // Read-only (official) communities, e.g. Tamilya: members can view only —
+  // posting, liking and commenting are admin-only.
+  const community = await db('communities').where({ id: communityId }).select('is_readonly').first() as
+    { is_readonly: boolean } | undefined;
+  if (community?.is_readonly) {
+    throw new AppError(403, 'Only admins can post or interact in this community', 'COMMUNITY_READ_ONLY');
+  }
+
   const membership = await db('community_members').where({ community_id: communityId, user_id: userId }).first();
   if (!membership) {
     throw new AppError(403, `Join this community to ${action}`, 'NOT_COMMUNITY_MEMBER');

@@ -834,6 +834,28 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
     throw new AppError(403, 'This community was rejected and can no longer be edited', 'COMMUNITY_REJECTED_LOCKED');
   }
 
+  // Read-only (official) communities, e.g. Tamilya: only the basic content is
+  // editable — its settings (visibility, default, country, category, type,
+  // tabs) stay exactly as the setup script created them. The update DTO fills
+  // defaults for omitted settings fields, so whitelist rather than trusting
+  // what's absent from the request.
+  if (before['is_readonly']) {
+    const lockedUpdate: Record<string, unknown> = {};
+    if (data.name !== undefined) lockedUpdate['name'] = data.name;
+    if (data.description !== undefined) lockedUpdate['description'] = data.description;
+    if (data.image !== undefined) lockedUpdate['image'] = data.image;
+    if (data.rules !== undefined) lockedUpdate['rules'] = data.rules;
+
+    if (Object.keys(lockedUpdate).length) {
+      await db('communities').where({ id }).update(lockedUpdate);
+    }
+    if (data.image !== undefined && before['image'] !== data.image) {
+      deleteUploadedFile(before['image']);
+    }
+    await logAudit(adminId, 'COMMUNITY_UPDATED', { fields: Object.keys(lockedUpdate) }, 'communities', id);
+    return findOne(id, isAdmin, adminId);
+  }
+
   const updateData: Record<string, unknown> = { ...data };
   // Request-only flag, not a column.
   delete updateData['no_category'];
@@ -921,6 +943,12 @@ export async function deleteCommunity(id: string, adminId: string) {
   const community = await db('communities').where({ id }).first() as Record<string, unknown> | undefined;
   if (!community) throw new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
 
+  // Read-only (official) communities, e.g. Tamilya, can never be deleted —
+  // not even by an admin.
+  if (community['is_readonly']) {
+    throw new AppError(403, 'This official community cannot be deleted', 'COMMUNITY_DELETE_NOT_ALLOWED');
+  }
+
   const byAdmin = community['created_by_id'] !== adminId;
   if (byAdmin) {
     const caller = await db('users').where({ id: adminId }).first() as Record<string, unknown> | undefined;
@@ -967,6 +995,14 @@ export async function join(communityId: string, userId: string) {
 }
 
 export async function leave(communityId: string, userId: string) {
+  // Read-only (official) communities, e.g. Tamilya, are mandatory for every
+  // user — membership can't be dropped.
+  const community = await db('communities').where({ id: communityId }).select('is_readonly').first() as
+    { is_readonly: boolean } | undefined;
+  if (community?.is_readonly) {
+    throw new AppError(403, 'You cannot leave this community', 'COMMUNITY_LEAVE_NOT_ALLOWED');
+  }
+
   const membership = await db('community_members')
     .where({ user_id: userId, community_id: communityId })
     .first();

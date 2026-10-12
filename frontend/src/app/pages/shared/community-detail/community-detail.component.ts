@@ -380,6 +380,14 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     return this.members().some((m) => m.user?.id === uid);
   });
 
+  // Official read-only community (e.g. Tamilya): every user is a permanent
+  // member, but only admins can post, like or comment.
+  isReadOnlyCommunity = computed(() => !!this.community()?.is_readonly);
+
+  // In a read-only community a regular user has no composer, so the right-hand
+  // sidebar shows a compact About card instead of sitting empty.
+  showAboutSidebar = computed(() => this.isReadOnlyCommunity() && !this.isAdmin());
+
   backRoute = computed(() => this.isAdmin() ? '/admin/community' : '/user/community');
 
   // The tab button should light up the instant it's clicked, even while the
@@ -867,7 +875,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   }
 
   toggleLike(post: Post): void {
-    if (!this.requireMembership()) return;
+    if (!this.requireEngagement()) return;
     if (this.likingPost() === post.id) return;
 
     this.likingPost.set(post.id);
@@ -974,7 +982,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   isLoadingComments(postId: string): boolean { return this.loadingComments().has(postId); }
 
   submitComment(postId: string): void {
-    if (!this.requireMembership()) return;
+    if (!this.requireEngagement()) return;
     const form = this.getCommentForm(postId);
     if (form.invalid) return;
 
@@ -1437,7 +1445,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   }
 
   canPostInCommunity(): boolean {
-    return this.community()?.status === 'APPROVED' && this.canInteract();
+    return this.community()?.status === 'APPROVED' && this.canEngage();
   }
 
   // Gates the mobile-only compose FAB. Keyed off `activeTab()` (the
@@ -1476,6 +1484,21 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private requireMembership(): boolean {
     if (this.canInteract()) return true;
     this.toast.info('shared.communityDetail.toast.joinToInteract');
+    return false;
+  }
+
+  // Posting, liking and commenting — on top of membership, a read-only
+  // community limits these to admins (backend: assertCommunityMember).
+  // Saving a post stays a plain membership check, since it changes nothing
+  // inside the community.
+  canEngage(): boolean {
+    return this.isAdmin() || (this.canInteract() && !this.isReadOnlyCommunity());
+  }
+
+  private requireEngagement(): boolean {
+    if (!this.requireMembership()) return false;
+    if (this.canEngage()) return true;
+    this.toast.info('shared.communityDetail.toast.readOnly');
     return false;
   }
 
