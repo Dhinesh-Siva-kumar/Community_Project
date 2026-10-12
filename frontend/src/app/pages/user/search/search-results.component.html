@@ -326,6 +326,9 @@
                 <div class="srp-member-card__actions">
                   <button type="button" class="srp-member-card__connect" (click)="connectWithMember()">{{ 'user.search.connect' | translate }}</button>
                   <button type="button" class="srp-member-card__profile" (click)="viewMemberProfile()">{{ 'nav.profile' | translate }}</button>
+                  <button type="button" class="srp-member-card__profile" (click)="reportMember(member)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+                    <i class="bi bi-flag"></i>
+                  </button>
                 </div>
               </div>
             }
@@ -388,3 +391,11 @@
     </div>
   }
 </main>
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'shared.report.titleUser' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitMemberReport($event)">
+  </app-report-modal>
+}

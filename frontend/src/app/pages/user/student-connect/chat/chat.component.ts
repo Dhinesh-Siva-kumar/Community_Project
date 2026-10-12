@@ -7,10 +7,11 @@ import { finalize } from 'rxjs/operators';
 import { StudentConnectService } from '../../../../core/services/student-connect.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { StudentChatThread, StudentChatMessage } from '../../../../core/models';
+import { StudentChatThread, StudentChatMessage, ReportReason } from '../../../../core/models';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../shared/components/inline-spinner/inline-spinner.component';
+import { ReportModalComponent } from '../../../../shared/components/report-modal/report-modal.component';
 
 /**
  * Chat tab (STUDENT_CONNECT_SPEC.md §5.6) — Model B only, never rendered
@@ -21,7 +22,7 @@ import { InlineSpinnerComponent } from '../../../../shared/components/inline-spi
 @Component({
   selector: 'app-student-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, InlineSpinnerComponent],
+  imports: [CommonModule, FormsModule, TranslatePipe, InlineSpinnerComponent, ReportModalComponent],
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.component.scss'],
 })
@@ -42,6 +43,10 @@ export class StudentChatComponent implements OnInit, OnDestroy, OnChanges {
   loadingMessages = signal(false);
   messageText = signal('');
   sending = signal(false);
+
+  reportModalOpen = signal(false);
+  reportTargetMessage = signal<StudentChatMessage | null>(null);
+  reportSubmitting = signal(false);
 
   isTranslatingThreads = signal(false);
   private translatedThreadPreviews = signal<Map<string, string>>(new Map());
@@ -182,6 +187,34 @@ export class StudentChatComponent implements OnInit, OnDestroy, OnChanges {
         this.loadThreads();
       },
       error: () => { this.sending.set(false); this.toast.error('user.studentConnect.chat.sendFailed'); },
+    });
+  }
+
+  reportMessage(msg: StudentChatMessage): void {
+    this.reportTargetMessage.set(msg);
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTargetMessage.set(null);
+  }
+
+  submitMessageReport(payload: { reason: ReportReason; details?: string }): void {
+    const msg = this.reportTargetMessage();
+    const otherUserId = this.activeThread?.otherUserId;
+    if (!msg || !otherUserId) return;
+    this.reportSubmitting.set(true);
+    this.studentConnectService.createReport(otherUserId, payload.reason, msg.id).subscribe({
+      next: () => {
+        this.toast.success('user.studentConnect.reportModal.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('user.studentConnect.reportModal.toastFailed');
+        this.reportSubmitting.set(false);
+      },
     });
   }
 }

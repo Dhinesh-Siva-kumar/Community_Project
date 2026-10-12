@@ -94,6 +94,20 @@
   &--selected { border-color: rgba(220, 38, 38, 0.4); background: rgba(220, 38, 38, 0.06); }
 }
 
+.rp-details {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  font-size: $font-size-sm;
+  font-family: inherit;
+  color: $color-text-body;
+  margin-bottom: 16px;
+
+  &:focus { outline: none; border-color: $color-danger; }
+}
+
 .au-footer.rp-modal-footer {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   padding: 16px 24px; border-top: 1px solid $color-border; background: $color-bg-page;

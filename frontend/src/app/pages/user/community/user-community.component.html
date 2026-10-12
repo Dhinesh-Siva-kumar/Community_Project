@@ -233,14 +233,16 @@
                     <span class="uc-spot-joined-pill">
                       <i class="bi bi-check-lg" aria-hidden="true"></i> {{ 'user.community.joined' | translate }}
                     </span>
-                    <button
-                      class="uc-spot-leave-btn"
-                      type="button"
-                      (click)="openLeaveModal($event, community)"
-                      [attr.aria-label]="'Leave ' + community.name"
-                    >
-                      <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave
-                    </button>
+                    @if (!community.is_readonly) {
+                      <button
+                        class="uc-spot-leave-btn"
+                        type="button"
+                        (click)="openLeaveModal($event, community)"
+                        [attr.aria-label]="'Leave ' + community.name"
+                      >
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave
+                      </button>
+                    }
                   </div>
                 } @else {
                   <button
@@ -399,6 +401,20 @@
                   </div>
                 }
               </div>
+            } @else {
+              <div class="uc-card-menu uc-card-menu--cover" [class.uc-card-menu--open]="openMenuId() === community.id" (click)="$event.stopPropagation()">
+                <button type="button" class="uc-card-menu-trigger uc-card-menu-trigger--on-image" [attr.aria-label]="'More actions for ' + community.name"
+                  [attr.aria-expanded]="openMenuId() === community.id" (click)="toggleActionMenu($event, community.id)">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                @if (openMenuId() === community.id) {
+                  <div class="uc-card-menu-panel">
+                    <button type="button" class="uc-card-menu-item uc-card-menu-item--danger" (click)="reportCommunity(community, $event)">
+                      <i class="bi bi-flag-fill"></i> {{ 'shared.report.action' | translate }}
+                    </button>
+                  </div>
+                }
+              </div>
             }
 
             <div class="uc-g-body">
@@ -448,14 +464,16 @@
                       <span class="uc-g-joined-pill" [title]="'user.community.reMember' | translate">
                         <i class="bi bi-check-lg" aria-hidden="true"></i>{{ 'user.community.joined' | translate }}
                       </span>
-                      <button
-                        class="uc-g-cta uc-g-cta--leave"
-                        type="button"
-                        (click)="openLeaveModal($event, community)"
-                        [attr.aria-label]="'Leave ' + community.name"
-                      >
-                        Leave
-                      </button>
+                      @if (!community.is_readonly) {
+                        <button
+                          class="uc-g-cta uc-g-cta--leave"
+                          type="button"
+                          (click)="openLeaveModal($event, community)"
+                          [attr.aria-label]="'Leave ' + community.name"
+                        >
+                          Leave
+                        </button>
+                      }
                     </div>
                   } @else {
                     <button
@@ -546,14 +564,16 @@
               @if (community.is_joined || isJoined(community.id)) {
                 <div class="uc-l-cta-group">
                   <span class="uc-l-joined-pill"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ 'user.community.joined' | translate }}</span>
-                  <button
-                    class="uc-l-btn uc-l-btn--leave"
-                    type="button"
-                    (click)="openLeaveModal($event, community)"
-                    [attr.aria-label]="'Leave ' + community.name"
-                  >
-                    Leave
-                  </button>
+                  @if (!community.is_readonly) {
+                    <button
+                      class="uc-l-btn uc-l-btn--leave"
+                      type="button"
+                      (click)="openLeaveModal($event, community)"
+                      [attr.aria-label]="'Leave ' + community.name"
+                    >
+                      Leave
+                    </button>
+                  }
                 </div>
               } @else {
                 <button
@@ -581,6 +601,20 @@
                     }
                     <button type="button" class="uc-card-menu-item uc-card-menu-item--danger" (click)="onDeleteFromMenu(community)">
                       <i class="bi bi-trash-fill"></i> {{ 'common.delete' | translate }}
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="uc-card-menu" [class.uc-card-menu--open]="openMenuId() === community.id" (click)="$event.stopPropagation()">
+                <button type="button" class="uc-card-menu-trigger" [attr.aria-label]="'More actions for ' + community.name"
+                  [attr.aria-expanded]="openMenuId() === community.id" (click)="toggleActionMenu($event, community.id)">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                @if (openMenuId() === community.id) {
+                  <div class="uc-card-menu-panel">
+                    <button type="button" class="uc-card-menu-item uc-card-menu-item--danger" (click)="reportCommunity(community, $event)">
+                      <i class="bi bi-flag-fill"></i> {{ 'shared.report.action' | translate }}
                     </button>
                   </div>
                 }
@@ -750,5 +784,13 @@
   (closed)="closeLeaveModal()"
   (left)="onCommunityLeft($event)">
 </app-community-leave-modal>
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'shared.report.titleCommunity' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitCommunityReport($event)">
+  </app-report-modal>
+}
 
 } <!-- /loading -->

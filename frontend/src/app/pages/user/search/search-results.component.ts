@@ -15,6 +15,9 @@ import { ImageErrorHandlerDirective } from '../../../shared/directives/image-err
 import { HighlightPipe } from '../../../shared/pipes/highlight.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 import { timeAgo } from '../../../shared/utils/time-ago';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
+import { ReportReason } from '../../../core/models';
 
 export type SearchResultType = 'all' | 'jobs' | 'businesses' | 'communities' | 'posts' | 'members';
 type SortOrder = 'relevant' | 'latest';
@@ -29,7 +32,7 @@ type SortOrder = 'relevant' | 'latest';
 @Component({
   selector: 'app-search-results',
   standalone: true,
-  imports: [CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, ImageErrorHandlerDirective, HighlightPipe, TranslatePipe],
+  imports: [CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, ImageErrorHandlerDirective, HighlightPipe, TranslatePipe, ReportModalComponent],
   templateUrl: './search-results.component.html',
   styleUrls: ['./search-results.component.scss'],
 })
@@ -39,6 +42,7 @@ export class SearchResultsComponent implements OnInit {
   private discoveryService = inject(DiscoveryService);
   private geographyService = inject(GeographyService);
   private toast = inject(ToastService);
+  private reportService = inject(ReportService);
   authService = inject(AuthService);
 
   readonly LIMIT = 20;
@@ -227,6 +231,37 @@ export class SearchResultsComponent implements OnInit {
 
   viewMemberProfile(): void {
     this.toast.info('user.search.profileComingSoon');
+  }
+
+  reportModalOpen = signal(false);
+  reportTargetUserId = signal<string | null>(null);
+  reportSubmitting = signal(false);
+
+  reportMember(member: MemberPreview): void {
+    this.reportTargetUserId.set(member.id);
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTargetUserId.set(null);
+  }
+
+  submitMemberReport(payload: { reason: ReportReason; details?: string }): void {
+    const userId = this.reportTargetUserId();
+    if (!userId) return;
+    this.reportSubmitting.set(true);
+    this.reportService.createReport('USER', userId, payload.reason, payload.details).subscribe({
+      next: () => {
+        this.toast.success('shared.report.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('shared.report.toastFailed');
+        this.reportSubmitting.set(false);
+      },
+    });
   }
 
   goToJob(id: string): void { this.router.navigate(['/user/jobs', id]); }

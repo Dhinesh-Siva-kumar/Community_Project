@@ -1,9 +1,31 @@
 import { z } from 'zod';
 
+export const REPORT_TARGET_TYPES = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT'] as const;
+export const REPORT_REASONS = ['SPAM', 'FAKE_SCAM', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'OTHER'] as const;
+export const REPORT_STATUSES = ['PENDING', 'REVIEWED', 'DISMISSED'] as const;
+
 export const CreateReportDto = z.object({
-  targetType: z.literal('POST').default('POST'),
+  targetType: z.enum(REPORT_TARGET_TYPES),
   targetId: z.string().uuid(),
-  reason: z.string().max(500).optional(),
+  reason: z.enum(REPORT_REASONS),
+  details: z.string().trim().max(500).optional(),
+});
+
+export const AdminListReportsQueryDto = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: z.enum(REPORT_STATUSES).optional(),
+  targetType: z.enum(REPORT_TARGET_TYPES).optional(),
+  reason: z.enum(REPORT_REASONS).optional(),
+  search: z.string().trim().optional(),
+});
+
+export const AdminResolveReportDto = z.object({
+  status: z.enum(['REVIEWED', 'DISMISSED']),
+  adminNote: z.string().trim().max(1000).optional(),
+  blockTarget: z.boolean().optional().default(false),
 });
 
 export type CreateReportDtoType = z.infer<typeof CreateReportDto>;
+export type AdminListReportsQueryDtoType = z.infer<typeof AdminListReportsQueryDto>;
+export type AdminResolveReportDtoType = z.infer<typeof AdminResolveReportDto>;

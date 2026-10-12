@@ -37,7 +37,14 @@
           <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
         } @else {
           @for (msg of messages(); track msg.id) {
-            <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderUserId !== activeThread.otherUserId">{{ displayMessageText(msg) }}</div>
+            <div class="sc-chat-bubble-row" [class.sc-chat-bubble-row--me]="msg.senderUserId !== activeThread.otherUserId">
+              <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderUserId !== activeThread.otherUserId">{{ displayMessageText(msg) }}</div>
+              @if (msg.senderUserId === activeThread.otherUserId) {
+                <button type="button" class="sc-chat-bubble__report" (click)="reportMessage(msg)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+                  <i class="bi bi-flag"></i>
+                </button>
+              }
+            </div>
           } @empty {
             <div class="sc-empty-note">{{ 'user.studentConnect.chat.sayHello' | translate }}</div>
           }
@@ -56,3 +63,12 @@
     }
   </div>
 </div>
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'user.studentConnect.reportModal.title' | translate"
+    [subheading]="'user.studentConnect.reportModal.subtitle' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitMessageReport($event)">
+  </app-report-modal>
+}

@@ -883,6 +883,11 @@
                 <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="shareJob(job, $event)">
                   <i class="bi bi-share"></i> {{ 'user.jobs.share' | translate }}
                 </button>
+                @if (!canEditJob(job)) {
+                  <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="reportJob(job, $event)">
+                    <i class="bi bi-flag"></i> {{ 'shared.report.action' | translate }}
+                  </button>
+                }
               </div>
 </ng-template>
 
@@ -1218,4 +1223,12 @@
     [shareText]="getShareText(shareJobData)"
     (closed)="closeShareModal()">
   </app-share-modal>
+}
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'shared.report.titleJob' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitJobReport($event)">
+  </app-report-modal>
 }

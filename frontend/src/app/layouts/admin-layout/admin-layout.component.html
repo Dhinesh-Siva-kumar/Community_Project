@@ -43,6 +43,9 @@
           @if (item.route === '/admin/approval' && hasPendingApprovals()) {
             <span class="nav-icon-dot" [attr.aria-label]="'nav.pendingApprovals' | translate"></span>
           }
+          @if (item.route === '/admin/reports' && hasPendingReports()) {
+            <span class="nav-icon-dot" [attr.aria-label]="'nav.pendingReports' | translate"></span>
+          }
         </span>
         @if (!sidebarCollapsed() || isMobile()) {
           <span class="nav-label">{{ item.label | translate }}</span>

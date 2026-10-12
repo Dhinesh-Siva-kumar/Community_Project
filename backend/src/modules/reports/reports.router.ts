@@ -8,5 +8,7 @@ router.use(authenticate);
 
 router.post('/', ctrl.create);
 router.get('/pending-count', authorize('ADMIN'), ctrl.getPendingCount);
+router.get('/', authorize('ADMIN'), ctrl.list);
+router.patch('/:id', authorize('ADMIN'), ctrl.resolve);
 
 export default router;

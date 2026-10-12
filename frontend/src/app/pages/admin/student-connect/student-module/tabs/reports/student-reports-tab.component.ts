@@ -14,8 +14,7 @@ import { ImageUrlPipe } from '../../../../../../shared/pipes/image-url.pipe';
 import { ImageErrorHandlerDirective } from '../../../../../../shared/directives/image-error-handler.directive';
 import { ScrollLockDirective } from '../../../../../../shared/directives/scroll-lock.directive';
 import { SmPagerComponent } from '../../sm-pager.component';
-
-const REASONS: StudentReportReason[] = ['spam', 'harassment', 'misleading', 'fake_profile', 'other'];
+import { REPORT_REASON_OPTIONS } from '../../../../../../shared/constants/report-reasons';
 
 @Component({
   selector: 'app-student-reports-tab',
@@ -52,7 +51,7 @@ export class StudentReportsTabComponent implements OnInit, OnDestroy {
   ];
   readonly reasonOptions: SelectOption[] = [
     { value: '', label: 'admin.students.reports.allReasons' },
-    ...REASONS.map((r) => ({ value: r, label: `admin.students.reports.reason.${r}` })),
+    ...REPORT_REASON_OPTIONS.map((o) => ({ value: o.value, label: o.labelKey })),
   ];
 
   page = signal(1);
@@ -124,6 +123,10 @@ export class StudentReportsTabComponent implements OnInit, OnDestroy {
 
   statusClass(status: StudentReportStatus): string {
     return status === 'open' ? 'sm-badge--rose' : status === 'reviewed' ? 'sm-badge--green' : 'sm-badge--gray';
+  }
+
+  reasonLabelKey(reason: StudentReportReason): string {
+    return REPORT_REASON_OPTIONS.find((o) => o.value === reason)?.labelKey ?? '';
   }
 
   // ── Resolve ──

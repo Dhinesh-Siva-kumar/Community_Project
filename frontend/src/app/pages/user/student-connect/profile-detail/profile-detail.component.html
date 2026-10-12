@@ -150,7 +150,12 @@
     [targetCourse]="p.course" [targetGuidanceAreas]="p.guidanceAreas" [targetUniversity]="p.universityName || p.universityFreeText || ''" [targetVerified]="p.verificationStatus === 'verified'"
     (closed)="connectModalOpen.set(false)" (sent)="onConnectSent()"></app-connect-modal>
 
-  <app-report-modal [open]="reportModalOpen()" [targetUserId]="p.userId" [targetName]="p.firstName"
-    (closed)="reportModalOpen.set(false)"></app-report-modal>
+  @if (reportModalOpen()) {
+    <app-report-modal [open]="true"
+      [heading]="'user.studentConnect.reportModal.title' | translate"
+      [subheading]="'user.studentConnect.reportModal.subtitle' | translate"
+      [submitting]="reportSubmitting()"
+      (closed)="reportModalOpen.set(false)" (submit)="submitReport(p.userId, $event)"></app-report-modal>
+  }
   }
 }

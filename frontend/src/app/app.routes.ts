@@ -120,6 +120,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'reports',
+        loadComponent: () =>
+          import('./pages/admin/reports/reports.component').then(
+            (m) => m.AdminReportsComponent
+          ),
+      },
+      {
         path: 'students',
         loadComponent: () =>
           import('./pages/admin/student-connect/student-module/student-module.component').then(

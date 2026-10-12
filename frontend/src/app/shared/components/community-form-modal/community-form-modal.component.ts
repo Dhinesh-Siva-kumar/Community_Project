@@ -91,6 +91,8 @@ export class CommunityFormModalComponent implements OnChanges {
   isAdminUser = computed(() => this.authService.currentUser()?.role === 'ADMIN');
   isGuest = computed(() => !this.authService.isAuthenticated());
   isEditing = computed(() => !!this.editingCommunity());
+  /** Editing an official read-only community (e.g. Tamilya) — its Settings are locked. */
+  isReadOnlyEdit = computed(() => !!this.editingCommunity()?.is_readonly);
   modalTitle = computed(() => this.isEditing() ? 'components.communityForm.editTitle' : 'components.communityForm.createTitle');
 
   // ── Radio group options (app-radio-group) ────────────────────
@@ -326,6 +328,14 @@ export class CommunityFormModalComponent implements OnChanges {
     this.communityForm.markAllAsTouched();
     this.hubCountryConflict.set(null);
 
+    // Official read-only community (e.g. Tamilya): the Settings section is
+    // hidden and never sent, so only the basic fields need to be valid.
+    if (this.isReadOnlyEdit()) {
+      if (this.f['communityName'].invalid || this.f['description'].invalid) return;
+      this.performSubmit();
+      return;
+    }
+
     const formData = this.communityForm.value;
 
     // Image required on create — except for Hub communities, where it's optional.
@@ -412,6 +422,12 @@ export class CommunityFormModalComponent implements OnChanges {
       image = newImageUrl;
     } else if (this.isEditing() && !this.selectedImage()) {
       image = this.editingCommunity()?.image ?? undefined;
+    }
+
+    // Official read-only community (e.g. Tamilya): its settings are locked —
+    // send only the editable basics (the backend whitelists these too).
+    if (this.isReadOnlyEdit()) {
+      return { name: form.communityName, description: form.description || undefined, image, rules: form.rules ?? [] };
     }
 
     // Non-admins can never submit Default regardless of what the form holds

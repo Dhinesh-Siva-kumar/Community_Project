@@ -11,10 +11,10 @@
         <i class="bi bi-flag-fill"></i>
       </div>
       <div class="au-header__text rp-modal-header-inner">
-        <h5 class="au-header__title rp-modal-title" id="reportModalTitle">{{ 'user.studentConnect.reportModal.title' | translate }}</h5>
-        <p class="au-header__sub rp-modal-subtitle">{{ 'user.studentConnect.reportModal.subtitle' | translate }}</p>
+        <h5 class="au-header__title rp-modal-title" id="reportModalTitle">{{ heading || ('shared.report.title' | translate) }}</h5>
+        <p class="au-header__sub rp-modal-subtitle">{{ subheading || ('shared.report.subtitle' | translate) }}</p>
       </div>
-      <button type="button" class="au-close rp-close-btn" (click)="requestClose()" [disabled]="submitting()" [attr.aria-label]="'common.close' | translate">
+      <button type="button" class="au-close rp-close-btn" (click)="requestClose()" [disabled]="submitting" [attr.aria-label]="'common.close' | translate">
         <i class="bi bi-x-lg"></i>
       </button>
     </div>
@@ -24,23 +24,30 @@
         @for (option of reasons; track option.value) {
           <label class="rp-reason" [class.rp-reason--selected]="selectedReason() === option.value">
             <input type="radio" name="reportReason" [checked]="selectedReason() === option.value" (change)="selectReason(option.value)" />
+            <i class="bi {{ option.icon }}"></i>
             {{ option.labelKey | translate }}
           </label>
         }
       </div>
+
+      @if (selectedReason() === 'OTHER') {
+        <textarea class="rp-details" rows="3" maxlength="500"
+          [value]="details()" (input)="details.set($any($event.target).value)"
+          [placeholder]="'shared.report.detailsPlaceholder' | translate"></textarea>
+      }
     </div>
 
     <div class="au-footer rp-modal-footer">
-      <button type="button" class="au-btn rp-btn-cancel au-btn--ghost" (click)="requestClose()" [disabled]="submitting()">
+      <button type="button" class="au-btn rp-btn-cancel au-btn--ghost" (click)="requestClose()" [disabled]="submitting">
         {{ 'common.cancel' | translate }}
       </button>
-      <button type="button" class="au-btn rp-btn-submit au-btn--danger" (click)="submit()" [disabled]="submitting() || !selectedReason()">
-        @if (submitting()) {
+      <button type="button" class="au-btn rp-btn-submit au-btn--danger" (click)="onSubmit()" [disabled]="submitting || !selectedReason()">
+        @if (submitting) {
           <span class="spinner-border spinner-border-sm"></span>
-          {{ 'user.studentConnect.reportModal.submitting' | translate }}
+          {{ 'shared.report.submitting' | translate }}
         } @else {
           <i class="bi bi-flag-fill"></i>
-          {{ 'user.studentConnect.reportModal.submit' | translate }}
+          {{ 'shared.report.submit' | translate }}
         }
       </button>
     </div>
