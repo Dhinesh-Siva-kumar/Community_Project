@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
@@ -169,7 +170,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           );
       messenger.showSnackBar(
-        const SnackBar(content: Text('Welcome to Tamilya! Your account is ready.')),
+        SnackBar(content: Text(tr('Welcome to Tamilya! Your account is ready.'))),
       );
       // The router redirects to Home once the auth state changes.
     } on ApiException catch (e) {
@@ -195,7 +196,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final dispatch = await ref.read(authRepositoryProvider).sendRegistrationOtp(_sentTo!);
       if (!mounted) return;
       _enterOtpStep(_sentTo!, dispatch);
-      context.showSnack('A new code has been sent.');
+      context.showSnack(tr('A new code has been sent.'));
     } on ApiException catch (e) {
       if (mounted) setState(() => _errors = ServerErrors(general: e.message));
     } finally {
@@ -222,9 +223,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   List<Widget> _buildFormStep() {
     final countries = ref.watch(countriesProvider);
     return [
-      const FormHeader(
-        title: 'Create account',
-        subtitle: 'Fill in your details to get started for free.',
+      FormHeader(
+        title: tr('Create account'),
+        subtitle: tr('Fill in your details to get started for free.'),
       ),
       ...countries.when(
         loading: () => const [
@@ -267,9 +268,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.name],
               maxLength: 50,
               buildCounter: _noCounter,
-              decoration: const InputDecoration(
-                labelText: 'Display name',
-                prefixIcon: Icon(Icons.badge_outlined),
+              decoration: InputDecoration(
+                labelText: tr('Display name'),
+                prefixIcon: const Icon(Icons.badge_outlined),
               ),
               validator: Validators.displayName,
               forceErrorText: _errors[_fDisplayName],
@@ -286,10 +287,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               maxLength: 20,
               buildCounter: _noCounter,
               inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
-              decoration: const InputDecoration(
-                labelText: 'Username',
-                prefixIcon: Icon(Icons.alternate_email),
-                helperText: '3–20 letters, numbers or underscores',
+              decoration: InputDecoration(
+                labelText: tr('Username'),
+                prefixIcon: const Icon(Icons.alternate_email),
+                helperText: tr('3–20 letters, numbers or underscores'),
               ),
               validator: Validators.username,
               forceErrorText: _errors[_fUserName],
@@ -318,10 +319,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 LengthLimitingTextInputFormatter(15),
               ],
               decoration: InputDecoration(
-                labelText: 'Mobile number',
+                labelText: tr('Mobile number'),
                 prefixIcon: const Icon(Icons.phone_outlined),
                 prefixText: _country != null ? '${_country!.dialCode} ' : null,
-                helperText: "We'll send a verification code to this number",
+                helperText: tr("We'll send a verification code to this number"),
               ),
               validator: (v) => Validators.mobile(v, _country?.dialCode),
               forceErrorText: _errors[_fPhone],
@@ -335,9 +336,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autocorrect: false,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(
-                labelText: 'Email (optional)',
-                prefixIcon: Icon(Icons.mail_outline),
+              decoration: InputDecoration(
+                labelText: tr('Email (optional)'),
+                prefixIcon: const Icon(Icons.mail_outline),
               ),
               validator: Validators.optionalEmail,
               forceErrorText: _errors[_fEmail],
@@ -360,24 +361,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             PasswordField(
               controller: _confirm,
               enabled: enabled,
-              label: 'Confirm password',
+              label: tr('Confirm password'),
               autofillHints: const [AutofillHints.newPassword],
               validator: (v) => Validators.confirmPassword(v, _password.text),
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submitForm(),
             ),
             const SizedBox(height: 24),
-            LoadingButton(label: 'Continue', loading: _submitting, onPressed: _submitForm),
+            LoadingButton(label: tr('Continue'), loading: _submitting, onPressed: _submitForm),
             const SizedBox(height: 24),
             // Wrap, not Row: flows onto two lines on narrow screens / large text.
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('Already have an account?'),
+                Text(tr('Already have an account?')),
                 TextButton(
                   onPressed: _submitting ? null : () => context.pushReplacement(AppRoutes.login),
-                  child: const Text('Login'),
+                  child: Text(tr('Login')),
                 ),
               ],
             ),

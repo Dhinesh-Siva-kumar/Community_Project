@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../config/app_config.dart';
@@ -31,6 +32,11 @@ Dio createDio({
   );
   if (adapter != null) dio.httpClientAdapter = adapter;
 
+  // Server messages (validation errors, OTP texts) in the app's language.
+  dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+    options.headers['Accept-Language'] = currentLanguage.code;
+    handler.next(options);
+  }));
   if (config.isDev) dio.interceptors.add(_DevLogInterceptor());
   dio.interceptors.addAll([
     AuthInterceptor(
@@ -52,8 +58,8 @@ Future<T> guardApi<T>(Future<T> Function() request) async {
     throw ApiException.fromDioException(e);
   } on TypeError {
     // A response body that doesn't match the expected DTO shape.
-    throw const ApiException(
-      message: 'Unexpected response from the server.',
+    throw ApiException(
+      message: tr('Unexpected response from the server.'),
       code: 'MALFORMED_RESPONSE',
     );
   }
@@ -85,7 +91,7 @@ class _ApiExceptionInterceptor extends Interceptor {
       // The #1 local-dev problem is a wrong host (localhost vs 10.0.2.2 vs
       // LAN IP) — say exactly which URL was tried.
       apiError = ApiException(
-        message: '${apiError.message}\n(dev) Tried ${_config.apiBaseUrl}',
+        message: tr('${apiError.message}\n(dev) Tried ${_config.apiBaseUrl}'),
         code: apiError.code,
       );
     }

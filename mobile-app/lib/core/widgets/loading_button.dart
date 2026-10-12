@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 /// Primary button that shows a spinner and ignores taps while [loading].
 class LoadingButton extends StatelessWidget {
@@ -20,7 +21,7 @@ class LoadingButton extends StatelessWidget {
       onPressed: loading ? null : onPressed,
       child: loading
           ? Semantics(
-              label: 'Loading',
+              label: tr('Loading'),
               child: SizedBox.square(
                 dimension: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.5, color: onPrimary),

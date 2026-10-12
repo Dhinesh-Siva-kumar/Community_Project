@@ -56,6 +56,11 @@ class AuthController extends Notifier<AuthState> {
     state = const Unauthenticated();
   }
 
+  /// Reflects profile edits (name, photo) everywhere the session user shows.
+  void updateUser(AppUser user) {
+    if (state is Authenticated) state = Authenticated(user);
+  }
+
   /// Called by `AuthInterceptor` when the refresh token is rejected.
   void onSessionExpired() {
     if (state is Authenticated) {

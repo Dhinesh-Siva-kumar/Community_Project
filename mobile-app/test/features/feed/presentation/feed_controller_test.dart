@@ -108,7 +108,7 @@ void main() {
     expect(current('p2').isSaved, isTrue);
   });
 
-  test('adding a comment prepends it and bumps the post count', () async {
+  test('adding a comment prepends it; the owning list bumps the count', () async {
     const existing = PostComment(id: 'c1', content: 'First');
     const added = PostComment(id: 'c2', content: 'Second');
     when(() => repo.getComments('p1', page: any(named: 'page'), limit: any(named: 'limit')))
@@ -117,9 +117,11 @@ void main() {
 
     container.listen(postCommentsProvider('p1'), (_, _) {});
     await container.read(postCommentsProvider('p1').future);
-    await container.read(postCommentsProvider('p1').notifier).add('  Second ');
-
+    expect(await container.read(postCommentsProvider('p1').notifier).add('  Second '), isTrue);
+    expect(await container.read(postCommentsProvider('p1').notifier).add('   '), isFalse);
     expect(container.read(postCommentsProvider('p1')).requireValue, [added, existing]);
+
+    controller().incrementCommentCount('p1');
     expect(current('p1').commentCount, 1);
   });
 

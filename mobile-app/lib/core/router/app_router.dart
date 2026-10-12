@@ -2,18 +2,51 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../features/admin_dashboard/presentation/screens/admin_dashboard_screen.dart';
+import '../../features/admin_tools/presentation/admin_communities_screen.dart';
+import '../../features/admin_tools/presentation/admin_tools_screens.dart';
+import '../../features/admin_tools/presentation/admin_user_screens.dart';
+import '../../features/admin_tools/presentation/analytics_screen.dart';
+import '../../features/approval/presentation/approval_screen.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/community/domain/entities/community.dart';
+import '../../features/community/presentation/screens/community_detail_screen.dart';
+import '../../features/community/presentation/screens/community_form_screen.dart';
+import '../../features/community/presentation/screens/community_list_screen.dart';
+import '../../features/community/presentation/screens/create_post_screen.dart';
+import '../../features/community/presentation/screens/my_posts_screen.dart';
+import '../../features/feed/domain/entities/post.dart';
+import '../../features/feed/presentation/screens/post_detail_screen.dart';
 import '../../features/greeting/presentation/greeting_screen.dart';
 import '../../features/greeting/presentation/splash_screen.dart';
 import '../../features/home/presentation/screens/user_home_screen.dart';
+import '../../features/listings/domain/listing.dart';
+import '../../features/listings/presentation/category_manager_screen.dart';
+import '../../features/listings/presentation/forms/business_form_screen.dart';
+import '../../features/listings/presentation/forms/event_form_screen.dart';
+import '../../features/listings/presentation/forms/job_form_screen.dart';
+import '../../features/listings/presentation/listing_detail_screen.dart';
+import '../../features/listings/presentation/listings_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/nav_config.dart';
+import '../../features/student_connect/data/admin_students_repository.dart';
+import '../../features/student_connect/data/catalogue_repository.dart';
+import '../../features/student_connect/data/student_connect_repository.dart';
+import '../../features/student_connect/presentation/admin_student_detail.dart';
+import '../../features/student_connect/presentation/admin_students_screen.dart';
+import '../../features/student_connect/presentation/catalogue_screens.dart';
+import '../../features/student_connect/presentation/chat_screens.dart';
+import '../../features/student_connect/presentation/student_connect_screens.dart';
+import '../../features/student_connect/presentation/student_forms.dart';
 import '../widgets/coming_soon_screen.dart';
 
 abstract final class AppRoutes {
@@ -47,6 +80,33 @@ abstract final class AppRoutes {
 
   // Both roles.
   static const notifications = '/notifications';
+  static const search = '/search';
+
+  static String communityDetail(String id) => '/community/${Uri.encodeComponent(id)}';
+  static const newCommunity = '/community/new';
+  static String adminCommunityDetail(String id) => '/admin/community/${Uri.encodeComponent(id)}';
+  static const adminNewCommunity = '/admin/community/new';
+  static String adminUserDetail(String id) => '/admin/users/${Uri.encodeComponent(id)}';
+  static const adminNewUser = '/admin/users/new';
+  static const myPosts = '/my-posts';
+  static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
+  static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
+  static String adminUniversity(int id) => '/admin/students/university/$id';
+  static String adminEditCommunity(String id) => '${adminCommunityDetail(id)}/edit';
+  static String editCommunity(String id) => '${communityDetail(id)}/edit';
+  static String editPost(String communityId, String postId) =>
+      '${communityDetail(communityId)}/posts/${Uri.encodeComponent(postId)}/edit';
+  static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
+  static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
+
+  /// `/jobs/:id`, `/business/:id` or `/events/:id`.
+  static String newListing(ListingKind kind) => '/${kind.api}/new';
+  static String editListing(ListingKind kind, String id) => '/${kind.api}/${Uri.encodeComponent(id)}/edit';
+  static String listingDetail(ListingKind kind, String id, {bool admin = false}) =>
+      '${admin ? '/admin' : ''}/${kind.api}/${Uri.encodeComponent(id)}';
+
+  /// Approval tab opened on `posts`, `communities` or `other`.
+  static String adminApprovalTab(String tab) => '$adminApproval?tab=$tab';
 
   /// Reachable only while signed out.
   static const _guestOnly = {greeting, login, register, forgotPassword};
@@ -71,7 +131,7 @@ abstract final class AppRoutes {
       case Authenticated(:final user):
         final landing = landingFor(user);
         if (location == splash || _guestOnly.contains(location)) return landing;
-        if (_sharedSignedIn.contains(location)) return null;
+        if (_sharedSignedIn.contains(location) || location.startsWith('/posts/')) return null;
         // Admins stay in the console; users never see it (web admin/noAdmin guards).
         return user.isAdmin == isAdminPath(location) ? null : landing;
     }
@@ -82,8 +142,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Bridge Riverpod → Listenable so go_router re-runs `redirect` whenever the
   // session changes (login, logout, session expiry).
   final authListenable = ValueNotifier<AuthState>(ref.read(authControllerProvider));
+  // Only sign-in state and role affect routing; profile edits (name, photo)
+  // must not re-run redirects mid-navigation.
+  String routingKey(AuthState s) =>
+      s is Authenticated ? 'in:${s.user.isAdmin}' : s.runtimeType.toString();
   ref
-    ..listen<AuthState>(authControllerProvider, (_, next) => authListenable.value = next)
+    ..listen<AuthState>(authControllerProvider, (_, next) {
+      if (routingKey(next) != routingKey(authListenable.value)) authListenable.value = next;
+    })
     ..onDispose(authListenable.dispose);
 
   return GoRouter(
@@ -101,20 +167,193 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
-      _shell(NavConfig.user, const {AppRoutes.home: UserHomeScreen()}),
-      _shell(NavConfig.admin, const {AppRoutes.adminDashboard: AdminDashboardScreen()}),
-      // "More" pages and the notifications list: pushed full-screen over the
-      // shell. Not built on mobile yet.
+      _shell(NavConfig.user, {
+        AppRoutes.home: (_) => const UserHomeScreen(),
+        AppRoutes.community: (_) => const CommunityListScreen(),
+        AppRoutes.business: (_) => const ListingsScreen(kind: ListingKind.business),
+        AppRoutes.jobs: (_) => const ListingsScreen(kind: ListingKind.jobs),
+      }),
+      _shell(NavConfig.admin, {
+        AppRoutes.adminDashboard: (_) => const AdminDashboardScreen(),
+        // Keyed by tab so `?tab=` from a notification re-selects the queue.
+        AppRoutes.adminApproval: (state) {
+          final tab = state.uri.queryParameters['tab'];
+          return ApprovalScreen(key: ValueKey(tab), initialTab: tab);
+        },
+        AppRoutes.adminCommunity: (_) => const AdminCommunitiesScreen(),
+        AppRoutes.adminUsers: (_) => const AdminUsersScreen(),
+      }),
+      // Full-screen pages pushed over the shell.
+      GoRoute(path: AppRoutes.newCommunity, builder: (_, _) => const CommunityFormScreen()),
+      GoRoute(path: AppRoutes.adminNewCommunity, builder: (_, _) => const CommunityFormScreen(admin: true)),
+      GoRoute(path: AppRoutes.adminNewUser, builder: (_, _) => const AddUserScreen()),
+      GoRoute(
+        path: '/admin/users/:id',
+        builder: (_, state) => AdminUserDetailScreen(userId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/community/:id',
+        builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!, admin: true),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?, admin: true),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/community/:id',
+        builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?),
+          ),
+          GoRoute(
+            path: 'posts/:postId/edit',
+            builder: (_, state) => CreatePostScreen(
+              communityId: state.pathParameters['id']!,
+              existing: state.extra as Post?,
+            ),
+          ),
+          GoRoute(
+            path: 'new-post',
+            builder: (_, state) => CreatePostScreen(communityId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/posts/:id',
+        builder: (_, state) => PostDetailScreen(postId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: AppRoutes.events, builder: (_, _) => const EventsScreen()),
+      GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      GoRoute(path: AppRoutes.myPosts, builder: (_, _) => const AllMyPostsScreen()),
+      GoRoute(
+        path: AppRoutes.studentConnect,
+        builder: (_, _) => const StudentConnectScreen(),
+        routes: [
+          GoRoute(
+            path: 'profile',
+            builder: (_, state) => StudentProfileFormScreen(existing: state.extra as StudentProfile?),
+          ),
+          GoRoute(
+            path: 'mentor',
+            builder: (_, state) => MentorFormScreen(profile: state.extra! as StudentProfile),
+          ),
+          GoRoute(
+            path: 'chat/:threadId',
+            builder: (_, state) => ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
+          ),
+          GoRoute(
+            path: ':userId',
+            builder: (_, state) => StudentProfileScreen(userId: state.pathParameters['userId']!),
+          ),
+        ],
+      ),
+      for (final base in [AppRoutes.profile, AppRoutes.adminProfile])
+        GoRoute(
+          path: base,
+          builder: (_, _) => ProfileScreen(basePath: base),
+          routes: [
+            GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
+            GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
+            GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
+          ],
+        ),
+      for (final kind in ListingKind.values) ...[
+        GoRoute(path: '/${kind.api}/new', builder: (_, _) => listingForm(kind, null)),
+        GoRoute(
+          path: '/${kind.api}/:id',
+          builder: (_, state) => ListingDetailScreen(kind: kind, id: state.pathParameters['id']!),
+          routes: [
+            GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?)),
+          ],
+        ),
+        GoRoute(
+          path: '/admin/${kind.api}',
+          builder: (_, _) => AdminListingsScreen(kind: kind),
+          routes: [
+            GoRoute(path: 'new', builder: (_, _) => listingForm(kind, null)),
+            GoRoute(path: 'categories', builder: (_, _) => CategoryManagerScreen(kind: kind)),
+            GoRoute(
+              path: ':id',
+              builder: (_, state) =>
+                  ListingDetailScreen(kind: kind, id: state.pathParameters['id']!, admin: true),
+              routes: [
+                GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?)),
+              ],
+            ),
+          ],
+        ),
+      ],
+      GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => const AuditLogScreen()),
+      GoRoute(
+        path: AppRoutes.adminStudents,
+        builder: (_, _) => const AdminStudentsScreen(),
+        routes: [
+          GoRoute(
+            path: 'chat/:threadId',
+            builder: (_, state) {
+              final r = state.extra as StudentReport?;
+              return ChatModerationScreen(
+                threadId: state.pathParameters['threadId']!,
+                reporterId: r?.reporterId,
+                reporter: r?.reporter,
+                target: r?.target,
+              );
+            },
+          ),
+          GoRoute(
+            path: 'university/:id',
+            builder: (_, state) => UniversityCoursesScreen(
+              universityId: int.parse(state.pathParameters['id']!),
+              university: state.extra as CatalogueUniversity?,
+            ),
+          ),
+          GoRoute(
+            path: ':userId',
+            builder: (_, state) => AdminStudentDetailScreen(userId: state.pathParameters['userId']!),
+          ),
+        ],
+      ),
+      GoRoute(path: AppRoutes.adminAnalytics, builder: (_, _) => const AnalyticsScreen()),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (_, _) => const NotificationsScreen(),
+      ),
+      // "More" pages not built on mobile yet.
       for (final item in [...NavConfig.user.more, ...NavConfig.admin.more])
-        _comingSoon(item.path, item.label, item.icon),
-      _comingSoon(AppRoutes.notifications, 'Notifications', Icons.notifications_outlined),
+        if (!_built.contains(item.path)) _comingSoon(item.path, item.label, item.icon),
     ],
   );
 });
 
+/// The create / edit form for [kind] ([existing] null = create).
+Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
+      ListingKind.jobs => JobFormScreen(existing: existing as Job?),
+      ListingKind.business => BusinessFormScreen(existing: existing as Business?),
+      ListingKind.events => EventFormScreen(existing: existing as Event?),
+    };
+
+/// "More" destinations that have real screens (registered above).
+const _built = {
+  AppRoutes.events,
+  AppRoutes.myPosts,
+  AppRoutes.studentConnect,
+  AppRoutes.profile,
+  AppRoutes.adminProfile,
+  AppRoutes.adminBusiness,
+  AppRoutes.adminJobs,
+  AppRoutes.adminEvents,
+  AppRoutes.adminAuditLog,
+  AppRoutes.adminAnalytics,
+  AppRoutes.adminStudents,
+};
+
 /// Bottom-nav shell for [config]; tabs without a screen in [screens] show
 /// "Coming soon".
-StatefulShellRoute _shell(NavConfig config, Map<String, Widget> screens) {
+StatefulShellRoute _shell(NavConfig config, Map<String, Widget Function(GoRouterState)> screens) {
   return StatefulShellRoute.indexedStack(
     builder: (_, _, shell) => AppShell(shell: shell, config: config),
     branches: [
@@ -123,8 +362,8 @@ StatefulShellRoute _shell(NavConfig config, Map<String, Widget> screens) {
           routes: [
             GoRoute(
               path: tab.path,
-              builder: (_, _) =>
-                  screens[tab.path] ?? ComingSoonBody(title: tab.label, icon: tab.icon),
+              builder: (_, state) =>
+                  screens[tab.path]?.call(state) ?? ComingSoonBody(title: tr(tab.label), icon: tab.icon),
             ),
           ],
         ),

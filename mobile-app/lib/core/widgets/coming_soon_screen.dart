@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 /// Placeholder body for tabs whose module isn't built on mobile yet.
 class ComingSoonBody extends StatelessWidget {
@@ -28,7 +29,7 @@ class ComingSoonBody extends StatelessWidget {
             Text(title, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(
-              'Coming soon to the mobile app.',
+              tr('Coming soon to the mobile app.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),

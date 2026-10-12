@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/widgets/network_image_box.dart';
 
@@ -43,7 +44,7 @@ class PostMedia extends StatelessWidget {
                   decoration: const BoxDecoration(color: Colors.black45, borderRadius: _radius),
                   child: Center(
                     child: Text(
-                      '+$extra',
+                      tr('+$extra'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
@@ -76,7 +77,7 @@ class _VideoTile extends StatelessWidget {
         children: [
           Icon(Icons.play_circle_outline, size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 6),
-          Text('Video — open on the web to play',
+          Text(tr('Video — open on the web to play'),
               style: TextStyle(color: scheme.onSurfaceVariant)),
         ],
       ),

@@ -10,6 +10,8 @@ _PostDto _$PostDtoFromJson(Map<String, dynamic> json) => _PostDto(
   id: json['id'] as String,
   content: json['content'] as String? ?? '',
   type: json['type'] as String?,
+  status: json['status'] as String?,
+  rejectionReason: json['rejectionReason'] as String?,
   communityId: json['communityId'] as String,
   createdAt: json['createdAt'] as String?,
   images:
@@ -31,6 +33,8 @@ Map<String, dynamic> _$PostDtoToJson(_PostDto instance) => <String, dynamic>{
   'id': instance.id,
   'content': instance.content,
   'type': ?instance.type,
+  'status': ?instance.status,
+  'rejectionReason': ?instance.rejectionReason,
   'communityId': instance.communityId,
   'createdAt': ?instance.createdAt,
   'images': instance.images,

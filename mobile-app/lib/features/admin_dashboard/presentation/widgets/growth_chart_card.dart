@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/async_section.dart';
@@ -27,7 +28,7 @@ class GrowthChartCard extends ConsumerWidget {
     final chart = ref.watch(growthChartProvider);
 
     return SectionCard(
-      title: 'Growth Trends',
+      title: tr('Growth Trends'),
       icon: Icons.show_chart,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,7 +36,7 @@ class GrowthChartCard extends ConsumerWidget {
           SegmentedButton<ChartRange>(
             showSelectedIcon: false,
             segments: [
-              for (final r in ChartRange.values) ButtonSegment(value: r, label: Text(r.label)),
+              for (final r in ChartRange.values) ButtonSegment(value: r, label: Text(tr(r.label))),
             ],
             selected: {range},
             onSelectionChanged: (s) => ref.read(chartRangeProvider.notifier).select(s.first),
@@ -63,7 +64,7 @@ class _ChartBody extends StatelessWidget {
     final theme = Theme.of(context);
     final values = [data.users, data.communities, data.posts];
     final n = data.labels.length;
-    if (n == 0) return const EmptyHint(message: 'No data for this period.');
+    if (n == 0) return EmptyHint(message: tr('No data for this period.'));
 
     final maxY = values.expand((v) => v).fold<int>(0, math.max);
     final labelStep = math.max(1, (n / 6).ceil());
@@ -86,7 +87,7 @@ class _ChartBody extends StatelessWidget {
                     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
-                  Text('$name ${values[i].fold<int>(0, (a, b) => a + b)}',
+                  Text(tr('$name ${values[i].fold<int>(0, (a, b) => a + b)}'),
                       style: theme.textTheme.labelMedium),
                 ],
               ),

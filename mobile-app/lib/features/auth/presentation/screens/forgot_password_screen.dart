@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
@@ -143,7 +144,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         _otpExpiresAt = now.add(AppConstants.otpLifetime);
         _resendAvailableAt = now.add(AppConstants.otpResendCooldown);
       });
-      context.showSnack('A new code has been sent.');
+      context.showSnack(tr('A new code has been sent.'));
     });
   }
 
@@ -163,7 +164,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             newPassword: _password.text,
           );
       if (!mounted) return;
-      context.showSnack('Password updated. Please log in with your new password.');
+      context.showSnack(tr('Password updated. Please log in with your new password.'));
       context.pop();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -233,9 +234,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const FormHeader(
-            title: 'Forgot password',
-            subtitle: 'Find your account to get started.',
+          FormHeader(
+            title: tr('Forgot password'),
+            subtitle: tr('Find your account to get started.'),
           ),
           if (_errors.general != null) ...[
             ErrorBanner(message: _errors.general!),
@@ -249,9 +250,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             autocorrect: false,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.username, AutofillHints.email],
-            decoration: const InputDecoration(
-              labelText: 'Username or email',
-              prefixIcon: Icon(Icons.person_outline),
+            decoration: InputDecoration(
+              labelText: tr('Username or email'),
+              prefixIcon: const Icon(Icons.person_outline),
             ),
             validator: Validators.identifier,
             forceErrorText: _errors[_fIdentifier],
@@ -259,7 +260,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             onFieldSubmitted: (_) => _findAccount(),
           ),
           const SizedBox(height: 24),
-          LoadingButton(label: 'Continue', loading: _submitting, onPressed: _findAccount),
+          LoadingButton(label: tr('Continue'), loading: _submitting, onPressed: _findAccount),
         ],
       ),
     );
@@ -274,10 +275,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FormHeader(
-              title: 'Reset password',
-              subtitle: 'Enter the mobile number on your account'
+              title: tr('Reset password'),
+              subtitle: tr('Enter the mobile number on your account'
                   '${_lookup?.countryName != null ? ' (${_lookup!.countryName})' : ''}'
-                  ' and choose a new password.',
+                  ' and choose a new password.'),
             ),
             if (_errors.general != null) ...[
               ErrorBanner(message: _errors.general!),
@@ -310,7 +311,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             PasswordField(
               controller: _password,
               enabled: !_submitting,
-              label: 'New password',
+              label: tr('New password'),
               autofillHints: const [AutofillHints.newPassword],
               validator: Validators.strongPassword,
               forceErrorText: _errors[_fPassword],
@@ -324,14 +325,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             PasswordField(
               controller: _confirm,
               enabled: !_submitting,
-              label: 'Confirm new password',
+              label: tr('Confirm new password'),
               autofillHints: const [AutofillHints.newPassword],
               validator: (v) => Validators.confirmPassword(v, _password.text),
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _sendCode(),
             ),
             const SizedBox(height: 24),
-            LoadingButton(label: 'Send code', loading: _submitting, onPressed: _sendCode),
+            LoadingButton(label: tr('Send code'), loading: _submitting, onPressed: _sendCode),
           ],
         ),
       ),

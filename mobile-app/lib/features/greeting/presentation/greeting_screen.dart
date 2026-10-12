@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
@@ -24,7 +25,7 @@ class _GreetingScreenState extends ConsumerState<GreetingScreen> {
     final auth = ref.read(authControllerProvider);
     if (auth is Unauthenticated && auth.sessionExpired) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.showSnack('Your session has expired. Please log in again.');
+        if (mounted) context.showSnack(tr('Your session has expired. Please log in again.'));
       });
     }
   }
@@ -34,7 +35,19 @@ class _GreetingScreenState extends ConsumerState<GreetingScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    final lang = ref.watch(languageProvider);
     return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 44,
+        actions: [
+          TextButton.icon(
+            onPressed: () => ref.read(languageProvider.notifier).toggle(),
+            icon: const Icon(Icons.translate, size: 18),
+            label: Text(lang == AppLanguage.en ? 'தமிழ்' : 'English'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -76,8 +89,8 @@ class _GreetingScreenState extends ConsumerState<GreetingScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Jobs, friends, guidance and support abroad — '
-                            'by Tamils, for Tamils.',
+                            tr('Jobs, friends, guidance and support abroad — '
+                            'by Tamils, for Tamils.'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -91,12 +104,12 @@ class _GreetingScreenState extends ConsumerState<GreetingScreen> {
                         children: [
                           FilledButton(
                             onPressed: () => context.push(AppRoutes.login),
-                            child: const Text('Login'),
+                            child: Text(tr('Login')),
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton(
                             onPressed: () => context.push(AppRoutes.register),
-                            child: const Text('Create account'),
+                            child: Text(tr('Create account')),
                           ),
                         ],
                       ),

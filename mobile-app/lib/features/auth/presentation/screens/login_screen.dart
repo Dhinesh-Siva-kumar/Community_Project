@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
@@ -60,9 +61,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return FormScaffold(
       children: [
-        const FormHeader(
-          title: 'Welcome back',
-          subtitle: 'Log in with your username or email.',
+        FormHeader(
+          title: tr('Welcome back'),
+          subtitle: tr('Log in with your username or email.'),
         ),
         Form(
           key: _formKey,
@@ -81,9 +82,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   autocorrect: false,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.username, AutofillHints.email],
-                  decoration: const InputDecoration(
-                    labelText: 'Username or email',
-                    prefixIcon: Icon(Icons.person_outline),
+                  decoration: InputDecoration(
+                    labelText: tr('Username or email'),
+                    prefixIcon: const Icon(Icons.person_outline),
                   ),
                   validator: Validators.identifier,
                   forceErrorText: _errors['identifier'],
@@ -105,23 +106,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: _submitting
                         ? null
                         : () => context.push(AppRoutes.forgotPassword),
-                    child: const Text('Forgot password?'),
+                    child: Text(tr('Forgot password?')),
                   ),
                 ),
                 const SizedBox(height: 8),
-                LoadingButton(label: 'Login', loading: _submitting, onPressed: _submit),
+                LoadingButton(label: tr('Login'), loading: _submitting, onPressed: _submit),
                 const SizedBox(height: 24),
                 // Wrap, not Row: flows onto two lines on narrow screens / large text.
                 Wrap(
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text("Don't have an account?"),
+                    Text(tr("Don't have an account?")),
                     TextButton(
                       onPressed: _submitting
                           ? null
                           : () => context.pushReplacement(AppRoutes.register),
-                      child: const Text('Create account'),
+                      child: Text(tr('Create account')),
                     ),
                   ],
                 ),

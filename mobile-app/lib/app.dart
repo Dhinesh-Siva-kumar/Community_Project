@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
@@ -10,12 +12,19 @@ class TamilyaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(languageProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
+      locale: lang.locale,
+      supportedLocales: [for (final l in AppLanguage.values) l.locale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Rebuild every screen when the language changes (strings are
+      // translated at build time via tr()).
+      builder: (context, child) => KeyedSubtree(key: ValueKey(lang), child: child ?? const SizedBox()),
       routerConfig: ref.watch(routerProvider),
     );
   }
@@ -43,9 +52,9 @@ class ConfigErrorApp extends StatelessWidget {
                 children: [
                   const Icon(Icons.settings_outlined, size: 48),
                   const SizedBox(height: 16),
-                  const Text(
-                    'App configuration missing',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  Text(
+                    tr('App configuration missing'),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
                   SelectableText(message, textAlign: TextAlign.center),

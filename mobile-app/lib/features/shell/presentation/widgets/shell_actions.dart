@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/app_avatar.dart';
@@ -42,11 +43,12 @@ class ProfileMenuButton extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      tooltip: 'Account',
+      tooltip: tr('Account'),
       position: PopupMenuPosition.under,
       onSelected: (value) {
         if (value == 'profile') unawaited(context.push(config.profilePath));
         if (value == 'logout') unawaited(ref.read(authControllerProvider.notifier).logout());
+        if (value == 'language') ref.read(languageProvider.notifier).toggle();
       },
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -63,13 +65,20 @@ class ProfileMenuButton extends ConsumerWidget {
           ),
         ),
         const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: 'profile',
-          child: ListTile(leading: Icon(Icons.person_outline), title: Text('Profile')),
+        PopupMenuItem(
+          value: 'language',
+          child: ListTile(
+            leading: const Icon(Icons.translate),
+            title: Text(ref.read(languageProvider) == AppLanguage.en ? 'தமிழ்' : 'English'),
+          ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
+          value: 'profile',
+          child: ListTile(leading: const Icon(Icons.person_outline), title: Text(tr('Profile'))),
+        ),
+        PopupMenuItem(
           value: 'logout',
-          child: ListTile(leading: Icon(Icons.logout), title: Text('Logout')),
+          child: ListTile(leading: const Icon(Icons.logout), title: Text(tr('Logout'))),
         ),
       ],
       child: Padding(
@@ -104,7 +113,7 @@ class MoreSheet extends ConsumerWidget {
             for (final item in config.more)
               ListTile(
                 leading: Icon(item.icon),
-                title: Text(item.label),
+                title: Text(tr(item.label)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -114,7 +123,7 @@ class MoreSheet extends ConsumerWidget {
             const Divider(),
             ListTile(
               leading: Icon(Icons.logout, color: scheme.error),
-              title: Text('Logout', style: TextStyle(color: scheme.error)),
+              title: Text(tr('Logout'), style: TextStyle(color: scheme.error)),
               onTap: () {
                 Navigator.of(context).pop();
                 unawaited(ref.read(authControllerProvider.notifier).logout());

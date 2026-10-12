@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tamilya/app.dart';
+import 'package:tamilya/core/widgets/dashboard_list_view.dart';
 import 'package:tamilya/features/admin_dashboard/domain/entities/admin_entities.dart';
 import 'package:tamilya/features/auth/domain/entities/app_user.dart';
 
@@ -28,10 +29,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder inList(Finder f) => find.descendant(of: find.byType(ListView), matching: f);
+  Finder inList(Finder f) => find.descendant(of: find.byType(DashboardListView), matching: f);
 
   Future<void> scrollTo(WidgetTester tester, Finder f) async {
-    await tester.dragUntilVisible(f, find.byType(ListView), const Offset(0, -250));
+    await tester.dragUntilVisible(f, find.byType(DashboardListView), const Offset(0, -250));
     await tester.pumpAndSettle();
   }
 
@@ -76,6 +77,17 @@ void main() {
       expect(find.byIcon(Icons.favorite), findsOneWidget);
     });
 
+    testWidgets('scrolling the dashboard does not re-fetch sections', (tester) async {
+      final home = FakeHomeRepository();
+      await pumpApp(tester, testUser, home: home);
+
+      for (final dy in const <double>[-400, -400, -400, 400, 400, 400, -800]) {
+        await tester.drag(find.byType(DashboardListView), Offset(0, dy));
+        await tester.pumpAndSettle();
+      }
+      expect(home.jobFetches, 1);
+    });
+
     testWidgets('joining a suggested community removes it', (tester) async {
       final home = FakeHomeRepository();
       await pumpApp(tester, testUser, home: home);
@@ -88,19 +100,15 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Join'), findsNothing);
     });
 
-    testWidgets('unbuilt tabs and More pages show Coming soon', (tester) async {
+    testWidgets('More lists the extra pages', (tester) async {
       await pumpApp(tester, testUser);
-
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Jobs'));
-      await tester.pumpAndSettle();
-      expect(find.text('Coming soon to the mobile app.'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
       await tester.pumpAndSettle();
-      expect(find.text('Student Connect'), findsOneWidget);
-      await tester.tap(find.text('Events'));
+      expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Events')), findsOneWidget);
+      await tester.tap(find.text('Student Connect'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Events'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Student Connect'), findsOneWidget);
       expect(find.byType(BackButton), findsOneWidget);
     });
 
@@ -163,7 +171,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'Users'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming soon to the mobile app.'), findsOneWidget);
+      expect(find.text('Priya S'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
       await tester.pumpAndSettle();
@@ -188,7 +196,7 @@ void main() {
       await pumpApp(tester, user);
       // Scroll the whole dashboard; any overflow fails the test.
       for (var i = 0; i < 25; i++) {
-        await tester.drag(find.byType(ListView), const Offset(0, -300));
+        await tester.drag(find.byType(DashboardListView), const Offset(0, -300));
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);

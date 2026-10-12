@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -30,7 +31,7 @@ class CommunityStreamSection extends ConsumerWidget {
               decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text('Community Stream', style: theme.textTheme.titleMedium)),
+            Expanded(child: Text(tr('Community Stream'), style: theme.textTheme.titleMedium)),
           ],
         ),
         const SizedBox(height: 10),
@@ -46,11 +47,11 @@ class CommunityStreamSection extends ConsumerWidget {
                 icon: Icons.forum_outlined,
                 message: tab == FeedTab.all
                     ? 'No posts yet. Join communities to see what people are sharing.'
-                    : 'No ${tab.label.toLowerCase()} posts right now.',
+                    : tr('No ${tab.label.toLowerCase()} posts right now.'),
                 action: tab == FeedTab.all
                     ? OutlinedButton(
                         onPressed: () => context.go(AppRoutes.community),
-                        child: const Text('Explore communities'),
+                        child: Text(tr('Explore communities')),
                       )
                     : null,
               );
@@ -60,7 +61,11 @@ class CommunityStreamSection extends ConsumerWidget {
                 for (final post in list)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: PostCard(key: ValueKey(post.id), post: post),
+                    child: PostCard(
+                      key: ValueKey(post.id),
+                      post: post,
+                      actions: ref.read(feedControllerProvider.notifier),
+                    ),
                   ),
               ],
             );

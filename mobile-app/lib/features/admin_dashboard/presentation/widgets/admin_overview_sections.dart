@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -28,8 +29,8 @@ class AdminHero extends ConsumerWidget {
 
     return DashboardHero(
       name: user == null ? 'Admin' : firstName(user.displayName, user.userName),
-      subtitle: "Here's how the community is doing today.",
-      badge: 'Administrator',
+      subtitle: tr("Here's how the community is doing today."),
+      badge: tr('Administrator'),
       children: [
         if (stats != null) ...[
           const SizedBox(height: 12),
@@ -39,7 +40,7 @@ class AdminHero extends ConsumerWidget {
             children: [
               HeroPill(
                 icon: Icons.bolt_rounded,
-                label: '${stats.activeToday} active today',
+                label: tr('${stats.activeToday} active today'),
                 onTap: () => context.push(AppRoutes.adminAnalytics),
               ),
               HeroPill(
@@ -52,7 +53,7 @@ class AdminHero extends ConsumerWidget {
               if (chart != null)
                 HeroPill(
                   icon: Icons.event_available_outlined,
-                  label: '${chart.eventsUpcoming} upcoming events',
+                  label: tr('${chart.eventsUpcoming} upcoming events'),
                   onTap: () => context.push(AppRoutes.adminEvents),
                 ),
             ],
@@ -91,7 +92,7 @@ class TotalsGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(adminStatsProvider);
     return SectionCard(
-      title: 'Platform Overview',
+      title: tr('Platform Overview'),
       icon: Icons.dashboard_outlined,
       child: AsyncSection(
         value: stats,
@@ -100,42 +101,42 @@ class TotalsGrid extends ConsumerWidget {
         data: (s) => TwoColumnGrid(
           children: [
             StatTile(
-              label: 'Users',
+              label: tr('Users'),
               value: '${s.totalUsers}',
               icon: Icons.people_outline,
               color: const Color(0xFF2563EB),
               onTap: () => context.go(AppRoutes.adminUsers),
             ),
             StatTile(
-              label: 'Communities',
+              label: tr('Communities'),
               value: '${s.totalCommunities}',
               icon: Icons.groups_outlined,
               color: const Color(0xFF4F46E5),
               onTap: () => context.go(AppRoutes.adminCommunity),
             ),
             StatTile(
-              label: 'Events',
+              label: tr('Events'),
               value: '${s.totalEvents}',
               icon: Icons.event_outlined,
               color: const Color(0xFF0284C7),
               onTap: () => context.push(AppRoutes.adminEvents),
             ),
             StatTile(
-              label: 'Jobs',
+              label: tr('Jobs'),
               value: '${s.totalJobs}',
               icon: Icons.work_outline,
               color: const Color(0xFF16A34A),
               onTap: () => context.push(AppRoutes.adminJobs),
             ),
             StatTile(
-              label: 'Businesses',
+              label: tr('Businesses'),
               value: '${s.totalBusinesses}',
               icon: Icons.storefront_outlined,
               color: const Color(0xFFE11D48),
               onTap: () => context.push(AppRoutes.adminBusiness),
             ),
             StatTile(
-              label: 'Students',
+              label: tr('Students'),
               value: '${s.totalStudents}',
               icon: Icons.school_outlined,
               color: const Color(0xFFEA580C),
@@ -157,7 +158,7 @@ class NeedsAttentionSection extends ConsumerWidget {
     final stats = ref.watch(adminStatsProvider);
     final total = stats.value?.pendingTotal;
     return SectionCard(
-      title: 'Needs Attention',
+      title: tr('Needs Attention'),
       subtitle: total == null ? null : (total > 0 ? '$total awaiting review' : 'All queues are clear'),
       icon: Icons.notification_important_outlined,
       iconColor: AppColors.error,
@@ -167,15 +168,15 @@ class NeedsAttentionSection extends ConsumerWidget {
         onRetry: () => ref.invalidate(adminStatsProvider),
         data: (s) => Column(
           children: [
-            for (final (label, icon, count) in [
-              ('Communities', Icons.groups_outlined, s.pendingCommunityApproval),
-              ('Businesses', Icons.storefront_outlined, s.pendingBusinessVerification),
-              ('Jobs', Icons.work_outline, s.pendingJobApproval),
-              ('Posts', Icons.article_outlined, s.pendingPosts),
-              ('Events', Icons.event_outlined, s.pendingEventApproval),
-              ('Students', Icons.school_outlined, s.pendingStudentVerification),
+            for (final (label, icon, count, tab) in [
+              ('Communities', Icons.groups_outlined, s.pendingCommunityApproval, 'communities'),
+              ('Businesses', Icons.storefront_outlined, s.pendingBusinessVerification, 'business'),
+              ('Jobs', Icons.work_outline, s.pendingJobApproval, 'jobs'),
+              ('Posts', Icons.article_outlined, s.pendingPosts, 'posts'),
+              ('Events', Icons.event_outlined, s.pendingEventApproval, 'events'),
+              ('Students', Icons.school_outlined, s.pendingStudentVerification, 'students'),
             ])
-              _QueueRow(label: label, icon: icon, count: count),
+              _QueueRow(label: label, icon: icon, count: count, tab: tab),
           ],
         ),
       ),
@@ -184,11 +185,14 @@ class NeedsAttentionSection extends ConsumerWidget {
 }
 
 class _QueueRow extends StatelessWidget {
-  const _QueueRow({required this.label, required this.icon, required this.count});
+  const _QueueRow({required this.label, required this.icon, required this.count, required this.tab});
 
   final String label;
   final IconData icon;
   final int count;
+
+  /// Approval tab to open (`?tab=`).
+  final String tab;
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +202,7 @@ class _QueueRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       dense: true,
       leading: Icon(icon, color: pending ? AppColors.primaryDarker : theme.colorScheme.onSurfaceVariant),
-      title: Text('$label pending'),
+      title: Text(tr('$label pending')),
       subtitle: Text(pending ? '$count awaiting review' : 'All clear'),
       trailing: pending
           ? FilledButton.tonal(
@@ -207,8 +211,8 @@ class _QueueRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
-              onPressed: () => context.go(AppRoutes.adminApproval),
-              child: const Text('Review'),
+              onPressed: () => context.go(AppRoutes.adminApprovalTab(tab)),
+              child: Text(tr('Review')),
             )
           : const Icon(Icons.check_circle, color: AppColors.success),
     );
@@ -228,7 +232,7 @@ class QuickActions extends StatelessWidget {
       ('Business Listings', Icons.storefront_outlined, () => context.push(AppRoutes.adminBusiness)),
     ];
     return SectionCard(
-      title: 'Quick Actions',
+      title: tr('Quick Actions'),
       icon: Icons.flash_on_outlined,
       child: TwoColumnGrid(
         children: [
@@ -264,17 +268,17 @@ class NewMembersCard extends ConsumerWidget {
     final stats = ref.watch(adminStatsProvider);
     final theme = Theme.of(context);
     return SectionCard(
-      title: 'New Members',
+      title: tr('New Members'),
       icon: Icons.person_add_alt_outlined,
       action: TextButton(
         onPressed: () => context.go(AppRoutes.adminUsers),
-        child: const Text('View all'),
+        child: Text(tr('View all')),
       ),
       child: AsyncSection(
         value: stats,
         onRetry: () => ref.invalidate(adminStatsProvider),
         data: (s) => s.newestUsers.isEmpty
-            ? const EmptyHint(message: 'No new members yet.', icon: Icons.person_outline)
+            ? EmptyHint(message: tr('No new members yet.'), icon: Icons.person_outline)
             : Column(
                 children: [
                   for (final m in s.newestUsers)
@@ -313,7 +317,7 @@ class PlatformGlanceGrid extends ConsumerWidget {
     final communities = ref.watch(communityAnalyticsProvider).value;
 
     return SectionCard(
-      title: 'Platform at a glance',
+      title: tr('Platform at a glance'),
       icon: Icons.speed_outlined,
       child: AsyncSection(
         value: stats,
@@ -322,44 +326,44 @@ class PlatformGlanceGrid extends ConsumerWidget {
         data: (AdminStats s) => TwoColumnGrid(
           children: [
             StatTile(
-              label: 'Active today',
+              label: tr('Active today'),
               value: '${s.activeToday}',
-              caption: '${s.activeWeek} this week',
+              caption: tr('${s.activeWeek} this week'),
               icon: Icons.bolt_rounded,
               color: const Color(0xFFF59E0B),
             ),
             StatTile(
-              label: 'Monthly active',
+              label: tr('Monthly active'),
               value: '${pct(s.activeMonth, s.totalUsers)}%',
-              caption: '${s.activeMonth} of ${s.totalUsers}',
+              caption: tr('${s.activeMonth} of ${s.totalUsers}'),
               icon: Icons.trending_up,
               color: const Color(0xFF2563EB),
             ),
             StatTile(
-              label: 'Upcoming events',
+              label: tr('Upcoming events'),
               value: chart == null ? '–' : '${chart.eventsUpcoming}',
               caption: chart == null ? null : '${chart.eventsPast30d} in past 30d',
               icon: Icons.event_available_outlined,
               color: const Color(0xFF7C3AED),
             ),
             StatTile(
-              label: 'Avg members',
+              label: tr('Avg members'),
               value: communities == null || communities.total == 0
                   ? '–'
                   : '${(communities.totalMembers / communities.total).round()}',
-              caption: 'per community',
+              caption: tr('per community'),
               icon: Icons.groups_outlined,
               color: const Color(0xFF4F46E5),
             ),
             StatTile(
-              label: 'Active businesses',
+              label: tr('Active businesses'),
               value: chart == null ? '–' : '${pct(chart.businessActive, chart.businessTotal)}%',
               caption: chart == null ? null : '${chart.businessActive} of ${chart.businessTotal}',
               icon: Icons.storefront_outlined,
               color: const Color(0xFFE11D48),
             ),
             StatTile(
-              label: 'Open jobs',
+              label: tr('Open jobs'),
               value: chart == null ? '–' : '${pct(chart.jobActive, chart.jobTotal)}%',
               caption: chart == null ? null : '${chart.jobActive} of ${chart.jobTotal}',
               icon: Icons.work_outline,

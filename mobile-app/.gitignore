@@ -49,6 +49,7 @@ app.*.map.json
 
 # Local environment — contains your laptop's LAN IP. Copy env/dev.example.json.
 /env/dev.json
+/env/web.json
 
 # Android release signing (never commit)
 /android/key.properties

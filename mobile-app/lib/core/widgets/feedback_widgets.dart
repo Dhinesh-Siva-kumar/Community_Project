@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 /// Inline, form-level error (e.g. "Invalid credentials").
 class ErrorBanner extends StatelessWidget {
@@ -86,7 +87,7 @@ class ErrorView extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Try again'),
+                label: Text(tr('Try again')),
               ),
             ],
           ],

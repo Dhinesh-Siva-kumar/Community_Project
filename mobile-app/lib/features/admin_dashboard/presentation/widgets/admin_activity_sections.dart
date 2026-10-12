@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/utils/date_utils.dart';
@@ -22,7 +23,7 @@ class RecentActivitySection extends ConsumerWidget {
     if (stats.hasValue && stats.requireValue.recentActivity.isEmpty) return const SizedBox.shrink();
 
     return SectionCard(
-      title: 'Recent Activity',
+      title: tr('Recent Activity'),
       icon: Icons.timeline,
       child: AsyncSection(
         value: stats,
@@ -117,11 +118,11 @@ class AdminActionsSection extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return SectionCard(
-      title: 'Recent Admin Actions',
+      title: tr('Recent Admin Actions'),
       icon: Icons.history,
       action: TextButton(
         onPressed: () => context.push(AppRoutes.adminAuditLog),
-        child: const Text('Full log'),
+        child: Text(tr('Full log')),
       ),
       child: AsyncSection(
         value: logs,

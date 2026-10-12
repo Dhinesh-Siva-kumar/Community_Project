@@ -1,0 +1,99 @@
+import '../../../core/network/json_utils.dart';
+import '../../community/domain/entities/community.dart';
+import '../../feed/domain/entities/post.dart';
+
+/// The signed-in user's full profile (`GET /users/profile`).
+class UserProfile {
+  const UserProfile({
+    required this.id,
+    required this.userName,
+    required this.displayName,
+    required this.role,
+    this.email,
+    this.phoneNo,
+    this.whatsappNo,
+    this.avatar,
+    this.countryId,
+    this.country,
+    this.state,
+    this.location,
+    this.pincode,
+    this.bio,
+    this.occupation,
+    this.company,
+    this.website,
+    this.linkedinUrl,
+    this.isTrusted = false,
+    this.profileCompletion = 0,
+    this.communityCount = 0,
+    this.createdAt,
+  });
+
+  final String id, userName, displayName, role;
+  final String? email, phoneNo, whatsappNo, avatar;
+  final int? countryId;
+  final String? country, state, location, pincode;
+  final String? bio, occupation, company, website, linkedinUrl;
+  final bool isTrusted;
+
+  /// 0–100, computed by the server.
+  final int profileCompletion;
+  final int communityCount;
+  final DateTime? createdAt;
+
+  bool get isAdmin => role == 'ADMIN';
+}
+
+/// Editable profile fields. Null = leave unchanged; '' = clear.
+class ProfileUpdate {
+  const ProfileUpdate({
+    this.displayName,
+    this.bio,
+    this.whatsappNo,
+    this.occupation,
+    this.company,
+    this.website,
+    this.linkedinUrl,
+    this.location,
+  });
+
+  final String? displayName, bio, whatsappNo, occupation, company, website, linkedinUrl, location;
+
+  Map<String, String> toFields() => {
+        'displayName': ?displayName,
+        'bio': ?bio,
+        'whatsappNo': ?whatsappNo,
+        'occupation': ?occupation,
+        'company': ?company,
+        'website': ?website,
+        'linkedinUrl': ?linkedinUrl,
+        'location': ?location,
+      };
+}
+
+/// Notification settings (`/notifications/preferences`).
+class NotificationPreferences {
+  const NotificationPreferences({this.mutedTypes = const {}, this.emailDigestEnabled = false});
+
+  final Set<String> mutedTypes;
+  final bool emailDigestEnabled;
+
+  NotificationPreferences copyWith({Set<String>? mutedTypes, bool? emailDigestEnabled}) =>
+      NotificationPreferences(
+        mutedTypes: mutedTypes ?? this.mutedTypes,
+        emailDigestEnabled: emailDigestEnabled ?? this.emailDigestEnabled,
+      );
+}
+
+/// Every method throws `ApiException`.
+abstract interface class ProfileRepository {
+  Future<UserProfile> getProfile();
+
+  /// Updates text fields and, when [avatar] is given, the profile photo.
+  Future<UserProfile> updateProfile(ProfileUpdate update, {PickedImage? avatar});
+
+  Future<Paged<Post>> savedPosts({int page = 1});
+
+  Future<NotificationPreferences> getPreferences();
+  Future<NotificationPreferences> setPreferences(NotificationPreferences prefs);
+}

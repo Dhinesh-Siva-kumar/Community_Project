@@ -1,22 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/translation/translation.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/extensions.dart';
+import '../../../../core/utils/share.dart';
 import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/reason_dialog.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../data/repositories/feed_repository_impl.dart';
 import '../../domain/entities/post.dart';
-import '../controllers/feed_controller.dart';
+import '../controllers/post_actions.dart';
 import 'comments_panel.dart';
 import 'post_media.dart';
 
-/// One post in the community stream.
-class PostCard extends ConsumerStatefulWidget {
-  const PostCard({super.key, required this.post});
+/// One post in a stream. Like / save / comment counts are applied by
+/// [actions] — the list that owns the post.
+class PostCard extends StatefulWidget {
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.actions,
+    this.initiallyShowComments = false,
+    this.footer,
+  });
 
   final Post post;
+  final PostActions actions;
+  final bool initiallyShowComments;
+
+  /// Extra content under the action bar (e.g. status for "My posts").
+  final Widget? footer;
 
   /// Longer posts are collapsed behind "Show more" (web uses 220 chars).
   static const collapseAfter = 220;
@@ -29,16 +47,36 @@ class PostCard extends ConsumerStatefulWidget {
       };
 
   @override
-  ConsumerState<PostCard> createState() => _PostCardState();
+  State<PostCard> createState() => _PostCardState();
 }
 
-class _PostCardState extends ConsumerState<PostCard> {
+class _PostCardState extends State<PostCard> {
   bool _expanded = false;
-  bool _showComments = false;
+  late bool _showComments = widget.initiallyShowComments;
 
-  Future<void> _run(Future<void> Function(FeedController c) action) async {
+  bool get _isMine =>
+      ProviderScope.containerOf(context, listen: false).read(currentUserProvider)?.id == widget.post.author.id;
+
+  Future<void> _report() async {
+    final reason = await showReasonDialog(
+      context,
+      title: tr('Report post'),
+      message: tr('Tell the admins what is wrong with this post.'),
+      confirmLabel: tr('Report'),
+      destructive: true,
+    );
+    if (reason == null || !mounted) return;
     try {
-      await action(ref.read(feedControllerProvider.notifier));
+      await ProviderScope.containerOf(context, listen: false).read(feedRepositoryProvider).reportPost(widget.post.id, reason);
+      if (mounted) context.showSnack(tr('Thanks — the admins will review this post.'));
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _run(Future<void> Function(PostActions a) action) async {
+    try {
+      await action(widget.actions);
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
     }
@@ -128,9 +166,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                     foregroundColor: AppTheme.linkColor(context),
                   ),
                   onPressed: () => setState(() => _expanded = !_expanded),
-                  child: Text(_expanded ? 'Show less' : 'Show more'),
+                  child: Text(tr(_expanded ? 'Show less' : 'Show more')),
                 ),
               ),
+            TranslateButton(text: post.content),
           ],
           if (post.images.isNotEmpty || post.video != null) ...[
             const SizedBox(height: 10),
@@ -142,28 +181,43 @@ class _PostCardState extends ConsumerState<PostCard> {
               _ActionButton(
                 icon: post.isLiked ? Icons.favorite : Icons.favorite_border,
                 color: post.isLiked ? AppColors.error : null,
-                label: '${post.likeCount}',
+                label: tr('${post.likeCount}'),
                 tooltip: post.isLiked ? 'Unlike' : 'Like',
                 onPressed: () => _run((c) => c.toggleLike(post.id)),
               ),
               _ActionButton(
                 icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
-                label: '${post.commentCount}',
-                tooltip: 'Comments',
+                label: tr('${post.commentCount}'),
+                tooltip: tr('Comments'),
                 onPressed: () => setState(() => _showComments = !_showComments),
               ),
               const Spacer(),
               IconButton(
-                tooltip: post.isSaved ? 'Remove from saved' : 'Save post',
+                tooltip: tr(post.isSaved ? 'Remove from saved' : 'Save post'),
                 onPressed: () => _run((c) => c.toggleSave(post.id)),
                 icon: Icon(
                   post.isSaved ? Icons.bookmark : Icons.bookmark_border,
                   color: post.isSaved ? AppColors.primaryDarker : scheme.onSurfaceVariant,
                 ),
               ),
+              PopupMenuButton<String>(
+                tooltip: tr('More options'),
+                icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+                onSelected: (a) => a == 'share' ? shareItem(context, ShareType.post, post.id, title: post.communityName) : _report(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'share', child: ListTile(leading: const Icon(Icons.share_outlined), title: Text(tr('Share')))),
+                  if (!_isMine)
+                    PopupMenuItem(value: 'report', child: ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('Report post')))),
+                ],
+              ),
             ],
           ),
-          if (_showComments) CommentsPanel(postId: post.id),
+          ?widget.footer,
+          if (_showComments)
+            CommentsPanel(
+              postId: post.id,
+              onCommentAdded: () => widget.actions.incrementCommentCount(post.id),
+            ),
         ],
       ),
     );

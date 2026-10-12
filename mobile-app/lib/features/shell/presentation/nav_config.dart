@@ -44,6 +44,7 @@ class NavConfig {
     ],
     more: [
       MoreItem('Events', Icons.event_outlined, AppRoutes.events),
+      MoreItem('My posts', Icons.article_outlined, AppRoutes.myPosts),
       MoreItem('Student Connect', Icons.school_outlined, AppRoutes.studentConnect),
       MoreItem('Profile', Icons.account_circle_outlined, AppRoutes.profile),
     ],

@@ -17,6 +17,12 @@ class FeedRepositoryImpl implements FeedRepository {
   }
 
   @override
+  Future<Post> getPost(String postId) async => (await _remote.post(postId)).toEntity();
+
+  @override
+  Future<void> deletePost(String postId) => _remote.deletePost(postId);
+
+  @override
   Future<int> like(String postId) => _remote.like(postId);
 
   @override
@@ -33,6 +39,12 @@ class FeedRepositoryImpl implements FeedRepository {
     final dtos = await _remote.comments(postId, page: page, limit: limit);
     return dtos.map((d) => d.toEntity()).toList();
   }
+
+  @override
+  Future<void> reportPost(String postId, String? reason) => _remote.reportPost(postId, reason);
+
+  @override
+  Future<void> deleteComment(String commentId) => _remote.deleteComment(commentId);
 
   @override
   Future<PostComment> addComment(String postId, String content) async =>

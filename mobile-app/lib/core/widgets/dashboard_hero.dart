@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/date_utils.dart';
@@ -87,12 +88,12 @@ class DashboardHero extends StatelessWidget {
           Text.rich(
             TextSpan(
               children: [
-                TextSpan(text: '${greetingFor(time)}, '),
+                TextSpan(text: tr('${greetingFor(time)}, ')),
                 TextSpan(
                   text: name,
                   style: TextStyle(color: dark ? AppColors.primary : AppColors.amber700),
                 ),
-                const TextSpan(text: '!'),
+                TextSpan(text: tr('!')),
               ],
             ),
             style: theme.textTheme.headlineSmall?.copyWith(color: ink, fontWeight: FontWeight.w700),

@@ -13,6 +13,8 @@ abstract class PostDto with _$PostDto {
     required String id,
     @Default('') String content,
     String? type,
+    String? status,
+    String? rejectionReason,
     required String communityId,
     String? createdAt,
     @Default([]) List<String> images,
@@ -43,6 +45,8 @@ abstract class PostDto with _$PostDto {
         commentCount: count.comments,
         isLiked: isLiked,
         isSaved: isSaved,
+        status: PostStatus.fromApi(status),
+        rejectionReason: rejectionReason,
       );
 }
 

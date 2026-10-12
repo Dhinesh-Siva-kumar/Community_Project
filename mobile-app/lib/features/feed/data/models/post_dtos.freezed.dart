@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PostDto {
 
- String get id; String get content; String? get type; String get communityId; String? get createdAt; List<String> get images; String? get video; PostUserDto get user; PostCommunityDto? get community;@JsonKey(name: '_count') PostCountDto get count; bool get isLiked; bool get isSaved;
+ String get id; String get content; String? get type; String? get status; String? get rejectionReason; String get communityId; String? get createdAt; List<String> get images; String? get video; PostUserDto get user; PostCommunityDto? get community;@JsonKey(name: '_count') PostCountDto get count; bool get isLiked; bool get isSaved;
 /// Create a copy of PostDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $PostDtoCopyWith<PostDto> get copyWith => _$PostDtoCopyWithImpl<PostDto>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as PostDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.content, _this.content) || other.content == _this.content)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.communityId, _this.communityId) || other.communityId == _this.communityId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.images, _this.images)&&(identical(other.video, _this.video) || other.video == _this.video)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.community, _this.community) || other.community == _this.community)&&(identical(other.count, _this.count) || other.count == _this.count)&&(identical(other.isLiked, _this.isLiked) || other.isLiked == _this.isLiked)&&(identical(other.isSaved, _this.isSaved) || other.isSaved == _this.isSaved));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.content, _this.content) || other.content == _this.content)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.rejectionReason, _this.rejectionReason) || other.rejectionReason == _this.rejectionReason)&&(identical(other.communityId, _this.communityId) || other.communityId == _this.communityId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.images, _this.images)&&(identical(other.video, _this.video) || other.video == _this.video)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.community, _this.community) || other.community == _this.community)&&(identical(other.count, _this.count) || other.count == _this.count)&&(identical(other.isLiked, _this.isLiked) || other.isLiked == _this.isLiked)&&(identical(other.isSaved, _this.isSaved) || other.isSaved == _this.isSaved));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PostDto;
-  return Object.hash(runtimeType,_this.id,_this.content,_this.type,_this.communityId,_this.createdAt,const DeepCollectionEquality().hash(_this.images),_this.video,_this.user,_this.community,_this.count,_this.isLiked,_this.isSaved);
+  return Object.hash(runtimeType,_this.id,_this.content,_this.type,_this.status,_this.rejectionReason,_this.communityId,_this.createdAt,const DeepCollectionEquality().hash(_this.images),_this.video,_this.user,_this.community,_this.count,_this.isLiked,_this.isSaved);
 }
 
 @override
 String toString() {
   final _this = this as PostDto;
-  return 'PostDto(id: ${_this.id}, content: ${_this.content}, type: ${_this.type}, communityId: ${_this.communityId}, createdAt: ${_this.createdAt}, images: ${_this.images}, video: ${_this.video}, user: ${_this.user}, community: ${_this.community}, count: ${_this.count}, isLiked: ${_this.isLiked}, isSaved: ${_this.isSaved})';
+  return 'PostDto(id: ${_this.id}, content: ${_this.content}, type: ${_this.type}, status: ${_this.status}, rejectionReason: ${_this.rejectionReason}, communityId: ${_this.communityId}, createdAt: ${_this.createdAt}, images: ${_this.images}, video: ${_this.video}, user: ${_this.user}, community: ${_this.community}, count: ${_this.count}, isLiked: ${_this.isLiked}, isSaved: ${_this.isSaved})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $PostDtoCopyWith<$Res>  {
   factory $PostDtoCopyWith(PostDto value, $Res Function(PostDto) _then) = _$PostDtoCopyWithImpl;
 @useResult
 $Res call({
- String id, String content, String? type, String communityId, String? createdAt, List<String> images, String? video, PostUserDto user, PostCommunityDto? community,@JsonKey(name: '_count') PostCountDto count, bool isLiked, bool isSaved
+ String id, String content, String? type, String? status, String? rejectionReason, String communityId, String? createdAt, List<String> images, String? video, PostUserDto user, PostCommunityDto? community,@JsonKey(name: '_count') PostCountDto count, bool isLiked, bool isSaved
 });
 
 
@@ -71,11 +71,13 @@ class _$PostDtoCopyWithImpl<$Res>
 
 /// Create a copy of PostDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? content = null,Object? type = freezed,Object? communityId = null,Object? createdAt = freezed,Object? images = null,Object? video = freezed,Object? user = null,Object? community = freezed,Object? count = null,Object? isLiked = null,Object? isSaved = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? content = null,Object? type = freezed,Object? status = freezed,Object? rejectionReason = freezed,Object? communityId = null,Object? createdAt = freezed,Object? images = null,Object? video = freezed,Object? user = null,Object? community = freezed,Object? count = null,Object? isLiked = null,Object? isSaved = null,}) {
   return _then(PostDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
 as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as String?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String?,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
 as String?,communityId: null == communityId ? _self.communityId : communityId // ignore: cast_nullable_to_non_nullable
 as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as String?,images: null == images ? _self.images : images // ignore: cast_nullable_to_non_nullable
@@ -200,10 +202,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String content,  String? type,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String content,  String? type,  String? status,  String? rejectionReason,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PostDto() when $default != null:
-return $default(_that.id,_that.content,_that.type,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
+return $default(_that.id,_that.content,_that.type,_that.status,_that.rejectionReason,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
   return orElse();
 
 }
@@ -221,10 +223,10 @@ return $default(_that.id,_that.content,_that.type,_that.communityId,_that.create
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String content,  String? type,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String content,  String? type,  String? status,  String? rejectionReason,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)  $default,) {final _that = this;
 switch (_that) {
 case _PostDto():
-return $default(_that.id,_that.content,_that.type,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
+return $default(_that.id,_that.content,_that.type,_that.status,_that.rejectionReason,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -241,10 +243,10 @@ return $default(_that.id,_that.content,_that.type,_that.communityId,_that.create
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String content,  String? type,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String content,  String? type,  String? status,  String? rejectionReason,  String communityId,  String? createdAt,  List<String> images,  String? video,  PostUserDto user,  PostCommunityDto? community, @JsonKey(name: '_count')  PostCountDto count,  bool isLiked,  bool isSaved)?  $default,) {final _that = this;
 switch (_that) {
 case _PostDto() when $default != null:
-return $default(_that.id,_that.content,_that.type,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
+return $default(_that.id,_that.content,_that.type,_that.status,_that.rejectionReason,_that.communityId,_that.createdAt,_that.images,_that.video,_that.user,_that.community,_that.count,_that.isLiked,_that.isSaved);case _:
   return null;
 
 }
@@ -256,12 +258,14 @@ return $default(_that.id,_that.content,_that.type,_that.communityId,_that.create
 @JsonSerializable()
 
 class _PostDto extends PostDto {
-  const _PostDto({required this.id, this.content = '', this.type, required this.communityId, this.createdAt,  List<String> images = const [], this.video, required this.user, this.community, @JsonKey(name: '_count') this.count = const PostCountDto(), this.isLiked = false, this.isSaved = false}): _images = images,super._();
+  const _PostDto({required this.id, this.content = '', this.type, this.status, this.rejectionReason, required this.communityId, this.createdAt,  List<String> images = const [], this.video, required this.user, this.community, @JsonKey(name: '_count') this.count = const PostCountDto(), this.isLiked = false, this.isSaved = false}): _images = images,super._();
   factory _PostDto.fromJson(Map<String, dynamic> json) => _$PostDtoFromJson(json);
 
 @override final  String id;
 @override@JsonKey() final  String content;
 @override final  String? type;
+@override final  String? status;
+@override final  String? rejectionReason;
 @override final  String communityId;
 @override final  String? createdAt;
  final  List<String> _images;
@@ -291,18 +295,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostDto&&(identical(other.id, id) || other.id == id)&&(identical(other.content, content) || other.content == content)&&(identical(other.type, type) || other.type == type)&&(identical(other.communityId, communityId) || other.communityId == communityId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.images, _images)&&(identical(other.video, video) || other.video == video)&&(identical(other.user, user) || other.user == user)&&(identical(other.community, community) || other.community == community)&&(identical(other.count, count) || other.count == count)&&(identical(other.isLiked, isLiked) || other.isLiked == isLiked)&&(identical(other.isSaved, isSaved) || other.isSaved == isSaved));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostDto&&(identical(other.id, id) || other.id == id)&&(identical(other.content, content) || other.content == content)&&(identical(other.type, type) || other.type == type)&&(identical(other.status, status) || other.status == status)&&(identical(other.rejectionReason, rejectionReason) || other.rejectionReason == rejectionReason)&&(identical(other.communityId, communityId) || other.communityId == communityId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.images, _images)&&(identical(other.video, video) || other.video == video)&&(identical(other.user, user) || other.user == user)&&(identical(other.community, community) || other.community == community)&&(identical(other.count, count) || other.count == count)&&(identical(other.isLiked, isLiked) || other.isLiked == isLiked)&&(identical(other.isSaved, isSaved) || other.isSaved == isSaved));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,content,type,communityId,createdAt,const DeepCollectionEquality().hash(_images),video,user,community,count,isLiked,isSaved);
+    return Object.hash(runtimeType,id,content,type,status,rejectionReason,communityId,createdAt,const DeepCollectionEquality().hash(_images),video,user,community,count,isLiked,isSaved);
 }
 
 @override
 String toString() {
-    return 'PostDto(id: $id, content: $content, type: $type, communityId: $communityId, createdAt: $createdAt, images: $images, video: $video, user: $user, community: $community, count: $count, isLiked: $isLiked, isSaved: $isSaved)';
+    return 'PostDto(id: $id, content: $content, type: $type, status: $status, rejectionReason: $rejectionReason, communityId: $communityId, createdAt: $createdAt, images: $images, video: $video, user: $user, community: $community, count: $count, isLiked: $isLiked, isSaved: $isSaved)';
 }
 
 
@@ -313,7 +317,7 @@ abstract mixin class _$PostDtoCopyWith<$Res> implements $PostDtoCopyWith<$Res> {
   factory _$PostDtoCopyWith(_PostDto value, $Res Function(_PostDto) _then) = __$PostDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String content, String? type, String communityId, String? createdAt, List<String> images, String? video, PostUserDto user, PostCommunityDto? community,@JsonKey(name: '_count') PostCountDto count, bool isLiked, bool isSaved
+ String id, String content, String? type, String? status, String? rejectionReason, String communityId, String? createdAt, List<String> images, String? video, PostUserDto user, PostCommunityDto? community,@JsonKey(name: '_count') PostCountDto count, bool isLiked, bool isSaved
 });
 
 
@@ -330,11 +334,13 @@ class __$PostDtoCopyWithImpl<$Res>
 
 /// Create a copy of PostDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? content = null,Object? type = freezed,Object? communityId = null,Object? createdAt = freezed,Object? images = null,Object? video = freezed,Object? user = null,Object? community = freezed,Object? count = null,Object? isLiked = null,Object? isSaved = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? content = null,Object? type = freezed,Object? status = freezed,Object? rejectionReason = freezed,Object? communityId = null,Object? createdAt = freezed,Object? images = null,Object? video = freezed,Object? user = null,Object? community = freezed,Object? count = null,Object? isLiked = null,Object? isSaved = null,}) {
   return _then(_PostDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
 as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as String?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String?,rejectionReason: freezed == rejectionReason ? _self.rejectionReason : rejectionReason // ignore: cast_nullable_to_non_nullable
 as String?,communityId: null == communityId ? _self.communityId : communityId // ignore: cast_nullable_to_non_nullable
 as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as String?,images: null == images ? _self._images : images // ignore: cast_nullable_to_non_nullable

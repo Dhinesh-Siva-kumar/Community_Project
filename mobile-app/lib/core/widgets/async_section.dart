@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../network/api_exception.dart';
 
@@ -55,7 +56,7 @@ class InlineError extends StatelessWidget {
           ),
         ),
         if (onRetry != null)
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(onPressed: onRetry, child: Text(tr('Retry'))),
       ],
     );
   }
@@ -71,7 +72,7 @@ class SkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Loading',
+      label: tr('Loading'),
       child: Container(
         height: height,
         width: width,

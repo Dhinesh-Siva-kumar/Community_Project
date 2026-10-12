@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Tamilya needs access to your photos so you can add them to community posts.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Tamilya needs the camera so you can take photos for community posts.</string>
 </dict>
 </plist>

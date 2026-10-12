@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -43,7 +44,7 @@ class OtpField extends StatelessWidget {
         LengthLimitingTextInputFormatter(AppConstants.otpLength),
       ],
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(letterSpacing: 12),
-      decoration: const InputDecoration(hintText: '••••••', labelText: 'Verification code'),
+      decoration: InputDecoration(hintText: tr('••••••'), labelText: tr('Verification code')),
       validator: Validators.otp,
       forceErrorText: forceErrorText,
       textInputAction: TextInputAction.done,
@@ -105,8 +106,8 @@ class DevOtpNotice extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 16),
         child: InfoBanner(
           icon: Icons.developer_mode,
-          message: 'Development code: $otp\n'
-              '(Shown because the server has no SMS provider or runs in dev mode.)',
+          message: tr('Development code: $otp\n'
+              '(Shown because the server has no SMS provider or runs in dev mode.)'),
         ),
       );
 }
@@ -154,7 +155,7 @@ class CountryPickerField extends StatelessWidget {
         child: InputDecorator(
           isEmpty: selected == null,
           decoration: InputDecoration(
-            labelText: 'Country',
+            labelText: tr('Country'),
             prefixIcon: const Icon(Icons.public),
             suffixIcon: const Icon(Icons.arrow_drop_down),
             errorText: field.errorText,
@@ -163,7 +164,7 @@ class CountryPickerField extends StatelessWidget {
           child: selected == null
               ? null
               : Text(
-                  '${selected!.flagEmoji} ${selected!.name} (${selected!.dialCode})',
+                  tr('${selected!.flagEmoji} ${selected!.name} (${selected!.dialCode})'),
                   overflow: TextOverflow.ellipsis,
                 ),
         ),
@@ -206,16 +207,16 @@ class _CountrySheetState extends State<_CountrySheet> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: TextField(
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search country or code',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  hintText: tr('Search country or code'),
+                  prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
             ),
             Expanded(
               child: results.isEmpty
-                  ? const Center(child: Text('No matching country'))
+                  ? Center(child: Text(tr('No matching country')))
                   : ListView.builder(
                       itemCount: results.length,
                       itemBuilder: (context, i) {
@@ -307,7 +308,7 @@ class _OtpStepState extends State<OtpStep> {
       children: [
         FormHeader(
           title: widget.title,
-          subtitle: 'Enter the 6-digit code we sent to ${widget.sentTo}.',
+          subtitle: tr('Enter the 6-digit code we sent to ${widget.sentTo}.'),
         ),
         if (widget.devOtp != null) DevOtpNotice(otp: widget.devOtp!),
         if (widget.generalError != null) ...[
@@ -349,7 +350,7 @@ class _OtpStepState extends State<OtpStep> {
         ),
         TextButton(
           onPressed: widget.submitting ? null : widget.onChangeDetails,
-          child: const Text('Change details'),
+          child: Text(tr('Change details')),
         ),
       ],
     );

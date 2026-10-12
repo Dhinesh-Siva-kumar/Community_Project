@@ -1,5 +1,9 @@
 import 'package:intl/intl.dart';
 
+import '../i18n/i18n.dart';
+
+bool get _ta => currentLanguage == AppLanguage.ta;
+
 const _months = {
   'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6, //
   'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12,
@@ -32,6 +36,14 @@ DateTime? parseServerDate(String? value) {
 /// "just now", "5m ago", "3h ago", "2d ago", "3w ago", else "7 Oct 2026".
 String timeAgo(DateTime date, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(date);
+  if (_ta) {
+    if (diff.inMinutes < 1) return 'இப்போது';
+    if (diff.inHours < 1) return '${diff.inMinutes} நிமி. முன்';
+    if (diff.inDays < 1) return '${diff.inHours} மணி முன்';
+    if (diff.inDays < 7) return '${diff.inDays} நாள் முன்';
+    if (diff.inDays < 30) return '${diff.inDays ~/ 7} வாரம் முன்';
+    return DateFormat('d MMM yyyy').format(date);
+  }
   if (diff.inMinutes < 1) return 'just now';
   if (diff.inHours < 1) return '${diff.inMinutes}m ago';
   if (diff.inDays < 1) return '${diff.inHours}h ago';
@@ -42,9 +54,9 @@ String timeAgo(DateTime date, {DateTime? now}) {
 
 /// Same cut-offs as the web dashboards (before 12, before 17, otherwise).
 String greetingFor(DateTime time) {
-  if (time.hour < 12) return 'Good morning';
-  if (time.hour < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (time.hour < 12) return tr('Good morning');
+  if (time.hour < 17) return tr('Good afternoon');
+  return tr('Good evening');
 }
 
 /// "Today", "Yesterday", "Oct 3" (this year) or "Oct 3, 2025".
@@ -52,8 +64,8 @@ String dayGroupLabel(DateTime date, {DateTime? now}) {
   final today = _dateOnly(now ?? DateTime.now());
   final day = _dateOnly(date);
   final days = today.difference(day).inDays;
-  if (days == 0) return 'Today';
-  if (days == 1) return 'Yesterday';
+  if (days == 0) return tr('Today');
+  if (days == 1) return tr('Yesterday');
   return DateFormat(day.year == today.year ? 'MMM d' : 'MMM d, y').format(day);
 }
 

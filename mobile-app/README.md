@@ -7,10 +7,19 @@ Android + iOS client for the Tamilya community platform. It talks to the
 **Phase 1 (done):** project setup, environment config, Splash, Greeting,
 Login, Register (with phone OTP), Forgot/Reset password (with OTP).
 
-**Phase 2 (current):** role-aware landing after sign-in, mirroring the web app —
-**ADMIN → Admin Dashboard**, everyone else → **Home** — each inside a
-bottom-navigation shell (see §8a). Tabs whose module isn't built on mobile yet
-show a "Coming soon" page.
+**Phases 2–7 (done):** role-aware landing (**ADMIN → Admin Dashboard**, everyone
+else → **Home**) inside bottom-navigation shells, then Community (browse, join,
+post with photos, my posts), Notifications, admin Approval, Jobs / Business /
+Events, Profile, admin tools (Users, Communities, listings, Analytics, Audit
+log) and Student Connect. See §8a.
+
+**Phases 8–11 (done):** feature parity with the web — Approval for all seven
+queues (posts, communities, businesses, jobs, events, students, mentors);
+create / edit / delete your own communities, posts (photos or video), jobs,
+businesses and events; Student Connect registration, mentor application and
+settings, in-app chat (when the server's chat model is on) and the admin
+Students tools; English / தமிழ் switch; app icon. Still web-only: PDF
+verification documents (photos work) and admin creation of users / master data.
 
 | | |
 |---|---|
@@ -20,7 +29,7 @@ show a "Coming soon" page.
 | State / routing / HTTP | `flutter_riverpod` 3, `go_router`, `dio` |
 | Token storage | `flutter_secure_storage` (Keychain / Android Keystore) — never SharedPreferences |
 | Models | `freezed` + `json_serializable` (code-generated) |
-| Other | `flutter_svg` (logo), `intl` (dates/numbers), `fl_chart` (admin growth chart); dev-only: `mocktail` |
+| Other | `flutter_svg` (logo), `intl` (dates/numbers), `fl_chart` (admin growth chart), `image_picker` (photos / video / avatar), `url_launcher` (call / WhatsApp / email / maps / links), `flutter_localizations` (Tamil); dev-only: `mocktail`, `flutter_launcher_icons` |
 
 ---
 
@@ -212,7 +221,8 @@ mobile-app/
       router/              go_router: role-aware redirect guard + user/admin bottom-nav shells
       theme/               colours/typography copied from the web app
       utils/               validators, phone rules, extensions, date_utils, media_url
-      widgets/             logo, form scaffold, buttons, banners, dashboard building blocks
+      widgets/             logo, form scaffold, buttons, banners, dashboard building blocks,
+                           grid_card (GridCard/CoverArt/InfoPill), view_mode (grid/list toggle)
                            (SectionCard, AsyncSection, StatTile, DashboardHero, ComingSoon…)
     features/
       greeting/presentation/   splash_screen, greeting_screen
@@ -224,7 +234,13 @@ mobile-app/
       feed/                community stream: posts, like/save, comments (reused by later Community tab)
       home/                user Home: activity stats, stream, jobs, suggested communities, events, businesses
       admin_dashboard/     admin Dashboard: overview, queues, growth chart, activity, audit log
-      notifications/       unread count for the bell
+      notifications/       bell count + notifications page (tap → post / community / approval)
+      community/           community list (All / Joined / Trending / Mine; card grid or list, Suggested rail), detail (posts / my posts / members / about), new post
+      listings/            jobs, businesses, events: list (All / Saved / Mine), detail, save
+      profile/             my profile, edit (+ photo), saved posts, notification settings
+      approval/            admin Approval queues (posts, communities)
+      admin_tools/         admin Users, Communities, Analytics, Audit log
+      student_connect/     discover students / mentors, requests, connections, saved
   test/
 ```
 
@@ -248,34 +264,72 @@ mobile-app/
   like `USERNAME_ALREADY_TAKEN`) or as a banner.
 - Requests send `Accept-Language: en` (Phase 1 is English-only).
 
-## 8a. After sign-in (Phase 2)
+## 8a. After sign-in
 
 `AppRoutes.redirect` sends an ADMIN to `/admin/dashboard` and everyone else to
 `/home`, and keeps each role out of the other's paths (`/admin/*` vs the rest),
-like the web `adminGuard` / `noAdminGuard`. `/notifications` is open to both.
+like the web `adminGuard` / `noAdminGuard`. `/notifications` and `/posts/:id`
+are open to both. The router only re-runs redirects when sign-in state or role
+changes (not on profile edits).
 
 | Role | Bottom tabs | "More" sheet |
 |---|---|---|
-| User | **Home**, Community, Business, Jobs | Events, Student Connect, Profile, Logout |
-| Admin | **Dashboard**, Community, Approval (red badge = pending total), Users | Business, Jobs, Events, Students, Analytics, Audit Log, Profile, Logout |
+| User | **Home**, **Community**, **Business**, **Jobs** | Events, Student Connect, Profile, Logout |
+| Admin | **Dashboard**, **Community**, **Approval** (badge = pending total), **Users** | Business, Jobs, Events, Students *(coming soon)*, Analytics, Audit Log, Profile, Logout |
 
-Only **Home** and **Dashboard** are built; the rest show "Coming soon".
-
-| Screen | Calls |
+| Screen | API (under `/api`) |
 |---|---|
-| App bar bell | `GET /api/notifications/unread-count` |
-| Home | `GET /api/users/dashboard`, `GET /api/posts?joined=true&limit=20`, `POST/DELETE /api/posts/:id/like`, `POST/DELETE /api/posts/:id/save`, `GET/POST /api/posts/:id/comments`, `GET /api/jobs?limit=4&sortBy=newest`, `GET /api/communities/suggested?limit=3`, `POST /api/communities/:id/join`, `GET /api/events?status=upcoming&country=…`, `GET /api/business?limit=3&sortBy=joined` |
-| Admin Dashboard | `GET /api/users/dashboard`, `GET /api/users/charts?from&to`, `GET /api/communities/analytics`, `GET /api/users/audit-logs?limit=5`; Approval badge: `GET /api/{posts,communities,business,jobs,events}/pending-count` + `/api/student-connect/verification-queue-count` |
+| Bell / Notifications | `GET /notifications`, `/notifications/unread-count`, `PUT /notifications/:id/read`, `/read-all` |
+| Home | `GET /users/dashboard`, `/posts?joined=true`, `/jobs`, `/communities/suggested`, `/events`, `/business`; like/save/comment on posts |
+| Community | `GET /communities[?joined=true&search]`, `/communities/:id`, `/:id/members`, `POST /:id/join`, `/:id/leave`, `GET /posts?communityId`, `/posts/mine`, `POST /posts` (JSON, or multipart `images[]`), `DELETE /posts/:id` |
+| Jobs / Business / Events | `GET /{jobs,business,events}[/saved|/mine]`, `/:id`, `POST|DELETE /:id/save`, `POST|DELETE /jobs/:id/interest`, `GET /business/categories` |
+| Profile | `GET|PUT /users/profile` (multipart `avatar`), `GET /posts/saved`, `GET|PUT /notifications/preferences` |
+| Student Connect | `GET /student-connect/me`, `/search`, `/profile/:userId`, `POST /saved/:userId`, `GET /saved`, `POST /connections/requests`, `GET /connections/requests`, `POST /connections/requests/:id/accept|decline`, `GET /connections` |
+| Admin Dashboard / Analytics | `GET /users/dashboard`, `/users/charts`, `/communities/analytics`, `/users/audit-logs` |
+| Admin Approval | `GET /posts/pending`, `/communities/pending`, `PUT /{posts,communities}/:id/{approve,reject,request-more-info}`; other queue counts |
+| Admin Users / Community | `GET /users`, `PUT /users/:id/{block,unblock,trust,untrust}`, `GET /communities?approvalStatus` |
 
-- Every dashboard section loads independently — one failing endpoint shows a
-  retry row in its own card only. Pull down to refresh everything.
-- Like and save update instantly and roll back if the server refuses.
+- Every list pages in from the API (pull to refresh, loads more near the end);
+  each dashboard section loads independently with its own retry.
+- Like / save / interest update instantly and roll back if the server refuses
+  ("already done" 409/404 answers count as success).
+- Non-admin posts are always **pending** until an admin approves them; authors
+  see the status (and the admin's reason) under **My posts**.
 - Uploaded images come back as `/uploads/...` paths and are loaded from the API
   origin (`API_BASE_URL` without `/api`), like the web `ImageUrlPipe`.
 - `GET /users/audit-logs` returns JS `Date.toString()` timestamps rather than
   ISO-8601; `parseServerDate` (`core/utils/date_utils.dart`) reads both.
-- Not yet on mobile: post sharing, image lightbox, video playback, Tamil
-  machine translation of posts.
+- Android declares `<queries>` for https / tel / mailto so the contact buttons
+  work on Android 11+; iOS has photo-library and camera usage strings.
+
+## 8b. Language (English / தமிழ்)
+
+- Switch from the account menu, the Profile page or the welcome screen; the
+  choice is stored on the device and sent to the API as `Accept-Language`.
+- UI strings are wrapped in `tr('English text')` (`lib/core/i18n/i18n.dart`);
+  Tamil comes from `lib/core/i18n/ta_strings.dart`. Add a new string by
+  wrapping it in `tr()` and adding the same English key there — anything
+  without an entry stays in English.
+- Dates / "5m ago" have Tamil forms in `core/utils/date_utils.dart`.
+  Server-provided text (notification messages, names) is shown as sent.
+
+## 8b-2. Grid / list views
+
+Browse pages — Community, Jobs, Business, Events, Student Connect Discover
+and the admin Community / Business / Jobs / Events lists — have a grid/list
+toggle next to Filters (`core/widgets/view_mode.dart`, remembered per page
+while the app runs). User pages open as a card grid (2 columns on phones,
+3 on tablets, 1 under 300 px); admin pages open as the denser list. Grid
+cards are built from `GridCard` + `CoverArt` (image, or a gradient seeded
+by the name) in `core/widgets/grid_card.dart`, and laid out by
+`PagedListView(gridColumns: gridColumnsFor)` in equal-height rows — so
+never put a `LayoutBuilder` inside a grid card (it can't report intrinsic
+sizes). Feeds, notifications, queues and logs stay lists.
+
+## 8c. App icon
+
+`assets/icon/*.png` are rendered from `assets/images/logo.svg`:
+`flutter test tool/render_launcher_icon_test.dart && dart run flutter_launcher_icons`.
 
 ## 9. Known limitations
 
@@ -286,5 +340,7 @@ Only **Home** and **Dashboard** are built; the rest show "Coming soon".
 - **Google sign-in is not in Phase 1.** The backend verifies Google ID tokens
   against the *web* client ID only; supporting the mobile clients needs a
   small backend change plus the `google_sign_in` package.
-- **Tamil UI** (the web app's second language) is not yet translated in the app.
-- Launcher icon and native splash are still Flutter defaults.
+- Tamil translations were written for this app — have a native speaker review
+  them; sentences built from numbers or names stay partly English.
+- Student Connect chat refreshes by polling every 5 s (no socket yet).
+- The native splash screen is still the Flutter default.

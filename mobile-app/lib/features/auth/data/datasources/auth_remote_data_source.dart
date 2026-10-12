@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/api_exception.dart';
@@ -123,8 +124,8 @@ class AuthRemoteDataSource {
   static Map<String, dynamic> _body(Response<Map<String, dynamic>> res) =>
       res.data ?? (throw _malformed());
 
-  static ApiException _malformed() => const ApiException(
-        message: 'Unexpected response from the server.',
+  static ApiException _malformed() => ApiException(
+        message: tr('Unexpected response from the server.'),
         code: 'MALFORMED_RESPONSE',
       );
 }

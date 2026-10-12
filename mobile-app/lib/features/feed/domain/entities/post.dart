@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 part 'post.freezed.dart';
 
@@ -16,12 +17,35 @@ enum PostType {
         _ => general,
       };
 
-  String get label => switch (this) {
+  String get label => tr(switch (this) {
         general => 'General',
         help => 'Help',
         emergency => 'Emergency',
         enquiry => 'Enquiry',
+      });
+}
+
+/// Moderation state (`posts.status`). Others only ever see approved posts;
+/// the author sees all of theirs in "My posts".
+enum PostStatus {
+  pending,
+  approved,
+  needsInfo,
+  rejected;
+
+  static PostStatus fromApi(String? value) => switch (value?.toUpperCase()) {
+        'PENDING' => pending,
+        'NEEDS_INFO' => needsInfo,
+        'REJECTED' => rejected,
+        _ => approved,
       };
+
+  String get label => tr(switch (this) {
+        pending => 'Pending approval',
+        approved => 'Approved',
+        needsInfo => 'Needs more info',
+        rejected => 'Rejected',
+      });
 }
 
 @freezed
@@ -57,6 +81,8 @@ abstract class Post with _$Post {
     @Default(0) int commentCount,
     @Default(false) bool isLiked,
     @Default(false) bool isSaved,
+    @Default(PostStatus.approved) PostStatus status,
+    String? rejectionReason,
   }) = _Post;
 }
 

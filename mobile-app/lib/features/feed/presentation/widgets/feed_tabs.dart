@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../controllers/feed_controller.dart';
 
@@ -26,7 +27,7 @@ class FeedTabs extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                label: Text(tab.label),
+                label: Text(tr(tab.label)),
                 selected: tab == selected,
                 showCheckmark: false,
                 selectedColor: colorOf(tab).withValues(alpha: 0.16),

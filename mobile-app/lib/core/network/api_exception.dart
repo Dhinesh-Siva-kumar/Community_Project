@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 /// Every failure coming out of the network layer is turned into this.
 ///
@@ -25,28 +26,28 @@ class ApiException implements Exception {
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:
-        return const ApiException(
-          message: 'The server took too long to respond. Please try again.',
+        return ApiException(
+          message: tr('The server took too long to respond. Please try again.'),
           code: timeoutCode,
         );
       case DioExceptionType.connectionError:
-        return const ApiException(
-          message: "Can't reach the server. Check your internet connection.",
+        return ApiException(
+          message: tr("Can't reach the server. Check your internet connection."),
           code: networkCode,
         );
       case DioExceptionType.cancel:
-        return const ApiException(message: 'Request cancelled.', code: 'CANCELLED');
+        return ApiException(message: tr('Request cancelled.'), code: 'CANCELLED');
       case DioExceptionType.badCertificate:
-        return const ApiException(
-          message: 'Secure connection to the server failed.',
+        return ApiException(
+          message: tr('Secure connection to the server failed.'),
           code: networkCode,
         );
       case DioExceptionType.badResponse:
       case DioExceptionType.unknown:
         final response = e.response;
         if (response == null) {
-          return const ApiException(
-            message: "Can't reach the server. Check your internet connection.",
+          return ApiException(
+            message: tr("Can't reach the server. Check your internet connection."),
             code: networkCode,
           );
         }

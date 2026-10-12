@@ -21,6 +21,15 @@ class FeedRemoteDataSource {
         return parseDataList(res.data, PostDto.fromJson);
       });
 
+  Future<PostDto> post(String postId) => guardApi(() async {
+        final res = await _dio.get<Object?>(ApiEndpoints.post(postId));
+        return PostDto.fromJson(jsonObject(res.data));
+      });
+
+  Future<void> deletePost(String postId) => guardApi(() async {
+        await _dio.delete<Object?>(ApiEndpoints.post(postId));
+      });
+
   Future<int> like(String postId) => _likeCount(_dio.post<Object?>(ApiEndpoints.postLike(postId)));
 
   Future<int> unlike(String postId) =>
@@ -49,6 +58,18 @@ class FeedRemoteDataSource {
           data: {'content': content},
         );
         return CommentDto.fromJson(jsonObject(res.data));
+      });
+
+  Future<void> reportPost(String postId, String? reason) => guardApi(() async {
+        await _dio.post<Object?>('/reports', data: {
+          'targetType': 'POST',
+          'targetId': postId,
+          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        });
+      });
+
+  Future<void> deleteComment(String commentId) => guardApi(() async {
+        await _dio.delete<Object?>('/posts/comments/${Uri.encodeComponent(commentId)}');
       });
 
   /// Like/unlike answer `{ message, likeCount }`.

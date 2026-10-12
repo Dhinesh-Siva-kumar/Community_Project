@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../admin_dashboard/presentation/controllers/admin_dashboard_providers.dart';
 import 'nav_config.dart';
@@ -32,11 +34,17 @@ class AppShell extends ConsumerWidget {
                 children: [
                   AppLogo(size: 28),
                   SizedBox(width: 10),
-                  Text(AppConstants.appName),
+                  Flexible(child: Text(AppConstants.appName, overflow: TextOverflow.ellipsis)),
                 ],
               )
-            : Text(config.tabs[index].label),
+            : Text(tr(config.tabs[index].label)),
         actions: [
+          if (!config.isAdmin)
+            IconButton(
+              tooltip: tr('Search'),
+              icon: const Icon(Icons.search),
+              onPressed: () => context.push(AppRoutes.search),
+            ),
           const NotificationBell(),
           ProfileMenuButton(config: config),
           const SizedBox(width: 4),
@@ -58,9 +66,9 @@ class AppShell extends ConsumerWidget {
             NavigationDestination(
               icon: _withBadge(tab, approvalCount, Icon(tab.icon)),
               selectedIcon: _withBadge(tab, approvalCount, Icon(tab.selectedIcon)),
-              label: tab.label,
+              label: tr(tab.label),
             ),
-          const NavigationDestination(icon: Icon(Icons.apps), label: 'More'),
+          NavigationDestination(icon: const Icon(Icons.apps), label: tr('More')),
         ],
       ),
     );
@@ -69,6 +77,6 @@ class AppShell extends ConsumerWidget {
   /// Red dot on the admin Approval tab while anything is pending.
   static Widget _withBadge(ShellTab tab, int approvalCount, Widget icon) =>
       tab.label == 'Approval' && approvalCount > 0
-          ? Badge(label: Text('$approvalCount'), child: icon)
+          ? Badge(label: Text(tr('$approvalCount')), child: icon)
           : icon;
 }

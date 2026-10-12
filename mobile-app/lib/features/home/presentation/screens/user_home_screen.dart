@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/dashboard_hero.dart';
@@ -25,7 +26,7 @@ class UserHomeScreen extends ConsumerWidget {
         children: [
           DashboardHero(
             name: user == null ? 'there' : firstName(user.displayName, user.userName),
-            subtitle: "Here's what's happening in your communities.",
+            subtitle: tr("Here's what's happening in your communities."),
           ),
           const ActivityGrid(),
           const CommunityStreamSection(),

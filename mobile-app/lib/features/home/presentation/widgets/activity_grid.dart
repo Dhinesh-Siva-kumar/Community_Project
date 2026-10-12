@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/async_section.dart';
@@ -17,7 +18,7 @@ class ActivityGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(userActivityStatsProvider);
     return SectionCard(
-      title: 'Your Activity',
+      title: tr('Your Activity'),
       icon: Icons.insights_outlined,
       child: AsyncSection(
         value: stats,
@@ -26,28 +27,28 @@ class ActivityGrid extends ConsumerWidget {
         data: (s) => TwoColumnGrid(
           children: [
             StatTile(
-              label: 'Communities',
+              label: tr('Communities'),
               value: '${s.joinedCommunities}',
               icon: Icons.groups_outlined,
               color: const Color(0xFF16A34A),
               onTap: () => context.go(AppRoutes.community),
             ),
             StatTile(
-              label: 'Businesses',
+              label: tr('Businesses'),
               value: '${s.userBusinesses}',
               icon: Icons.storefront_outlined,
               color: const Color(0xFF2563EB),
               onTap: () => context.go(AppRoutes.business),
             ),
             StatTile(
-              label: 'Events',
+              label: tr('Events'),
               value: '${s.userEvents}',
               icon: Icons.event_outlined,
               color: const Color(0xFF7C3AED),
               onTap: () => context.push(AppRoutes.events),
             ),
             StatTile(
-              label: 'Jobs',
+              label: tr('Jobs'),
               value: '${s.userJobs}',
               icon: Icons.work_outline,
               color: const Color(0xFF0D9488),
