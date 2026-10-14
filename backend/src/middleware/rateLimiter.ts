@@ -57,6 +57,16 @@ export const studentChatMessageLimiter = rateLimit({
   message: { statusCode: 429, message: 'Too many messages, please slow down.' },
 });
 
+// Public contact form — no auth friction, so a tight per-IP cap is the main
+// defense against spam/abuse (plus the honeypot field at the DTO layer).
+export const contactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { statusCode: 429, message: 'Too many messages sent, please try again later.' },
+});
+
 // Each OpenAI call costs real money and this endpoint sits behind
 // `authenticate`, so key by user id (falling back to IP for the rare case
 // req.user is unset) rather than the shared apiLimiter's per-IP bucket —

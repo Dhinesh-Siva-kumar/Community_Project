@@ -2,11 +2,6 @@ import type { Knex } from 'knex';
 import * as dotenv from 'dotenv';
 dotenv.config();
 
-const result = dotenv.config();
-console.log('dotenv result:', result.error);
-console.log('DB_PASSWORD:', process.env.DB_PASSWORD);
-console.log('type:', typeof process.env.DB_PASSWORD);
-
 const base: Knex.Config = {
   client: 'pg',
   connection: {

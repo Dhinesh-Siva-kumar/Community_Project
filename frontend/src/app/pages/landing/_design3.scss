@@ -1,0 +1,828 @@
+@use '../../../assets/styles/index' as *;
+
+// ============================================================
+// DESIGN 3 — new section styles for the landing page redesign.
+// See docs/design-3/DESIGN-3.md. Pulled into landing.component.scss via
+// `@use`. Only genuinely new class names live here — tweaks to a class
+// landing.component.scss still owns are made directly in that file so
+// cascade order never has to be reasoned about between the two files.
+// ============================================================
+
+// ── NAV — mobile-only short label swap (full breakpoint rules in the
+// MOBILE OPTIMISATION block at the bottom of this file). `!important` on
+// the .nv-login/.nv-short toggles below: this partial's CSS is emitted
+// before landing.component.scss's own `.lp-btn { display: inline-flex }`
+// (Sass requires `@use` at the top of the file it's used from), so a
+// same-specificity `display` override here would otherwise lose. ──
+.nv-short { display: none; }
+
+// Quick-link rail shown only ≤1000px, since .lp-nav-links hides there.
+.mnav {
+  display: none;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-lg;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--lp-card-bg);
+  border-bottom: 1px solid var(--lp-border);
+  position: sticky;
+  top: 0;
+  z-index: $z-sticky;
+  &::-webkit-scrollbar { display: none; }
+  a {
+    flex-shrink: 0;
+    font-size: $font-size-xs;
+    font-weight: $font-weight-medium;
+    color: var(--lp-muted);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: $radius-full;
+    border: 1px solid var(--lp-border);
+    white-space: nowrap;
+    &.active { color: var(--lp-text); border-color: var(--lp-primary); background: var(--lp-bg-alt); }
+  }
+}
+
+// ============================================================
+// STATS PANEL
+// ============================================================
+// Exact translation of docs/design-3/design-3.reference.dc.html's
+// .statpanel/.statlive/.statgrid/.stat/.av/.statnum/.statlbl/.stattag.
+// No overlap trick on the section itself — the reference has none (the
+// "straddling the hero edge" note in its own markup comment isn't backed
+// by any actual CSS; ordinary positive padding only).
+#stats { background: var(--lp-bg); padding-block: 64px 8px; }
+.statpanel {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(var(--lp-card-bg), var(--lp-card-bg)) padding-box,
+              linear-gradient(135deg, #34D399, #60A5FA, #FBBF24, #F97316, #A78BFA) border-box;
+  border: 3px solid transparent;
+  border-radius: 28px;
+  box-shadow: 0 20px 48px rgba(60, 30, 5, 0.18);
+  padding: 20px clamp(14px, 2.4vw, 32px) 8px;
+}
+.statlive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  font-family: $font-family-header;
+  font-weight: $font-weight-bold;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lp-text2);
+  padding-bottom: 14px;
+}
+.statasof { font-weight: $font-weight-medium; letter-spacing: 0.04em; text-transform: none; color: var(--lp-muted); }
+.livedot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #10B981;
+  animation: livepulse 2s infinite;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes livepulse {
+  70% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+.statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; }
+.stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 14px 12px 22px;
+  & + &::before { content: ''; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: var(--lp-border); @media (max-width: 700px) { display: none; } }
+}
+.statnum {
+  font-family: $font-family-header;
+  font-weight: $font-weight-extrabold;
+  font-size: clamp(34px, 3.6vw, 48px);
+  line-height: 1.05;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.statlbl { font-family: $font-family-header; font-weight: $font-weight-bold; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lp-text); }
+.avstack { display: flex; align-items: center; justify-content: center; height: 58px; padding-left: 10px; }
+.av {
+  box-sizing: border-box;
+  height: 40px;
+  min-width: 40px;
+  border-radius: $radius-full;
+  border: 3px solid var(--lp-card-bg);
+  margin-left: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: $font-family-header;
+  font-weight: $font-weight-bold;
+  font-size: 12px;
+  color: #fff;
+  padding-inline: 6px;
+  box-shadow: 0 4px 10px rgba(60, 30, 5, 0.18);
+  overflow: hidden;
+  &:first-child { margin-left: 0; }
+  &:has(img) { padding-inline: 0; }
+  img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+}
+.stattag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 12px;
+  border-radius: $radius-full;
+  border: 1px solid;
+  font-family: $font-family-header;
+  font-weight: $font-weight-semibold;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+@for $i from 0 through 4 {
+  .stattag-#{$i} {
+    color: var(--lp-stat-tc-#{$i});
+    background: color-mix(in srgb, var(--lp-stat-tc-#{$i}) 14%, transparent);
+    border-color: color-mix(in srgb, var(--lp-stat-tc-#{$i}) 38%, transparent);
+  }
+}
+
+// ============================================================
+// SHARED SECTION HEADER PRIMITIVES — reused by Categories + Why, exact
+// translation of the reference's global `.badge`/`.h2` rules.
+// ============================================================
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  border-radius: $radius-full;
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: $font-weight-bold;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--lp-badgebg);
+  border: 1px solid var(--lp-badgeborder);
+  color: var(--lp-badgetext);
+}
+.h2 {
+  margin: 0;
+  font-family: $font-family-header;
+  font-weight: $font-weight-extrabold;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.15;
+  color: var(--lp-text);
+  text-align: center;
+  text-wrap: balance;
+}
+
+// ============================================================
+// MODULE SLIDER ("Everything In One App") — exact translation of the
+// reference's #categories: .slidebar/.tabs/.tabbtn, .mods/.mod/.modvis,
+// .pcol/.pst, .uc/.ucm/.tile/.chp, .mb/.mh/.mp, .sc3/.sc, .mcta.
+// ============================================================
+#categories { padding-block: 64px 104px; }
+.cats-wrap { display: flex; flex-direction: column; align-items: center; gap: 64px; }
+.cats-head { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
+.cats-sub { margin: 0; color: var(--lp-muted); max-width: 36em; }
+
+.slidebar { display: flex; align-items: center; gap: $spacing-md; width: 100%; max-width: 980px; }
+.arrow {
+  flex: none;
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--lp-border);
+  background: var(--lp-card-bg);
+  color: var(--lp-text);
+  box-shadow: var(--lp-shadow);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  font-family: inherit;
+  &:hover { filter: brightness(0.97); }
+  @media (max-width: 700px) { width: 38px; height: 38px; }
+}
+.tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: $spacing-sm; overflow-x: auto; padding: 4px 2px; justify-content: center; scrollbar-width: none; &::-webkit-scrollbar { display: none; } @media (max-width: 700px) { justify-content: flex-start; } }
+.tabbtn {
+  flex: none;
+  cursor: pointer;
+  font-family: $font-family-body;
+  font-weight: $font-weight-semibold;
+  font-size: 14px;
+  border-radius: $radius-full;
+  padding: 10px 18px;
+  border: 1px solid var(--lp-border);
+  background: var(--lp-card-bg);
+  color: var(--lp-text2);
+  white-space: nowrap;
+  transition: filter $duration-short $easing-standard;
+  &.active { border-color: transparent; }
+  @media (max-width: 700px) { padding: 8px 14px; font-size: 13px; }
+}
+
+.mods { display: flex; flex-direction: column; gap: clamp(56px, 8vw, 104px); width: 100%; }
+.mod {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+  animation: slidein 0.5s ease both;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+  &.flip .modvis { order: 2; }
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    &.flip .modvis { order: 0; }
+  }
+}
+@keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+.modvis {
+  position: relative;
+  overflow: hidden;
+  border-radius: 44px 44px 44px 150px;
+  min-height: 660px;
+  padding: clamp(16px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: $spacing-md;
+  border: 1px solid color-mix(in srgb, var(--ac) 25%, transparent);
+  box-sizing: border-box;
+  background-color: color-mix(in srgb, var(--ac) 20%, #2a1405);
+  background-image:
+    linear-gradient(180deg, rgba(20, 8, 0, 0) 28%, rgba(30, 12, 2, 0.62) 100%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ac) 26%, transparent), transparent 62%),
+    var(--phimg);
+  background-repeat: no-repeat;
+  background-size: cover, cover, cover;
+  background-position: center, center, var(--php, center 20%);
+  box-shadow: 0 30px 60px rgba(60, 30, 5, 0.22);
+  > * { position: relative; }
+  @media (max-width: 640px) { min-height: 560px; border-radius: 30px 30px 30px 80px; }
+}
+.scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 8, 0, 0.05) 35%, rgba(25, 10, 2, 0.62) 100%); z-index: 0; }
+.pcol { position: absolute; left: 0; right: 0; top: 60px; height: 400px; z-index: 1; @media (max-width: 900px) { height: 340px; } }
+.pst { position: absolute; display: block; border-radius: 14px; border: 3px solid #fff; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); height: auto; max-width: none; }
+.pL { width: 68%; left: 6%; top: 0; transform: rotate(-3deg); }
+.pR { width: 68%; right: 5%; top: 150px; transform: rotate(2.5deg); @media (max-width: 900px) { top: 108px; } }
+.pA { width: 34%; left: 7%; top: 0; transform: rotate(-4deg); }
+.pA.pt { width: 36%; left: 50%; top: -6px; transform: translateX(-50%) rotate(3deg); } // single-poster modules (Business)
+.pB { width: 62%; right: 5%; top: 96px; transform: rotate(3deg); }
+.uc {
+  position: relative;
+  z-index: 2;
+  background: var(--lp-card-bg);
+  border: 1px solid var(--lp-border);
+  border-radius: $radius-lg;
+  box-shadow: 0 16px 36px rgba(60, 30, 5, 0.16);
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 470px;
+}
+.ucm { padding: 12px 14px; display: flex; align-items: center; gap: $spacing-md; }
+.tile {
+  flex: none;
+  width: 44px; height: 44px;
+  border-radius: 13px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+  font-family: $font-family-header;
+  font-weight: $font-weight-extrabold;
+  font-size: 15px;
+}
+.tile-grad { background: linear-gradient(135deg, var(--ac2), var(--ac)); }
+.tile-round { border-radius: 50%; }
+.uc-avatar-pair { display: flex; flex: none; .tile:nth-child(2) { margin-left: -12px; border: 3px solid var(--lp-card-bg); box-sizing: border-box; } }
+.uc-text { min-width: 0; flex: 1; }
+.uc-title { font-family: $font-family-header; font-weight: $font-weight-bold; font-size: 14.5px; color: var(--lp-text); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uc-meta { font-size: 12px; color: var(--lp-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chp-row { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-sm; padding: 12px 14px; }
+.chp-arrow { color: var(--lp-muted); }
+.chp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: $radius-full;
+  padding: 3px 11px;
+  font-family: $font-family-body;
+  font-weight: $font-weight-semibold;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--ac) 13%, transparent);
+  color: color-mix(in srgb, var(--ac) 68%, var(--lp-text));
+  border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent);
+  white-space: nowrap;
+}
+.solid {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px;
+  padding: 7px 16px;
+  font-family: $font-family-body;
+  font-weight: $font-weight-bold;
+  font-size: 12px;
+  color: #1C1917;
+  background: linear-gradient(135deg, #FBBF24, #F97316);
+}
+
+.mod-text { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; min-width: 0; }
+
+.mb {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  border-radius: $radius-full;
+  padding: 6px 14px 6px 8px;
+  font-family: $font-family-body;
+  font-weight: $font-weight-bold;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--ac) 68%, var(--lp-text));
+  background: color-mix(in srgb, var(--ac) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent);
+  align-self: flex-start;
+  i { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--ac2), var(--ac)); font-style: normal; color: #fff; font-size: 12px; }
+}
+.mh {
+  margin: 0;
+  font-family: $font-family-header;
+  font-weight: $font-weight-extrabold;
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.15;
+  color: var(--lp-text);
+  text-wrap: balance;
+  em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--ac2), var(--ac));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+.mp { margin: 0; font-size: 17px; line-height: 1.65; color: var(--lp-text2); max-width: 36em; }
+
+.sc3 { display: flex; flex-direction: column; gap: $spacing-md; }
+.sc {
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  border-radius: 18px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 11%, var(--lp-card-bg)), var(--lp-card-bg) 70%);
+  border: 1px solid color-mix(in srgb, var(--c) 22%, var(--lp-border));
+  h4 { margin: 0; font-family: $font-family-header; font-weight: $font-weight-bold; font-size: 16px; color: var(--c); }
+  p { margin: 1px 0 0; font-size: 14px; line-height: 1.45; color: var(--lp-text2); }
+  &.sc-c1 { --c: var(--c1); }
+  &.sc-c2 { --c: var(--c2); }
+  &.sc-c3 { --c: var(--c3); }
+}
+
+.mod-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-md; }
+.mcta {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  text-decoration: none;
+  font-family: $font-family-body;
+  font-weight: $font-weight-bold;
+  font-size: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--ac2), var(--ac));
+  border-radius: $radius-md;
+  padding: 13px 24px;
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--ac) 35%, transparent);
+}
+
+// ============================================================
+// WHY TAMILYA — exact translation of the reference's #why/.whyband:
+// .wy-wrap/.wy-head/.wy-grid, .wy-collage/.wy-line/.wy-ph (arch/circle/
+// asymmetric shapes), .wy-copy/.wy-lead/.wy-rows/.wy-row (zig-zag gradient
+// ribbons)/.wy-ic.
+// ============================================================
+.whyband { padding-block: 84px; background: var(--lp-bg-alt); border-block: 1px solid var(--lp-border); }
+.wy-wrap { display: flex; flex-direction: column; gap: 48px; align-items: center; }
+.wy-head { display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
+.wy-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }
+}
+.wy-collage {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 560 / 640;
+  justify-self: center;
+}
+.wy-line { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.wy-ph {
+  position: absolute;
+  margin: 0;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 22px 44px rgba(90, 40, 5, 0.22);
+  border: 4px solid var(--lp-card-bg);
+  box-sizing: border-box;
+  overflow: hidden;
+
+  figcaption {
+    position: absolute;
+    left: 10px; bottom: 10px;
+    border-radius: $radius-full;
+    padding: 5px 12px;
+    font-family: $font-family-header;
+    font-weight: $font-weight-bold;
+    font-size: 12px;
+    color: #fff;
+    background: rgba(20, 8, 0, 0.55);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+}
+.wy-a { left: 0; top: 6%; width: 50%; height: 56%; border-radius: 999px 999px 28px 28px; }
+.wy-b { right: 0; top: 0; width: 46%; height: 32%; border-radius: 28px; }
+.wy-c {
+  right: 6%; top: 36%;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  figcaption { left: 50%; transform: translateX(-50%); white-space: nowrap; bottom: 8%; }
+}
+.wy-d { left: 10%; top: 68%; width: 40%; height: 30%; border-radius: 28px; }
+.wy-e { right: 0; top: 68%; width: 44%; height: 30%; border-radius: 28px 110px 28px 28px; }
+
+.wy-copy { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; min-width: 0; }
+.wy-lead { margin: 0; font-size: 17px; line-height: 1.65; color: var(--lp-text2); max-width: 34em; }
+.wy-rows { display: flex; flex-direction: column; gap: $spacing-md; width: 100%; }
+.wy-row {
+  display: flex;
+  gap: $spacing-md;
+  align-items: center;
+  padding: 16px 22px 16px 16px;
+  border-radius: 30px 30px 30px 10px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c1) 13%, var(--lp-bg-alt)), color-mix(in srgb, var(--c2) 5%, var(--lp-bg-alt)));
+
+  &:nth-child(even) { margin-left: clamp(0px, 3vw, 36px); border-radius: 30px 10px 30px 30px; }
+
+  h3 { margin: 0; font-family: $font-family-header; font-weight: $font-weight-bold; font-size: 17px; color: var(--lp-text); }
+  p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--lp-text2); }
+}
+.wy-ic {
+  flex: none;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--c2), var(--c1));
+  box-shadow: 0 10px 20px color-mix(in srgb, var(--c1) 35%, transparent);
+  color: #fff;
+  font-size: $font-size-lg;
+}
+
+// ============================================================
+// FIND YOUR COUNTRY — "View all countries" pill
+// ============================================================
+.allc {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-sm $spacing-lg;
+  border-radius: $radius-full;
+  background: var(--lp-card-bg);
+  border: 1px solid var(--lp-border);
+  text-decoration: none;
+  transition: border-color $duration-short $easing-standard;
+  &:hover { border-color: var(--lp-primary); .allc-arrow { transform: translateX(3px); } }
+}
+.allc-flags {
+  display: flex;
+  img {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--lp-card-bg);
+    margin-left: -10px;
+    &:first-child { margin-left: 0; }
+  }
+}
+.allc-text { display: flex; flex-direction: column; text-align: left; }
+.allc-line1 { font-size: $font-size-sm; font-weight: $font-weight-semibold; color: var(--lp-text); }
+.allc-line2 { font-size: $font-size-xs; color: var(--lp-muted); }
+.allc-arrow {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--lp-cat-tint);
+  color: var(--lp-primary);
+  transition: transform $duration-short $easing-standard;
+}
+
+// ============================================================
+// ABOUT — arch photo + mission copy
+// ============================================================
+.ab-grid {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: $spacing-2xl;
+  align-items: center;
+  @include media-lg { grid-template-columns: 1fr; }
+}
+.ab-photo {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: 240px 240px 36px 36px;
+  overflow: hidden;
+  box-shadow: $shadow-lg;
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ab-photo-cap {
+    position: absolute;
+    left: 50%; bottom: $spacing-lg;
+    transform: translateX(-50%);
+    font-size: $font-size-xs;
+    font-weight: $font-weight-semibold;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.45);
+    padding: 5px 14px;
+    border-radius: $radius-full;
+    white-space: nowrap;
+  }
+}
+.ab-copy { display: flex; flex-direction: column; gap: $spacing-lg; }
+
+// ============================================================
+// TRUST & SAFETY — photo + pill, 2x2 icon grid, emergency banner
+// ============================================================
+.lp-trust-section {
+  position: relative;
+  background: linear-gradient(180deg, var(--lp-bg), color-mix(in srgb, #10B981 7%, var(--lp-bg)), var(--lp-bg));
+}
+.sf-grid {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: $spacing-3xl;
+  align-items: center;
+  margin-bottom: $spacing-2xl;
+  @include media-lg { grid-template-columns: 1fr; gap: $spacing-2xl; }
+}
+.sf-visual {
+  position: relative;
+  aspect-ratio: 9 / 10;
+  img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    border-radius: 44px 180px 44px 44px;
+    box-shadow: $shadow-lg;
+  }
+}
+.sf-shield {
+  position: absolute;
+  top: -16px; right: -16px;
+  width: 72px; height: 72px;
+  border-radius: 50%;
+  background: $color-success;
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: $font-size-2xl;
+  box-shadow: $shadow-md;
+  transform: rotate(6deg);
+}
+.sf-pill {
+  position: absolute;
+  left: $spacing-md; bottom: $spacing-md;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  background: var(--lp-card-bg);
+  border-radius: $radius-full;
+  padding: $spacing-xs $spacing-md $spacing-xs $spacing-xs;
+  box-shadow: $shadow-md;
+}
+.sf-pill-avatars {
+  display: flex;
+  img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 2px solid var(--lp-card-bg); margin-left: -10px; &:first-child { margin-left: 0; } }
+}
+.sf-pill-text { display: flex; flex-direction: column; }
+.sf-pill-title { font-size: $font-size-xs; font-weight: $font-weight-semibold; color: var(--lp-text); }
+.sf-pill-sub { font-size: 10px; color: var(--lp-muted); }
+.sf-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-lg;
+  @include media-sm { grid-template-columns: 1fr; }
+}
+.sf-item {
+  h4 { font-family: $font-family-header; font-size: $font-size-md; font-weight: $font-weight-semibold; color: var(--lp-text); margin: $spacing-sm 0 $spacing-xs; }
+  p { font-size: $font-size-sm; color: var(--lp-muted); margin: 0; line-height: $line-height-lg; }
+}
+.sf-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--lp-cat-tint);
+  color: var(--lp-cat-color);
+  font-size: $font-size-xl;
+  box-shadow: 0 10px 24px var(--lp-cat-tint);
+}
+.sf-help {
+  display: flex;
+  align-items: center;
+  gap: $spacing-lg;
+  padding: $spacing-xl;
+  border-radius: 36px;
+  background: linear-gradient(135deg, #BE123C, #7F1230);
+  color: #fff;
+  @include media-md { flex-direction: column; text-align: center; }
+}
+.sf-help-icon {
+  flex-shrink: 0;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex; align-items: center; justify-content: center;
+  font-size: $font-size-xl;
+}
+.sf-help-body {
+  flex: 1;
+  h3 { font-family: $font-family-header; font-size: $font-size-lg; font-weight: $font-weight-semibold; margin: 0 0 $spacing-xs; }
+  p { font-size: $font-size-sm; color: rgba(255, 255, 255, 0.85); margin: 0; line-height: $line-height-lg; }
+}
+.lp-btn-sf-help {
+  background: #fff;
+  color: #7F1230;
+  flex-shrink: 0;
+  &:hover { background: rgba(255, 255, 255, 0.9); }
+}
+
+// ============================================================
+// CLOSING CTA — flat marigold panel
+// ============================================================
+.lp-cta-section { padding-top: 0; }
+.cta-panel {
+  position: relative;
+  overflow: visible;
+  border-radius: 40px;
+  background: var(--lp-marigold);
+  padding: $spacing-3xl $spacing-xl $spacing-2xl;
+}
+.cta-kolam {
+  position: absolute;
+  width: 160px; height: 160px;
+  color: var(--lp-maroon);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.cta-kolam-tl { top: 0; left: 0; }
+.cta-kolam-tr { top: 0; right: 0; }
+.cta-inner { position: relative; z-index: 1; text-align: center; max-width: 680px; margin: 0 auto; }
+.cta-eyebrow { font-family: $font-family-header; font-weight: $font-weight-semibold; color: var(--lp-maroon); font-size: $font-size-sm; margin: 0 0 $spacing-md; }
+.cta-title { font-family: $font-family-header; font-weight: $font-weight-extrabold; font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); color: #3B1209; margin: 0 0 $spacing-md; }
+.cta-tag {
+  display: inline-block;
+  color: #fff;
+  background: var(--lp-maroon);
+  padding: 2px 14px;
+  border-radius: $radius-md;
+  transform: rotate(-1.5deg);
+}
+.cta-desc { color: rgba(59, 18, 9, 0.75); line-height: $line-height-lg; margin: 0 0 $spacing-xl; }
+.cta-actions { display: flex; justify-content: center; gap: $spacing-md; flex-wrap: wrap; }
+.lp-btn-cta-outline {
+  background: transparent;
+  color: #3B1209;
+  border: 2px solid rgba(59, 18, 9, 0.35);
+  box-sizing: border-box;
+  min-height: 52px;
+  &:hover { border-color: #3B1209; background: rgba(59, 18, 9, 0.06); }
+}
+.lp-btn-cta-primary { box-sizing: border-box; min-height: 52px; }
+
+.cta-photos {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(3px, 1.5vw, 16px);
+  margin-top: $spacing-2xl;
+  // Fluid padding too — the fixed $spacing-lg this used to carry doesn't
+  // leave enough room for 4 wider columns on the narrowest phones (down
+  // to a 320px viewport); it still settles at $spacing-lg (24px) itself
+  // from ~600px up.
+  padding: 0 clamp(8px, 4vw, $spacing-lg);
+}
+.cta-ar {
+  position: relative;
+  // Fluid width instead of a single hard breakpoint jump — scales
+  // continuously between the mobile floor and desktop ceiling so the
+  // photo strip stays proportioned at every viewport, not just the two
+  // sizes that used to be pinned. Tuned against .cta-photos's padding/gap
+  // above so 4 columns never overflow down to a 320px-wide viewport.
+  width: clamp(40px, 2px + 12vw, 176px);
+  border-radius: 999px 999px 0 0;
+  overflow: hidden;
+  box-shadow: $shadow-lg;
+  flex-shrink: 0;
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  span {
+    position: absolute;
+    left: 50%; bottom: $spacing-sm;
+    transform: translateX(-50%);
+    font-size: 10px; font-weight: $font-weight-semibold;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 3px 10px;
+    border-radius: $radius-full;
+    white-space: nowrap;
+  }
+}
+// aspect-ratio (not a fixed height) keeps each column's proportions
+// correct as `width` above scales fluidly across breakpoints. Less
+// extreme than the original 120/330..440 ratios (height ~3x width made
+// the columns read as narrow slivers) — same relative stagger, shorter
+// overall so width reads as more than a sliver next to the height.
+.cta-ar-1 { aspect-ratio: 120 / 200; }
+.cta-ar-2 { aspect-ratio: 120 / 250; }
+.cta-ar-3 { aspect-ratio: 120 / 220; }
+.cta-ar-4 { aspect-ratio: 120 / 270; }
+
+// ============================================================
+// FOOTER — marigold dot row
+// ============================================================
+.ft-dots {
+  height: 4px;
+  background-image: radial-gradient(circle, var(--lp-marigold-2) 1.5px, transparent 1.5px);
+  background-size: 26px 4px;
+  background-repeat: repeat-x;
+  opacity: 0.55;
+}
+
+// ============================================================
+// MOBILE OPTIMISATION (DESIGN-3.md §11)
+// Breakpoints: 1000 / 900 / 640 / 380.
+// ============================================================
+@media (max-width: 1000px) {
+  .mnav { display: flex; }
+  // .lp-nav-right (lang pill + theme + login + get-started) is hidden by
+  // landing.component.scss's own `@include media-lg` (<=1024px) in favor of
+  // the hamburger drawer — override back to a compact always-visible bar
+  // per the mobile spec (short "Join" button stays reachable without
+  // opening the drawer; Log In moves into the drawer only).
+  .lp-nav-right {
+    display: flex !important;
+    gap: $spacing-sm;
+  }
+  .nv-login { display: none !important; }
+  .nv-long { display: none; }
+  .nv-short { display: inline; }
+  // The hamburger drawer duplicates what the compact bar + .mnav already
+  // cover (section links, language, theme, join) once the compact bar is
+  // showing — drop it rather than let it fight the bar for space.
+  .lp-burger { display: none !important; }
+  .lp-mobile { display: none !important; }
+}
+@media (min-width: 1001px) {
+  .mnav { display: none; }
+}
+@media (max-width: 380px) {
+  app-language-toggle { display: none; }
+}
+
+@media (max-width: 900px) {
+  .lp-country-arrow-btn { display: none; }
+  .lp-country-scroll-wrap { gap: 0; }
+  .lp-country-scroll { margin: 0 (-$spacing-lg); padding: 0 $spacing-lg; }
+
+  .sf-help { border-radius: 28px; }
+}
+
+@media (max-width: 640px) {
+  #stats { padding-block: 40px 0 !important; }
+  .statpanel { border-width: 2px; border-radius: 22px; padding: 14px 10px 4px; }
+  .statgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .stat:last-child { grid-column: 1 / -1; }
+  .avstack { display: none; }
+  .stat { padding: 10px 6px 14px; }
+  .statnum { font-size: 32px; margin-top: 0; }
+  .statlbl { font-size: 11px; }
+  .stattag { margin-top: 2px; font-size: 11px; }
+  .statasof { display: block; width: 100%; text-align: center; }
+
+  #categories { padding-block: 40px 64px !important; }
+  .sc { padding: 14px 16px !important; }
+
+  #how-it-works, #about, #why { padding-block: 64px !important; }
+
+  .cta-photos { margin-top: $spacing-lg; }
+}
+
+// Exact reference mechanism — .cx wraps just the truncatable suffix text
+// (" abroad" on the CTA caption, " abroad" on the Why collage caption) and
+// is hidden outright below 640px rather than swapped for different text.
+.cx { display: inline; }
+@media (max-width: 640px) { .cx { display: none; } }

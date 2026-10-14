@@ -800,6 +800,7 @@ export interface DiscoveryPlatformStats {
   events: number;
   members: number;
   recentMemberInitials: string[];
+  recentMembers: { initial: string; avatar: string | null }[];
 }
 
 // ============================================================

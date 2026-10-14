@@ -1,15 +1,67 @@
 import {
   Component, OnInit, OnDestroy, AfterViewInit,
-  Inject, PLATFORM_ID, ElementRef, HostBinding, HostListener, NgZone, ViewChild
+  Inject, PLATFORM_ID, ElementRef, HostBinding, HostListener, NgZone, ViewChild, signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ThemeService } from '../../core/services/theme.service';
 import { LanguageService } from '../../core/services/language.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../shared/components/searchable-select/searchable-select.component';
+import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
+import { ContactService } from '../../core/services/contact.service';
+import { PlatformStatsService } from '../../core/services/platform-stats.service';
+import { DiscoveryService } from '../../core/services/discovery.service';
+
+interface HeroChip { t: string; x: string; y: string; grad: string; icon: string; }
+
+interface ModulePreviewRow { title: string; subtitle: string; }
+
+interface StatMeta { grad: string; avatarColors: string[]; subKey: string; }
+interface ModulePreviews {
+  communities: ModulePreviewRow[];
+  events: ModulePreviewRow[];
+  jobs: ModulePreviewRow[];
+  business: ModulePreviewRow[];
+}
+
+interface ModulePoster { src: string; cls: string; alt: string; }
+
+/** Pinned "snapshot photo" posters per module slide — exact per-module
+ * classes/assets from docs/design-3/design-3.reference.dc.html's
+ * `.pcol`/`.pst` markup (`.pL`/`.pR` wide pair, `.pA`/`.pB` Communities
+ * pair, single centered `.pA` for Business; Students has none). */
+const MODULE_POSTERS: Record<string, ModulePoster[]> = {
+  communities: [
+    { src: '/assets/landing/slider/poster-event-hyderabad-japan-festival.jpg', cls: 'pA pt', alt: 'Hyderabad Japan Festival 2026 poster' },
+    { src: '/assets/landing/slider/poster-event-haunted-tvm-halloween.jpg', cls: 'pB', alt: 'Haunted TVM Halloween poster' },
+  ],
+  events: [
+    { src: '/assets/landing/slider/poster-event-careercontacts26-karlsruhe.jpg', cls: 'pL', alt: 'CareerContacts26 Karlsruhe poster' },
+    { src: '/assets/landing/slider/poster-job-fair-jobmesse-berlin.jpg', cls: 'pR', alt: '16th Jobmesse Berlin poster' },
+  ],
+  jobs: [
+    { src: '/assets/landing/slider/poster-job-rrb-ntpc.jpg', cls: 'pL', alt: 'RRB NTPC recruitment poster' },
+    { src: '/assets/landing/slider/poster-job-cmrl.jpg', cls: 'pR', alt: 'CMRL recruitment poster' },
+  ],
+  business: [
+    { src: '/assets/landing/slider/poster-business-dna-astrology.jpg', cls: 'pA pt', alt: 'DNA Astrology flyer' },
+  ],
+  students: [],
+};
+
+/** Per-category decorative styling for the stats panel, matching the design
+ * reference's fixed `stats` array — only the numbers themselves are real
+ * (from PlatformStatsService); these colors/gradients are presentation. */
+const STAT_META: StatMeta[] = [
+  { grad: 'linear-gradient(135deg,#FCD34D,#D97706)', avatarColors: ['#F59E0B', '#FBBF24', '#F97316', '#D97706', '#FCD34D'], subKey: 'landing.stats_sub_countries' },
+  { grad: 'linear-gradient(135deg,#34D399,#059669)', avatarColors: ['#10B981', '#F59E0B', '#3B82F6', '#E11D48', '#8B5CF6'], subKey: 'landing.stats_sub_members' },
+  { grad: 'linear-gradient(135deg,#60A5FA,#2563EB)', avatarColors: ['#3B82F6', '#60A5FA', '#2563EB', '#93C5FD', '#1D4ED8'], subKey: 'landing.stats_sub_jobs' },
+  { grad: 'linear-gradient(135deg,#FDBA74,#EA580C)', avatarColors: ['#F97316', '#FB923C', '#EA580C', '#FDBA74'], subKey: 'landing.stats_sub_businesses' },
+  { grad: 'linear-gradient(135deg,#A78BFA,#6D28D9)', avatarColors: ['#8B5CF6', '#A78BFA', '#7C3AED', '#C4B5FD', '#6D28D9'], subKey: 'landing.stats_sub_events' },
+];
 
 /** Mirrors UserDashboardComponent.getPostTypeBadge() — same i18n keys and
  * colors as the real post-type badge, so the hero's mini preview matches
@@ -21,14 +73,6 @@ const POST_TYPE_BADGE: Record<string, { labelKey: string; bg: string; color: str
   GENERAL:   { labelKey: 'user.dashboard.postType.general',   bg: '#eff6ff', color: '#1d4ed8' },
 };
 
-/** One entry of the animated `landing.aboutStats` counter deck. */
-interface AboutStat {
-  value: string;
-  displayValue: string;
-  label: string;
-  suffix: string;
-}
-
 // All visible landing-page text lives in the shared catalogs under the
 // `landing.*` namespace — see public/assets/i18n/{en,ta}.json. The card decks
 // (features, steps, testimonials, …) are arrays of objects there, so switching
@@ -39,7 +83,7 @@ interface AboutStat {
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, SearchableSelectComponent, TranslatePipe, LanguageToggleComponent],
+  imports: [CommonModule, RouterLink, FormsModule, SearchableSelectComponent, TranslatePipe, LanguageToggleComponent, ImageUrlPipe],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss']
 })
@@ -50,8 +94,10 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     private el: ElementRef,
     private zone: NgZone,
     private languageService: LanguageService,
-    private translate: TranslateService,
     private themeService: ThemeService,
+    private contactService: ContactService,
+    private discoveryService: DiscoveryService,
+    public platformStats: PlatformStatsService,
   ) {}
 
   // ── The hero's "stage" cards show curated sample content rather than
@@ -115,10 +161,10 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
 
   applicationName = 'Tamilya';
 
-  // ── Country Preview (proper nouns — not translated). Same countries as
-  // the fuller Country Communities list on /discover — kept to the 8
-  // largest communities here since this is just a teaser. `accent` is each
-  // country's signature flag color, used for a flag-colored hover glow. ──
+  // ── Country Preview (proper nouns — not translated). Links out to the
+  // fuller Country Communities list on /discover — this is just a teaser
+  // carousel. `accent` is each country's signature flag color, used for a
+  // flag-colored hover glow. ──
   @ViewChild('countryScroll') countryScrollRef!: ElementRef<HTMLElement>;
 
   countryPreview = [
@@ -137,16 +183,25 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   scrollCountries(direction: 'left' | 'right'): void {
     const el = this.countryScrollRef?.nativeElement;
     if (!el) return;
-    const scrollAmount = 260;
+    const scrollAmount = 420;
     el.scrollBy({ left: direction === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
   }
 
   // ── Contact Form ──
   contact = { firstName: '', lastName: '', email: '', subject: '', message: '' };
   contactSubmitted = false;
+  contactSubmitting = signal(false);
 
   submitContact(): void {
-    this.contactSubmitted = true;
+    this.contactSubmitting.set(true);
+    this.contactService.submit(this.contact).subscribe({
+      next: () => {
+        this.contactSubmitted = true;
+        this.contactSubmitting.set(false);
+      },
+      // The global error interceptor already shows a toast on failure.
+      error: () => { this.contactSubmitting.set(false); },
+    });
   }
 
   resetContactForm(): void {
@@ -154,34 +209,95 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     this.contactSubmitted = false;
   }
 
-  // ── Waitlist Form ──
-  waitlistEmail = '';
-  waitlistSubmitted = false;
+  // ── Stats panel ──
+  readonly statMeta = STAT_META;
 
-  submitWaitlist(): void {
-    if (this.waitlistEmail && this.waitlistEmail.includes('@')) {
-      this.waitlistSubmitted = true;
-    }
+  /** Decorative avatar colors for a stat tile; the Members tile (index 1)
+   * overlays real members on top of the same palette — their actual profile
+   * photo when they've uploaded one, their real initial otherwise — instead
+   * of leaving the circles blank. */
+  statAvatars(index: number, recentMembers: { initial: string; avatar: string | null }[]): { bg: string; txt: string; avatar: string | null }[] {
+    const colors = this.statMeta[index].avatarColors;
+    return colors.map((bg, i) => {
+      const member = index === 1 ? recentMembers[i] : undefined;
+      return { bg, txt: member?.initial ?? '', avatar: member?.avatar ?? null };
+    });
   }
 
-  // ── Counter animation ──
-  counterValues: Record<string, string> = {};
-  private countersAnimated = false;
+  // ── Hero decorative chips (positions/colors are presentational, see i18n `heroChips`) ──
+
+  // ── Module slider ("Everything In One App") ──
+  slide = signal(0);
+
+  goto(i: number, total: number): void {
+    if (total <= 0) return;
+    this.slide.set((i + total) % total);
+  }
+
+  nextSlide(total: number): void { this.goto(this.slide() + 1, total); }
+  prevSlide(total: number): void { this.goto(this.slide() - 1, total); }
+
+  // Real content for the slider's `.uc.ucm` preview rows (up to 3 per
+  // module, matching the reference's row count) — fetched once on init.
+  private modulePreviews = signal<ModulePreviews>({ communities: [], events: [], jobs: [], business: [] });
+
+  previewsFor(key: string): ModulePreviewRow[] {
+    return key === 'students' ? [] : this.modulePreviews()[key as keyof ModulePreviews];
+  }
+
+  postersFor(key: string): ModulePoster[] {
+    return MODULE_POSTERS[key] ?? [];
+  }
+
+  private readonly modvisPositions: Record<string, string> = {
+    communities: 'center 25%', events: 'center 20%', jobs: 'center 15%', business: 'center 20%', students: 'center 25%',
+  };
+  modvisPosition(key: string): string {
+    return this.modvisPositions[key] ?? 'center 20%';
+  }
+
+  // "How It Works" node photos, one per step, in order.
+  readonly howPhotos = [
+    '/assets/landing/how/how-1-sign-up.jpg',
+    '/assets/landing/how/how-2-choose-country.jpg',
+    '/assets/landing/how/how-3-get-help.jpg',
+    '/assets/landing/how/how-4-connect.jpg',
+  ];
+
+  private loadModulePreviews(): void {
+    this.discoveryService.getCommunitiesPreview({ limit: 3 }).subscribe({
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, communities: res.data.map(c => ({ title: c.name, subtitle: `${c.memberCount} members` })) })),
+      error: () => {},
+    });
+    this.discoveryService.getEventsPreview({ limit: 3 }).subscribe({
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, events: res.data.map(e => ({ title: e.title, subtitle: e.country ?? '' })) })),
+      error: () => {},
+    });
+    this.discoveryService.getJobsPreview({ limit: 3 }).subscribe({
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, jobs: res.data.map(j => ({ title: j.title, subtitle: j.companyName ?? '' })) })),
+      error: () => {},
+    });
+    this.discoveryService.getBusinessesPreview({ limit: 3 }).subscribe({
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, business: res.data.map(b => ({ title: b.name, subtitle: b.category?.name ?? '' })) })),
+      error: () => {},
+    });
+  }
 
   // ── Observers & lifecycle ──
   private sectionObserver!: IntersectionObserver;
   private revealObserver!: IntersectionObserver;
-  private readonly sectionIds = ['home', 'categories', 'how-it-works', 'about', 'explore-more', 'contact'];
+  private readonly sectionIds = ['home', 'categories', 'why', 'countries', 'how-it-works', 'about', 'trust', 'explore-more', 'contact'];
 
   ngOnInit(): void {
     this.themeService.applyDefaultIfUnset('light');
+    this.platformStats.load();
+    this.loadModulePreviews();
   }
 
   ngAfterViewInit(): void {
     if (isPlatformBrowser(this.platformId)) {
       this.setupSectionObserver();
       this.setupRevealObserver();
-      this.setupCounterObserver();
     }
   }
 
@@ -223,56 +339,6 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     );
     const els = this.el.nativeElement.querySelectorAll('.rv, .rvl, .rvr, .rvs');
     els.forEach((e: Element) => this.revealObserver.observe(e));
-  }
-
-  private setupCounterObserver(): void {
-    const target = this.el.nativeElement.querySelector('.lp-about-stats');
-    if (!target) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting && !this.countersAnimated) {
-            this.countersAnimated = true;
-            this.animateCounters();
-            obs.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.5 }
-    );
-    obs.observe(target);
-  }
-
-  private animateCounters(): void {
-    const stats = this.translate.instant('landing.aboutStats') as AboutStat[];
-    stats.forEach((stat) => {
-      if (stat.value === 'growing') {
-        // Non-numeric stat — nothing to animate. Deliberately not cached:
-        // getCounterValue() then falls back to the stat's own displayValue,
-        // which the template re-reads from the translated catalog, so the
-        // label follows a language switch instead of freezing.
-        return;
-      }
-      const numericTarget = stat.value === '100free' || stat.value === '100safe' ? 100 : parseInt(stat.value, 10);
-      const duration = 2000;
-      const startTime = performance.now();
-      const animate = (currentTime: number) => {
-        const elapsed = currentTime - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 4);
-        const current = eased * numericTarget;
-        this.counterValues[stat.value] =
-          `${stat.suffix === '+' ? Math.floor(current) : Math.round(current)}${stat.suffix}`;
-        if (progress < 1) {
-          requestAnimationFrame(animate);
-        }
-      };
-      requestAnimationFrame(animate);
-    });
-  }
-
-  getCounterValue(stat: AboutStat): string {
-    return this.counterValues[stat.value] || stat.displayValue;
   }
 
 }

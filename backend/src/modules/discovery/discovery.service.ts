@@ -217,8 +217,13 @@ export interface PlatformStats {
   businesses: number;
   events: number;
   members: number;
-  /** First letters of the most recently joined members' names (newest first). */
+  /** First letters of the most recently joined members' names (newest first).
+   * Kept alongside `recentMembers` for the auth pages' branding panel, which
+   * only ever renders the initial, never a photo. */
   recentMemberInitials: string[];
+  /** Same members as `recentMemberInitials`, newest first, with their real
+   * avatar (relative `/uploads/...` path) when they have one uploaded. */
+  recentMembers: { initial: string; avatar: string | null }[];
 }
 
 /** Same `is_active = true AND status = 'APPROVED'` gate every findAll() above
@@ -265,10 +270,17 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     db('users')
       .where({ role: 'USER', is_active: true, is_blocked: false })
       .orderBy('created_at', 'desc')
-      .limit(4)
-      .select('display_name', 'user_name'),
+      .limit(5)
+      .select('display_name', 'user_name', 'avatar'),
     db.from(countryUnion.as('combined')).whereNotNull('country_key').countDistinct({ total: 'country_key' }).first(),
   ]);
+
+  const recentMembers = (recentRows as { display_name: string | null; user_name: string | null; avatar: string | null }[])
+    .map((r) => ({
+      initial: (r.display_name || r.user_name || '').trim().charAt(0).toUpperCase(),
+      avatar: r.avatar || null,
+    }))
+    .filter((r) => r.initial);
 
   return {
     countries: Number((countryRow as { total: string | number } | undefined)?.total ?? 0),
@@ -277,9 +289,8 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     businesses: Number(businesses),
     events: Number(events),
     members: Number(members),
-    recentMemberInitials: (recentRows as { display_name: string | null; user_name: string | null }[])
-      .map((r) => (r.display_name || r.user_name || '').trim().charAt(0).toUpperCase())
-      .filter(Boolean),
+    recentMemberInitials: recentMembers.map((r) => r.initial),
+    recentMembers,
   };
 }
 
