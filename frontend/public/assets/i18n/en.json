@@ -589,8 +589,9 @@
     "hero_desc": "You are not alone abroad — your Tamil community is already waiting for you.",
     "hero_power_line": "Everything you need to begin your journey in a new country — by Tamils, for Tamils.",
     "hero_support_line": "Jobs, friends, housing, guidance, and emergency support — everything you need abroad, all in one place.",
-    "hero_join_community": "Join the community",
-    "hero_explore_btn": "Explore",
+    "hero_join_community": "Join Tamilya",
+    "hero_explore_btn": "Explore Tamilya",
+    "hero_joined_label": "Tamils joined recently",
     "hero_stage_badge": "One platform, every page",
     "heroChips": [
       { "t": "Jobs", "x": "10%", "y": "19.5%", "grad": "linear-gradient(135deg,#34D399,#059669)", "icon": "bi-briefcase-fill" },

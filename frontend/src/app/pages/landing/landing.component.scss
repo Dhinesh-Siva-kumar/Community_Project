@@ -23,8 +23,16 @@
 // negative margin so it alone sits flush under the nav. Every section after
 // the hero ends up in exactly the same place it would've been with a
 // normal in-flow nav.
-$lp-nav-h:        69px; // $spacing-md (16px) * 2 + 36px-tall controls
-$lp-nav-h-mobile: 57px; // $spacing-sm (8px)  * 2 + 36px-tall controls
+// Hero radius scale (one family so every hero element feels related):
+//   sm 16 → trust pills · md 12 → CTA buttons · lg 24 → chip cards.
+// Nested shapes follow the concentric rule: inner radius = outer − padding
+// (chip tile = 24 − 8 = 16).
+$hero-r-sm: 16px;
+$hero-r-md: 12px;
+$hero-r-lg: 24px;
+
+$lp-nav-h:        56px; // 10px * 2 padding + 36px-tall controls
+$lp-nav-h-mobile: 52px; // 8px * 2 padding + 36px-tall controls
 
 :host {
   display: block;
@@ -59,6 +67,15 @@ $lp-dark-muted-2: #78716C;
   --lp-primary:        #{$color-primary};
   --lp-accent:         #{$color-saffron};
   --lp-nav-bg:         rgba(255, 255, 255, 0.92);
+  // Navbar glass (always-on strip over the hero + frosted controls).
+  --lp-nav-glass:      rgba(255, 255, 255, 0.58);
+  --lp-nav-glass-line: rgba(124, 45, 18, 0.14);
+  --lp-glass-bg:       rgba(255, 255, 255, 0.55);
+  --lp-glass-hover:    rgba(255, 255, 255, 0.82);
+  --lp-glass-border:   rgba(124, 45, 18, 0.22);
+  --lp-glass-shine:    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --lp-glass-shadow:   0 4px 14px rgba(124, 45, 18, 0.12);
+  --lp-nav-link:       #44403C;
   // Footer, maroon contact panel and marigold CTA panel are intentionally
   // the SAME literal color in both themes (design spec §2/§5.7) — only
   // text/contrast is allowed to differ, never the panel color itself.
@@ -73,12 +90,23 @@ $lp-dark-muted-2: #78716C;
   --lp-shadow:         #{$shadow-lg};
   // Hero tokens — exact values from docs/design-3/design-3.reference.dc.html's renderVals().
   --lp-herotext:       #1C1917;
-  --lp-motto:          #7C2D12;
+  --lp-hero-accent-1:  #D97706;
+  --lp-hero-accent-2:  #C2410C;
+  --lp-nav-hover:      #B45309;
+  --lp-chip-bg:        rgba(255, 255, 255, 0.90);
+  --lp-chip-ring:      #FFFFFF;
+  --lp-glass-fill:     linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 100%);
+  --lp-glass-edge:     rgba(255, 255, 255, 0.85);
+  --lp-glass-shine-edge: rgba(255, 255, 255, 0.9);
+  --lp-chip-border:    rgba(255, 255, 255, 0.95);
+  --lp-chip-text:      #2F1200;
+  --lp-chip-shadow:    0 10px 28px rgba(69, 26, 3, 0.22), inset 0 0 0 1px rgba(251, 191, 36, 0.18);
+  --lp-motto:          #2F1200;
   --lp-g1:             #F59E0B;
   --lp-g2:             #EA580C;
   --lp-hero-bg:        linear-gradient(180deg,#FFFFFF 0%,#FFFDF7 7%,#FEF9E7 16%,#FDE68A 34%,#F59E0B 54%,#D97706 70%,#B45309 84%,#78350F 100%);
-  --lp-hero-overlay:   linear-gradient(180deg,rgba(255,255,255,0.88) 0%,rgba(255,251,235,0.62) 28%,rgba(245,158,11,0.18) 60%,rgba(120,53,15,0.78) 100%);
-  --lp-hero-photo:     url('/assets/landing/hero/hero-photo.jpeg');
+  --lp-hero-overlay:   linear-gradient(180deg,rgba(255,252,245,0.74) 0%,rgba(255,244,222,0.52) 32%,rgba(253,186,116,0.14) 62%,rgba(124,45,18,0.52) 100%);
+  --lp-hero-photo:     url('/assets/landing/hero/hero-world.png');
   // Stats sub-tag text colors, one per stat (countries/members/jobs/business/events).
   --lp-stat-tc-0: #B45309;
   --lp-stat-tc-1: #047857;
@@ -106,6 +134,14 @@ $lp-dark-muted-2: #78716C;
   --lp-primary:        #{$color-primary};
   --lp-accent:         #{$color-saffron};
   --lp-nav-bg:         rgba(28, 25, 23, 0.88);
+  --lp-nav-glass:      rgba(18, 10, 4, 0.42);
+  --lp-nav-glass-line: rgba(255, 255, 255, 0.10);
+  --lp-glass-bg:       rgba(255, 255, 255, 0.10);
+  --lp-glass-hover:    rgba(255, 255, 255, 0.18);
+  --lp-glass-border:   rgba(255, 255, 255, 0.26);
+  --lp-glass-shine:    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --lp-glass-shadow:   0 6px 18px rgba(0, 0, 0, 0.35);
+  --lp-nav-link:       #E7E5E4;
   --lp-footer-bg:      #7C2D12;
   --lp-footer-text:    #FDE8CF;
   --lp-maroon:         #6E1B2A;
@@ -116,12 +152,23 @@ $lp-dark-muted-2: #78716C;
   --lp-input-border:   rgba(255, 255, 255, 0.14);
   --lp-shadow:         0 16px 32px rgba(0, 0, 0, 0.4);
   --lp-herotext:       #FFFFFF;
-  --lp-motto:          #FDE68A;
+  --lp-hero-accent-1:  #FDE68A;
+  --lp-hero-accent-2:  #FBBF24;
+  --lp-nav-hover:      #FBBF24;
+  --lp-chip-bg:        rgba(28, 16, 6, 0.68);
+  --lp-chip-ring:      #2A1808;
+  --lp-glass-fill:     linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%);
+  --lp-glass-edge:     rgba(255, 255, 255, 0.24);
+  --lp-glass-shine-edge: rgba(255, 255, 255, 0.30);
+  --lp-chip-border:    rgba(255, 255, 255, 0.20);
+  --lp-chip-text:      #FFF7E6;
+  --lp-chip-shadow:    0 10px 28px rgba(0, 0, 0, 0.45);
+  --lp-motto:          #FEF3C7;
   --lp-g1:             #FDE68A;
   --lp-g2:             #FBBF24;
   --lp-hero-bg:        linear-gradient(180deg,#0C0A09 0%,#180800 12%,#2D1000 26%,#4A1C00 42%,#3A1200 58%,#200900 74%,#0E0500 88%,#050200 100%);
-  --lp-hero-overlay:   linear-gradient(180deg,rgba(12,10,9,0.82) 0%,rgba(30,12,2,0.55) 40%,rgba(20,8,0,0.7) 80%,rgba(5,2,0,0.92) 100%);
-  --lp-hero-photo:     url('/assets/landing/hero/hero-photo.jpeg');
+  --lp-hero-overlay:   linear-gradient(180deg,rgba(12,8,4,0.66) 0%,rgba(36,16,4,0.42) 35%,rgba(48,20,4,0.24) 62%,rgba(20,8,2,0.66) 100%);
+  --lp-hero-photo:     url('/assets/landing/hero/hero-world.png');
   --lp-stat-tc-0: #FCD34D;
   --lp-stat-tc-1: #6EE7B7;
   --lp-stat-tc-2: #93C5FD;
@@ -291,54 +338,170 @@ $lp-cat-colors: (
   left: 0;
   right: 0;
   z-index: $z-fixed;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: $spacing-lg;
-  padding: $spacing-md $spacing-xl;
+  padding: 10px 5%;
   // Transparent over the hero by default — it blends into the hero's own
   // background instead of sitting on it as a separate bar — then reveals
   // its real surface (blur, border, shadow) once scrolled past the hero.
+  // Always-on frosted glass strip so the logo/links/controls keep contrast
+  // over the hero photo in both themes; `.scrolled` swaps to the solid surface.
   background: transparent;
   border-bottom: 1px solid transparent;
   transition: background-color $duration-base $easing-standard, backdrop-filter $duration-base $easing-standard,
               border-color $duration-base $easing-standard, box-shadow $duration-base $easing-standard;
 
   &.scrolled {
-    background: var(--lp-nav-bg);
-    backdrop-filter: blur(12px);
-    border-bottom-color: var(--lp-border);
-    box-shadow: $shadow-sm;
+    // Frosted glass once scrolled: translucent tint + heavy blur so page content
+    // blurs out behind the bar instead of a solid fill.
+    background: var(--lp-nav-glass);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    border-bottom-color: var(--lp-nav-glass-line);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
   }
 
-  @include media-md { padding: $spacing-sm $spacing-lg; }
+  @include media-md { padding: $spacing-sm 5%; }
+
+  // Navbar-scoped button polish (42px-tall controls, larger type).
+  .lp-btn-sm {
+    border-radius: 8px;
+    height: 36px;
+    padding: 9px 20px;
+    font-family: $font-family-header;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  // Login: quiet glass outline; on hover it warms to amber and lifts.
+  .lp-btn-ghost {
+    color: var(--lp-text);
+    font-weight: 700;
+    background: var(--lp-glass-bg);
+    border: 1px solid var(--lp-glass-border);
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition: border-color $duration-short $easing-standard, background-color $duration-short $easing-standard,
+                color $duration-short $easing-standard;
+    // Hover mirrors .lp-theme-btn exactly: glass brighten + primary border + primary text.
+    &:hover {
+      border-color: var(--lp-primary);
+      background: var(--lp-glass-hover);
+      color: var(--lp-primary);
+      box-shadow: none;
+      transform: none;
+    }
+    &:active { box-shadow: none; }
+  }
+  // Get Started: amber gradient with a light sweep across it on hover.
+  .lp-btn-neon {
+    position: relative;
+    overflow: hidden;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FCD34D 0%, #FBBF24 50%, #F59E0B 100%);
+    color: #1C1917;
+    // Gradient must fill the border box too; otherwise it tiles under the
+    // transparent border and draws a mismatched light edge ring.
+    background-origin: border-box;
+    background-clip: border-box;
+    border: 1px solid transparent;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    transition: transform $duration-short $easing-standard, box-shadow $duration-short $easing-standard,
+                filter $duration-short $easing-standard;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -60%;
+      width: 40%;
+      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.55s $easing-standard;
+      pointer-events: none;
+    }
+    &:hover {
+      filter: brightness(1.05);
+      transform: none;
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.55);
+      &::after { left: 130%; }
+    }
+    &:active { box-shadow: 0 3px 10px rgba(245, 158, 11, 0.4); }
+  }
+
+  // Glassy language toggle — the shared component reads --lang-toggle-*; the
+  // frosted surface lives on the host so the component itself is untouched.
+  app-language-toggle {
+    --lang-toggle-height: 36px;
+    --lang-toggle-border-width: 0px;
+    --lang-toggle-bg: transparent;
+    --lang-toggle-hover-bg: transparent;
+    --lang-toggle-border: var(--lp-glass-border);
+    --lang-toggle-color: var(--lp-text);
+    --lang-toggle-active-bg: linear-gradient(135deg, #FCD34D, #F59E0B);
+    --lang-toggle-active-color: #1C1917;
+    display: inline-flex;
+    border-radius: 100px;
+    background: var(--lp-glass-bg);
+    border: 1px solid var(--lp-glass-border);
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    transition: background-color $duration-short $easing-standard, border-color $duration-short $easing-standard;
+    &:hover { background: var(--lp-glass-hover); border-color: var(--lp-primary); }
+  }
 }
 
-.lp-logo { display: inline-flex; align-items: center; gap: $spacing-sm; text-decoration: none; flex-shrink: 0; }
-.lp-logo-img { width: 32px; height: 32px; border-radius: $radius-sm; }
-.lp-logo-text { font-family: $font-family-header; font-weight: $font-weight-bold; font-size: $font-size-lg; color: var(--lp-text); }
+.lp-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
+.lp-logo-img { width: 30px; height: 30px; border-radius: $radius-sm; @include media-md { width: 24px; height: 24px; } }
+.lp-logo-text {
+  font-family: $font-family-header;
+  font-weight: 900;
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: -0.5px;
+  color: var(--lp-text);
+  @include media-md { font-size: 0.9rem; }
+}
 
 .lp-nav-links {
   display: flex;
-  gap: $spacing-xl;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
   a {
     position: relative;
-    font-family: $font-family-body;
-    font-size: $font-size-sm;
-    font-weight: $font-weight-medium;
-    color: var(--lp-muted);
+    display: inline-block;
+    padding: 7px 14px;
+    border-radius: 100px;
+    font-family: $font-family-header;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--lp-nav-link);
     text-decoration: none;
-    transition: color $duration-short $easing-standard, font-weight $duration-short $easing-standard;
-    &:hover { color: var(--lp-text); }
-    &.active { color: var(--lp-primary); font-weight: $font-weight-bold; }
+    // Soft pill highlight instead of an underline.
+    transition: color $duration-short $easing-standard, background-color $duration-short $easing-standard,
+                box-shadow $duration-short $easing-standard;
+    &:hover { color: var(--lp-text); background: var(--lp-glass-bg); }
+    // Active: plain soft amber pill. Weight stays the same (faux-bold via
+    // text-shadow) so neighbouring links don't shift.
+    &.active {
+      color: var(--lp-text);
+      text-shadow: 0 0 0.6px currentColor;
+      background: rgba(251, 191, 36, 0.24);
+      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.45);
+    }
   }
   @include media-lg { display: none; }
 }
 
-.lp-nav-right { display: flex; align-items: center; gap: $spacing-md; @include media-lg { display: none; } }
+.lp-nav-right { display: flex; align-items: center; gap: 6px; @include media-lg { display: none; } }
 
 .lp-theme-btn {
   display: inline-flex;
@@ -346,15 +509,21 @@ $lp-cat-colors: (
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: $radius-full;
-  border: 1px solid var(--lp-border);
-  background: transparent;
-  color: var(--lp-muted);
+  border-radius: 8px;
+  border: 1px solid var(--lp-glass-border);
+  background: var(--lp-glass-bg);
+  color: var(--lp-text);
+  font-size: 0.8rem;
   cursor: pointer;
-  transition: border-color $duration-short $easing-standard, color $duration-short $easing-standard;
-  &:hover { border-color: var(--lp-primary); color: var(--lp-text); }
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  transition: border-color $duration-short $easing-standard, background-color $duration-short $easing-standard,
+              color $duration-short $easing-standard;
+  .bi { transition: transform $duration-base $easing-standard; }
+  &:hover { border-color: var(--lp-primary); background: var(--lp-glass-hover); color: var(--lp-primary); .bi { transform: rotate(18deg) scale(1.08); } }
 }
-.lp-theme-btn-wide { width: 100%; gap: $spacing-sm; }
+.lp-theme-btn-wide { width: 100%; gap: $spacing-sm; font-size: $font-size-sm; font-weight: 600; }
 
 .lp-burger {
   display: none;
@@ -413,7 +582,7 @@ $lp-cat-colors: (
   // the real nav height is, so the net gap matches regardless of exact nav
   // height; 56px bottom matches the reference's own padding-block value.
   margin-top: -#{$lp-nav-h};
-  padding: calc(#{$lp-nav-h} + 64px) 0 56px;
+  padding: calc(#{$lp-nav-h} + 72px) 0 72px;
   overflow: hidden;
   // Fits the hero to one screen on load (min-height, not a fixed height,
   // so it never clips content that's taller than the viewport — e.g. a
@@ -429,7 +598,7 @@ $lp-cat-colors: (
   // width-based) so it only kicks in when vertical room is actually
   // tight, independent of the mobile (<=900px width) layout below.
   @media (max-height: 820px) and (min-width: 901px) {
-    padding: calc(#{$lp-nav-h} + 32px) 0 28px;
+    padding: calc(#{$lp-nav-h} + 40px) 0 40px;
   }
 }
 .hero-bg-layers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -447,7 +616,9 @@ $lp-cat-colors: (
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  // Vertical rhythm is set by explicit margins (title → 18 → subtitle → 36
+  // → buttons → 44 → proof card) instead of a uniform flex gap.
+  gap: 0;
   text-align: center;
   // The reference's shared `.wrap` container (1200px cap + fluid side
   // gutters) — this page's existing container class is `.lp-wrap`, not
@@ -458,7 +629,6 @@ $lp-cat-colors: (
   margin: 0 auto;
   padding-inline: clamp(16px, 5vw, 48px);
   box-sizing: border-box;
-  @media (max-height: 820px) and (min-width: 901px) { gap: 14px; }
 }
 // Shared gradient-clipped text accent — reused by Hero, Categories and Why
 // (all three use this exact mechanism/token pair in the reference).
@@ -472,30 +642,39 @@ $lp-cat-colors: (
 .hero-h1 {
   margin: 0;
   font-family: $font-family-header;
-  font-weight: $font-weight-extrabold;
-  font-size: clamp(38px, 5.6vw, 72px);
-  line-height: 1.15;
-  letter-spacing: -0.5px;
+  font-weight: 800;
+  font-size: clamp(36px, 5.4vw, 70px);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
   color: var(--lp-herotext);
   text-wrap: balance;
 
-  @media (max-width: 640px) { font-size: clamp(30px, 8.4vw, 38px) !important; }
+  // Hero-only accent gradient (deeper in light theme for contrast on the cream wash).
+  .grad { background-image: linear-gradient(135deg, var(--lp-hero-accent-1), var(--lp-hero-accent-2)); }
+
+  @media (max-width: 640px) { font-size: clamp(30px, 8.6vw, 40px) !important; }
 }
 .hero-motto {
-  margin: 0;
-  font-family: $font-family-body;
-  font-weight: $font-weight-semibold;
-  font-size: clamp(16px, 1.8vw, 21px);
+  margin: 18px 0 0; // title → subtitle
+  font-family: $font-family-header;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
   color: var(--lp-motto);
-  max-width: 36em;
+  max-width: 100%;
+  // One line on tablet/desktop; wraps naturally on phones.
+  @media (min-width: 900px) { white-space: nowrap; }
+  @media (max-width: 640px) { max-width: 34em; }
 }
 
 .orbit {
   position: relative;
   width: 100%;
   max-width: 1000px;
-  height: 320px;
-  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  margin-top: 36px; // subtitle → buttons
   // Final effective mobile layout per the reference's own cascade (an
   // earlier flex-column rule at the same breakpoint is overridden by a
   // later grid rule — implemented directly as the grid here).
@@ -506,11 +685,11 @@ $lp-cat-colors: (
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin-top: 4px;
+    margin-top: 28px;
   }
   // Chips/rings are positioned by percentage (see .ring/.chip), so they
   // stay correctly placed as this shrinks — nothing to re-tune per ring.
-  @media (max-height: 820px) and (min-width: 901px) { height: 250px; margin-top: 4px; }
+  @media (max-height: 820px) and (min-width: 901px) { margin-top: 28px; }
 }
 .ring {
   position: absolute;
@@ -525,9 +704,6 @@ $lp-cat-colors: (
 .ring-3 { width: 410px; height: 104px; background: rgba(255, 255, 255, 0.06); }
 
 .ctas {
-  position: absolute;
-  left: 50%; top: 50%;
-  transform: translate(-50%, -50%);
   display: flex;
   gap: $spacing-md;
   flex-wrap: wrap;
@@ -543,31 +719,62 @@ $lp-cat-colors: (
   @media (max-width: 640px) { flex-direction: column; }
 }
 .pillbtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: $spacing-sm;
+  gap: 10px;
   text-decoration: none;
   font-family: $font-family-header;
-  font-weight: $font-weight-semibold;
-  font-size: 17px;
-  padding: 14px 30px;
-  border-radius: $radius-full;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  padding: 15px 30px;
+  border-radius: $radius-full; // fully rounded ends (pill)
   box-sizing: border-box;
+  cursor: pointer;
+  transition: transform $duration-short $easing-standard, box-shadow $duration-short $easing-standard,
+              background-color $duration-short $easing-standard, color $duration-short $easing-standard,
+              border-color $duration-short $easing-standard, filter $duration-short $easing-standard;
+  .bi { font-size: 1.1em; transition: transform $duration-short $easing-standard; }
+  // Hover is deliberately restrained: colour/shadow shift + a 1px lift.
+  &:hover { transform: translateY(-1px); }
+  &:active { transform: none; }
+  &:focus-visible { outline: 3px solid rgba(251, 191, 36, 0.7); outline-offset: 3px; }
   @media (max-width: 900px) {
     text-align: center;
     justify-content: center;
     padding: 14px 26px !important;
-    font-size: 16px !important;
+    font-size: 15px !important;
   }
   @media (max-width: 640px) { width: 100%; flex: none; }
 }
-.pillbtn-white { background: #FFFFFF; color: #1C1917; box-shadow: 0 10px 24px rgba(69, 26, 3, 0.25); }
+// Join: white pill, deep-brown ink, icon in front. Hover warms the fill to cream.
+.pillbtn-white {
+  background-color: #FFFFFF;
+  color: #2F1200;
+  border: 1.5px solid #FFFFFF;
+  box-shadow: 0 8px 22px rgba(69, 26, 3, 0.26);
+  .bi { color: #EA580C; }
+  &:hover {
+    background-color: #FFF4D6;
+    border-color: #FCD34D;
+    box-shadow: 0 12px 28px rgba(69, 26, 3, 0.34);
+  }
+}
+// Explore: orange gradient, white ink, arrow at the back. Hover brightens it and nudges the arrow.
 .pillbtn-grad {
   background: linear-gradient(135deg, #FB923C, #EA580C);
   color: #FFFFFF;
   border: 1.5px solid #FBBF24;
-  box-shadow: 0 10px 24px rgba(194, 65, 12, 0.35);
+  box-shadow: 0 8px 22px rgba(194, 65, 12, 0.38);
+  &:hover {
+    filter: brightness(1.07);
+    border-color: #FDE68A;
+    box-shadow: 0 12px 28px rgba(194, 65, 12, 0.5);
+    .bi { transform: translateX(3px); }
+  }
 }
 
 .chip {
@@ -575,18 +782,28 @@ $lp-cat-colors: (
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
-  padding: 8px 14px 8px 8px;
-  border-radius: 14px;
-  background: rgba(255, 237, 213, 0.92);
-  box-shadow: 0 10px 24px rgba(69, 26, 3, 0.28);
-  font-family: $font-family-body;
-  font-weight: $font-weight-bold;
-  font-size: 13px;
-  color: #1C1917;
+  gap: 12px;
+  padding: 8px 18px 8px 8px;
+  border-radius: $hero-r-lg; // outer radius; icon tile = outer − 8px padding (concentric)
+  // Frosted glass card; colours come from the per-theme --lp-chip-* tokens.
+  background: var(--lp-chip-bg);
+  border: 1px solid var(--lp-chip-border);
+  box-shadow: var(--lp-chip-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  font-family: $font-family-header;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: var(--lp-chip-text);
   white-space: nowrap;
+  // Purely informational: not clickable, so no pointer/hover affordance.
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
 
-  .ct { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .ct { width: 36px; height: 36px; border-radius: $hero-r-lg - 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22); }
 
   @media (max-width: 900px) {
     position: static;
@@ -602,13 +819,111 @@ $lp-cat-colors: (
   }
 }
 
+// Small frosted-glass social-proof pill: overlapping avatars of the newest
+// members, a "+N" overflow bubble and a one-line label. Colours come from the
+// per-theme --lp-chip-* tokens (opaque enough to stay legible in light mode).
+.hero-joined {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 9999px;
+  // Same glass recipe as the scrolled navbar (.lp-nav.scrolled): the shared
+  // --lp-nav-glass tint + 18px blur / 170% saturation + hairline edge + soft shadow.
+  background: var(--lp-nav-glass);
+  border: 1px solid var(--lp-nav-glass-line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  max-width: 100%;
+  margin-top: 44px; // buttons → proof card
+
+  .hj-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 18px;
+    // Hairline divider between cells.
+    & + .hj-cell { border-left: 1px solid var(--lp-nav-glass-line); }
+  }
+  .hj-members { padding-left: 4px; }
+  // Trust icons mirror the avatars beside them: same 34px circle, soft shadow,
+  // no border, white glyph on a warm gradient.
+  .hj-trust .bi {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 15px;
+    line-height: 1;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(31, 12, 2, 0.28);
+  }
+  .hj-trust .bi-shield-check { background: linear-gradient(135deg, #34D399, #059669); }
+  .hj-trust .bi-gift         { background: linear-gradient(135deg, #FDBA74, #EA580C); }
+  .hj-trust .bi-globe2       { background: linear-gradient(135deg, #60A5FA, #2563EB); }
+  .hj-stack { display: flex; align-items: center; flex-shrink: 0; }
+  .hj-av {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    // No border; a soft shadow keeps overlapping avatars distinguishable.
+    box-shadow: 0 2px 6px rgba(31, 12, 2, 0.28);
+    font-family: $font-family-header;
+    font-weight: 700;
+    font-size: 13px;
+    color: #fff;
+    img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    & + .hj-av { margin-left: -10px; }
+  }
+  .hj-more {
+    background: linear-gradient(135deg, #FCD34D, #F59E0B);
+    color: #2F1200;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .hj-label {
+    font-family: $font-family-header;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+    color: var(--lp-chip-text);
+    white-space: nowrap;
+    @media (max-width: 380px) { white-space: normal; font-size: 12px; }
+  }
+
+  // Narrow screens: 2x2 grid in a softer-cornered card, dividers dropped.
+  @media (max-width: 700px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 440px;
+    border-radius: 24px;
+    padding: 8px;
+    .hj-cell { padding: 8px 10px; }
+    .hj-cell + .hj-cell { border-left: 0; }
+    .hj-members { padding-left: 6px; }
+    .hj-label { white-space: normal; font-size: 12px; }
+  }
+}
+
 .trust-pills { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .tpill {
   display: inline-flex;
   align-items: center;
   gap: $spacing-sm;
   padding: 8px 16px;
-  border-radius: $radius-full;
+  border-radius: $hero-r-sm;
   background: rgba(120, 53, 15, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #FFF7E6;
@@ -942,7 +1257,8 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   @include media-sm { grid-template-columns: 1fr; }
 }
 .lp-footer-brand {
-  .lp-logo-text { color: #FAFAF9; }
+  .lp-logo-img { width: 32px; height: 32px; filter: none; }
+  .lp-logo-text { color: #FAFAF9; font-size: $font-size-lg; font-weight: $font-weight-bold; letter-spacing: normal; }
   .lp-footer-desc { font-size: $font-size-sm; line-height: $line-height-lg; margin: $spacing-md 0 $spacing-sm; max-width: 320px; }
   .lp-footer-tagline { font-size: $font-size-sm; font-weight: $font-weight-medium; color: $color-primary; margin: 0 0 $spacing-md; }
 }

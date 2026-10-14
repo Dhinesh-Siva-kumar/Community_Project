@@ -14,6 +14,7 @@
     <li><a href="landing#home" [class.active]="activeSection === 'home'" (click)="setActive('home')">{{ 'landing.nav_home' | translate }}</a></li>
     <li><a href="landing#categories" [class.active]="activeSection === 'categories'" (click)="setActive('categories')">{{ 'landing.nav_categories' | translate }}</a></li>
     <li><a href="landing#how-it-works" [class.active]="activeSection === 'how-it-works'" (click)="setActive('how-it-works')">{{ 'landing.nav_how_it_works' | translate }}</a></li>
+    <li><a href="landing#about" [class.active]="activeSection === 'about'" (click)="setActive('about')">{{ 'landing.nav_about' | translate }}</a></li>
     <li><a href="landing#trust" [class.active]="activeSection === 'trust'" (click)="setActive('trust')">{{ 'landing.nav_safety' | translate }}</a></li>
     <li><a href="landing#contact" [class.active]="activeSection === 'contact'" (click)="setActive('contact')">{{ 'landing.nav_contact' | translate }}</a></li>
   </ul>
@@ -55,6 +56,7 @@
   <a href="landing#home" (click)="closeMobile()"><i class="bi bi-house-fill"></i> {{ 'landing.nav_home' | translate }}</a>
   <a href="landing#categories" (click)="closeMobile()"><i class="bi bi-grid-3x3-gap-fill"></i> {{ 'landing.nav_categories' | translate }}</a>
   <a href="landing#how-it-works" (click)="closeMobile()"><i class="bi bi-compass-fill"></i> {{ 'landing.nav_how_it_works' | translate }}</a>
+  <a href="landing#about" (click)="closeMobile()"><i class="bi bi-info-circle-fill"></i> {{ 'landing.nav_about' | translate }}</a>
   <a href="landing#trust" (click)="closeMobile()"><i class="bi bi-shield-fill-check"></i> {{ 'landing.nav_safety' | translate }}</a>
   <a href="landing#contact" (click)="closeMobile()"><i class="bi bi-envelope-fill"></i> {{ 'landing.nav_contact' | translate }}</a>
   <div class="lp-mobile-actions">
@@ -84,24 +86,43 @@
     <p class="hero-motto">{{ 'landing.hero_desc' | translate }}</p>
 
     <div class="orbit">
-      <div class="ring ring-1"></div>
+      <!-- <div class="ring ring-1"></div>
       <div class="ring ring-2"></div>
-      <div class="ring ring-3"></div>
+      <div class="ring ring-3"></div> -->
       <div class="ctas">
-        <a routerLink="/auth/register" class="pillbtn pillbtn-white">{{ 'landing.hero_join_community' | translate }}</a>
-        <a routerLink="/home" class="pillbtn pillbtn-grad">{{ 'landing.hero_explore_btn' | translate }}</a>
+        <a routerLink="/auth/register" class="pillbtn pillbtn-white"><i class="bi bi-people-fill"></i><span>{{ 'landing.hero_join_community' | translate }}</span></a>
+        <a routerLink="/home" class="pillbtn pillbtn-grad"><span>{{ 'landing.hero_explore_btn' | translate }}</span><i class="bi bi-arrow-right"></i></a>
       </div>
-      @for (chip of ('landing.heroChips' | translate); track chip.t) {
+      <!-- @for (chip of ('landing.heroChips' | translate); track chip.t) {
         <div class="chip" [style.left]="chip.x" [style.top]="chip.y">
           <span class="ct" [style.background]="chip.grad"><i class="bi" [ngClass]="chip.icon"></i></span>{{ chip.t }}
         </div>
-      }
+      } -->
     </div>
 
-    <div class="trust-pills">
-      <span class="tpill">{{ 'landing.trust_secure' | translate }}</span>
-      <span class="tpill">{{ 'landing.trust_free' | translate }}</span>
-      <span class="tpill">{{ 'landing.trust_worldwide' | translate }}</span>
+    <!-- One glass card: social proof (last 4 joined members + overflow count,
+         real data from PlatformStatsService — that cell is omitted until it
+         loads or if it fails) followed by the three trust points. -->
+    @let ps = platformStats.stats();
+    <div class="hero-joined">
+      @if (ps && ps.recentMembers.length) {
+        @let shown = ps.recentMembers.slice(0, 4);
+        @let extra = ps.members - shown.length;
+        <div class="hj-cell hj-members">
+          <div class="hj-stack" aria-hidden="true">
+            @for (m of shown; track $index) {
+              <span class="hj-av" [style.background]="statMeta[1].avatarColors[$index % statMeta[1].avatarColors.length]" [style.z-index]="shown.length - $index">
+                @if (m.avatar) { <img [src]="m.avatar | imageUrl" alt="" loading="lazy" /> } @else { {{ m.initial }} }
+              </span>
+            }
+            @if (extra > 0) { <span class="hj-av hj-more">+{{ extra | number }}</span> }
+          </div>
+          <span class="hj-label">{{ 'landing.hero_joined_label' | translate }}</span>
+        </div>
+      }
+      <div class="hj-cell hj-trust"><i class="bi bi-shield-check"></i><span class="hj-label">{{ 'landing.trust_secure' | translate }}</span></div>
+      <div class="hj-cell hj-trust"><i class="bi bi-gift"></i><span class="hj-label">{{ 'landing.trust_free' | translate }}</span></div>
+      <div class="hj-cell hj-trust"><i class="bi bi-globe2"></i><span class="hj-label">{{ 'landing.trust_worldwide' | translate }}</span></div>
     </div>
   </div>
 </section>
