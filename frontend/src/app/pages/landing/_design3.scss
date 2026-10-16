@@ -808,38 +808,227 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   background-size: cover; background-position: center; background-color: #F3E3C3;
 }
 
-// ── Pillars ──
-.wy-pillars {
-  width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px;
-  @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
+// ── Bento grid: Card 1 Made For Tamils, Card 2 Real Human Support,
+// Card 3 Join Free, Card 4 Worldwide Network. One warm cream/espresso
+// palette scoped to this section (mirrors #categories' own scoped
+// --lp-* overrides above).
+$wyb-shadow-card: 0 12px 28px -6px rgba(135, 85, 30, 0.08), 0 4px 10px -2px rgba(135, 85, 30, 0.04);
+$wyb-shadow-pill: 0 6px 14px -2px rgba(107, 63, 18, 0.14);
+$wyb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+:host[data-theme="light"] #why {
+  --lp-card-bg: #FFFFFF;
+  --lp-text:    #1E1308;
+  --lp-text2:   #4A3B2C;
+  --lp-border:  rgba(180, 83, 9, 0.14);
+  --lp-pill-bg: #FAF1E4;
+  --lp-pill-border: #F0E2C8;
 }
-.wy-pillar {
-  position: relative; display: flex; flex-direction: column; gap: 10px;
-  padding: 24px 22px 26px; border-radius: 22px; overflow: hidden;
-  background: var(--lp-card-bg); border: 1px solid var(--lp-border); box-shadow: var(--lp-shadow);
-  transition: border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  // marigold accent along the top that grows on hover
-  &::before {
-    content: ''; position: absolute; left: 0; top: 0; height: 3px; width: 36%;
-    background: linear-gradient(90deg, #F59E0B, #B45309);
-    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+:host[data-theme="dark"] #why {
+  --lp-card-bg: #2A1F17;
+  --lp-text:    #FFF6E8;
+  --lp-text2:   #E7C9A0;
+  --lp-border:  rgba(245, 158, 11, 0.22);
+  --lp-pill-bg: rgba(255, 255, 255, 0.08);
+  --lp-pill-border: rgba(255, 255, 255, 0.16);
+}
+
+.wyb-grid { display: flex; gap: 20px; align-items: stretch; width: 100%; @media (max-width: 900px) { flex-direction: column; } }
+.wyb-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.wyb-row { display: flex; gap: 20px; @media (max-width: 640px) { flex-direction: column; } }
+
+.wyb-card {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--lp-card-bg);
+  border-radius: 22px;
+  box-shadow: $wyb-shadow-card;
+}
+
+// ── Card 1 — Made For Tamils: copy column + a decorative "scene"
+// (kolam motifs, a thali plate, chat bubbles) sized to the design's
+// 590x280 card; hidden on narrow cards rather than rescaled, so it
+// never gets cramped (same approach as the hero's floating chips). ──
+.wyb-card--tamils {
+  // Stretches to match the right column's full height (.wyb-grid's
+  // align-items: stretch) instead of staying fixed at the 280px spec
+  // height, so the two sides line up edge to edge; the copy centers in
+  // whatever height that ends up being, and .wyb-c1-scene below keeps its
+  // own 280px-tall coordinate space centered inside it.
+  flex: 1 1 0; min-width: 0; min-height: 280px;
+  display: flex; align-items: center;
+  // Below 900px .wyb-grid stacks to a column, making this flex-basis apply
+  // to height instead of width. Combined with .wyb-card's `overflow: hidden`
+  // (which disables the automatic content-based minimum size flexbox would
+  // otherwise give a 0-basis item), that collapsed the card to zero height
+  // with its content clipped away — switch to a content-based basis here.
+  // (min-height stays a real floor regardless, since explicit min-height,
+  // unlike the automatic one, isn't suppressed by overflow: hidden.)
+  @media (max-width: 900px) { flex: 0 1 auto; min-height: auto; }
+}
+.wyb-c1-copy {
+  position: relative; z-index: 1; flex: 0 0 264px; min-width: 0;
+  padding: 34px 24px; display: flex; flex-direction: column; gap: 12px;
+  @media (max-width: 820px) { flex: 1 1 auto; padding: 28px 24px; }
+}
+.wyb-icon {
+  position: relative; width: 54px; height: 54px; border-radius: 16px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid #FBEBD0;
+  // Same marigold-to-amber gradient as .hw-ic / icon badges elsewhere on
+  // this page, instead of the duller brown this badge had been using.
+  background: linear-gradient(135deg, #F59E0B 0%, #B45309 100%);
+  box-shadow: 0 6px 14px -2px rgba(180, 83, 9, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  // Soft amber halo behind the badge so it lifts off the card instead of
+  // sitting flat; blooms brighter when the card is hovered.
+  &::after {
+    content: ''; position: absolute; inset: -10px; border-radius: 20px; z-index: -1;
+    background: radial-gradient(circle, rgba(245, 158, 11, 0.4), transparent 72%);
+    opacity: 0.55; transition: opacity 0.4s ease;
   }
-  &:hover { border-color: color-mix(in srgb, #F59E0B 45%, var(--lp-border)); box-shadow: 0 16px 34px rgba(124, 45, 18, 0.14); &::before { width: 100%; } }
-  @media (prefers-reduced-motion: reduce) { transition: none; &::before { transition: none; } }
-  h3 { margin: 6px 0 0; font-family: $lp-font; font-size: 18px; font-weight: $font-weight-bold; color: var(--lp-text); }
-  p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--lp-text2); }
+  // A Tamil letter rather than a stock heart icon — makes the badge itself
+  // say "Made For Tamils" instead of a generic pictograph every other app
+  // could use. Same Noto Sans Tamil already loaded for .wy-promise-glyph.
+  .wyb-icon-glyph {
+    font-family: 'Noto Sans Tamil', $lp-font; font-size: 26px; font-weight: $font-weight-bold;
+    line-height: 1; color: #fff; transform: translateY(1px);
+    filter: drop-shadow(0 1px 1.5px rgba(59, 26, 3, 0.25));
+  }
+  .wyb-card--tamils:hover & {
+    transform: translateY(-2px) rotate(-4deg);
+    box-shadow: 0 10px 22px -4px rgba(180, 83, 9, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    &::after { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none; &::after { transition: none; }
+    .wyb-card--tamils:hover & { transform: none; }
+  }
 }
-.wy-pillar-top { display: flex; align-items: center; justify-content: space-between; }
-.wy-pillar-ic {
-  width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
-  font-size: 22px; color: #fff; background: linear-gradient(135deg, #F59E0B, #B45309);
-  box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.14), 0 10px 20px rgba(180, 83, 9, 0.28);
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-  .wy-pillar:hover & { transform: translateY(-2px) rotate(-6deg); }
-  @media (prefers-reduced-motion: reduce) { transition: none; .wy-pillar:hover & { transform: none; } }
+.wyb-c1-copy h3 { margin: 0; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: 23px; line-height: 30px; letter-spacing: -0.23px; color: var(--lp-text); }
+.wyb-c1-copy p { margin: 0; font-size: 14.5px; line-height: 22px; color: var(--lp-text2); }
+
+.wyb-c1-scene {
+  position: absolute; left: 0; right: 0; top: 50%; height: 280px; transform: translateY(-50%);
+  pointer-events: none; @media (max-width: 820px) { display: none; }
 }
-.wy-pillar-num { font-family: $lp-font; font-size: 30px; font-weight: $font-weight-extrabold; line-height: 1; color: rgba(180, 83, 9, 0.18); }
+// Widened + feathered (vs. a flat-fill circle) so it washes warmth into the
+// gap between the copy column and the kolam/thali cluster instead of
+// stopping at a hard ring edge against the card's white background.
+.wyb-circle {
+  position: absolute; left: 270px; top: -55px; width: 390px; height: 390px; border-radius: 50%;
+  background: radial-gradient(circle at 44% 44%, #F8EBD6 0%, #F8EBD6 52%, rgba(248, 235, 214, 0) 76%);
+}
+:host[data-theme="dark"] .wyb-circle {
+  background: radial-gradient(circle at 44% 44%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.07) 52%, rgba(255, 255, 255, 0) 76%);
+}
+.wyb-kolam { position: absolute; opacity: 0.9; }
+.wyb-kolam--tr, .wyb-kolam--tr2 { left: 492px; top: -8px; width: 100px; height: 100px; }
+.wyb-kolam--br, .wyb-kolam--br2 { left: 505px; top: 206px; width: 84px; height: 84px; }
+.wyb-thali { position: absolute; left: 278px; top: 150px; width: 96px; height: 65px; }
+.wyb-spark--1 { position: absolute; left: 288px; top: 30px; width: 26px; height: 24px; }
+.wyb-spark--2 { position: absolute; left: 412px; top: 22px; width: 22px; height: 20px; }
+.wyb-spark--3 { position: absolute; left: 462px; top: 166px; width: 22px; height: 20px; }
+.wyb-dotcircle { position: absolute; left: 508px; top: 95px; width: 14px; height: 14px; }
+.wyb-squiggle { position: absolute; left: 545px; top: 112px; width: 16px; height: 26px; }
+.wyb-wave { position: absolute; left: 430px; top: 236px; width: 30px; height: 12px; }
+// Anchored at bubble 1's original position; bubbles below stack with a flex
+// gap (not fixed `top` offsets) so a longer translation that wraps to more
+// lines pushes the next bubble down instead of overlapping it.
+.wyb-bubbles {
+  position: absolute; left: 311px; top: 50px; max-width: 220px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+}
+.wyb-bubble {
+  max-width: 200px; padding: 9px 16px; border-radius: 20px 20px 20px 4px;
+  background: var(--lp-pill-bg); border: 1px solid var(--lp-pill-border); box-shadow: $wyb-shadow-pill;
+  font-family: $lp-font; font-size: 15px; line-height: 21px; color: var(--lp-text);
+  &--2, &--3 { margin-left: 47px; border-radius: 20px 20px 4px 20px; }
+}
+
+// ── Card 2 — Real Human Support ──
+.wyb-card--support { flex: 1 1 0; min-width: 0; padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 164px; }
+.wyb-trust-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wyb-avatars { display: flex; align-items: center; gap: 8px; }
+.wyb-av {
+  width: 34px; height: 34px; margin-left: -9px; border-radius: 50%; overflow: hidden; display: block;
+  box-shadow: 0 2px 6px rgba(31, 12, 2, 0.28);
+  &:first-child { margin-left: 0; }
+  img { width: 100%; height: 100%; display: block; }
+}
+.wyb-verified {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;
+  font-family: $lp-font; font-weight: $font-weight-medium; font-size: 11.5px; line-height: 14px; color: var(--lp-text);
+  i { font-size: 14px; color: #B2702B; }
+}
+.wyb-card--support h3 { margin: 0; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: 19.5px; line-height: 26px; letter-spacing: -0.195px; color: var(--lp-text); }
+.wyb-card--support p { margin: 0; font-size: 13px; line-height: 18px; color: var(--lp-text2); }
+
+// ── Card 3 — Join Free ──
+.wyb-card--free {
+  flex: 1 1 0; min-width: 0; padding: 0 20px; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  min-height: 164px;
+  // Same bright marigold family as .lp-btn-neon / .wy-promise-cta elsewhere
+  // on this page — paired with dark text, same convention those use, since
+  // white text fails contrast against a bright yellow this light.
+  background: linear-gradient(149deg, #FCD34D 0%, #F59E0B 100%);
+  p { margin: 0; font-size: 13px; line-height: 18px; color: rgba(59, 26, 3, 0.75); }
+}
+// Plain block context (not a flex item) so .wyb-free-stamp can float and the
+// heading reflow around it — a fixed absolute position worked for the short
+// English title but broke once a translation (e.g. Tamil) wraps to 2 lines.
+.wyb-free-head {
+  display: block; overflow: hidden;
+  h3 { margin: 0; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: 22px; line-height: 28px; letter-spacing: -0.22px; color: #3B1A03; }
+}
+.wyb-free-cta {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: 999px; margin-top: 2px;
+  font-family: $lp-font; font-weight: $font-weight-semibold; font-size: 12.5px; color: #FFF6E8;
+  background: #3B1A03; box-shadow: 0 5px 12px rgba(59, 26, 3, 0.3); text-decoration: none;
+  transition: transform 0.25s $wyb-ease;
+  span { display: inline-block; transition: transform 0.25s $wyb-ease; }
+  &:hover, &:focus-visible { transform: translateY(-1px); span { transform: translateX(2px); } }
+  &:focus-visible { outline: 2px solid #3B1A03; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { transition: none; span { transition: none; } }
+}
+.wyb-free-stamp {
+  float: right; transform: rotate(-5deg); margin: 2px 0 8px 12px;
+  display: flex; align-items: center; justify-content: center; height: 28px; padding: 0 12px;
+  border-radius: 8px; border: 1.2px dashed rgba(59, 26, 3, 0.35); background: rgba(255, 255, 255, 0.35);
+  font-family: $lp-font; font-style: italic; font-weight: $font-weight-medium; font-size: 11px; color: #3B1A03; white-space: nowrap;
+}
+
+// ── Card 4 — Worldwide Network ──
+.wyb-card--global { position: relative; display: flex; align-items: center; min-height: 152px; padding-left: 24px; }
+.wyb-c4-copy { position: relative; z-index: 1; flex: 0 0 250px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.wyb-c4-copy h3 { margin: 0; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: 22px; line-height: 28px; letter-spacing: -0.22px; color: var(--lp-text); }
+.wyb-c4-copy p { margin: 0; font-size: 14px; line-height: 20px; color: var(--lp-text2); }
+.wyb-map { position: absolute; inset: 0; pointer-events: none; @media (max-width: 640px) { display: none; } }
+.wyb-map-img { position: absolute; left: 350px; top: 1px; width: 240px; height: 150px; }
+// Exact Figma position/size (404,31 · 127x88) — this is a route line meant
+// to thread between the four city pills, not a full-card decoration, so it
+// must not be stretched to 100% (that disconnects it from the pills).
+.wyb-map-arcs { position: absolute; left: 404px; top: 31px; width: 127px; height: 88px; }
+// The map art is cream/light — on the dark card it otherwise reads at
+// similar brightness to the city pills sitting on top of it, making the
+// pills hard to pick out; dim the art so the pills stay the clear focus.
+:host[data-theme="dark"] .wyb-map-img,
+:host[data-theme="dark"] .wyb-map-arcs { opacity: 0.45; }
+.wyb-city {
+  position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  background: var(--lp-pill-bg); border: 1px solid var(--lp-pill-border); box-shadow: $wyb-shadow-pill;
+  font-family: $lp-font; font-weight: $font-weight-medium; font-size: 13px; line-height: 18px; color: var(--lp-text); white-space: nowrap;
+  img { width: 16px; height: 12px; border-radius: 2px; object-fit: cover; flex: none; }
+  &--london  { left: 388px; top: 22px; }
+  &--toronto { left: 476px; top: 46px; }
+  &--sydney  { left: 359px; top: 80px; }
+  &--munich  { left: 457px; top: 101px; }
+}
+:host[data-theme="dark"] .wyb-city { background: rgba(20, 14, 8, 0.75); }
+@media (max-width: 820px) {
+  .wyb-card--global { padding: 24px; }
+  .wyb-c4-copy { flex: 1 1 auto; }
+}
 
 // ── Closing promise ──
 .wy-promise {

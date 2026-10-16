@@ -392,19 +392,93 @@
       }
     </div>
 
-    <!-- What Tamilya stands for: four pillars -->
-    <div class="wy-pillars">
-      @for (b of ('landing.whyBenefits' | translate); track b.title; let i = $index) {
-        <article class="wy-pillar rv" [style.transition-delay]="(i * 90) + 'ms'">
-          <div class="wy-pillar-top">
-            <span class="wy-pillar-ic"><i class="bi" [ngClass]="b.icon"></i></span>
-            <span class="wy-pillar-num">0{{ i + 1 }}</span>
+    <!-- What Tamilya stands for: a 2x2 bento grid, one card per benefit.
+         `whyBenefits` keeps the order used by the old pillar layout (see
+         en.json/ta.json) — indices are fixed here to match this grid's
+         reading order: 0 Made For Tamils, 1 Join Free, 2 Worldwide Network,
+         3 Real Human Support — same convention as STAT_META/MODULE_POSTERS
+         in landing.component.ts. -->
+    @if (('landing.whyBenefits' | translate); as wb) {
+      <div class="wyb-grid rv">
+        <!-- Card 1 — Made For Tamils -->
+        <article class="wyb-card wyb-card--tamils">
+          <div class="wyb-c1-copy">
+            <span class="wyb-icon" aria-hidden="true"><span class="wyb-icon-glyph">த</span></span>
+            <h3>{{ wb[0].title }}</h3>
+            <p>{{ wb[0].desc }}</p>
           </div>
-          <h3>{{ b.title }}</h3>
-          <p>{{ b.desc }}</p>
+          <div class="wyb-c1-scene" aria-hidden="true">
+            <span class="wyb-circle"></span>
+            <img class="wyb-kolam wyb-kolam--tr" src="/assets/landing/why/bento/kolam-top-right-a.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--tr2" src="/assets/landing/why/bento/kolam-top-right-b.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--br" src="/assets/landing/why/bento/kolam-bottom-right-a.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--br2" src="/assets/landing/why/bento/kolam-bottom-right-b.svg" alt="" />
+            <img class="wyb-thali" src="/assets/landing/why/bento/thali-plate.svg" alt="" />
+            <img class="wyb-spark--1" src="/assets/landing/why/bento/sparks-1.svg" alt="" />
+            <img class="wyb-spark--2" src="/assets/landing/why/bento/sparks-2.svg" alt="" />
+            <img class="wyb-spark--3" src="/assets/landing/why/bento/sparks-2.svg" alt="" />
+            <img class="wyb-dotcircle" src="/assets/landing/why/bento/dotted-circle.svg" alt="" />
+            <img class="wyb-squiggle" src="/assets/landing/why/bento/squiggle.svg" alt="" />
+            <img class="wyb-wave" src="/assets/landing/why/bento/wave.svg" alt="" />
+            <!-- Stacked with flex + gap (not each independently absolute)
+                 so longer translations (e.g. Tamil) push later bubbles down
+                 instead of overlapping them. -->
+            <div class="wyb-bubbles">
+              <span class="wyb-bubble wyb-bubble--1">{{ 'landing.why_chat_1' | translate }}</span>
+              <span class="wyb-bubble wyb-bubble--2">{{ 'landing.why_chat_2' | translate }}</span>
+              <span class="wyb-bubble wyb-bubble--3">{{ 'landing.why_chat_3' | translate }}</span>
+            </div>
+          </div>
         </article>
-      }
-    </div>
+
+        <div class="wyb-col">
+          <div class="wyb-row">
+            <!-- Card 2 — Real Human Support -->
+            <article class="wyb-card wyb-card--support">
+              <div class="wyb-trust-row">
+                <div class="wyb-avatars">
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-1.svg" alt="" /></span>
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-2.svg" alt="" /></span>
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-3.svg" alt="" /></span>
+                  <span class="wyb-verified"><i class="bi bi-shield-check"></i>{{ 'landing.why_support_verified' | translate }}</span>
+                </div>
+              </div>
+              <h3>{{ wb[3].title }}</h3>
+              <p>{{ wb[3].desc }}</p>
+            </article>
+
+            <!-- Card 3 — Join Free -->
+            <article class="wyb-card wyb-card--free">
+              <!-- Stamp floats so the heading text wraps around it instead of
+                   sitting at a fixed position — needed because translations
+                   (e.g. Tamil) wrap to more lines than the English original. -->
+              <div class="wyb-free-head">
+                <span class="wyb-free-stamp">{{ 'landing.why_free_stamp' | translate }}</span>
+                <h3>{{ wb[1].title }}</h3>
+              </div>
+              <p>{{ wb[1].desc }}</p>
+              <a routerLink="/auth/register" class="wyb-free-cta">{{ 'landing.why_free_cta' | translate }}<span aria-hidden="true">→</span></a>
+            </article>
+          </div>
+
+          <!-- Card 4 — Worldwide Network -->
+          <article class="wyb-card wyb-card--global">
+            <div class="wyb-c4-copy">
+              <h3>{{ wb[2].title }}</h3>
+              <p>{{ wb[2].desc }}</p>
+            </div>
+            <div class="wyb-map" aria-hidden="true">
+              <img class="wyb-map-img" src="/assets/landing/why/bento/dotted-world-map.svg" alt="" />
+              <img class="wyb-map-arcs" src="/assets/landing/why/bento/network-arcs.svg" alt="" />
+              <span class="wyb-city wyb-city--london"><img src="/assets/landing/flags/gb.svg" alt="" />London</span>
+              <span class="wyb-city wyb-city--toronto"><img src="/assets/landing/flags/ca.svg" alt="" />Toronto</span>
+              <span class="wyb-city wyb-city--sydney"><img src="/assets/landing/flags/au.svg" alt="" />Sydney</span>
+              <span class="wyb-city wyb-city--munich"><img src="/assets/landing/flags/de.svg" alt="" />Munich</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    }
 
     <!-- Closing promise + real reach + call to action -->
     @let wps = platformStats.stats();
