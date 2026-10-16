@@ -23,12 +23,7 @@ class MoreItem {
 
 /// Tabs and "More" entries per role — mirrors the web user/admin layouts.
 class NavConfig {
-  const NavConfig({
-    required this.tabs,
-    required this.more,
-    required this.profilePath,
-    this.isAdmin = false,
-  });
+  const NavConfig({required this.tabs, required this.more, required this.profilePath, this.isAdmin = false});
 
   final List<ShellTab> tabs;
   final List<MoreItem> more;
@@ -43,10 +38,10 @@ class NavConfig {
       ShellTab('Jobs', Icons.work_outline, Icons.work, AppRoutes.jobs),
     ],
     more: [
-      MoreItem('Events', Icons.event_outlined, AppRoutes.events),
-      MoreItem('My posts', Icons.article_outlined, AppRoutes.myPosts),
-      MoreItem('Student Connect', Icons.school_outlined, AppRoutes.studentConnect),
-      MoreItem('Profile', Icons.account_circle_outlined, AppRoutes.profile),
+      MoreItem('Events', Icons.event_rounded, AppRoutes.events),
+      MoreItem('My posts', Icons.article_rounded, AppRoutes.myPosts),
+      MoreItem('Student Connect', Icons.school_rounded, AppRoutes.studentConnect),
+      MoreItem('Profile', Icons.account_circle_rounded, AppRoutes.profile),
     ],
     profilePath: AppRoutes.profile,
   );
@@ -59,13 +54,13 @@ class NavConfig {
       ShellTab('Users', Icons.manage_accounts_outlined, Icons.manage_accounts, AppRoutes.adminUsers),
     ],
     more: [
-      MoreItem('Business', Icons.storefront_outlined, AppRoutes.adminBusiness),
-      MoreItem('Jobs', Icons.work_outline, AppRoutes.adminJobs),
-      MoreItem('Events', Icons.event_outlined, AppRoutes.adminEvents),
-      MoreItem('Students', Icons.school_outlined, AppRoutes.adminStudents),
-      MoreItem('Analytics', Icons.insights_outlined, AppRoutes.adminAnalytics),
-      MoreItem('Audit Log', Icons.history, AppRoutes.adminAuditLog),
-      MoreItem('Profile', Icons.account_circle_outlined, AppRoutes.adminProfile),
+      MoreItem('Business', Icons.storefront_rounded, AppRoutes.adminBusiness),
+      MoreItem('Jobs', Icons.work_rounded, AppRoutes.adminJobs),
+      MoreItem('Events', Icons.event_rounded, AppRoutes.adminEvents),
+      MoreItem('Students', Icons.school_rounded, AppRoutes.adminStudents),
+      MoreItem('Analytics', Icons.insights_rounded, AppRoutes.adminAnalytics),
+      MoreItem('Audit Log', Icons.history_rounded, AppRoutes.adminAuditLog),
+      MoreItem('Profile', Icons.account_circle_rounded, AppRoutes.adminProfile),
     ],
     profilePath: AppRoutes.adminProfile,
     isAdmin: true,

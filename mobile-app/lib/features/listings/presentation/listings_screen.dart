@@ -7,9 +7,11 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/page_accent.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/dashboard_list_view.dart';
 import '../../../core/widgets/grid_card.dart';
+import '../../../core/widgets/list_page_header.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/view_mode.dart';
 import '../domain/listing.dart';
@@ -63,6 +65,11 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
     final query = ref.watch(listingQueryProvider(kind));
     final page = widget.admin ? 'admin-${kind.api}' : kind.api;
     final grid = ref.watch(gridViewProvider(page));
+    final accent = switch (kind) {
+      ListingKind.jobs => PageAccent.jobs,
+      ListingKind.business => PageAccent.business,
+      ListingKind.events => PageAccent.events,
+    };
 
     final list = LayoutBuilder(
       builder: (context, constraints) {
@@ -83,40 +90,25 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
                 ? 'No ${kind.label.toLowerCase()} to show yet.'
                 : 'No ${kind.label.toLowerCase()} match your search.',
           },
-          header: Column(
+          header: ListHeaderTheme(
+            accent: accent,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _search,
-                    onChanged: _onSearch,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: tr('Search ${kind.label.toLowerCase()}'),
-                      prefixIcon: const Icon(Icons.search),
-                      isDense: true,
-                    ),
-                  ),
+              SearchFilterBar(
+                controller: _search,
+                hint: tr('Search ${kind.label.toLowerCase()}'),
+                onChanged: _onSearch,
+                accent: accent,
+                filterCount: activeSheetFilters(kind, query.filters),
+                onFilters: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (_) => ListingFilterSheet(kind: kind),
                 ),
-                const SizedBox(width: 8),
-                Badge(
-                  isLabelVisible: activeSheetFilters(kind, query.filters) > 0,
-                  label: Text('${activeSheetFilters(kind, query.filters)}'),
-                  child: IconButton.outlined(
-                    tooltip: tr('Filters'),
-                    icon: const Icon(Icons.tune),
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      showDragHandle: true,
-                      builder: (_) => ListingFilterSheet(kind: kind),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ViewModeToggle(page: page),
-              ]),
+                viewModePage: page,
+              ),
               if (!widget.admin) ...[
               const SizedBox(height: 10),
               SegmentedButton<ListingScope>(
@@ -131,6 +123,7 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
               const SizedBox(height: 8),
               _Filters(kind: kind, admin: widget.admin),
             ],
+          ),
           ),
           itemBuilder: (context, item) {
             final showStatus = widget.admin || query.scope == ListingScope.mine;

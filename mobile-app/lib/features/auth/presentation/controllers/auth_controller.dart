@@ -51,6 +51,26 @@ class AuthController extends Notifier<AuthState> {
     state = Authenticated(user);
   }
 
+  /// Signs in when the backend can; otherwise returns [GoogleNeedsUsername].
+  Future<GoogleAuthOutcome> googleInitiate({required String credential, int? countryId}) async {
+    final outcome = await _repo.googleInitiate(credential: credential, countryId: countryId);
+    if (outcome is GoogleSignedIn) state = Authenticated(outcome.user);
+    return outcome;
+  }
+
+  Future<void> completeGoogleSignUp({
+    required String credential,
+    required String username,
+    int? countryId,
+  }) async {
+    final user = await _repo.completeGoogleSignUp(
+      credential: credential,
+      username: username,
+      countryId: countryId,
+    );
+    state = Authenticated(user);
+  }
+
   Future<void> logout() async {
     await _repo.logout();
     state = const Unauthenticated();

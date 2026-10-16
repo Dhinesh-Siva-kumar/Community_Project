@@ -7,11 +7,13 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/brand_button.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
-import '../../../../core/widgets/form_scaffold.dart';
-import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/widgets/password_field.dart';
+import '../../data/google_auth_service.dart';
 import '../controllers/auth_controller.dart';
+import '../widgets/auth_scaffold.dart';
+import '../widgets/google/google_auth_button.dart';
 import '../widgets/server_errors.dart';
 
 /// `POST /auth/login` with `{ identifier, password }`.
@@ -36,6 +38,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  /// Rebuilds only when there is an error to clear, so typing doesn't
+  /// re-layout the whole page on every keystroke.
+  void _clearError(String field) {
+    if (_errors[field] != null) setState(() => _errors = _errors.without(field));
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
     setState(() => _errors = ServerErrors.none);
@@ -44,10 +52,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _submitting = true);
     try {
-      await ref.read(authControllerProvider.notifier).login(
-            identifier: _identifier.text.trim(),
-            password: _password.text,
-          );
+      await ref
+          .read(authControllerProvider.notifier)
+          .login(identifier: _identifier.text.trim(), password: _password.text);
       TextInput.finishAutofillContext();
       // The router redirects to Home once the auth state changes.
     } on ApiException catch (e) {
@@ -59,22 +66,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FormScaffold(
+    return AuthScaffold(
+      title: tr('Welcome back'),
+      subtitle: tr('Log in with your username or email.'),
       children: [
-        FormHeader(
-          title: tr('Welcome back'),
-          subtitle: tr('Log in with your username or email.'),
-        ),
         Form(
           key: _formKey,
           child: AutofillGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_errors.general != null) ...[
-                  ErrorBanner(message: _errors.general!),
-                  const SizedBox(height: 16),
-                ],
+                if (_errors.general != null) ...[ErrorBanner(message: _errors.general!), const SizedBox(height: 16)],
                 TextFormField(
                   controller: _identifier,
                   enabled: !_submitting,
@@ -84,48 +86,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   autofillHints: const [AutofillHints.username, AutofillHints.email],
                   decoration: InputDecoration(
                     labelText: tr('Username or email'),
-                    prefixIcon: const Icon(Icons.person_outline),
+                    hintText: tr('e.g. kavin_raj or you@email.com'),
+                    prefixIcon: const Icon(Icons.alternate_email_rounded),
                   ),
                   validator: Validators.identifier,
                   forceErrorText: _errors['identifier'],
-                  onChanged: (_) => setState(() => _errors = _errors.without('identifier')),
+                  onChanged: (_) => _clearError('identifier'),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 PasswordField(
                   controller: _password,
                   enabled: !_submitting,
                   validator: Validators.loginPassword,
                   forceErrorText: _errors['password'],
-                  onChanged: (_) => setState(() => _errors = _errors.without('password')),
+                  onChanged: (_) => _clearError('password'),
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
                 ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => context.push(AppRoutes.forgotPassword),
+                    onPressed: _submitting ? null : () => context.push(AppRoutes.forgotPassword),
                     child: Text(tr('Forgot password?')),
                   ),
                 ),
                 const SizedBox(height: 8),
-                LoadingButton(label: tr('Login'), loading: _submitting, onPressed: _submit),
-                const SizedBox(height: 24),
-                // Wrap, not Row: flows onto two lines on narrow screens / large text.
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(tr("Don't have an account?")),
-                    TextButton(
-                      onPressed: _submitting
-                          ? null
-                          : () => context.pushReplacement(AppRoutes.register),
-                      child: Text(tr('Create account')),
-                    ),
-                  ],
+                BrandButton(
+                  label: tr('Login'),
+                  icon: Icons.arrow_forward_rounded,
+                  loading: _submitting,
+                  onPressed: _submit,
                 ),
+                if (ref.watch(googleAuthServiceProvider).isEnabled) ...[
+                  const SizedBox(height: 20),
+                  AuthDivider(label: tr('or')),
+                  const SizedBox(height: 20),
+                  GoogleAuthButton(enabled: !_submitting),
+                ],
+                const SizedBox(height: 16),
+                AuthSwitchLink(
+                  question: tr("Don't have an account?"),
+                  action: tr('Create account'),
+                  onPressed: _submitting ? null : () => context.pushReplacement(AppRoutes.register),
+                ),
+                const SizedBox(height: 8),
+                TrustNote(text: tr('Your account is protected and private.')),
               ],
             ),
           ),

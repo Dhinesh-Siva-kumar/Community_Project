@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'network_image_box.dart';
+import 'premium_card.dart';
 
 /// Cover gradients for items without an image — picked from a seed (usually
 /// the name) so an item always gets the same one (like the web's
@@ -24,7 +25,7 @@ LinearGradient coverGradient(String seed) {
 /// small screens. Pass to `PagedListView.gridColumns`.
 int gridColumnsFor(double width) => width >= 560 ? 3 : (width >= 300 ? 2 : 1);
 
-/// Card shell for grid views: a 2:1 [cover], an optional [overlap] widget
+/// Card shell for grid views: a [cover] (2:1 by default), an optional [overlap] widget
 /// (avatar / logo) half over the cover, the [children] and a [footer]
 /// pinned to the bottom so cards in a row line up.
 class GridCard extends StatelessWidget {
@@ -36,9 +37,15 @@ class GridCard extends StatelessWidget {
     this.overlap,
     this.footer,
     this.semanticLabel,
+    this.coverAspectRatio = 2,
+    this.overlapAlignment = Alignment.bottomLeft,
   });
 
   final Widget cover;
+  final double coverAspectRatio;
+
+  /// Bottom-left (logos) or bottom-center (profile-style cards).
+  final Alignment overlapAlignment;
   final Widget? overlap;
   final List<Widget> children;
   final Widget? footer;
@@ -47,39 +54,28 @@ class GridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: semanticLabel,
-      button: true,
-      child: Material(
-        color: scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: scheme.outlineVariant),
+    return PremiumCard(
+      onTap: onTap,
+      radius: 20,
+      semanticLabel: semanticLabel,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AspectRatio(aspectRatio: coverAspectRatio, child: cover),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, overlap == null ? 10 : 0, 12, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (overlap != null) ...[
+                // Half of it overlaps the cover above.
+                Align(alignment: overlapAlignment, heightFactor: 0.5, child: overlap),
+                const SizedBox(height: 8),
+              ],
+              ...children,
+              const Spacer(),
+              if (footer != null) ...[const SizedBox(height: 10), footer!],
+            ]),
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AspectRatio(aspectRatio: 2, child: cover),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(12, overlap == null ? 10 : 0, 12, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (overlap != null) ...[
-                    // Half of it overlaps the cover above.
-                    Align(alignment: Alignment.bottomLeft, heightFactor: 0.5, child: overlap),
-                    const SizedBox(height: 8),
-                  ],
-                  ...children,
-                  const Spacer(),
-                  if (footer != null) ...[const SizedBox(height: 10), footer!],
-                ]),
-              ),
-            ),
-          ]),
-        ),
-      ),
+      ]),
     );
   }
 }
@@ -95,6 +91,7 @@ class CoverArt extends StatelessWidget {
     this.badges = const [],
     this.action,
     this.bottomLeft,
+    this.bottomRight,
   });
 
   final String? path;
@@ -105,6 +102,9 @@ class CoverArt extends StatelessWidget {
 
   /// E.g. an event's date tile.
   final Widget? bottomLeft;
+
+  /// E.g. a category badge.
+  final Widget? bottomRight;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +138,8 @@ class CoverArt extends StatelessWidget {
         ),
       if (action != null) Positioned(right: 2, top: 2, child: action!),
       if (bottomLeft != null) Positioned(left: 10, bottom: 10, child: bottomLeft!),
+      if (bottomRight != null)
+        Positioned(right: 8, bottom: 8, left: 64, child: Align(alignment: Alignment.bottomRight, child: bottomRight!)),
     ]);
   }
 }
@@ -152,8 +154,12 @@ class CoverBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1))],
+        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 12, color: Colors.white), const SizedBox(width: 3)],
           Flexible(
@@ -205,7 +211,7 @@ class InfoPill extends StatelessWidget {
     final fg = color ?? scheme.onSurfaceVariant;
     final pill = Container(
       constraints: const BoxConstraints(maxWidth: 160),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: color == null ? scheme.surfaceContainerHighest : color!.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -256,4 +262,124 @@ class IconLine extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Soft accent-tinted label chip (category, job type, ...).
+class AccentChip extends StatelessWidget {
+  const AccentChip({super.key, required this.label, required this.color, this.icon, this.solid = false});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  /// Filled with [color] and white text instead of a tint.
+  final bool solid;
+
+  @override
+  Widget build(BuildContext context) {
+    // Dark text on light (dark-theme) accents keeps solid chips readable.
+    final fg = !solid ? color : (color.computeLuminance() > 0.3 ? const Color(0xFF1C1917) : Colors.white);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: solid ? color : color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Initials of the first two words ("Raja Travels" → "RT").
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
+}
+
+/// Company / business logo in a rounded square: the image, or initials on the
+/// item's seeded gradient. [ring] adds a surface border + shadow for logos
+/// that overlap a cover.
+class LogoTile extends StatelessWidget {
+  const LogoTile({
+    super.key,
+    required this.path,
+    required this.seed,
+    required this.icon,
+    this.size = 48,
+    this.ring = false,
+  });
+
+  final String? path;
+  final String seed;
+  final IconData icon;
+  final double size;
+  final bool ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final inner = BorderRadius.circular(size * 0.26);
+    final Widget content = path == null || path!.isEmpty
+        ? DecoratedBox(
+            decoration: BoxDecoration(gradient: coverGradient(seed), borderRadius: inner),
+            child: Center(
+              child: Text(
+                initialsOf(seed),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.34),
+              ),
+            ),
+          )
+        : NetworkImageBox(path: path, borderRadius: inner, fallbackIcon: icon);
+    return Container(
+      width: size,
+      height: size,
+      decoration: ring
+          ? BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(size * 0.3),
+              border: Border.all(color: scheme.surface, width: 3),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+            )
+          : null,
+      child: content,
+    );
+  }
+}
+
+/// Round tinted icon button for quick actions on a card (call, map, ...).
+/// Its own 44 px tap target, so it doesn't open the card.
+class RoundAction extends StatelessWidget {
+  const RoundAction({super.key, required this.icon, required this.tooltip, required this.color, required this.onPressed});
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: color.withValues(alpha: 0.12),
+          foregroundColor: color,
+          minimumSize: const Size(44, 44),
+          fixedSize: const Size(44, 44),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(icon, size: 20),
+      );
 }

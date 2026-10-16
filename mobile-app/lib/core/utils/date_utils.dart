@@ -69,6 +69,25 @@ String dayGroupLabel(DateTime date, {DateTime? now}) {
   return DateFormat(day.year == today.year ? 'MMM d' : 'MMM d, y').format(day);
 }
 
+/// Calendar days from today to [date] (0 = today, negative = past).
+int daysUntil(DateTime date, {DateTime? now}) =>
+    _dateOnly(date).difference(_dateOnly(now ?? DateTime.now())).inHours ~/ 24;
+
+/// "Today", "Tomorrow", "In 5 days", or "Past" for [days] from [daysUntil].
+String relativeDayLabel(int days) {
+  if (days < 0) return tr('Past');
+  if (days == 0) return tr('Today');
+  if (days == 1) return tr('Tomorrow');
+  return _ta ? '$days நாட்களில்' : 'In $days days';
+}
+
+/// "5 days left", "1 day left" or "Closes today" for an application deadline.
+String daysLeftLabel(int days) {
+  if (days <= 0) return tr('Closes today');
+  if (_ta) return '$days நாட்கள் மீதம்';
+  return days == 1 ? '1 day left' : '$days days left';
+}
+
 /// `YYYY-MM-DD` for query parameters.
 String isoDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 

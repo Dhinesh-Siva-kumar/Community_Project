@@ -5,8 +5,9 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import '../theme/app_colors.dart';
 import '../utils/date_utils.dart';
 
-/// Warm amber greeting banner shared by the user Home and admin Dashboard:
-/// time-of-day icon, date, "Good morning, Name!", subtitle and extras.
+/// Compact greeting card shared by the user Home and admin Dashboard: the
+/// web hero's world photo under a light cream wash, a glass time-of-day
+/// icon, then date, "Good morning, Name!" and a one-line subtitle.
 class DashboardHero extends StatelessWidget {
   const DashboardHero({
     super.key,
@@ -32,75 +33,138 @@ class DashboardHero extends StatelessWidget {
   static IconData iconFor(DateTime t) => t.hour < 12
       ? Icons.wb_twilight_rounded
       : t.hour < 17
-          ? Icons.wb_sunny_rounded
-          : Icons.nights_stay_rounded;
+      ? Icons.wb_sunny_rounded
+      : Icons.nights_stay_rounded;
+
+  /// Same cream as the web hero overlay (`rgba(253,246,228,.72)`).
+  static const _cream = Color(0xFFFDF6E4);
 
   @override
   Widget build(BuildContext context) {
     final time = now ?? DateTime.now();
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? AppColors.primaryLight : AppColors.amber900;
+    // The card keeps its light look in both themes, like the web hero.
+    const ink = AppColors.amber900;
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? [AppColors.amber900.withValues(alpha: 0.55), AppColors.darkLight]
-              : const [AppColors.primaryLight, Color(0xFFFDE68A)],
-        ),
+        color: _cream,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primaryDarker.withValues(alpha: 0.18)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(iconFor(time), size: 20, color: dark ? AppColors.primary : AppColors.amber700),
-              Text(
-                DateFormat('EEEE, MMMM d').format(time),
-                style: theme.textTheme.labelLarge?.copyWith(color: ink),
-              ),
-              if (badge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.onPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-            ],
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/home_hero_world.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0.2, -0.1),
+              excludeFromSemantics: true,
+            ),
           ),
-          const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
+          // Light wash: stronger behind the text on the left.
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [_cream.withValues(alpha: 0.9), _cream.withValues(alpha: 0.66)]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextSpan(text: tr('${greetingFor(time)}, ')),
-                TextSpan(
-                  text: name,
-                  style: TextStyle(color: dark ? AppColors.primary : AppColors.amber700),
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.amber900.withValues(alpha: 0.12),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Icon(iconFor(time), size: 24, color: AppColors.amber700),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                DateFormat('EEEE, MMMM d').format(time),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: ink.withValues(alpha: 0.8),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (badge != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    gradient: AppColors.brandGradient,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    badge!,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppColors.onPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: tr('${greetingFor(time)}, ')),
+                                TextSpan(
+                                  text: name,
+                                  style: const TextStyle(color: AppColors.primaryDarker),
+                                ),
+                                TextSpan(text: tr('!')),
+                              ],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: AppColors.stone900,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                TextSpan(text: tr('!')),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.stone700),
+                ),
+                ...children,
               ],
             ),
-            style: theme.textTheme.headlineSmall?.copyWith(color: ink, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: ink.withValues(alpha: 0.85))),
-          ...children,
         ],
       ),
     );
@@ -117,10 +181,9 @@ class HeroPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? AppColors.primaryLight : AppColors.amber900;
+    const ink = AppColors.amber900;
     return Material(
-      color: (dark ? Colors.black : Colors.white).withValues(alpha: dark ? 0.25 : 0.7),
+      color: Colors.white.withValues(alpha: 0.75),
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -135,7 +198,7 @@ class HeroPill extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),
             ],

@@ -7,9 +7,11 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/page_accent.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/dashboard_list_view.dart';
 import '../../../../core/widgets/grid_card.dart';
+import '../../../../core/widgets/list_page_header.dart';
 import '../../../../core/widgets/network_image_box.dart';
 import '../../../../core/widgets/paged_list.dart';
 import '../../../../core/widgets/reason_dialog.dart';
@@ -121,41 +123,26 @@ class _CommunityListScreenState extends ConsumerState<CommunityListScreen> {
             children: [
               Padding(
                 padding: EdgeInsets.fromLTRB(side, 12, side, 0),
-                child: Column(
+                child: ListHeaderTheme(
+                  accent: PageAccent.community,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!mine) ...[
-                      Row(children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _search,
-                            onChanged: _onSearchChanged,
-                            textInputAction: TextInputAction.search,
-                            decoration: InputDecoration(
-                              hintText: tr('Search communities'),
-                              prefixIcon: const Icon(Icons.search),
-                              isDense: true,
-                            ),
-                          ),
+                      SearchFilterBar(
+                        controller: _search,
+                        hint: tr('Search communities'),
+                        onChanged: _onSearchChanged,
+                        accent: PageAccent.community,
+                        filterCount: query.filters.length,
+                        onFilters: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          builder: (_) => const CommunityFilterSheet(),
                         ),
-                        const SizedBox(width: 8),
-                        Badge(
-                          isLabelVisible: query.filters.isNotEmpty,
-                          label: Text('${query.filters.length}'),
-                          child: IconButton.outlined(
-                            tooltip: tr('Filters'),
-                            icon: const Icon(Icons.tune),
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              showDragHandle: true,
-                              builder: (_) => const CommunityFilterSheet(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const ViewModeToggle(page: 'community'),
-                      ]),
+                        viewModePage: 'community',
+                      ),
                       const SizedBox(height: 10),
                     ],
                     SegmentedButton<CommunityScope>(
@@ -167,6 +154,7 @@ class _CommunityListScreenState extends ConsumerState<CommunityListScreen> {
                       onSelectionChanged: (s) => ref.read(communityQueryProvider.notifier).setScope(s.first),
                     ),
                   ],
+                ),
                 ),
               ),
               Expanded(

@@ -3,13 +3,15 @@ import 'package:intl/intl.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/grid_card.dart';
-import '../../../../core/widgets/network_image_box.dart';
 import '../../domain/listing.dart';
+import 'business_cards.dart';
+import 'event_cards.dart';
+import 'job_cards.dart';
 
-/// Card for any listing kind, with a save (bookmark) button and, on "Mine",
-/// the moderation status.
+/// List card for any listing kind — each kind has its own design
+/// ([JobListCard], [BusinessListCard], [EventTicketCard]), with a save
+/// (bookmark) button and, on "Mine" / admin, the moderation status.
 class ListingCard extends StatelessWidget {
   const ListingCard({
     super.key,
@@ -27,109 +29,70 @@ class ListingCard extends StatelessWidget {
   final bool showStatus;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-
-    final (Widget leading, String title, List<String> lines, List<String> badges) = switch (listing) {
-      final Job j => (
-          _Thumb(path: j.companyLogo, icon: Icons.business_center_outlined),
-          j.title,
-          [
-            ?j.companyName,
-            [?j.locationText, if (j.createdAt != null) timeAgo(j.createdAt!)].join(' · '),
-            ?j.salaryText,
-          ],
-          [?j.jobType, ?j.workMode, if (j.isClosingSoon) 'Closing soon', if (j.isExpired) 'Expired'],
-        ),
-      final Business b => (
-          _Thumb(path: b.logo, icon: Icons.storefront_outlined),
-          b.name,
-          [?b.categoryName, ?b.locationText],
-          const <String>[],
-        ),
-      final Event e => (
-          EventDateTile(date: e.eventDate),
-          e.title,
-          [?e.whenText, e.placeText],
-          [?e.category, ?e.mode],
-        ),
-      _ => (const SizedBox.shrink(), '', const <String>[], const <String>[]),
-    };
-
-    return Material(
-      color: scheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              leading,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    for (final line in lines.where((l) => l.isNotEmpty))
-                      Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
-                    if (badges.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 4, children: [for (final b in badges) SmallBadge(b)]),
-                    ],
-                    if (showStatus) ...[
-                      const SizedBox(height: 6),
-                      StatusChip(status: listing.status, reason: listing.rejectionReason),
-                    ],
-                  ],
-                ),
-              ),
-              if (onToggleSave == null)
-                const SizedBox(width: 8)
-              else
-              IconButton(
-                tooltip: listing.isSaved ? 'Remove from saved' : 'Save',
-                onPressed: onToggleSave,
-                icon: Icon(
-                  listing.isSaved ? Icons.bookmark : Icons.bookmark_border,
-                  color: listing.isSaved ? AppColors.primaryDarker : scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => switch (listing) {
+        final Job j => JobListCard(job: j, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        final Business b => BusinessListCard(business: b, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        final Event e => EventTicketCard(event: e, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        _ => const SizedBox.shrink(),
+      };
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb({required this.path, required this.icon});
+/// Grid card for any listing kind ([JobGridCard], [BusinessGridCard],
+/// [EventPosterCard]).
+class ListingGridTile extends StatelessWidget {
+  const ListingGridTile({
+    super.key,
+    required this.listing,
+    required this.onTap,
+    this.onToggleSave,
+    this.showStatus = false,
+  });
 
-  final String? path;
-  final IconData icon;
+  final Listing listing;
+  final VoidCallback onTap;
+
+  /// Null hides the bookmark (admin views).
+  final VoidCallback? onToggleSave;
+  final bool showStatus;
 
   @override
-  Widget build(BuildContext context) => NetworkImageBox(
-        path: path,
-        width: 52,
-        height: 52,
-        borderRadius: BorderRadius.circular(12),
-        fallbackIcon: icon,
+  Widget build(BuildContext context) => switch (listing) {
+        final Job j => JobGridCard(job: j, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        final Business b => BusinessGridCard(business: b, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        final Event e => EventPosterCard(event: e, onTap: onTap, onToggleSave: onToggleSave, showStatus: showStatus),
+        _ => const SizedBox.shrink(),
+      };
+}
+
+/// Bookmark for a listing card. [onCover] uses the translucent round style
+/// for images.
+class SaveButton extends StatelessWidget {
+  const SaveButton({super.key, required this.listing, required this.onPressed, this.onCover = false});
+
+  final Listing listing;
+  final VoidCallback onPressed;
+  final bool onCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = listing.isSaved;
+    final tooltip = saved ? 'Remove from saved' : 'Save';
+    final icon = saved ? Icons.bookmark : Icons.bookmark_border;
+    if (onCover) {
+      return CoverIconButton(
+        tooltip: tooltip,
+        icon: icon,
+        color: saved ? AppColors.primary : null,
+        onPressed: onPressed,
       );
+    }
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, color: saved ? AppColors.primaryDarker : Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+  }
 }
 
 /// "OCT / 12" tile for events.
@@ -225,188 +188,9 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Grid card for any listing kind: cover (event / business photo, else a
-/// seeded gradient) with badges and the bookmark, the logo overlapping it
-/// (jobs / business), the key facts, and the moderation status when shown.
-class ListingGridTile extends StatelessWidget {
-  const ListingGridTile({
-    super.key,
-    required this.listing,
-    required this.onTap,
-    this.onToggleSave,
-    this.showStatus = false,
-  });
-
-  final Listing listing;
-  final VoidCallback onTap;
-
-  /// Null hides the bookmark (admin views).
-  final VoidCallback? onToggleSave;
-  final bool showStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l = listing;
-
-    final bookmark = onToggleSave == null
-        ? null
-        : CoverIconButton(
-            tooltip: l.isSaved ? 'Remove from saved' : 'Save',
-            icon: l.isSaved ? Icons.bookmark : Icons.bookmark_border,
-            color: l.isSaved ? AppColors.primary : null,
-            onPressed: onToggleSave!,
-          );
-    Widget title(String text) => Text(
-          text,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.25),
-        );
-    Widget pills(List<Widget> items) => items.isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Wrap(spacing: 6, runSpacing: 6, children: items),
-          );
-    final status = showStatus ? StatusChip(status: l.status, reason: l.rejectionReason) : null;
-
-    return switch (l) {
-      final Job j => GridCard(
-          onTap: onTap,
-          cover: CoverArt(
-            path: null,
-            seed: j.companyName ?? j.title,
-            icon: Icons.work_outline_rounded,
-            action: bookmark,
-            badges: [
-              if (j.isExpired)
-                CoverBadge(icon: Icons.block, label: tr('Expired'), color: scheme.outline)
-              else if (j.isClosingSoon)
-                CoverBadge(icon: Icons.timer_outlined, label: tr('Closing soon'), color: const Color(0xFFEA580C)),
-            ],
-          ),
-          overlap: _Logo(path: j.companyLogo, seed: j.companyName ?? j.title, icon: Icons.business_center_outlined),
-          footer: status,
-          children: [
-            title(j.title),
-            if (j.companyName != null) IconLine(icon: Icons.apartment_outlined, text: j.companyName!, color: scheme.primary),
-            if (j.locationText != null) IconLine(icon: Icons.place_outlined, text: j.locationText!),
-            if (j.createdAt != null) IconLine(icon: Icons.schedule, text: timeAgo(j.createdAt!)),
-            pills([
-              if (j.salaryText != null) InfoPill(icon: Icons.payments_outlined, label: j.salaryText!, color: AppColors.success),
-              if (j.jobType != null) InfoPill(icon: Icons.badge_outlined, label: tr(j.jobType!)),
-              if (j.workMode != null) InfoPill(icon: Icons.laptop_chromebook_outlined, label: tr(j.workMode!)),
-            ]),
-          ],
-        ),
-      final Business b => GridCard(
-          onTap: onTap,
-          cover: CoverArt(
-            path: b.images.isEmpty ? null : b.images.first,
-            seed: b.name,
-            icon: Icons.storefront_rounded,
-            action: bookmark,
-          ),
-          overlap: _Logo(path: b.logo, seed: b.name, icon: Icons.storefront_outlined),
-          footer: status,
-          children: [
-            title(b.name),
-            if (b.categoryName != null) IconLine(icon: Icons.local_offer_outlined, text: b.categoryName!, color: scheme.primary),
-            if (b.locationText != null) IconLine(icon: Icons.place_outlined, text: b.locationText!),
-            if (b.description?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 6),
-              Text(
-                b.description!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-            pills([
-              if (b.phone?.isNotEmpty ?? false) InfoPill(icon: Icons.call_outlined, label: tr('Call')),
-              if (b.website?.isNotEmpty ?? false) InfoPill(icon: Icons.language, label: tr('Website')),
-            ]),
-          ],
-        ),
-      final Event e => GridCard(
-          onTap: onTap,
-          cover: CoverArt(
-            path: e.images.isEmpty ? null : e.images.first,
-            seed: e.title,
-            icon: Icons.event_rounded,
-            action: bookmark,
-            badges: [
-              if (e.mode != null)
-                CoverBadge(
-                  icon: e.isOnline ? Icons.videocam_outlined : Icons.groups_outlined,
-                  label: tr(e.mode!),
-                  color: const Color(0xFF7C3AED),
-                ),
-            ],
-            bottomLeft: _CoverDate(date: e.eventDate),
-          ),
-          footer: status,
-          children: [
-            title(e.title),
-            if (e.whenText != null) IconLine(icon: Icons.schedule, text: e.whenText!, maxLines: 2),
-            if (e.placeText.isNotEmpty)
-              IconLine(icon: e.isOnline ? Icons.videocam_outlined : Icons.place_outlined, text: e.placeText),
-            pills([
-              if (e.category != null) InfoPill(icon: Icons.local_offer_outlined, label: e.category!, color: scheme.primary),
-            ]),
-          ],
-        ),
-      _ => GridCard(onTap: onTap, cover: const SizedBox(), children: const []),
-    };
-  }
-}
-
-/// Company / business logo overlapping the cover: image, or initials on the
-/// item's gradient, in a rounded square with a surface-coloured ring.
-class _Logo extends StatelessWidget {
-  const _Logo({required this.path, required this.seed, required this.icon});
-
-  final String? path;
-  final String seed;
-  final IconData icon;
-
-  static const size = 48.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final words = seed.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    final initials = words.take(2).map((w) => w.characters.first.toUpperCase()).join();
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.surface, width: 3),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
-      ),
-      child: path == null || path!.isEmpty
-          ? DecoratedBox(
-              decoration: BoxDecoration(gradient: coverGradient(seed), borderRadius: BorderRadius.circular(11)),
-              child: Center(
-                child: Text(
-                  initials,
-                  textScaler: TextScaler.noScaling,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
-                ),
-              ),
-            )
-          : NetworkImageBox(path: path, borderRadius: BorderRadius.circular(11), fallbackIcon: icon),
-    );
-  }
-}
-
 /// White "OCT / 12" tile on an event cover.
-class _CoverDate extends StatelessWidget {
-  const _CoverDate({required this.date});
+class CoverDateTile extends StatelessWidget {
+  const CoverDateTile({super.key, required this.date});
 
   final DateTime? date;
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/feedback_widgets.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -35,7 +36,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      // Same warm wash as the greeting, so the hand-off is seamless.
+      backgroundColor: dark ? AppColors.darkPage : AppColors.stone50,
       body: SafeArea(
         child: _error != null
             ? ErrorView(message: _error!, onRetry: _restore)

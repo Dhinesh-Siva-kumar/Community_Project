@@ -25,6 +25,17 @@ abstract interface class AuthRepository {
 
   Future<AppUser> register(RegistrationData data);
 
+  // ── Google: initiate → (needs username?) → complete ──
+
+  /// [credential] is a Google ID token; [countryId] is stored on new accounts.
+  Future<GoogleAuthOutcome> googleInitiate({required String credential, int? countryId});
+
+  Future<AppUser> completeGoogleSignUp({
+    required String credential,
+    required String username,
+    int? countryId,
+  });
+
   // ── Forgot password: lookupUser → sendPasswordResetOtp → resetPassword ──
 
   Future<UserLookup> lookupUser(String usernameOrEmail);

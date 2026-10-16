@@ -8,13 +8,14 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/brand_button.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
-import '../../../../core/widgets/form_scaffold.dart';
-import '../../../../core/widgets/loading_button.dart';
 import '../../domain/entities/auth_entities.dart';
 
-/// 6-digit one-time-code field with SMS autofill hints.
-class OtpField extends StatelessWidget {
+/// 6-digit one-time code shown as separate boxes. One invisible text field
+/// takes the input underneath, so typing, paste and SMS autofill
+/// ([AutofillHints.oneTimeCode]) all work as with a normal field.
+class OtpField extends StatefulWidget {
   const OtpField({
     super.key,
     required this.controller,
@@ -31,27 +32,141 @@ class OtpField extends StatelessWidget {
   final bool enabled;
 
   @override
+  State<OtpField> createState() => _OtpFieldState();
+}
+
+class _OtpFieldState extends State<OtpField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      enabled: enabled,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(AppConstants.otpLength),
-      ],
-      style: Theme.of(context).textTheme.headlineSmall?.copyWith(letterSpacing: 12),
-      decoration: InputDecoration(hintText: tr('••••••'), labelText: tr('Verification code')),
-      validator: Validators.otp,
-      forceErrorText: forceErrorText,
-      textInputAction: TextInputAction.done,
-      onChanged: (v) {
-        onChanged?.call(v);
-        if (v.length == AppConstants.otpLength) onCompleted?.call();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const length = AppConstants.otpLength;
+
+    return FormField<String>(
+      validator: (_) => Validators.otp(widget.controller.text),
+      forceErrorText: widget.forceErrorText,
+      builder: (field) {
+        final hasError = field.errorText != null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: tr('Verification code'),
+              child: Stack(
+                children: [
+                  ListenableBuilder(
+                    listenable: Listenable.merge([widget.controller, _focus]),
+                    builder: (context, _) {
+                      final code = widget.controller.text;
+                      return Row(
+                        children: [
+                          for (var i = 0; i < length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(
+                              child: _OtpBox(
+                                digit: i < code.length ? code[i] : null,
+                                active: _focus.hasFocus &&
+                                    (i == code.length || (i == length - 1 && code.length == length)),
+                                error: hasError,
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                  // Invisible input covering the boxes: taps focus it.
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: 0,
+                      child: TextField(
+                        controller: widget.controller,
+                        focusNode: _focus,
+                        enabled: widget.enabled,
+                        autofocus: true,
+                        showCursor: false,
+                        enableInteractiveSelection: false,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(length),
+                        ],
+                        decoration: const InputDecoration.collapsed(hintText: null, filled: false),
+                        onChanged: (v) {
+                          field.didChange(v);
+                          widget.onChanged?.call(v);
+                          if (v.length == length) widget.onCompleted?.call();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (hasError) ...[
+              const SizedBox(height: 8),
+              Text(
+                field.errorText!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ],
+          ],
+        );
       },
+    );
+  }
+}
+
+/// One digit box of [OtpField].
+class _OtpBox extends StatelessWidget {
+  const _OtpBox({required this.digit, required this.active, required this.error});
+
+  final String? digit;
+  final bool active;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final filled = digit != null;
+    final borderColor = error
+        ? scheme.error
+        : active
+            ? AppColors.primaryDark
+            : filled
+                ? scheme.outline
+                : Colors.transparent;
+    return AspectRatio(
+      aspectRatio: 0.86,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active || filled ? scheme.surface : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: active ? 2 : 1.2),
+          boxShadow: active
+              ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 12, spreadRadius: 1)]
+              : null,
+        ),
+        child: filled
+            ? Text(digit!, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))
+            : active
+                // Static caret marking the next box.
+                ? Container(width: 2, height: 22, color: AppColors.primaryDarker)
+                : null,
+      ),
     );
   }
 }
@@ -112,66 +227,15 @@ class DevOtpNotice extends StatelessWidget {
       );
 }
 
-/// Read-only field that opens a searchable country sheet.
-class CountryPickerField extends StatelessWidget {
-  const CountryPickerField({
-    super.key,
-    required this.countries,
-    required this.selected,
-    required this.onSelected,
-    this.forceErrorText,
-    this.enabled = true,
-  });
-
-  final List<Country> countries;
-  final Country? selected;
-  final ValueChanged<Country> onSelected;
-  final String? forceErrorText;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return FormField<Country>(
-      initialValue: selected,
-      validator: (_) => selected == null ? 'Country is required' : null,
-      forceErrorText: forceErrorText,
-      builder: (field) => InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: !enabled
-            ? null
-            : () async {
-                final picked = await showModalBottomSheet<Country>(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  showDragHandle: true,
-                  builder: (_) => _CountrySheet(countries: countries),
-                );
-                if (picked != null) {
-                  onSelected(picked);
-                  field.didChange(picked);
-                }
-              },
-        child: InputDecorator(
-          isEmpty: selected == null,
-          decoration: InputDecoration(
-            labelText: tr('Country'),
-            prefixIcon: const Icon(Icons.public),
-            suffixIcon: const Icon(Icons.arrow_drop_down),
-            errorText: field.errorText,
-            enabled: enabled,
-          ),
-          child: selected == null
-              ? null
-              : Text(
-                  tr('${selected!.flagEmoji} ${selected!.name} (${selected!.dialCode})'),
-                  overflow: TextOverflow.ellipsis,
-                ),
-        ),
-      ),
+/// Searchable country bottom sheet; returns the pick or null.
+Future<Country?> showCountryPicker(BuildContext context, List<Country> countries) =>
+    showModalBottomSheet<Country>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _CountrySheet(countries: countries),
     );
-  }
-}
 
 class _CountrySheet extends StatefulWidget {
   const _CountrySheet({required this.countries});
@@ -256,7 +320,6 @@ class OtpStep extends StatefulWidget {
     this.otpError,
     this.onOtpChanged,
     this.submitting = false,
-    this.title = 'Verify your number',
   });
 
   final GlobalKey<FormState> formKey;
@@ -273,7 +336,6 @@ class OtpStep extends StatefulWidget {
   final String? otpError;
   final ValueChanged<String>? onOtpChanged;
   final bool submitting;
-  final String title;
 
   @override
   State<OtpStep> createState() => _OtpStepState();
@@ -303,13 +365,40 @@ class _OtpStepState extends State<OtpStep> {
     final expired = expiresIn.isNegative;
     final canResend = resendIn.isNegative && !widget.submitting;
 
+    final muted = theme.colorScheme.onSurfaceVariant;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FormHeader(
-          title: widget.title,
-          subtitle: tr('Enter the 6-digit code we sent to ${widget.sentTo}.'),
+        // Where the code went, with a quick way to fix a wrong number.
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(children: [
+            const Icon(Icons.sms_rounded, size: 20, color: AppColors.primaryDarker),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Code sent to'), style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+                  Text(
+                    widget.sentTo,
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: widget.submitting ? null : widget.onChangeDetails,
+              child: Text(tr('Edit')),
+            ),
+          ]),
         ),
+        const SizedBox(height: 24),
         if (widget.devOtp != null) DevOtpNotice(otp: widget.devOtp!),
         if (widget.generalError != null) ...[
           ErrorBanner(message: widget.generalError!),
@@ -325,32 +414,51 @@ class _OtpStepState extends State<OtpStep> {
             onCompleted: expired ? null : widget.onSubmit,
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          expired
-              ? 'This code has expired. Request a new one.'
-              : 'Code expires in ${expiresIn.mmss}',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: expired ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+        const SizedBox(height: 16),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: expired ? theme.colorScheme.errorContainer : theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                Icons.timer_outlined,
+                size: 16,
+                color: expired ? theme.colorScheme.onErrorContainer : muted,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  expired ? 'This code has expired. Request a new one.' : 'Code expires in ${expiresIn.mmss}',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: expired ? theme.colorScheme.onErrorContainer : muted,
+                  ),
+                ),
+              ),
+            ]),
           ),
         ),
-        const SizedBox(height: 24),
-        LoadingButton(
+        const SizedBox(height: 28),
+        BrandButton(
           label: widget.submitLabel,
           loading: widget.submitting,
           onPressed: expired ? null : widget.onSubmit,
         ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: canResend ? widget.onResend : null,
-          child: Text(
-            resendIn.isNegative ? 'Resend code' : 'Resend code in ${resendIn.inSeconds + 1}s',
-          ),
-        ),
-        TextButton(
-          onPressed: widget.submitting ? null : widget.onChangeDetails,
-          child: Text(tr('Change details')),
+        const SizedBox(height: 16),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(tr("Didn't receive the code?"), style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+            TextButton(
+              onPressed: canResend ? widget.onResend : null,
+              child: Text(
+                resendIn.isNegative ? 'Resend code' : 'Resend code in ${resendIn.inSeconds + 1}s',
+              ),
+            ),
+          ],
         ),
       ],
     );

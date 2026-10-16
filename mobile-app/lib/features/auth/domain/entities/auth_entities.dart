@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'app_user.dart';
+
 part 'auth_entities.freezed.dart';
 
 @freezed
@@ -47,4 +49,23 @@ abstract class RegistrationData with _$RegistrationData {
     required int countryId,
     String? email,
   }) = _RegistrationData;
+}
+
+/// Result of `POST /auth/google/initiate`.
+sealed class GoogleAuthOutcome {
+  const GoogleAuthOutcome();
+}
+
+/// Signed in (existing Google account, or a new one created silently).
+final class GoogleSignedIn extends GoogleAuthOutcome {
+  const GoogleSignedIn(this.user, {required this.isNewUser});
+  final AppUser user;
+  final bool isNewUser;
+}
+
+/// The name-derived username is taken — the user picks one, then
+/// `completeGoogleSignUp` creates the account.
+final class GoogleNeedsUsername extends GoogleAuthOutcome {
+  const GoogleNeedsUsername(this.suggestedUsername);
+  final String suggestedUsername;
 }

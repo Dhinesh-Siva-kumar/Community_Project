@@ -16,7 +16,6 @@ class LoadingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return FilledButton(
       onPressed: loading ? null : onPressed,
       child: loading
@@ -24,7 +23,13 @@ class LoadingButton extends StatelessWidget {
               label: tr('Loading'),
               child: SizedBox.square(
                 dimension: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5, color: onPrimary),
+                // Follow the button's own foreground, whatever theme it uses.
+                child: Builder(
+                  builder: (context) => CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: IconTheme.of(context).color,
+                  ),
+                ),
               ),
             )
           : Text(label),

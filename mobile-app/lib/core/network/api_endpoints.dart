@@ -11,6 +11,8 @@ abstract final class ApiEndpoints {
   static const lookupUser = '/auth/lookup-user';
   static const forgotPasswordSendOtp = '/auth/forgot-password/send-otp';
   static const resetPasswordVerify = '/auth/reset-password/verify';
+  static const googleInitiate = '/auth/google/initiate';
+  static const googleComplete = '/auth/google/complete';
 
   // Standalone OTP endpoints (registration phone verification).
   static const sendOtp = '/send-otp';

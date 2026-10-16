@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
+import '../../../core/utils/date_utils.dart';
+
 /// The three directory modules that share list / saved / mine / detail.
 enum ListingKind {
   jobs('jobs', 'Jobs', 'job'),
@@ -153,6 +155,14 @@ class Job extends Listing {
     return _join([range, salaryCurrency, type], ' ');
   }
 
+  /// Calendar days until [applicationDeadline] (null when there is none or
+  /// the job has already expired).
+  int? daysLeft({DateTime? now}) {
+    if (applicationDeadline == null || isExpired) return null;
+    final d = daysUntil(applicationDeadline!, now: now);
+    return d < 0 ? null : d;
+  }
+
   String? get experienceText {
     if (expMin == null && expMax == null) return null;
     if (expMax == null) return '$expMin+ yrs';
@@ -216,6 +226,8 @@ class Job extends Listing {
 }
 
 /// Opening hours for one weekday (`openingHoursJson.days.MON` etc.).
+enum OpenStatus { open, closed, unknown }
+
 class DayHours {
   const DayHours({this.open, this.close, this.is24h = false});
 
@@ -280,6 +292,35 @@ class Business extends Listing {
   static const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
   String? get locationText => _join([city, state, country]);
+
+  /// Whether it is open at [now] from the per-day [hours]; [OpenStatus.unknown]
+  /// when only the legacy free-text hours exist. Handles closing after
+  /// midnight (e.g. 18:00 – 02:00), including yesterday's late hours.
+  OpenStatus openStatus(DateTime now) {
+    if (hours.isEmpty) return OpenStatus.unknown;
+    final minute = now.hour * 60 + now.minute;
+    final today = hours[weekdays[now.weekday - 1]];
+    final yesterday = hours[weekdays[(now.weekday + 5) % 7]];
+
+    final (yOpen, yClose) = _span(yesterday);
+    if (yOpen != null && yClose != null && yClose <= yOpen && minute < yClose) return OpenStatus.open;
+
+    if (today == null) return OpenStatus.closed;
+    if (today.is24h) return OpenStatus.open;
+    final (open, close) = _span(today);
+    if (open == null || close == null) return OpenStatus.unknown;
+    final isOpen = close > open ? minute >= open && minute < close : minute >= open;
+    return isOpen ? OpenStatus.open : OpenStatus.closed;
+  }
+
+  static (int?, int?) _span(DayHours? h) =>
+      h == null || h.is24h ? (null, null) : (_minutes(h.open), _minutes(h.close));
+
+  /// "09:30" → 570.
+  static int? _minutes(String? hhmm) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hhmm?.trim() ?? '');
+    return m == null ? null : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  }
 
   String? get fullAddress => _join([address, city, state, pincode, country]);
 
@@ -361,6 +402,9 @@ class Event extends Listing {
   final String? postedBy;
 
   bool get isOnline => mode == 'Online';
+
+  /// Calendar days until the event (negative once it has passed).
+  int? daysUntilEvent({DateTime? now}) => eventDate == null ? null : daysUntil(eventDate!, now: now);
 
   String get placeText =>
       isOnline ? 'Online' : _join([venue, address]) ?? 'Location to be announced';

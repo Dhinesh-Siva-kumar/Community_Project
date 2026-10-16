@@ -64,21 +64,34 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Create account'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'Create account'));
     await tester.pumpAndSettle();
-    expect(find.text('Create account'), findsWidgets);
-    expect(find.textContaining('India'), findsOneWidget); // default country
-
-    // Submit the empty form: every validator fires, nothing overflows.
+    // Step 1: country, with the default pre-selected.
+    expect(find.text('Where do you live?'), findsOneWidget);
+    expect(find.textContaining('India'), findsWidgets);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Continue'));
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 2: the dial code comes from the chosen country.
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('+91'), findsOneWidget);
+
+    // Submit the empty form: every validator fires, nothing overflows.
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Send code'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
     await tester.pumpAndSettle();
     expect(find.text('Display name is required'), findsOneWidget);
     expect(find.text('Username is required'), findsOneWidget);
 
+    // Back steps to the country, then out to the welcome screen.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Where do you live?'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Login'));
     await tester.tap(find.widgetWithText(FilledButton, 'Login'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Forgot password?'));
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
     expect(find.text('Forgot password'), findsOneWidget);

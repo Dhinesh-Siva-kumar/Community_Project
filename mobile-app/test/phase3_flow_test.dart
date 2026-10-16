@@ -280,6 +280,11 @@ void main() {
 
     await pumpApp(tester, testUser);
     await tapTab(tester, 'Community');
+    // On a 320 px phone with large text the extended FAB spans the width;
+    // scroll the card's title out from under it, like a user would.
+    final cover = tester.getTopLeft(find.byType(CommunityGridTile).first) + const Offset(100, 40);
+    await tester.dragFrom(cover, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Chennai Tamils'));
     await tester.pumpAndSettle();
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Join'));

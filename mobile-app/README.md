@@ -337,9 +337,17 @@ sizes). Feeds, notifications, queues and logs stay lists.
   a single value, so signing in on the phone invalidates the web session's
   refresh token and vice versa. Access tokens last 7 days, so it's rarely
   noticeable. Fixing it needs a schema change (out of scope).
-- **Google sign-in is not in Phase 1.** The backend verifies Google ID tokens
-  against the *web* client ID only; supporting the mobile clients needs a
-  small backend change plus the `google_sign_in` package.
+- **Google sign-in** (Login + Register step 1) needs `GOOGLE_WEB_CLIENT_ID`
+  in `env/*.json` — the backend's `GOOGLE_CLIENT_ID` (web OAuth client). The
+  app asks Google for ID tokens issued to that client, so the backend needs
+  no change. Empty → the button is hidden. Per platform, in the **same**
+  Google Cloud project:
+  - **Chrome (dev):** add `http://localhost:5050` to the web client's
+    *Authorized JavaScript origins*.
+  - **Android:** create an *Android* OAuth client for `tech.infort.tamilya`
+    with the SHA-1 of the signing key (`cd android && ./gradlew signingReport`).
+  - **iOS:** create an *iOS* OAuth client, set `GOOGLE_IOS_CLIENT_ID`, and add
+    its reversed client ID as a URL scheme in `ios/Runner/Info.plist`.
 - Tamil translations were written for this app — have a native speaker review
   them; sentences built from numbers or names stay partly English.
 - Student Connect chat refreshes by polling every 5 s (no socket yet).

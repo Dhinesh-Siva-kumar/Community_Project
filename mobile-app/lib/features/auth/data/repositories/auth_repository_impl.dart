@@ -78,6 +78,30 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<GoogleAuthOutcome> googleInitiate({required String credential, int? countryId}) async {
+    final body = await _remote.googleInitiate(credential: credential, countryId: countryId);
+    if (body['needsUsername'] == true) {
+      return GoogleNeedsUsername(body['suggestedUsername'] as String? ?? '');
+    }
+    final user = await _startSession(AuthResponseDto.fromJson(body));
+    return GoogleSignedIn(user, isNewUser: body['isNewUser'] == true);
+  }
+
+  @override
+  Future<AppUser> completeGoogleSignUp({
+    required String credential,
+    required String username,
+    int? countryId,
+  }) async {
+    final res = await _remote.googleComplete(
+      credential: credential,
+      username: username.trim(),
+      countryId: countryId,
+    );
+    return _startSession(res);
+  }
+
+  @override
   Future<UserLookup> lookupUser(String usernameOrEmail) async {
     final res = await _remote.lookupUser(usernameOrEmail.trim());
     return UserLookup(

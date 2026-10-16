@@ -18,7 +18,8 @@ class TamilyaApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      // Light by default; dark stays defined for a future in-app switch.
+      themeMode: ThemeMode.light,
       locale: lang.locale,
       supportedLocales: [for (final l in AppLanguage.values) l.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -42,6 +43,7 @@ class ConfigErrorApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.light,
       home: Scaffold(
         body: SafeArea(
           child: Center(

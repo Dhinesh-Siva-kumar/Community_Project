@@ -8,12 +8,12 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/brand_button.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
-import '../../../../core/widgets/form_scaffold.dart';
-import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/widgets/password_field.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/auth_entities.dart';
+import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/server_errors.dart';
 
@@ -72,7 +72,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return _dialCode != null ? '$_dialCode$digits' : '+$digits';
   }
 
-  void _clearError(String field) => setState(() => _errors = _errors.without(field));
+  /// Rebuilds only when there is an error to clear, so typing doesn't
+  /// re-layout the whole page on every keystroke.
+  void _clearError(String field) {
+    if (_errors[field] != null) setState(() => _errors = _errors.without(field));
+  }
 
   /// Runs [action] with the loading flag set and API errors routed to the form.
   Future<void> _run(Future<void> Function() action) async {
@@ -200,8 +204,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _stepBack();
       },
-      child: FormScaffold(
+      child: AuthScaffold(
+        title: switch (_step) {
+          _Step.identify => tr('Forgot password'),
+          _Step.details => tr('Reset password'),
+          _Step.otp => tr('Verify your number'),
+        },
+        subtitle: switch (_step) {
+          _Step.identify => tr('Find your account to get started.'),
+          _Step.details => tr('Enter the mobile number on your account'
+              '${_lookup?.countryName != null ? ' (${_lookup!.countryName})' : ''}'
+              ' and choose a new password.'),
+          _Step.otp => tr('Enter the 6-digit code we sent to your phone.'),
+        },
         onBack: _step == _Step.identify ? null : _stepBack,
+        step: _step.index + 1,
+        steps: _Step.values.length,
         children: [
           switch (_step) {
             _Step.identify => _buildIdentify(),
@@ -234,10 +252,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FormHeader(
-            title: tr('Forgot password'),
-            subtitle: tr('Find your account to get started.'),
-          ),
           if (_errors.general != null) ...[
             ErrorBanner(message: _errors.general!),
             const SizedBox(height: 16),
@@ -260,7 +274,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             onFieldSubmitted: (_) => _findAccount(),
           ),
           const SizedBox(height: 24),
-          LoadingButton(label: tr('Continue'), loading: _submitting, onPressed: _findAccount),
+          BrandButton(label: tr('Continue'), loading: _submitting, onPressed: _findAccount),
         ],
       ),
     );
@@ -274,12 +288,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FormHeader(
-              title: tr('Reset password'),
-              subtitle: tr('Enter the mobile number on your account'
-                  '${_lookup?.countryName != null ? ' (${_lookup!.countryName})' : ''}'
-                  ' and choose a new password.'),
-            ),
             if (_errors.general != null) ...[
               ErrorBanner(message: _errors.general!),
               const SizedBox(height: 16),
@@ -332,7 +340,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               onFieldSubmitted: (_) => _sendCode(),
             ),
             const SizedBox(height: 24),
-            LoadingButton(label: tr('Send code'), loading: _submitting, onPressed: _sendCode),
+            BrandButton(label: tr('Send code'), loading: _submitting, onPressed: _sendCode),
           ],
         ),
       ),

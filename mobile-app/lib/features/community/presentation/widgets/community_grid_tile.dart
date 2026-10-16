@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
+import '../../../../core/theme/page_accent.dart';
 import '../../../../core/widgets/grid_card.dart';
 import '../../../../core/widgets/network_image_box.dart';
 import '../../domain/entities/community.dart';
@@ -14,9 +15,9 @@ String communityInitials(String name) {
 /// Communities with more members than this get the "Popular" badge (web rule).
 const popularMemberCount = 50;
 
-/// Grid card: cover (image or name gradient) with badges, an overlapping
-/// avatar, name, category, description, member / post counts and a full
-/// width Join / Joined button. [footer] replaces the button (e.g. the
+/// Profile-style grid card: a short cover with the avatar centred on its
+/// edge, the name and category centred, a members | posts stat row and a
+/// full-width Join / Joined button. [footer] replaces the button (e.g. the
 /// creator's status and Edit / Delete on the Mine tab, admin actions).
 class CommunityGridTile extends StatelessWidget {
   const CommunityGridTile({
@@ -44,6 +45,8 @@ class CommunityGridTile extends StatelessWidget {
 
     return GridCard(
       onTap: onTap,
+      coverAspectRatio: 2.4,
+      overlapAlignment: Alignment.bottomCenter,
       cover: CoverArt(
         path: c.image,
         seed: c.name,
@@ -67,7 +70,7 @@ class CommunityGridTile extends StatelessWidget {
               )
             : null,
       ),
-      overlap: CommunityAvatar(community: c, size: 46, ring: scheme.surface),
+      overlap: CommunityAvatar(community: c, size: 56, ring: scheme.surface),
       footer: footer ??
           (onToggleJoin == null
               ? null
@@ -79,32 +82,68 @@ class CommunityGridTile extends StatelessWidget {
         Text(
           c.name,
           maxLines: 2,
+          textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.25),
         ),
-        if (c.categoryName != null) IconLine(icon: Icons.local_offer_outlined, text: c.categoryName!, color: scheme.primary),
+        if (c.categoryName != null) ...[
+          const SizedBox(height: 6),
+          Center(child: AccentChip(label: c.categoryName!, color: PageAccent.community.of(context))),
+        ],
         if (c.description.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
             c.description,
             maxLines: 2,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
         const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          InfoPill(
-            icon: Icons.people_alt_outlined,
-            label: '${c.memberCount}',
-            semantics: '${c.memberCount} ${c.memberCount == 1 ? 'member' : 'members'}',
-          ),
-          if (c.postCount > 0)
-            InfoPill(icon: Icons.article_outlined, label: '${c.postCount}', semantics: '${c.postCount} posts')
-          else if (c.location?.isNotEmpty ?? false)
-            InfoPill(icon: Icons.place_outlined, label: c.location!),
-        ]),
+        _Stats(community: c),
       ],
+    );
+  }
+}
+
+/// Members | posts counts with labels, split by a hairline.
+class _Stats extends StatelessWidget {
+  const _Stats({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final c = community;
+    Widget stat(int value, String label, String semantics) => Expanded(
+          child: Semantics(
+            label: semantics,
+            excludeSemantics: true,
+            child: Column(children: [
+              Text('$value', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ]),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        stat(c.memberCount, tr('Members'), '${c.memberCount} ${c.memberCount == 1 ? 'member' : 'members'}'),
+        Container(width: 1, height: 28, color: scheme.outlineVariant),
+        stat(c.postCount, tr('Posts'), '${c.postCount} posts'),
+      ]),
     );
   }
 }

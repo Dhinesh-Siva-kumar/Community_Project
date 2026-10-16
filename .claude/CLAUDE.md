@@ -29,7 +29,8 @@ in the prompt, not here.
 - **Package manager:** npm (separate `package.json` in `backend/` and `frontend/`).
 - **Mobile app:** Flutter 3.47 / Dart 3.13 in `mobile-app/` (Android + iOS) — `flutter_riverpod` 3,
   `go_router`, `dio`, `flutter_secure_storage`, `freezed` + `json_serializable`, `flutter_svg`,
-  `intl`, `fl_chart`, `image_picker`, `url_launcher`, `flutter_localizations` (EN/Tamil via `tr()`);
+  `intl`, `fl_chart`, `image_picker`, `url_launcher`, `google_sign_in` (ID tokens for the backend's web
+  client ID via `GOOGLE_WEB_CLIENT_ID`), `flutter_localizations` (EN/Tamil via `tr()`);
   dev: `mocktail`, `flutter_lints`, `flutter_launcher_icons`. Bundle ID `tech.infort.tamilya`.
 
 ## 3. Project Structure

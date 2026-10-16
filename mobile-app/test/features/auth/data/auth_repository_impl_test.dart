@@ -166,6 +166,44 @@ void main() {
     });
   });
 
+  group('Google', () {
+    test('initiate signs in and stores tokens when the backend creates/logs in', () async {
+      on('POST /auth/google/initiate', [
+        (200, {'needsUsername': false, 'isNewUser': true, 'accessToken': 'a', 'refreshToken': 'r', 'user': _user}),
+      ]);
+
+      final outcome = await repo.googleInitiate(credential: 'id-token', countryId: 99);
+
+      expect(outcome, isA<GoogleSignedIn>().having((o) => o.isNewUser, 'isNewUser', isTrue));
+      expect(bodyOf(api.requests.single), {'credential': 'id-token', 'country_id': 99});
+      expect((await storage.read())?.accessToken, 'a');
+    });
+
+    test('initiate asks for a username without starting a session', () async {
+      on('POST /auth/google/initiate', [
+        (200, {'needsUsername': true, 'suggestedUsername': 'jo_1'}),
+      ]);
+
+      final outcome = await repo.googleInitiate(credential: 'id-token');
+
+      expect(outcome, isA<GoogleNeedsUsername>().having((o) => o.suggestedUsername, 'suggested', 'jo_1'));
+      expect(bodyOf(api.requests.single), {'credential': 'id-token'});
+      expect(await storage.read(), isNull);
+    });
+
+    test('complete sends the chosen username and stores tokens', () async {
+      on('POST /auth/google/complete', [
+        (200, {'isNewUser': true, 'accessToken': 'a', 'refreshToken': 'r', 'user': _user}),
+      ]);
+
+      final user = await repo.completeGoogleSignUp(credential: 'id-token', username: ' jo_2 ', countryId: 99);
+
+      expect(user.userName, 'jo');
+      expect(bodyOf(api.requests.single), {'credential': 'id-token', 'username': 'jo_2', 'country_id': 99});
+      expect((await storage.read())?.refreshToken, 'r');
+    });
+  });
+
   group('session', () {
     test('restoreSession returns null without calling the API when no token', () async {
       expect(await repo.restoreSession(), isNull);

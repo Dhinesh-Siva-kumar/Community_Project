@@ -38,6 +38,7 @@ import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/nav_config.dart';
+import '../../features/shell/presentation/widgets/app_nav_bar.dart';
 import '../../features/student_connect/data/admin_students_repository.dart';
 import '../../features/student_connect/data/catalogue_repository.dart';
 import '../../features/student_connect/data/student_connect_repository.dart';
@@ -114,8 +115,7 @@ abstract final class AppRoutes {
   /// Reachable by any signed-in user.
   static const _sharedSignedIn = {notifications};
 
-  static bool isAdminPath(String location) =>
-      location == '/admin' || location.startsWith('/admin/');
+  static bool isAdminPath(String location) => location == '/admin' || location.startsWith('/admin/');
 
   /// Where a user lands after sign-in: admins get the console, everyone
   /// else Home (same as the web `navigateAfterAuth`).
@@ -144,8 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final authListenable = ValueNotifier<AuthState>(ref.read(authControllerProvider));
   // Only sign-in state and role affect routing; profile edits (name, photo)
   // must not re-run redirects mid-navigation.
-  String routingKey(AuthState s) =>
-      s is Authenticated ? 'in:${s.user.isAdmin}' : s.runtimeType.toString();
+  String routingKey(AuthState s) => s is Authenticated ? 'in:${s.user.isAdmin}' : s.runtimeType.toString();
   ref
     ..listen<AuthState>(authControllerProvider, (_, next) {
       if (routingKey(next) != routingKey(authListenable.value)) authListenable.value = next;
@@ -156,17 +155,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.splash,
     refreshListenable: authListenable,
     debugLogDiagnostics: kDebugMode,
-    redirect: (context, state) =>
-        AppRoutes.redirect(authListenable.value, state.matchedLocation),
+    redirect: (context, state) => AppRoutes.redirect(authListenable.value, state.matchedLocation),
     routes: [
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: AppRoutes.greeting, builder: (_, _) => const GreetingScreen()),
       GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(path: AppRoutes.register, builder: (_, _) => const RegisterScreen()),
-      GoRoute(
-        path: AppRoutes.forgotPassword,
-        builder: (_, _) => const ForgotPasswordScreen(),
-      ),
+      GoRoute(path: AppRoutes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
       _shell(NavConfig.user, {
         AppRoutes.home: (_) => const UserHomeScreen(),
         AppRoutes.community: (_) => const CommunityListScreen(),
@@ -211,10 +206,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'posts/:postId/edit',
-            builder: (_, state) => CreatePostScreen(
-              communityId: state.pathParameters['id']!,
-              existing: state.extra as Post?,
-            ),
+            builder: (_, state) =>
+                CreatePostScreen(communityId: state.pathParameters['id']!, existing: state.extra as Post?),
           ),
           GoRoute(
             path: 'new-post',
@@ -226,12 +219,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/posts/:id',
         builder: (_, state) => PostDetailScreen(postId: state.pathParameters['id']!),
       ),
-      GoRoute(path: AppRoutes.events, builder: (_, _) => const EventsScreen()),
+      GoRoute(path: AppRoutes.events, builder: (_, _) => _more(NavConfig.user, const EventsScreen())),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
-      GoRoute(path: AppRoutes.myPosts, builder: (_, _) => const AllMyPostsScreen()),
+      GoRoute(path: AppRoutes.myPosts, builder: (_, _) => _more(NavConfig.user, const AllMyPostsScreen())),
       GoRoute(
         path: AppRoutes.studentConnect,
-        builder: (_, _) => const StudentConnectScreen(),
+        builder: (_, _) => _more(NavConfig.user, const StudentConnectScreen()),
         routes: [
           GoRoute(
             path: 'profile',
@@ -243,7 +236,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'chat/:threadId',
-            builder: (_, state) => ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
           ),
           GoRoute(
             path: ':userId',
@@ -254,7 +248,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       for (final base in [AppRoutes.profile, AppRoutes.adminProfile])
         GoRoute(
           path: base,
-          builder: (_, _) => ProfileScreen(basePath: base),
+          builder: (_, _) =>
+              _more(base == AppRoutes.adminProfile ? NavConfig.admin : NavConfig.user, ProfileScreen(basePath: base)),
           routes: [
             GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
             GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
@@ -266,31 +261,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         GoRoute(
           path: '/${kind.api}/:id',
           builder: (_, state) => ListingDetailScreen(kind: kind, id: state.pathParameters['id']!),
-          routes: [
-            GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?)),
-          ],
+          routes: [GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?))],
         ),
         GoRoute(
           path: '/admin/${kind.api}',
-          builder: (_, _) => AdminListingsScreen(kind: kind),
+          builder: (_, _) => _more(NavConfig.admin, AdminListingsScreen(kind: kind)),
           routes: [
             GoRoute(path: 'new', builder: (_, _) => listingForm(kind, null)),
-            GoRoute(path: 'categories', builder: (_, _) => CategoryManagerScreen(kind: kind)),
+            GoRoute(
+              path: 'categories',
+              builder: (_, _) => CategoryManagerScreen(kind: kind),
+            ),
             GoRoute(
               path: ':id',
-              builder: (_, state) =>
-                  ListingDetailScreen(kind: kind, id: state.pathParameters['id']!, admin: true),
-              routes: [
-                GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?)),
-              ],
+              builder: (_, state) => ListingDetailScreen(kind: kind, id: state.pathParameters['id']!, admin: true),
+              routes: [GoRoute(path: 'edit', builder: (_, state) => listingForm(kind, state.extra as Listing?))],
             ),
           ],
         ),
       ],
-      GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => const AuditLogScreen()),
+      GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => _more(NavConfig.admin, const AuditLogScreen())),
       GoRoute(
         path: AppRoutes.adminStudents,
-        builder: (_, _) => const AdminStudentsScreen(),
+        builder: (_, _) => _more(NavConfig.admin, const AdminStudentsScreen()),
         routes: [
           GoRoute(
             path: 'chat/:threadId',
@@ -317,11 +310,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(path: AppRoutes.adminAnalytics, builder: (_, _) => const AnalyticsScreen()),
-      GoRoute(
-        path: AppRoutes.notifications,
-        builder: (_, _) => const NotificationsScreen(),
-      ),
+      GoRoute(path: AppRoutes.adminAnalytics, builder: (_, _) => _more(NavConfig.admin, const AnalyticsScreen())),
+      GoRoute(path: AppRoutes.notifications, builder: (_, _) => const NotificationsScreen()),
       // "More" pages not built on mobile yet.
       for (final item in [...NavConfig.user.more, ...NavConfig.admin.more])
         if (!_built.contains(item.path)) _comingSoon(item.path, item.label, item.icon),
@@ -331,10 +321,10 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 /// The create / edit form for [kind] ([existing] null = create).
 Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
-      ListingKind.jobs => JobFormScreen(existing: existing as Job?),
-      ListingKind.business => BusinessFormScreen(existing: existing as Business?),
-      ListingKind.events => EventFormScreen(existing: existing as Event?),
-    };
+  ListingKind.jobs => JobFormScreen(existing: existing as Job?),
+  ListingKind.business => BusinessFormScreen(existing: existing as Business?),
+  ListingKind.events => EventFormScreen(existing: existing as Event?),
+};
 
 /// "More" destinations that have real screens (registered above).
 const _built = {
@@ -372,6 +362,10 @@ StatefulShellRoute _shell(NavConfig config, Map<String, Widget Function(GoRouter
 }
 
 GoRoute _comingSoon(String path, String title, IconData icon) => GoRoute(
-      path: path,
-      builder: (_, _) => ComingSoonScreen(title: title, icon: icon),
-    );
+  path: path,
+  builder: (_, _) => ComingSoonScreen(title: title, icon: icon),
+);
+
+/// A page opened from the More sheet: keeps the bottom navigation with
+/// "More" active.
+Widget _more(NavConfig config, Widget page) => MorePageFrame(config: config, child: page);

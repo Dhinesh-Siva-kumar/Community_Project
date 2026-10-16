@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,8 +6,8 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/app_logo.dart';
-import '../../admin_dashboard/presentation/controllers/admin_dashboard_providers.dart';
 import 'nav_config.dart';
+import 'widgets/app_nav_bar.dart';
 import 'widgets/shell_actions.dart';
 
 /// Signed-in scaffold: app bar (title, bell, account menu) and the bottom
@@ -23,8 +21,6 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = shell.currentIndex;
-    final approvalCount =
-        config.isAdmin ? ref.watch(approvalPendingCountProvider).value ?? 0 : 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -51,32 +47,12 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       body: shell,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AppNavBar(
+        config: config,
         selectedIndex: index,
-        onDestinationSelected: (i) {
-          if (i == config.tabs.length) {
-            unawaited(MoreSheet.show(context, config));
-          } else {
-            // Re-tapping the current tab returns it to its first page.
-            shell.goBranch(i, initialLocation: i == index);
-          }
-        },
-        destinations: [
-          for (final tab in config.tabs)
-            NavigationDestination(
-              icon: _withBadge(tab, approvalCount, Icon(tab.icon)),
-              selectedIcon: _withBadge(tab, approvalCount, Icon(tab.selectedIcon)),
-              label: tr(tab.label),
-            ),
-          NavigationDestination(icon: const Icon(Icons.apps), label: tr('More')),
-        ],
+        // Re-tapping the current tab returns it to its first page.
+        onTabSelected: (i) => shell.goBranch(i, initialLocation: i == index),
       ),
     );
   }
-
-  /// Red dot on the admin Approval tab while anything is pending.
-  static Widget _withBadge(ShellTab tab, int approvalCount, Widget icon) =>
-      tab.label == 'Approval' && approvalCount > 0
-          ? Badge(label: Text(tr('$approvalCount')), child: icon)
-          : icon;
 }

@@ -420,4 +420,54 @@ const taStrings = <String, String>{
   'Paid call': 'கட்டண அழைப்பு',
   'Busy': 'பணியில்',
   'Unavailable': 'கிடைக்கவில்லை',
+
+  // ── Browse cards ─────────────────────────────────────────────────────────
+  'Open now': 'இப்போது திறந்துள்ளது',
+  'Closed': 'மூடப்பட்டுள்ளது',
+  'Directions': 'வழிகாட்டுதல்',
+  'Closes today': 'இன்று முடிவடைகிறது',
+  'Tomorrow': 'நாளை',
+  'Location not specified': 'இடம் குறிப்பிடப்படவில்லை',
+  'member': 'உறுப்பினர்',
+  'members': 'உறுப்பினர்கள்',
+  'posts': 'பதிவுகள்',
+
+  // ── Welcome ──────────────────────────────────────────────────────────────
+  'Connecting people across the world': 'உலகெங்கும் மக்களை இணைக்கிறோம்',
+  'Jobs, friends, guidance and support abroad — by Tamils, for Tamils.':
+      'வெளிநாட்டில் வேலை, நண்பர்கள், வழிகாட்டுதல், உதவி — தமிழர்களால், தமிழர்களுக்காக.',
+
+  // ── Sign-in sheets ───────────────────────────────────────────────────────
+  'View and edit your details': 'உங்கள் விவரங்களைப் பார்த்துத் திருத்தவும்',
+  'Everything you have shared': 'நீங்கள் பகிர்ந்த அனைத்தும்',
+  'Choose your country': 'உங்கள் நாட்டைத் தேர்ந்தெடுக்கவும்',
+  'Phone code': 'தொலைபேசி குறியீடு',
+  'Verify your number': 'உங்கள் எண்ணைச் சரிபார்க்கவும்',
+  'e.g. kavin_raj or you@email.com': 'எ.கா. kavin_raj அல்லது you@email.com',
+  'e.g. Kavin Raj': 'எ.கா. கவின் ராஜ்',
+  'e.g. kavin_raj': 'எ.கா. kavin_raj',
+  'Enter the 6-digit code we sent to your phone.': 'உங்கள் தொலைபேசிக்கு அனுப்பிய 6 இலக்கக் குறியீட்டை உள்ளிடவும்.',
+  'Code sent to': 'குறியீடு அனுப்பப்பட்டது',
+  'Where do you live?': 'நீங்கள் எங்கு வசிக்கிறீர்கள்?',
+  "We'll connect you with Tamils near you and set your phone code.":
+      'உங்கள் அருகிலுள்ள தமிழர்களுடன் இணைத்து, உங்கள் தொலைபேசி குறியீட்டை அமைப்போம்.',
+  'Popular countries': 'பிரபலமான நாடுகள்',
+  'Change': 'மாற்று',
+  'Tell us a little about you.': 'உங்களைப் பற்றி கொஞ்சம் சொல்லுங்கள்.',
+  'Password': 'கடவுச்சொல்',
+  'or': 'அல்லது',
+  'Continue with Google': 'Google மூலம் தொடரவும்',
+  'Sign up with Google': 'Google மூலம் பதிவு செய்யவும்',
+  'Google sign-in failed. Please try again.': 'Google உள்நுழைவு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.',
+  'Choose a username': 'பயனர்பெயரைத் தேர்ந்தெடுக்கவும்',
+  'Pick a username to finish signing up with Google.':
+      'Google மூலம் பதிவை முடிக்க ஒரு பயனர்பெயரைத் தேர்ந்தெடுக்கவும்.',
+  'Finish sign up': 'பதிவை முடி',
+  "Didn't receive the code?": 'குறியீடு கிடைக்கவில்லையா?',
+  'About you': 'உங்களைப் பற்றி',
+  'Contact': 'தொடர்பு',
+  'Security': 'பாதுகாப்பு',
+  'Your account is protected and private.': 'உங்கள் கணக்கு பாதுகாப்பானது, தனிப்பட்டது.',
+  'Your number is only used to verify your account.':
+      'உங்கள் எண் கணக்கைச் சரிபார்க்க மட்டுமே பயன்படுத்தப்படும்.',
 };

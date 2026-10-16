@@ -91,6 +91,32 @@ class AuthRemoteDataSource {
         }
       });
 
+  /// Raw body: either `{ needsUsername: true, suggestedUsername }` or an
+  /// auth response (`accessToken`, `refreshToken`, `user`, `isNewUser`).
+  Future<Map<String, dynamic>> googleInitiate({required String credential, int? countryId}) =>
+      guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          ApiEndpoints.googleInitiate,
+          data: {'credential': credential, 'country_id': ?countryId},
+          options: _public,
+        );
+        return _body(res);
+      });
+
+  Future<AuthResponseDto> googleComplete({
+    required String credential,
+    required String username,
+    int? countryId,
+  }) =>
+      guardApi(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          ApiEndpoints.googleComplete,
+          data: {'credential': credential, 'username': username, 'country_id': ?countryId},
+          options: _public,
+        );
+        return AuthResponseDto.fromJson(_body(res));
+      });
+
   Future<UserLookupDto> lookupUser(String query) => guardApi(() async {
         final res = await _dio.get<Map<String, dynamic>>(
           ApiEndpoints.lookupUser,
