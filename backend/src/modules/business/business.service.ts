@@ -271,9 +271,12 @@ export async function findAll(
     savedByUserId?: string;
     /** The signed-in caller, for the country/worldwide visibility gate. */
     viewerId?: string;
+    /** Landing-page teaser: skip the guest country/worldwide gate (still
+     * approved + active only). Used by the discovery preview. */
+    guestTeaser?: boolean;
   },
 ) {
-  const { page, limit, sortBy = 'joined', sortDir = 'desc', skipActiveFilter, viewerId } = params;
+  const { page, limit, sortBy = 'joined', sortDir = 'desc', skipActiveFilter, viewerId, guestTeaser } = params;
   const offset = (page - 1) * limit;
 
   const query = db('businesses as b')
@@ -299,7 +302,7 @@ export async function findAll(
     const scope = await getViewerScope(viewerId);
     applyBusinessVisibilityRestriction(query, 'b.', viewerId, scope);
     applyBusinessVisibilityRestriction(countQuery, 'b.', viewerId, scope);
-  } else if (!skipActiveFilter && !viewerId) {
+  } else if (!skipActiveFilter && !viewerId && !guestTeaser) {
     // Guest — no profile country to fall back on, so only WORLDWIDE listings
     // are visible by default; picking a country (params.country) additionally
     // reveals that country's COUNTRY-scoped listings.

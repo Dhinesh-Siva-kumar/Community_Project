@@ -12,7 +12,8 @@ const router = Router();
 // live; must be reachable before authenticate() so a guest/unregistered
 // visitor's shell can still render the right tab strip.
 router.get('/config', ctrl.getConfig);
-// GET /api/student-connect/showcase — public, aggregate counts only (landing social proof).
+// GET /api/student-connect/showcase — public landing social proof: aggregate counts plus
+// the newest 4 students' initial + photo (no names or other details).
 router.get('/showcase', ctrl.getShowcase);
 
 router.use(authenticate);

@@ -719,8 +719,13 @@ export interface JobPreview {
   salaryMin?: number;
   salaryMax?: number;
   salaryType?: string;
+  salaryCurrency?: string | null;
   salaryHidden?: boolean;
   isRemote?: boolean;
+  expMin?: number | null;
+  expMax?: number | null;
+  openings?: number | null;
+  isClosingSoon?: boolean;
   createdAt: string;
   user: { displayName?: string; avatar?: string } | null;
 }
@@ -734,6 +739,8 @@ export interface BusinessPreview {
   country?: string;
   logo?: string;
   description?: string | null;
+  cityName?: string | null;
+  countryName?: string | null;
   createdAt: string;
 }
 
@@ -741,11 +748,14 @@ export interface EventPreview {
   id: string;
   title: string;
   eventDate: string;
+  eventTime?: string | null;
   eventMode?: 'Offline' | 'Online' | 'Hybrid';
   eventCategory?: string;
+  location?: string | null;
   country?: string;
   coverImage?: string | null;
   createdAt: string;
+  organizer?: { displayName?: string | null; avatar?: string | null } | null;
 }
 
 export interface CommunityPreview {
@@ -944,6 +954,8 @@ export interface StudentConnectShowcase {
   mentors: number;
   countries: number;
   universities: number;
+  /** Newest students (max 4), initial + photo only — for avatar stacks. */
+  recentStudents?: { initial: string; photo: string | null }[];
 }
 
 export interface StudentReport {

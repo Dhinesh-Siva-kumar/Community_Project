@@ -242,11 +242,11 @@ export async function create(data: CreateEventDtoType, userId: string) {
   };
 }
 
-export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string; viewerId?: string }) {
+export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string; viewerId?: string; guestTeaser?: boolean }) {
   const {
     pincode, nearPincode, eventMode, page, limit, search, country, stateId, cityId, eventCategory, status, approvalStatus,
     dateFrom, dateTo, eventDateFrom, eventDateTo, sortBy = 'eventDate', sortDir = 'asc', skipActiveFilter, userId, savedByUserId, viewerId,
-    visibilityType,
+    visibilityType, guestTeaser,
   } = params;
   const offset = (page - 1) * limit;
 
@@ -344,7 +344,7 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
     const scope = await getViewerScope(viewerId);
     applyEventVisibilityRestriction(query, 'e.', viewerId, scope);
     applyEventVisibilityRestriction(countQuery, 'e.', viewerId, scope);
-  } else if (!skipActiveFilter && !viewerId) {
+  } else if (!skipActiveFilter && !viewerId && !guestTeaser) {
     // Guest — no profile country to fall back on, so only WORLDWIDE events
     // are visible by default; picking a country (the `country` filter
     // above) additionally reveals that country's COUNTRY-scoped events.

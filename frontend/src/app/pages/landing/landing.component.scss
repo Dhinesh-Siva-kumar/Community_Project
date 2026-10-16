@@ -6,6 +6,7 @@
 // partial's whole stylesheet is emitted here, before everything that
 // follows.
 @use './design3';
+$lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
 // ============================================================
 // TAMILYA — Landing Page (visual layer only)
@@ -36,6 +37,7 @@ $lp-nav-h-mobile: 52px; // 8px * 2 padding + 36px-tall controls
 
 :host {
   display: block;
+  font-family: $lp-font;
   position: relative;
   background: var(--lp-bg);
   color: var(--lp-text);
@@ -278,7 +280,7 @@ $lp-cat-colors: (
   height: $btn-height-md;
   padding: $btn-padding-md;
   border-radius: $btn-radius-pill;
-  font-family: $font-family-body;
+  font-family: $lp-font;
   font-weight: $font-weight-semibold;
   font-size: $font-size-sm;
   text-decoration: none;
@@ -371,7 +373,7 @@ $lp-cat-colors: (
     border-radius: 8px;
     height: 36px;
     padding: 9px 20px;
-    font-family: $font-family-header;
+    font-family: $lp-font;
     font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -459,7 +461,7 @@ $lp-cat-colors: (
 .lp-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
 .lp-logo-img { width: 30px; height: 30px; border-radius: $radius-sm; @include media-md { width: 24px; height: 24px; } }
 .lp-logo-text {
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: 900;
   font-size: 1.05rem;
   line-height: 1;
@@ -479,7 +481,7 @@ $lp-cat-colors: (
     display: inline-block;
     padding: 7px 14px;
     border-radius: 100px;
-    font-family: $font-family-header;
+    font-family: $lp-font;
     font-size: 0.8rem;
     font-weight: 500;
     letter-spacing: 0.01em;
@@ -641,7 +643,7 @@ $lp-cat-colors: (
 
 .hero-h1 {
   margin: 0;
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: 800;
   font-size: clamp(36px, 5.4vw, 70px);
   line-height: 1.14;
@@ -656,7 +658,7 @@ $lp-cat-colors: (
 }
 .hero-motto {
   margin: 18px 0 0; // title → subtitle
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: 500;
   font-size: 16px;
   line-height: 1.55;
@@ -725,7 +727,7 @@ $lp-cat-colors: (
   justify-content: center;
   gap: 10px;
   text-decoration: none;
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: 700;
   font-size: 15px;
   letter-spacing: 0.01em;
@@ -791,7 +793,7 @@ $lp-cat-colors: (
   box-shadow: var(--lp-chip-shadow);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 0.01em;
@@ -878,7 +880,7 @@ $lp-cat-colors: (
     overflow: hidden;
     // No border; a soft shadow keeps overlapping avatars distinguishable.
     box-shadow: 0 2px 6px rgba(31, 12, 2, 0.28);
-    font-family: $font-family-header;
+    font-family: $lp-font;
     font-weight: 700;
     font-size: 13px;
     color: #fff;
@@ -893,7 +895,7 @@ $lp-cat-colors: (
     letter-spacing: -0.01em;
   }
   .hj-label {
-    font-family: $font-family-header;
+    font-family: $lp-font;
     font-weight: 600;
     font-size: 13px;
     letter-spacing: 0.01em;
@@ -927,7 +929,7 @@ $lp-cat-colors: (
   background: rgba(120, 53, 15, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #FFF7E6;
-  font-family: $font-family-body;
+  font-family: $lp-font;
   font-weight: $font-weight-semibold;
   font-size: 13px;
   @media (max-width: 640px) { font-size: 12px !important; padding: 7px 12px !important; }
@@ -941,7 +943,7 @@ $lp-cat-colors: (
 
 .lp-sec-head { max-width: 640px; margin: 0 auto $spacing-2xl; text-align: center; }
 .lp-sec-title {
-  font-family: $font-family-header;
+  font-family: $lp-font;
   font-weight: $font-weight-bold;
   font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
   line-height: 1.2;
@@ -987,88 +989,10 @@ $lp-cat-colors: (
 .lp-country-cta-row { text-align: center; margin-top: $spacing-2xl; }
 
 // ============================================================
-// HOW IT WORKS — exact translation of the reference's #how/.jr-band:
-// .jr-track (4-col grid)/.jr-path (dashed gradient curve)/.jr-step
-// (alternating offset)/.jr-node/.jr-photo/.jr-ic/.jr-eyebrow.
+// HOW IT WORKS — band + wrap layout (stepper/mockup styles live in _design3.scss)
 // ============================================================
 .jr-band { padding-block: 96px; background: var(--lp-bg-alt); border-block: 1px solid var(--lp-border); }
 .jr-wrap { display: flex; flex-direction: column; gap: 56px; align-items: center; }
-.jr-head { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
-.jr-badge { background: var(--lp-greenbg); border-color: var(--lp-greentext); color: var(--lp-greentext); }
-.jr-sub { margin: 0; color: var(--lp-muted); font-size: 17px; }
-
-.jr-track {
-  position: relative;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
-  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 34px; padding-left: 0; }
-}
-.jr-path {
-  position: absolute;
-  left: 0; top: 0;
-  width: 100%; height: 200px;
-  z-index: 0;
-  pointer-events: none;
-  @media (max-width: 900px) { display: none; }
-}
-.jr-step {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: $spacing-sm;
-  padding-inline: clamp(10px, 2vw, 28px);
-  &:nth-of-type(odd) { margin-top: 2px; }
-  &:nth-of-type(even) { margin-top: 68px; }
-
-  h3 { margin: 0; font-family: $font-family-header; font-weight: $font-weight-bold; font-size: 20px; line-height: 1.25; color: var(--lp-text); text-wrap: balance; }
-  p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--lp-muted); max-width: 19em; }
-
-  @media (max-width: 900px) { margin-top: 0 !important; }
-}
-.jr-node {
-  position: relative;
-  width: 128px; height: 128px;
-  border-radius: 50%;
-  padding: 6px;
-  box-sizing: border-box;
-  background: linear-gradient(135deg, var(--c2), var(--c1));
-  box-shadow: 0 0 0 10px color-mix(in srgb, var(--c1) 14%, transparent), 0 18px 34px color-mix(in srgb, var(--c1) 36%, transparent);
-  margin-bottom: $spacing-md;
-}
-.jr-photo {
-  display: block;
-  width: 100%; height: 100%;
-  border-radius: 50%;
-  background-size: cover;
-  background-position: center;
-  border: 4px solid var(--lp-bg-alt);
-  box-sizing: border-box;
-}
-.jr-ic {
-  position: absolute;
-  right: -4px; bottom: 2px;
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--c2), var(--c1));
-  border: 3px solid var(--lp-bg-alt);
-  box-sizing: border-box;
-  color: #fff;
-  font-size: 15px;
-}
-.jr-eyebrow {
-  font-family: $font-family-header;
-  font-weight: $font-weight-bold;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--c1);
-}
 
 // ============================================================
 // ABOUT
@@ -1082,7 +1006,7 @@ $lp-cat-colors: (
 }
 .lp-about-mission {
   padding: $spacing-2xl;
-  h3 { font-family: $font-family-header; font-size: $font-size-xl; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-md; }
+  h3 { font-family: $lp-font; font-size: $font-size-xl; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-md; }
   p { color: var(--lp-muted); line-height: $line-height-lg; margin: 0 0 $spacing-md; }
 }
 .lp-about-closing { font-weight: $font-weight-medium; color: var(--lp-text) !important; }
@@ -1134,7 +1058,7 @@ $lp-cat-colors: (
   font-size: $font-size-lg;
   box-shadow: 0 8px 20px var(--lp-cat-tint);
 }
-.lp-discover-card-title { margin-top: $spacing-xs; font-family: $font-family-header; font-weight: $font-weight-semibold; font-size: $font-size-md; color: var(--lp-text); }
+.lp-discover-card-title { margin-top: $spacing-xs; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: $font-size-md; color: var(--lp-text); }
 .lp-discover-card-blurb { flex: 1; font-size: $font-size-sm; line-height: $line-height-lg; color: var(--lp-muted); }
 .lp-discover-card-arrow {
   align-self: flex-end;
@@ -1160,7 +1084,7 @@ $lp-cat-colors: (
   background: var(--lp-maroon);
   color: var(--lp-maroon-text);
   padding: $spacing-2xl;
-  h3 { font-family: $font-family-header; font-size: $font-size-xl; font-weight: $font-weight-semibold; margin: $spacing-md 0 $spacing-sm; }
+  h3 { font-family: $lp-font; font-size: $font-size-xl; font-weight: $font-weight-semibold; margin: $spacing-md 0 $spacing-sm; }
   p { color: rgba(255, 246, 232, 0.72); line-height: $line-height-lg; margin: 0 0 $spacing-xl; }
 }
 // Faint marigold kolam pattern, decorative — sits under the content.
@@ -1215,7 +1139,7 @@ $lp-cat-colors: (
 }
 
 .lp-contact-form-card { background: var(--lp-card-bg); padding: $spacing-2xl; }
-.lp-form-title { font-family: $font-family-header; font-size: $font-size-lg; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-lg; }
+.lp-form-title { font-family: $lp-font; font-size: $font-size-lg; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-lg; }
 .lp-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: $spacing-md; @include media-sm { grid-template-columns: 1fr; } }
 .lp-form-group { margin-bottom: $spacing-md; display: flex; flex-direction: column; }
 .lp-form-label { font-size: $font-size-xs; font-weight: $font-weight-semibold; color: var(--lp-muted); margin-bottom: $spacing-xs; }
@@ -1226,7 +1150,7 @@ $lp-cat-colors: (
   border-radius: $input-radius;
   background: var(--lp-input-bg);
   color: var(--lp-text);
-  font-family: $font-family-body;
+  font-family: $lp-font;
   font-size: $font-size-sm;
   transition: border-color $duration-short $easing-standard, box-shadow $duration-short $easing-standard;
   &:focus { outline: none; border-color: $color-primary; box-shadow: $input-focus-shadow; }
@@ -1237,7 +1161,7 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
 .lp-contact-success {
   text-align: center;
   padding: $spacing-2xl 0;
-  h4 { font-family: $font-family-header; color: var(--lp-text); margin: $spacing-md 0 $spacing-sm; }
+  h4 { font-family: $lp-font; color: var(--lp-text); margin: $spacing-md 0 $spacing-sm; }
   p { color: var(--lp-muted); margin: 0 0 $spacing-lg; }
 }
 .lp-success-icon { font-size: 40px; color: $color-success; }
@@ -1273,7 +1197,7 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   &:hover { border-color: $color-primary; color: $color-primary; }
 }
 .lp-fcol {
-  h4 { font-family: $font-family-header; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: #FAFAF9; margin: 0 0 $spacing-md; }
+  h4 { font-family: $lp-font; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: #FAFAF9; margin: 0 0 $spacing-md; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: $spacing-sm; }
   a { font-size: $font-size-sm; color: var(--lp-footer-text); text-decoration: none; &:hover { color: $color-primary; } }
 }

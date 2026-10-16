@@ -60,10 +60,23 @@ export async function getShowcase() {
     active().countDistinct({ total: 'country_id' }).first(),
     active().whereNotNull('university_id').countDistinct({ total: 'university_id' }).first(),
   ]) as Array<{ total: string | number } | undefined>;
+  // Newest 4 students for the landing page's avatar stack. Deliberately only
+  // an initial + photo — never a name, university or anything identifying.
+  // Falls back to the account avatar when no student-profile photo is set.
+  const recentRows = await db('student_profiles as sp')
+    .join('users as u', 'sp.user_id', 'u.id')
+    .where('sp.is_active', true).whereNot('sp.graduate_status', 'prospective')
+    .orderBy('sp.created_at', 'desc')
+    .limit(4)
+    .select('sp.first_name', db.raw('COALESCE(sp.photo_url, u.avatar) as photo_url')) as Array<{ first_name: string | null; photo_url: string | null }>;
   const n = (r: { total: string | number } | undefined) => Number(r?.total ?? 0);
   return {
     students: n(students), verified: n(verified), mentors: n(mentors),
     countries: n(countries), universities: n(universities),
+    recentStudents: recentRows.map((r) => ({
+      initial: (r.first_name ?? '').trim().charAt(0).toUpperCase() || '?',
+      photo: r.photo_url || null,
+    })),
   };
 }
 

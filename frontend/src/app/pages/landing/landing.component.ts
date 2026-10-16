@@ -14,10 +14,18 @@ import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { ContactService } from '../../core/services/contact.service';
 import { PlatformStatsService } from '../../core/services/platform-stats.service';
 import { DiscoveryService } from '../../core/services/discovery.service';
+import { StudentConnectService } from '../../core/services/student-connect.service';
+import { JobPreview, StudentConnectShowcase } from '../../core/models';
 
 interface HeroChip { t: string; x: string; y: string; grad: string; icon: string; }
 
-interface ModulePreviewRow { title: string; subtitle: string; }
+interface ModulePreviewRow {
+  id: string; title: string; subtitle: string;
+  meta?: string; desc?: string; image?: string | null;
+  loc?: string; tags?: string[]; day?: string; mon?: string;
+  wk?: string; time?: string; host?: string; hostAvatar?: string | null;
+  salary?: string; posted?: string; exp?: string; flag?: string; catIcon?: string;
+}
 
 interface StatMeta { grad: string; avatarColors: string[]; subKey: string; }
 interface ModulePreviews {
@@ -97,6 +105,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     private themeService: ThemeService,
     private contactService: ContactService,
     private discoveryService: DiscoveryService,
+    private studentConnectService: StudentConnectService,
     public platformStats: PlatformStatsService,
   ) {}
 
@@ -167,24 +176,36 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   // flag-colored hover glow. ──
   @ViewChild('countryScroll') countryScrollRef!: ElementRef<HTMLElement>;
 
+  // `city` is the main Tamil hub there.
   countryPreview = [
-    { code: 'us', name: 'United States',  accent: '#3C3B6E' },
-    { code: 'sg', name: 'Singapore',      accent: '#EF3340' },
-    { code: 'gb', name: 'United Kingdom', accent: '#C8102E' },
-    { code: 'ca', name: 'Canada',         accent: '#FF0000' },
-    { code: 'au', name: 'Australia',      accent: '#00247D' },
-    { code: 'de', name: 'Germany',        accent: '#DD0000' },
-    { code: 'it', name: 'Italy',          accent: '#008C45' },
-    { code: 'fr', name: 'France',         accent: '#0055A4' },
-    { code: 'nl', name: 'Netherlands',    accent: '#21468B' },
-    { code: 'se', name: 'Sweden',         accent: '#006AA7' },
+    { code: 'us', name: 'United States',  city: 'New York',  tz: 'America/New_York',  accent: '#3C3B6E' },
+    { code: 'sg', name: 'Singapore',      city: 'Singapore', accent: '#EF3340' },
+    { code: 'gb', name: 'United Kingdom', city: 'London',    tz: 'Europe/London',     accent: '#C8102E' },
+    { code: 'ca', name: 'Canada',         city: 'Toronto',   tz: 'America/Toronto',   accent: '#FF0000' },
+    { code: 'au', name: 'Australia',      city: 'Sydney',    tz: 'Australia/Sydney',  accent: '#00247D' },
+    { code: 'de', name: 'Germany',        city: 'Berlin',    tz: 'Europe/Berlin',     accent: '#DD0000' },
+    { code: 'it', name: 'Italy',          city: 'Rome',      tz: 'Europe/Rome',       accent: '#008C45' },
+    { code: 'fr', name: 'France',         city: 'Paris',     tz: 'Europe/Paris',      accent: '#0055A4' },
+    { code: 'nl', name: 'Netherlands',    city: 'Amsterdam', accent: '#21468B' },
+    { code: 'se', name: 'Sweden',         city: 'Stockholm', accent: '#006AA7' },
   ];
+
+  // Carousel edge state: whether more cards exist to the left/right.
+  ctState = signal({ left: false, right: true });
+
+  onCountryScroll(): void {
+    const el = this.countryScrollRef?.nativeElement;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const pos = el.scrollLeft;
+    this.ctState.set({ left: pos > 4, right: pos < max - 4 });
+  }
 
   scrollCountries(direction: 'left' | 'right'): void {
     const el = this.countryScrollRef?.nativeElement;
     if (!el) return;
-    const scrollAmount = 420;
-    el.scrollBy({ left: direction === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
+    const step = Math.max(el.clientWidth * 0.8, 240);
+    el.scrollBy({ left: direction === 'left' ? -step : step, behavior: 'smooth' });
   }
 
   // ── Contact Form ──
@@ -234,12 +255,75 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     this.slide.set((i + total) % total);
   }
 
+  // Position (in %) of module node `i` on the hub circle, starting at 12 o'clock.
+  nodeXY(i: number, total: number): [number, number] {
+    const a = (-90 + (i * 360) / total) * (Math.PI / 180);
+    return [+(50 + 38 * Math.cos(a)).toFixed(2), +(50 + 38 * Math.sin(a)).toFixed(2)];
+  }
+
   nextSlide(total: number): void { this.goto(this.slide() + 1, total); }
   prevSlide(total: number): void { this.goto(this.slide() - 1, total); }
 
   // Real content for the slider's `.uc.ucm` preview rows (up to 3 per
   // module, matching the reference's row count) — fetched once on init.
   private modulePreviews = signal<ModulePreviews>({ communities: [], events: [], jobs: [], business: [] });
+
+  // ── Module cards masonry ("Everything In One App") ──
+  // Column (0 = left, 1 = right) per card index. Cards 1 and 2 are pinned
+  // left/right; every later card goes to whichever column is currently
+  // shorter, measured from the rendered card heights, so the two columns stay
+  // balanced however much data each card ends up showing.
+  private modCols = signal<number[]>([]);
+  private masonryRo?: ResizeObserver;
+  private masonryMo?: MutationObserver;
+  private masonryFrame = 0;
+
+  colOf(i: number): number {
+    return this.modCols()[i] ?? i % 2;
+  }
+
+  private setupMasonry(): void {
+    const section = (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>('#categories');
+    if (!section) return;
+    const schedule = () => {
+      cancelAnimationFrame(this.masonryFrame);
+      this.masonryFrame = requestAnimationFrame(() => this.zone.run(() => this.layoutMasonry(section)));
+    };
+    this.masonryRo = new ResizeObserver(schedule);
+    const observeCards = () => {
+      this.masonryRo!.disconnect();
+      section.querySelectorAll('article[data-mod-i]').forEach((el) => this.masonryRo!.observe(el));
+      // cards moved between columns are new DOM nodes — make sure they still reveal
+      section.querySelectorAll('.rv:not(.in)').forEach((el) => this.revealObserver?.observe(el));
+    };
+    this.zone.runOutsideAngular(() => {
+      this.masonryMo = new MutationObserver(() => { observeCards(); schedule(); });
+      this.masonryMo.observe(section, { childList: true, subtree: true });
+    });
+    observeCards();
+    schedule();
+  }
+
+  private layoutMasonry(section: HTMLElement): void {
+    const cards = Array.from(section.querySelectorAll<HTMLElement>('article[data-mod-i]'))
+      .sort((a, b) => Number(a.dataset['modI']) - Number(b.dataset['modI']));
+    if (!cards.length) return;
+    const gap = 20;
+    const heights = [0, 0];
+    const cols = cards.map((card, i) => {
+      const col = i < 2 ? i : (heights[0] <= heights[1] ? 0 : 1);
+      heights[col] += card.offsetHeight + gap;
+      return col;
+    });
+    if (cols.join() !== this.modCols().join()) this.modCols.set(cols);
+  }
+
+  // Student Connect card: real totals + newest students (null until loaded / on error).
+  studentShowcase = signal<StudentConnectShowcase | null>(null);
+
+  // Events card: index of the event shown in the preview banner (hover/focus
+  // on a list row sets it; leaving the list resets to the next upcoming one).
+  evActive = signal(0);
 
   previewsFor(key: string): ModulePreviewRow[] {
     return key === 'students' ? [] : this.modulePreviews()[key as keyof ModulePreviews];
@@ -256,29 +340,107 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.modvisPositions[key] ?? 'center 20%';
   }
 
-  // "How It Works" node photos, one per step, in order.
-  readonly howPhotos = [
-    '/assets/landing/how/how-1-sign-up.jpg',
-    '/assets/landing/how/how-2-choose-country.jpg',
-    '/assets/landing/how/how-3-get-help.jpg',
-    '/assets/landing/how/how-4-connect.jpg',
+  // About section: one icon per `aboutChips` value (by index).
+  readonly aboutValueIcons = ['bi-heart-fill', 'bi-shield-check', 'bi-people-fill', 'bi-globe2'];
+
+  // "Why Tamilya" photo strip — real moments of life abroad, in order.
+  readonly whyMoments = [
+    { img: '/assets/landing/why/why-a-settling-in-london.jpg', caption: 'landing.why_caption_a' },
+    { img: '/assets/landing/why/why-b-sunday-with-friends-amsterdam.jpg', caption: 'landing.why_caption_b' },
+    { img: '/assets/landing/why/why-c-calling-home-paris.jpg', caption: 'landing.why_caption_c' },
+    { img: '/assets/landing/why/why-d-campus-days.jpg', caption: 'landing.why_caption_d' },
+    { img: '/assets/landing/why/why-e-pongal-abroad.jpg', caption: 'landing.why_caption_e' },
   ];
 
+  private formatEventTime(t?: string | null): string | undefined {
+    const match = t ? /^(\d{1,2}):(\d{2})/.exec(t) : null;
+    if (!match) return undefined;
+    const h = Number(match[1]);
+    return `${h % 12 || 12}:${match[2]} ${h < 12 ? 'AM' : 'PM'}`;
+  }
+
+  // ── Jobs card formatting ──
+  private formatSalary(j: JobPreview): string | undefined {
+    if (j.salaryHidden || (j.salaryMin == null && j.salaryMax == null)) return undefined;
+    const fmt = (n: number) => {
+      try {
+        return j.salaryCurrency
+          ? new Intl.NumberFormat('en', { style: 'currency', currency: j.salaryCurrency, notation: 'compact', maximumFractionDigits: 1 }).format(n)
+          : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+      } catch { return String(n); }
+    };
+    const range = j.salaryMin != null && j.salaryMax != null && j.salaryMin !== j.salaryMax
+      ? `${fmt(j.salaryMin)}–${fmt(j.salaryMax)}`
+      : fmt((j.salaryMin ?? j.salaryMax)!);
+    const per: Record<string, string> = { Monthly: '/mo', Yearly: '/yr', Annual: '/yr', Hourly: '/hr', Weekly: '/wk', Daily: '/day' };
+    return range + (j.salaryType ? per[j.salaryType] ?? '' : '');
+  }
+
+  private formatAge(days: number): string {
+    if (days <= 0) return 'Today';
+    if (days < 7) return `${days}d ago`;
+    if (days < 30) return `${Math.floor(days / 7)}w ago`;
+    return `${Math.floor(days / 30)}mo ago`;
+  }
+
+  private formatExperience(min?: number | null, max?: number | null): string | undefined {
+    if (min == null && max == null) return undefined;
+    if (min != null && max != null && min !== max) return `${min}–${max} yrs exp`;
+    const n = (min ?? max)!;
+    return n === 0 ? 'Fresher' : `${n}+ yrs exp`;
+  }
+
   private loadModulePreviews(): void {
-    this.discoveryService.getCommunitiesPreview({ limit: 3 }).subscribe({
-      next: (res) => this.modulePreviews.update((p) => ({ ...p, communities: res.data.map(c => ({ title: c.name, subtitle: `${c.memberCount} members` })) })),
+    this.studentConnectService.getShowcase().subscribe({
+      next: (sc) => this.studentShowcase.set(sc),
+      error: () => {},
+    });
+    const where = (...parts: (string | undefined | null)[]) => parts.filter(Boolean).join(' · ');
+    this.discoveryService.getCommunitiesPreview({ limit: 4 }).subscribe({
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, communities: res.data.map(c => ({
+        id: c.id, title: c.name, subtitle: where(c.categoryName, c.country),
+        meta: `${c.memberCount.toLocaleString()} members`, desc: c.description ?? undefined, image: c.image,
+      })) })),
       error: () => {},
     });
     this.discoveryService.getEventsPreview({ limit: 3 }).subscribe({
-      next: (res) => this.modulePreviews.update((p) => ({ ...p, events: res.data.map(e => ({ title: e.title, subtitle: e.country ?? '' })) })),
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, events: res.data.map(e => {
+        const dt = new Date(e.eventDate);
+        return {
+          id: e.id, title: e.title, subtitle: e.eventCategory ?? '',
+          loc: where(e.location, e.country), tags: e.eventMode ? [e.eventMode] : [],
+          // event_date is a calendar date stored as UTC midnight — read it in UTC so
+          // viewers west of UTC don't see the previous day.
+          day: String(dt.getUTCDate()), mon: dt.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' }),
+          wk: dt.toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' }), time: this.formatEventTime(e.eventTime),
+          host: e.organizer?.displayName ?? undefined, hostAvatar: e.organizer?.avatar ?? null,
+          image: e.coverImage,
+        };
+      }) })),
       error: () => {},
     });
     this.discoveryService.getJobsPreview({ limit: 3 }).subscribe({
-      next: (res) => this.modulePreviews.update((p) => ({ ...p, jobs: res.data.map(j => ({ title: j.title, subtitle: j.companyName ?? '' })) })),
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, jobs: res.data.map(j => {
+        const ageDays = Math.floor((Date.now() - new Date(j.createdAt).getTime()) / 86_400_000);
+        return {
+          id: j.id, title: j.title, subtitle: j.companyName ?? '',
+          loc: where(j.city, j.country),
+          tags: [j.workMode, j.jobType].filter((v): v is string => !!v),
+          image: j.companyLogo,
+          salary: this.formatSalary(j),
+          posted: this.formatAge(ageDays),
+          exp: this.formatExperience(j.expMin, j.expMax),
+          flag: j.isClosingSoon ? 'Closing soon' : ageDays <= 3 ? 'New' : undefined,
+        };
+      }) })),
       error: () => {},
     });
     this.discoveryService.getBusinessesPreview({ limit: 3 }).subscribe({
-      next: (res) => this.modulePreviews.update((p) => ({ ...p, business: res.data.map(b => ({ title: b.name, subtitle: b.category?.name ?? '' })) })),
+      next: (res) => this.modulePreviews.update((p) => ({ ...p, business: res.data.map(b => ({
+        id: b.id, title: b.name, subtitle: b.category?.name ?? '', catIcon: b.category?.icon,
+        loc: where(b.cityName ?? b.city, b.countryName ?? b.country),
+        desc: b.description?.trim() || undefined, image: b.logo,
+      })) })),
       error: () => {},
     });
   }
@@ -298,12 +460,18 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     if (isPlatformBrowser(this.platformId)) {
       this.setupSectionObserver();
       this.setupRevealObserver();
+      this.setupMasonry();
+      // after first paint, so the arrow/fade state reflects the real overflow
+      requestAnimationFrame(() => this.onCountryScroll());
     }
   }
 
   ngOnDestroy(): void {
     this.sectionObserver?.disconnect();
     this.revealObserver?.disconnect();
+    this.masonryRo?.disconnect();
+    this.masonryMo?.disconnect();
+    if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.masonryFrame);
   }
 
   private setupSectionObserver(): void {
