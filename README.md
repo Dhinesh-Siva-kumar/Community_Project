@@ -1,6 +1,6 @@
 # Community Project
 
-A full-stack community platform built with **Express**, **Angular 19**, and **PostgreSQL**. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
+A full-stack community platform built with **Express**, **Angular 19**, and **PostgreSQL**, plus a **Flutter** mobile app (Android + iOS) that uses the same API. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
 
 ---
 
@@ -15,6 +15,7 @@ A full-stack community platform built with **Express**, **Angular 19**, and **Po
 | Auth      | JWT (access + refresh tokens) via `jsonwebtoken`|
 | Real-time | Socket.IO 4                                     |
 | Maps      | Google Maps API (@angular/google-maps)          |
+| Mobile    | Flutter 3.47 (Android + iOS) — see [`mobile-app/README.md`](mobile-app/README.md) |
 
 ---
 
@@ -295,6 +296,12 @@ npm run dev
 cd frontend
 npm install
 npm start
+
+# 4. Mobile app (optional, new terminal) — full guide in mobile-app/README.md
+cd mobile-app
+cp env/dev.example.json env/dev.json   # set API_BASE_URL for your device
+flutter pub get && dart run build_runner build
+flutter run --dart-define-from-file=env/dev.json
 ```
 
 ---
@@ -344,6 +351,12 @@ Community_Project/
 │   │       ├── otp/            # OTP send/verify endpoints
 │   │       └── upload/         # File upload handling
 │   └── .env                    # Environment variables (not committed)
+│
+├── mobile-app/                 # Flutter app (Android + iOS) — same API, see mobile-app/README.md
+│   ├── env/                    # dev.example.json, dev.json (not committed), prod.json
+│   └── lib/
+│       ├── core/               # config, network (Dio + auth/refresh), storage, router, theme
+│       └── features/           # greeting, auth (data/domain/presentation), home
 │
 └── frontend/                   # Angular 19 app (standalone components)
     └── src/

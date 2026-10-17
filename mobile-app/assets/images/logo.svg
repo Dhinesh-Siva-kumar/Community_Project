@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <!-- Mobile copy of frontend/public/logo.svg, simplified for flutter_svg
+       (no SVG filters, rgba() expressed as opacity). Keep in sync visually. -->
+  <defs>
+    <linearGradient id="tc-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="10" ry="10" fill="url(#tc-grad)"/>
+  <rect width="40" height="20" rx="10" ry="10" fill="#FFFFFF" fill-opacity="0.10"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round">
+    <line x1="20" y1="20" x2="10" y2="11"/>
+    <line x1="20" y1="20" x2="30" y2="11"/>
+    <line x1="20" y1="20" x2="10" y2="29"/>
+    <line x1="20" y1="20" x2="30" y2="29"/>
+  </g>
+  <g fill="#FFFFFF" fill-opacity="0.82">
+    <circle cx="10" cy="11" r="3.2"/>
+    <circle cx="30" cy="11" r="3.2"/>
+    <circle cx="10" cy="29" r="3.2"/>
+    <circle cx="30" cy="29" r="3.2"/>
+  </g>
+  <circle cx="20" cy="20" r="6" fill="#FFFFFF"/>
+  <text x="20" y="24" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold" fill="#F97316">T</text>
+</svg>

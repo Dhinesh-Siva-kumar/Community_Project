@@ -25,7 +25,12 @@ const envSchema = z.object({
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().default(30),
 
   // CORS / URLs
-  CORS_ORIGIN: z.string().default('http://localhost:4200'),
+  // Comma-separated list, e.g. "http://localhost:4200,http://localhost:5050"
+  // (the second being the Flutter mobile app run in Chrome for dev).
+  CORS_ORIGIN: z
+    .string()
+    .default('http://localhost:4200')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
   APP_URL: z.string().default('http://localhost:3000'),
   FRONTEND_URL: z.string().default('http://localhost:4200'),
 
