@@ -11,7 +11,7 @@ const rulesSchema = z
 // ── Update fields — all fields optional so partial patches work ───────────────
 const communityFields = z.object({
   name: z.string().trim().min(3, 'Community name must be at least 3 characters').max(150).optional(),
-  description: z.string().trim().min(1, 'Description is required').optional(),
+  description: z.string().trim().min(1, 'Description is required').max(2000, 'Description must be at most 2000 characters').optional(),
   image: z.string().min(1).optional(),
   location: z.string().optional(),
   pincode: z.string().optional(),
@@ -50,7 +50,8 @@ export const CreateCommunityDto = z
     description: z
       .string({ required_error: 'Description is required' })
       .trim()
-      .min(1, 'Description is required'),
+      .min(1, 'Description is required')
+      .max(2000, 'Description must be at most 2000 characters'),
     // Not required at the schema level — Hub communities don't require an
     // image. Individual communities' requirement is enforced below via
     // .refine, since it depends on community_type.

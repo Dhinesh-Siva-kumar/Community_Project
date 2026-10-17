@@ -337,7 +337,8 @@ class AdminCommunityCard extends StatelessWidget {
               if (c.isDefault) SmallBadge(tr('Default')),
               for (final m in c.modes) SmallBadge(tr(_modeLabel(m))),
               if (c.categoryName != null) SmallBadge(c.categoryName!),
-              SmallBadge(c.country ?? tr('Not specified')),
+              // The official worldwide hub has no country — omit the badge rather than show "Not specified".
+              if (c.country != null) SmallBadge(c.country!),
               if (c.createdAt != null) SmallBadge(DateFormat('d MMM y').format(c.createdAt!)),
             ]),
             if (c.needsInfo && c.rejectionReason != null)

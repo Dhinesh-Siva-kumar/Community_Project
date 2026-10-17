@@ -163,7 +163,7 @@ export class CommunityFormModalComponent implements OnChanges {
       // communities carry none; enforced manually in submitForm() since it
       // depends on the communityType field.
       interests:     [[] as number[]],
-      description:   ['', [Validators.required, noWhitespace, Validators.maxLength(500)]],
+      description:   ['', [Validators.required, noWhitespace, Validators.maxLength(2000)]],
       visibility:    [''],
       isDefault:     [false],
       countryId:     [null, Validators.required],
