@@ -295,6 +295,9 @@ export interface Community {
   is_private?: boolean;
   is_global?: boolean;
   is_default?: boolean;
+  // Added in migration 20240085 — official read-only community (e.g. Tamilya):
+  // admin-only posting/likes/comments, and members can't leave.
+  is_readonly?: boolean;
   // Joined field from interest_master (resolved via category JOIN in service)
   category_name?: string;
   // Added in migration 20240009, split into a multi-value array in
@@ -826,7 +829,8 @@ export type MatchLevel = 'course' | 'university' | 'city' | 'country' | 'other';
 export type StudyLevel = "Bachelor's" | "Master's" | 'PhD' | 'Diploma';
 export type MentoringType = 'free_chat' | 'paid_chat' | 'paid_call';
 export type VerificationStatus = 'pending' | 'verified';
-export type StudentReportReason = 'spam' | 'harassment' | 'misleading' | 'fake_profile' | 'other';
+export type ReportReason = 'SPAM' | 'FAKE_SCAM' | 'INAPPROPRIATE_CONTENT' | 'HARASSMENT' | 'OTHER';
+export type StudentReportReason = ReportReason;
 
 export interface StudentProfile {
   id: string;
@@ -1068,4 +1072,22 @@ export interface AdminCourse {
   id: number;
   name: string;
   studentCount: number;
+}
+
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT';
+export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
+
+export interface Report {
+  id: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  targetLabel: string | null;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  adminNote: string | null;
+  reporter: { id: string; displayName: string | null; userName: string | null };
 }

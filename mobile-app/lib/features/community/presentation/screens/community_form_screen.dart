@@ -204,7 +204,7 @@ class _CommunityFormScreenState extends ConsumerState<CommunityFormScreen> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _description,
-                maxLength: 500,
+                maxLength: 2000,
                 minLines: 3,
                 maxLines: 6,
                 decoration: InputDecoration(labelText: tr('Description *'), alignLabelWithHint: true),

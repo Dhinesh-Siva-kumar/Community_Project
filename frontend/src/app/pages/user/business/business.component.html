@@ -625,6 +625,20 @@
                   </div>
                 }
               </div>
+            } @else {
+              <div class="bl-card__menu" [class.bl-card__menu--open]="openMenuId() === biz.id">
+                <button type="button" class="bl-card__menu-trigger" [attr.aria-label]="'More actions for ' + biz.name"
+                  [attr.aria-expanded]="openMenuId() === biz.id" (click)="toggleActionMenu($event, biz.id)">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                @if (openMenuId() === biz.id) {
+                  <div class="bl-card__menu-panel">
+                    <button type="button" class="bl-card__menu-item bl-card__menu-item--danger" (click)="reportBusiness(biz, $event)">
+                      <i class="bi bi-flag-fill"></i> {{ 'shared.report.action' | translate }}
+                    </button>
+                  </div>
+                }
+              </div>
             }
           </div>
         </article>
@@ -815,4 +829,12 @@
     [shareText]="shareBiz.name"
     (closed)="closeShareModal()">
   </app-share-modal>
+}
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'shared.report.titleBusiness' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitBusinessReport($event)">
+  </app-report-modal>
 }

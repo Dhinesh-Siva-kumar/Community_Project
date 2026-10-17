@@ -4,7 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs/operators';
 import { StudentConnectService } from '../../../../core/services/student-connect.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { StudentPublicProfile } from '../../../../core/models';
+import { StudentPublicProfile, ReportReason } from '../../../../core/models';
 import { AvatarRingComponent } from '../../../../shared/components/avatar-ring/avatar-ring.component';
 import { ConnectModalComponent } from '../../../../shared/components/connect-modal/connect-modal.component';
 import { ReportModalComponent } from '../../../../shared/components/report-modal/report-modal.component';
@@ -44,6 +44,7 @@ export class StudentProfileDetailComponent implements OnChanges {
   menuOpen = signal(false);
   confirmingBlock = signal(false);
   reportModalOpen = signal(false);
+  reportSubmitting = signal(false);
   connectModalOpen = signal(false);
 
   isTranslatingIntro = signal(false);
@@ -102,6 +103,21 @@ export class StudentProfileDetailComponent implements OnChanges {
   openReport(): void {
     this.menuOpen.set(false);
     this.reportModalOpen.set(true);
+  }
+
+  submitReport(targetUserId: string, payload: { reason: ReportReason; details?: string }): void {
+    this.reportSubmitting.set(true);
+    this.studentConnectService.createReport(targetUserId, payload.reason).subscribe({
+      next: () => {
+        this.toast.success('user.studentConnect.reportModal.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.reportModalOpen.set(false);
+      },
+      error: () => {
+        this.toast.error('user.studentConnect.reportModal.toastFailed');
+        this.reportSubmitting.set(false);
+      },
+    });
   }
 
   askConfirmBlock(): void {

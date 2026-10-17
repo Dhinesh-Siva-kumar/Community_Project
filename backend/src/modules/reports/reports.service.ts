@@ -1,21 +1,40 @@
+import { Knex } from 'knex';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
-import { CreateReportDtoType } from './reports.dto';
+import { logAudit } from '../../services/audit.service';
+import * as usersService from '../users/users.service';
+import { CreateReportDtoType, AdminListReportsQueryDtoType, AdminResolveReportDtoType } from './reports.dto';
+
+const TARGET_TABLE: Record<CreateReportDtoType['targetType'], string> = {
+  USER: 'users',
+  POST: 'posts',
+  BUSINESS: 'businesses',
+  JOB: 'jobs',
+  COMMUNITY: 'communities',
+  EVENT: 'events',
+};
 
 export async function createReport(reporterId: string, dto: CreateReportDtoType) {
-  if (dto.targetType === 'POST') {
-    const post = await db('posts').where({ id: dto.targetId }).first();
-    if (!post) throw new AppError(404, 'Post not found', 'POST_FOUND');
-  }
+  const table = TARGET_TABLE[dto.targetType];
+  const target = await db(table).where({ id: dto.targetId }).first();
+  if (!target) throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
+
+  const existing = await db('reports')
+    .where({ target_type: dto.targetType, target_id: dto.targetId, reporter_id: reporterId, status: 'PENDING' })
+    .first();
+  if (existing) throw new AppError(409, 'You have already reported this', 'ALREADY_REPORTED');
 
   const [report] = await db('reports')
     .insert({
       reporter_id: reporterId,
       target_type: dto.targetType,
       target_id: dto.targetId,
-      reason: dto.reason ?? null,
+      reason: dto.reason,
+      details: dto.details ?? null,
     })
     .returning('*');
+
+  await logAudit(reporterId, 'REPORT_FILED', { targetType: dto.targetType, reason: dto.reason }, 'reports', report.id);
 
   return report;
 }
@@ -23,4 +42,113 @@ export async function createReport(reporterId: string, dto: CreateReportDtoType)
 export async function countPending() {
   const [{ total }] = await db('reports').where({ status: 'PENDING' }).count({ total: '*' });
   return { count: Number(total) };
+}
+
+async function resolveTargetLabel(targetType: string, targetId: string): Promise<string | null> {
+  switch (targetType) {
+    case 'USER': {
+      const row = await db('users').where({ id: targetId }).first('display_name', 'user_name');
+      return row ? (row.display_name ?? row.user_name ?? null) : null;
+    }
+    case 'POST': {
+      const row = await db('posts').where({ id: targetId }).first('content');
+      return row ? String(row.content ?? '').slice(0, 80) : null;
+    }
+    case 'BUSINESS':
+    case 'COMMUNITY': {
+      const row = await db(TARGET_TABLE[targetType as keyof typeof TARGET_TABLE]).where({ id: targetId }).first('name');
+      return row ? (row.name ?? null) : null;
+    }
+    case 'JOB':
+    case 'EVENT': {
+      const row = await db(TARGET_TABLE[targetType as keyof typeof TARGET_TABLE]).where({ id: targetId }).first('title');
+      return row ? (row.title ?? null) : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export async function adminListReports(query: AdminListReportsQueryDtoType) {
+  const { page, limit, status, targetType, reason, search } = query;
+  const offset = (page - 1) * limit;
+
+  const applyFilters = (qb: Knex.QueryBuilder) => {
+    if (status) qb.where('r.status', status);
+    if (targetType) qb.where('r.target_type', targetType);
+    if (reason) qb.where('r.reason', reason);
+    if (search) {
+      const term = `%${search}%`;
+      qb.where((b) => {
+        b.whereILike('ru.display_name', term).orWhereILike('ru.user_name', term);
+      });
+    }
+  };
+
+  const baseQuery = () => db('reports as r').join('users as ru', 'r.reporter_id', 'ru.id');
+
+  const dataQuery = baseQuery()
+    .leftJoin('users as au', 'r.resolved_by', 'au.id')
+    .select(
+      'r.*',
+      'ru.display_name as reporter_display_name', 'ru.user_name as reporter_user_name',
+      'au.display_name as resolved_by_name',
+    )
+    .orderBy('r.created_at', 'desc')
+    .limit(limit)
+    .offset(offset);
+  const countQuery = baseQuery().count({ total: '*' });
+  applyFilters(dataQuery);
+  applyFilters(countQuery);
+
+  const [rows, countRows] = await Promise.all([dataQuery, countQuery]);
+  const total = Number((countRows[0] as { total: string | number })?.total ?? 0);
+
+  const data = await Promise.all((rows as Array<Record<string, unknown>>).map(async (r) => ({
+    id: r['id'],
+    targetType: r['target_type'],
+    targetId: r['target_id'],
+    targetLabel: await resolveTargetLabel(r['target_type'] as string, r['target_id'] as string),
+    reason: r['reason'],
+    details: r['details'],
+    status: r['status'],
+    createdAt: r['created_at'],
+    resolvedAt: r['resolved_at'],
+    resolvedByName: r['resolved_by_name'],
+    adminNote: r['admin_note'],
+    reporter: {
+      id: r['reporter_id'],
+      displayName: r['reporter_display_name'],
+      userName: r['reporter_user_name'],
+    },
+  })));
+
+  return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } };
+}
+
+export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType) {
+  const report = await db('reports').where({ id: reportId }).first() as Record<string, unknown> | undefined;
+  if (!report) throw new AppError(404, 'Report not found', 'REPORT_NOT_FOUND');
+
+  await db('reports').where({ id: reportId }).update({
+    status: dto.status,
+    admin_note: dto.adminNote || null,
+    resolved_by: adminId,
+    resolved_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+
+  if (dto.blockTarget && report['target_type'] === 'USER') {
+    await usersService.blockUser(report['target_id'] as string, adminId);
+  }
+
+  await logAudit(
+    adminId,
+    dto.status === 'REVIEWED' ? 'REPORT_REVIEWED' : 'REPORT_DISMISSED',
+    { adminNote: dto.adminNote, blockedTarget: dto.blockTarget },
+    'reports',
+    reportId,
+  );
+
+  return { message: 'Report updated' };
 }

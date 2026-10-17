@@ -1,25 +1,16 @@
-import { Component, Input, Output, EventEmitter, inject, signal } from '@angular/core';
+import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
-import { StudentConnectService } from '../../../core/services/student-connect.service';
-import { ToastService } from '../../../core/services/toast.service';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
-import { StudentReportReason } from '../../../core/models';
+import { ReportReason, REPORT_REASON_OPTIONS } from '../../constants/report-reasons';
 
-interface ReportReasonOption {
-  value: StudentReportReason;
-  labelKey: string;
-}
-
-const REPORT_REASONS: ReportReasonOption[] = [
-  { value: 'spam', labelKey: 'user.studentConnect.reportModal.reasons.spam' },
-  { value: 'harassment', labelKey: 'user.studentConnect.reportModal.reasons.harassment' },
-  { value: 'misleading', labelKey: 'user.studentConnect.reportModal.reasons.misleading' },
-  { value: 'fake_profile', labelKey: 'user.studentConnect.reportModal.reasons.fakeProfile' },
-  { value: 'other', labelKey: 'user.studentConnect.reportModal.reasons.other' },
-];
-
-/** Report-a-profile popup (STUDENT_CONNECT_SPEC.md §5.9). */
+/**
+ * Shared Report popup — presentational only. The caller owns the actual
+ * report/create-report service call (generic `/api/reports` for posts/jobs/
+ * businesses/communities/events/users, or Student Connect's own
+ * `createReport` for profiles/messages) and controls `submitting` while
+ * that call is in flight.
+ */
 @Component({
   selector: 'app-report-modal',
   standalone: true,
@@ -28,47 +19,40 @@ const REPORT_REASONS: ReportReasonOption[] = [
   styleUrls: ['./report-modal.component.scss'],
 })
 export class ReportModalComponent {
-  private studentConnectService = inject(StudentConnectService);
-  private toast = inject(ToastService);
-
   @Input() open = false;
-  @Input() targetUserId: string | null = null;
-  @Input() targetName = '';
+  /** Caller-supplied, already-translated heading/subheading (each entity type has its own wording). */
+  @Input() heading = '';
+  @Input() subheading = '';
+  /** Caller shows this while its own service call is in-flight. */
+  @Input() submitting = false;
 
   @Output() closed = new EventEmitter<void>();
-  @Output() reported = new EventEmitter<void>();
+  @Output() submit = new EventEmitter<{ reason: ReportReason; details?: string }>();
 
-  reasons = REPORT_REASONS;
-  selectedReason = signal<StudentReportReason | null>(null);
-  submitting = signal(false);
+  reasons = REPORT_REASON_OPTIONS;
+  selectedReason = signal<ReportReason | null>(null);
+  details = signal('');
 
   requestClose(): void {
-    if (this.submitting()) return;
-    this.selectedReason.set(null);
+    if (this.submitting) return;
+    this.resetState();
     this.closed.emit();
   }
 
-  selectReason(reason: StudentReportReason): void {
+  selectReason(reason: ReportReason): void {
     this.selectedReason.set(reason);
   }
 
-  submit(): void {
+  onSubmit(): void {
     const reason = this.selectedReason();
-    if (!reason || !this.targetUserId) return;
+    if (!reason || this.submitting) return;
+    const details = this.details().trim();
+    this.submit.emit({ reason, details: details || undefined });
+  }
 
-    this.submitting.set(true);
-    this.studentConnectService.createReport(this.targetUserId, reason).subscribe({
-      next: () => {
-        this.toast.success('user.studentConnect.reportModal.toastSubmitted');
-        this.submitting.set(false);
-        this.selectedReason.set(null);
-        this.reported.emit();
-        this.closed.emit();
-      },
-      error: () => {
-        this.toast.error('user.studentConnect.reportModal.toastFailed');
-        this.submitting.set(false);
-      },
-    });
+  /** Called by the caller (e.g. after a successful create) to clear the form. */
+  resetState(): void {
+    this.selectedReason.set(null);
+    this.details.set('');
   }
 }

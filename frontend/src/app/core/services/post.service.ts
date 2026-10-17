@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ApiService } from './api.service';
-import { Post, Comment, PaginatedResponse, PostType, PostStatus } from '../models';
+import { Post, Comment, PaginatedResponse, PostType, PostStatus, ReportReason } from '../models';
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
 export interface PendingPostsQueryParams {
@@ -135,7 +135,7 @@ export class PostService {
     return this.api.delete<void>(`/posts/comments/${commentId}`);
   }
 
-  reportPost(postId: string, reason?: string): Observable<void> {
-    return this.api.post<void>('/reports', { targetType: 'POST', targetId: postId, reason });
+  reportPost(postId: string, reason: ReportReason, details?: string): Observable<void> {
+    return this.api.post<void>('/reports', { targetType: 'POST', targetId: postId, reason, details });
   }
 }

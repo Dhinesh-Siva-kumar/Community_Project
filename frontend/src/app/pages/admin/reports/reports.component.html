@@ -1,0 +1,159 @@
+<div class="ar-layout">
+
+  <!-- ── Page Header ──────────────────────────────────────── -->
+  <div class="jb-page-header">
+    <div class="jb-page-header__left">
+      <h2 class="jb-page-header__title">{{ 'admin.reports.title' | translate }}</h2>
+      <p class="jb-page-header__sub">{{ 'admin.reports.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  <!-- ── Filter Panel ─────────────────────────────────────── -->
+  <div class="jb-filter-panel">
+    <div class="ar-search-wrap">
+      <i class="bi bi-search ar-search-wrap__icon"></i>
+      <input type="search" class="ar-search-wrap__input" [value]="search()" (input)="onSearchInput($any($event.target).value)"
+        [placeholder]="'admin.reports.searchPlaceholder' | translate"
+        [attr.aria-label]="'admin.reports.searchPlaceholder' | translate" />
+    </div>
+
+    <div class="jb-select-wrap">
+      <app-searchable-select [options]="statusOptions" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()"
+        [placeholder]="'admin.reports.allStatuses' | translate" [attr.aria-label]="'admin.reports.allStatuses' | translate"></app-searchable-select>
+    </div>
+    <div class="jb-select-wrap">
+      <app-searchable-select [options]="targetTypeOptions" [ngModel]="targetType()" (ngModelChange)="targetType.set($event); applyFilters()"
+        [placeholder]="'admin.reports.allTargetTypes' | translate" [attr.aria-label]="'admin.reports.allTargetTypes' | translate"></app-searchable-select>
+    </div>
+    <div class="jb-select-wrap">
+      <app-searchable-select [options]="reasonOptions" [ngModel]="reason()" (ngModelChange)="reason.set($event); applyFilters()"
+        [placeholder]="'admin.reports.allReasons' | translate" [attr.aria-label]="'admin.reports.allReasons' | translate"></app-searchable-select>
+    </div>
+  </div>
+
+  <!-- ── Table Section ────────────────────────────────────── -->
+  <div class="ar-section">
+    <div class="ar-table-toolbar">
+      <span class="ar-table-toolbar__count">
+        <strong>{{ total() }}</strong> {{ (total() === 1 ? 'admin.reports.report' : 'admin.reports.reportsPlural') | translate }}
+      </span>
+    </div>
+
+    @if (loading() && rows().length === 0) {
+      <div class="ar-empty">
+        <div class="ar-empty__icon"><span class="spinner-border spinner-border-sm"></span></div>
+        <p class="ar-empty__desc">{{ 'common.loading' | translate }}</p>
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="ar-empty">
+        <div class="ar-empty__icon"><i class="bi bi-flag"></i></div>
+        <h5 class="ar-empty__title">{{ 'admin.reports.empty' | translate }}</h5>
+      </div>
+    } @else {
+      <div class="ar-table-card" [class.ar-table-card--busy]="loading()">
+        <div class="table-responsive">
+          <table class="ar-table">
+            <thead>
+              <tr>
+                <th class="ar-th">{{ 'admin.reports.cols.target' | translate }}</th>
+                <th class="ar-th">{{ 'admin.reports.cols.reason' | translate }}</th>
+                <th class="ar-th d-none d-md-table-cell">{{ 'admin.reports.cols.reporter' | translate }}</th>
+                <th class="ar-th">{{ 'admin.reports.cols.status' | translate }}</th>
+                <th class="ar-th d-none d-lg-table-cell">{{ 'admin.reports.cols.filed' | translate }}</th>
+                <th class="ar-th ar-th--actions">{{ 'admin.reports.cols.actions' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.id) {
+                <tr class="ar-tr">
+                  <td class="ar-td">
+                    <div class="ar-target-cell">
+                      <span class="ar-target-icon"><i class="bi {{ targetIcon(r.targetType) }}"></i></span>
+                      <span class="ar-target-text">
+                        <span class="ar-target-type">{{ ('admin.reports.targetType.' + r.targetType) | translate }}</span>
+                        @if (viewRoute(r)) {
+                          <button type="button" class="ar-link" (click)="viewTarget(r)">{{ r.targetLabel || r.targetId }}</button>
+                        } @else {
+                          <span class="ar-cell-sub">{{ r.targetLabel || r.targetId }}</span>
+                        }
+                      </span>
+                    </div>
+                  </td>
+                  <td class="ar-td">
+                    <span class="ar-cell-main">{{ reasonLabelKey(r.reason) | translate }}</span>
+                    @if (r.details) {
+                      <span class="ar-cell-sub ar-quote" [title]="r.details">"{{ r.details }}"</span>
+                    }
+                  </td>
+                  <td class="ar-td d-none d-md-table-cell">{{ r.reporter.displayName ?? r.reporter.userName ?? '—' }}</td>
+                  <td class="ar-td">
+                    <span class="ar-status {{ statusClass(r.status) }}">{{ ('admin.reports.status.' + r.status.toLowerCase()) | translate }}</span>
+                    @if (r.status !== 'PENDING') {
+                      <span class="ar-cell-sub">
+                        {{ r.resolvedByName ?? '' }}@if (r.resolvedAt) { · {{ r.resolvedAt | date: 'mediumDate' }} }
+                      </span>
+                      @if (r.adminNote) { <span class="ar-cell-sub ar-quote" [title]="r.adminNote">{{ r.adminNote }}</span> }
+                    }
+                  </td>
+                  <td class="ar-td ar-td--time d-none d-lg-table-cell">{{ r.createdAt | date: 'd MMM, h:mm a' }}</td>
+                  <td class="ar-td ar-td--actions">
+                    @if (r.status === 'PENDING') {
+                      <button type="button" class="ar-iab ar-iab--green" [title]="'admin.reports.markReviewed' | translate" (click)="openResolve(r, 'REVIEWED')">
+                        <i class="bi bi-check2-circle"></i>
+                      </button>
+                      <button type="button" class="ar-iab" [title]="'admin.reports.dismiss' | translate" (click)="openResolve(r, 'DISMISSED')">
+                        <i class="bi bi-x-circle"></i>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="ar-pagination" [attr.aria-label]="'admin.reports.pages' | translate">
+          <button class="ar-pg-btn" [disabled]="page() === 1" (click)="goToPage(page() - 1)"><i class="bi bi-chevron-left"></i></button>
+          @for (p of getPages(); track p) {
+            <button class="ar-pg-btn ar-pg-btn--num" [class.ar-pg-btn--active]="p === page()" (click)="goToPage(p)">{{ p }}</button>
+          }
+          <button class="ar-pg-btn" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)"><i class="bi bi-chevron-right"></i></button>
+        </nav>
+      }
+    }
+  </div>
+
+  <!-- Resolve dialog -->
+  @if (resolveTarget(); as t) {
+    <div class="ar-backdrop" appScrollLock (click)="closeResolve()">
+      <div class="ar-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <h2 class="ar-dialog__title">
+          {{ (resolveStatus() === 'REVIEWED' ? 'admin.reports.markReviewed' : 'admin.reports.dismiss') | translate }}
+        </h2>
+        <p class="ar-dialog__text">
+          {{ (resolveStatus() === 'REVIEWED' ? 'admin.reports.reviewText' : 'admin.reports.dismissText')
+            | translate: { target: t.targetLabel || t.targetId } }}
+        </p>
+        <textarea class="ar-textarea" rows="3" maxlength="1000" [ngModel]="resolveNote()" (ngModelChange)="resolveNote.set($event)"
+          [placeholder]="'admin.reports.notePlaceholder' | translate"></textarea>
+        @if (resolveStatus() === 'REVIEWED' && t.targetType === 'USER') {
+          <label class="ar-check">
+            <input type="checkbox" class="form-check-input" [checked]="resolveBlockTarget()" (change)="resolveBlockTarget.set(!resolveBlockTarget())" />
+            {{ 'admin.reports.blockTarget' | translate }}
+          </label>
+        }
+        <div class="ar-dialog__actions">
+          <button type="button" class="jb-btn jb-btn--ghost" (click)="closeResolve()">{{ 'common.cancel' | translate }}</button>
+          <button type="button" class="ar-btn" [class.ar-btn--success]="resolveStatus() === 'REVIEWED'" [class.ar-btn--primary]="resolveStatus() === 'DISMISSED'"
+            [disabled]="resolving()" (click)="confirmResolve()">
+            @if (resolving()) { <app-inline-spinner></app-inline-spinner> }
+            {{ 'common.confirm' | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

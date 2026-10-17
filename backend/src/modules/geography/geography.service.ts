@@ -239,6 +239,23 @@ export async function searchCities(params: CitiesQueryDtoType): Promise<Paginate
 // ── Address hierarchy validation (used by the business module) ──
 
 /**
+ * Whether a city can legitimately be picked under the given (leaf) division —
+ * mirrors what searchCities() offers so the dropdown and the validation never
+ * disagree. searchCities() widens to the whole country whenever a
+ * division-scoped search matches nothing (search term included), and the
+ * imported city→division links are often a neighbouring division (e.g.
+ * Totnes is linked to Torbay, not Devon). So only the country is enforced.
+ */
+async function isCityInDivisionScope(
+  city: { state_id: number | null; country_id: number },
+  divisionId: number,
+): Promise<boolean> {
+  const division = await db('master_states').where({ id: divisionId }).first('country_id') as
+    { country_id: number } | undefined;
+  return !!division && Number(city.country_id) === Number(division.country_id);
+}
+
+/**
  * Server-side guard against invalid id combinations arriving through the
  * API directly (bypassing the Angular cascade): confirms a city really
  * belongs to the given state/country, and — where the selected country has
@@ -258,11 +275,12 @@ export async function validateAddressHierarchy(params: {
   }
 
   if (cityId) {
-    let q = db('master_cities').where({ id: cityId });
-    if (countryId) q = q.andWhere({ country_id: countryId });
-    if (stateId) q = q.andWhere({ state_id: stateId });
-    const city = await q.first('id');
-    if (!city) throw new AppError(400, 'Selected city does not belong to the selected country/state', 'INVALID_CITY_HIERARCHY');
+    const invalidCity = () => new AppError(400, 'Selected city does not belong to the selected country/state', 'INVALID_CITY_HIERARCHY');
+    const city = await db('master_cities').where({ id: cityId }).first('state_id', 'country_id') as
+      { state_id: number | null; country_id: number } | undefined;
+    if (!city) throw invalidCity();
+    if (countryId && Number(city.country_id) !== Number(countryId)) throw invalidCity();
+    if (stateId && !(await isCityInDivisionScope(city, stateId))) throw invalidCity();
   }
 
   if (countryId && pincode) {

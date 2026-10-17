@@ -31,8 +31,11 @@ import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { JobFormModalComponent } from '../../../shared/components/job-form-modal/job-form-modal.component';
 import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
 import { ShareModalComponent } from '../../../shared/components/share-modal/share-modal.component';
+import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
 import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
 import { ShareService } from '../../../core/services/share.service';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportReason } from '../../../core/models';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
 
 // ─── Active filter chip model ────────────────────────────────
@@ -58,7 +61,7 @@ const CONFIRM_CLOSE_DELAY_MS = 900;
     SearchableSelectComponent, ImageUrlPipe, ImageViewerComponent,
     ImageErrorHandlerDirective, InfiniteScrollDirective, ScrollLockDirective, TranslatePipe, EnumLabelPipe,
     JobFormModalComponent, InlineSpinnerComponent, SaveButtonComponent,
-    ShareModalComponent, GuestPreviewBannerComponent],
+    ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent],
   templateUrl: './jobs.component.html',
   styleUrls: ['./jobs.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -84,6 +87,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   private masterDataService = inject(MasterDataService);
   private geographyService  = inject(GeographyService);
   protected shareSvc         = inject(ShareService);
+  private reportService     = inject(ReportService);
   private route             = inject(ActivatedRoute);
   private router            = inject(Router);
   private destroy$          = new Subject<void>();
@@ -257,6 +261,11 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   // ─── Share modal ──────────────────────────────────────────────
   shareModalOpen     = signal(false);
   shareTargetJob     = signal<Job | null>(null);
+
+  // ─── Report modal ─────────────────────────────────────────────
+  reportModalOpen    = signal(false);
+  reportTargetJob    = signal<Job | null>(null);
+  reportSubmitting   = signal(false);
 
   // ─── Computed: current user helpers ─────────────────────────
   currentUserId  = computed(() => this.authService.currentUser()?.id ?? '');
@@ -1043,6 +1052,34 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
   closeShareModal(): void {
     this.shareModalOpen.set(false);
     this.shareTargetJob.set(null);
+  }
+
+  reportJob(job: Job, event: Event): void {
+    event.stopPropagation();
+    this.reportTargetJob.set(job);
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTargetJob.set(null);
+  }
+
+  submitJobReport(payload: { reason: ReportReason; details?: string }): void {
+    const job = this.reportTargetJob();
+    if (!job) return;
+    this.reportSubmitting.set(true);
+    this.reportService.createReport('JOB', job.id, payload.reason, payload.details).subscribe({
+      next: () => {
+        this.toast.success('shared.report.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('shared.report.toastFailed');
+        this.reportSubmitting.set(false);
+      },
+    });
   }
 
   getShareUrl(job: Job): string {

@@ -438,6 +438,11 @@
             <button class="ev-card__action ev-card__action--share" (click)="shareEvent(evt, $event)" [title]="'user.events.shareEvent' | translate" [attr.aria-label]="'user.events.shareEvent' | translate">
               <i class="bi bi-share-fill"></i>
             </button>
+            @if (!mine) {
+              <button class="ev-card__action ev-card__action--danger" (click)="reportEvent(evt, $event)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+                <i class="bi bi-flag-fill"></i>
+              </button>
+            }
             <app-save-button entityType="event" [entityId]="evt.id" [isSaved]="!!evt.isSaved"
               (savedChange)="onEventSavedChange(evt, $event)"></app-save-button>
             @if (mine) {
@@ -615,5 +620,13 @@
     [shareText]="shareEventData.title"
     (closed)="closeShareModal()">
   </app-share-modal>
+}
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'shared.report.titleEvent' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitEventReport($event)">
+  </app-report-modal>
 }
 

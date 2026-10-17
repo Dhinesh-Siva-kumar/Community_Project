@@ -110,6 +110,7 @@ migrate:rollback   npm run migrate:rollback # knex migrate:rollback
 seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
 delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
+create:tamilya-community  npm run create:tamilya-community [-- [--admin=<email>] [--repair]] # create the official Tamilya community if missing + enrol missing users (idempotent; runs in scripts/deploy.sh; --repair re-applies its settings)
 ```
 
 ### Mobile app (run from `mobile-app/`)
@@ -209,6 +210,11 @@ test      npm test           # ng test (Karma + Jasmine)
 
 ## 10. Glossary / Domain Terms
 - **Community:** a group users join; the primary container for posts/events/members.
+- **Tamilya community / read-only community:** the single official worldwide community, created once by
+  `scripts/create-tamilya-community.ts`. Flags: `is_default` + `is_global` (so `autoJoinDefaultCommunities`
+  in `auth.service.ts` enrols every new user) and `is_readonly` (migration 20240085). In an `is_readonly`
+  community only ADMIN can post/like/comment (`assertCommunityMember` in `posts.service.ts`) and nobody
+  can leave (`leave()` in `communities.service.ts`); no category/country.
 - **Post approval workflow:** user posts can require admin approval before becoming visible
   (pending → approved/rejected), surfaced in the admin console's post-approval page.
 - **Master data:** reference lookups seeded into the DB (countries, interests) exposed via

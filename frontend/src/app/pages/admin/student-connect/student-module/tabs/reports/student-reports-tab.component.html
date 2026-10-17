@@ -58,7 +58,7 @@
               </div>
             </td>
             <td>
-              <span class="sm-cell-main">{{ 'admin.students.reports.reason.' + r.reason | translate }}</span>
+              <span class="sm-cell-main">{{ reasonLabelKey(r.reason) | translate }}</span>
               @if (r.messagePreview) {
                 <span class="sm-cell-sub sm-quote" [title]="r.messagePreview">“{{ r.messagePreview }}”</span>
               }

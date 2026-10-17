@@ -12,6 +12,7 @@ import { BusinessService } from '../../core/services/business.service';
 import { JobService } from '../../core/services/job.service';
 import { EventService } from '../../core/services/event.service';
 import { StudentConnectService } from '../../core/services/student-connect.service';
+import { ReportService } from '../../core/services/report.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
@@ -36,6 +37,7 @@ const ROUTE_TITLES: Record<string, string> = {
   events:            'nav.events',
   'user-management': 'nav.userManagement',
   approval:          'nav.approval',
+  reports:           'nav.reports',
   students:          'nav.students',
   analytics:         'nav.analytics',
   'audit-log':       'nav.auditLog',
@@ -58,6 +60,7 @@ export class AdminLayoutComponent {
   private jobService        = inject(JobService);
   private eventService      = inject(EventService);
   private studentConnectService = inject(StudentConnectService);
+  private reportService = inject(ReportService);
   private router = inject(Router);
 
   /** The admin's own manual collapse/expand choice via the toggle button. */
@@ -75,6 +78,9 @@ export class AdminLayoutComponent {
   pendingApprovalsCount = signal(0);
   hasPendingApprovals = computed(() => this.pendingApprovalsCount() > 0);
 
+  pendingReportsCount = signal(0);
+  hasPendingReports = computed(() => this.pendingReportsCount() > 0);
+
   // `label`/`sectionLabel` hold catalog keys; the template translates them at
   // render so they react to the language toggle.
   navItems: NavItem[] = [
@@ -86,6 +92,7 @@ export class AdminLayoutComponent {
     { label: 'nav.students',       icon: 'bi-mortarboard',    route: '/admin/students'                                              },
     { label: 'nav.userManagement', icon: 'bi-person-gear',    route: '/admin/user-management', sectionLabel: 'nav.section.admin'    },
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
+    { label: 'nav.reports',        icon: 'bi-flag',           route: '/admin/reports'                                               },
     { label: 'nav.analytics',      icon: 'bi-graph-up',       route: '/admin/analytics'                                             },
     { label: 'nav.auditLog',       icon: 'bi-clock-history',  route: '/admin/audit-log'                                             },
     { label: 'nav.profile',        icon: 'bi-person-circle',  route: '/admin/profile',         sectionLabel: 'nav.section.account'  },
@@ -111,6 +118,7 @@ export class AdminLayoutComponent {
     });
     this.updatePageTitle(this.router.url);
     this.loadPendingApprovalsCount();
+    this.loadPendingReportsCount();
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -119,7 +127,15 @@ export class AdminLayoutComponent {
       .subscribe((e) => {
         this.updatePageTitle(e.urlAfterRedirects);
         this.loadPendingApprovalsCount();
+        this.loadPendingReportsCount();
       });
+  }
+
+  private loadPendingReportsCount(): void {
+    this.reportService.getPendingCount().subscribe({
+      next: (res) => this.pendingReportsCount.set(res.count),
+      error: () => {},
+    });
   }
 
   private loadPendingApprovalsCount(): void {

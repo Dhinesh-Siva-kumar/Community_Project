@@ -7,7 +7,9 @@ import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { Community, Post, PaginatedResponse, CommunityAnalyticsCounts, GeoCountry, Division } from '../../../core/models';
+import { Community, Post, PaginatedResponse, CommunityAnalyticsCounts, GeoCountry, Division, ReportReason } from '../../../core/models';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
 import { GeographyService } from '../../../core/services/geography.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
@@ -38,7 +40,7 @@ interface FilterTab {
 @Component({
   selector: 'app-user-community',
   standalone: true,
-  imports: [PostVideoComponent, CommonModule, FormsModule, ImageUrlPipe, ImageErrorHandlerDirective, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, SearchableSelectComponent, InlineSpinnerComponent],
+  imports: [PostVideoComponent, CommonModule, FormsModule, ImageUrlPipe, ImageErrorHandlerDirective, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, SearchableSelectComponent, InlineSpinnerComponent, ReportModalComponent],
   templateUrl: './user-community.component.html',
   styleUrls: ['./user-community.component.scss'],
 })
@@ -47,6 +49,7 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   private postService       = inject(PostService);
   authService               = inject(AuthService);
   private toast             = inject(ToastService);
+  private reportService     = inject(ReportService);
   private router            = inject(Router);
   private geographyService  = inject(GeographyService);
   language = inject(LanguageService);
@@ -138,6 +141,9 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   communityToDelete  = signal<Community | null>(null);
   /** id of the card whose owner action menu (Edit/Delete) is currently open — only one at a time. */
   openMenuId         = signal<string | null>(null);
+  reportModalOpen    = signal(false);
+  reportTargetCommunity = signal<Community | null>(null);
+  reportSubmitting   = signal(false);
 
   // ── UI state ───────────────────────────────────────────────
   activeTab = signal<CommunityTab>('all');
@@ -824,5 +830,34 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
   @HostListener('document:click')
   closeActionMenu(): void {
     this.openMenuId.set(null);
+  }
+
+  reportCommunity(community: Community, event: Event): void {
+    event.stopPropagation();
+    this.openMenuId.set(null);
+    this.reportTargetCommunity.set(community);
+    this.reportModalOpen.set(true);
+  }
+
+  closeReportModal(): void {
+    this.reportModalOpen.set(false);
+    this.reportTargetCommunity.set(null);
+  }
+
+  submitCommunityReport(payload: { reason: ReportReason; details?: string }): void {
+    const community = this.reportTargetCommunity();
+    if (!community) return;
+    this.reportSubmitting.set(true);
+    this.reportService.createReport('COMMUNITY', community.id, payload.reason, payload.details).subscribe({
+      next: () => {
+        this.toast.success('shared.report.toastSubmitted');
+        this.reportSubmitting.set(false);
+        this.closeReportModal();
+      },
+      error: () => {
+        this.toast.error('shared.report.toastFailed');
+        this.reportSubmitting.set(false);
+      },
+    });
   }
 }
