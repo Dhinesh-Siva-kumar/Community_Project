@@ -96,4 +96,21 @@ abstract interface class ProfileRepository {
 
   Future<NotificationPreferences> getPreferences();
   Future<NotificationPreferences> setPreferences(NotificationPreferences prefs);
+
+  /// `DELETE /users/me` — permanent; the backend refuses admin accounts.
+  Future<void> deleteAccount();
+
+  Future<List<BlockedMember>> blockedMembers();
+  Future<void> blockMember(String userId);
+  Future<void> unblockMember(String userId);
+}
+
+/// A member the signed-in user blocked (their posts/comments are hidden).
+class BlockedMember {
+  const BlockedMember({required this.id, required this.userName, required this.displayName, this.avatar});
+
+  final String id;
+  final String userName;
+  final String displayName;
+  final String? avatar;
 }

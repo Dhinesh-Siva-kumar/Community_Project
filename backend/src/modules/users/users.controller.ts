@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto,
-  AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto,
+  AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
 } from './users.dto';
 import * as usersService from './users.service';
 import { FileValidationService } from '../../services/file-validation.service';
@@ -33,6 +33,31 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     }
 
     res.json(await usersService.updateProfile(req.user!.sub, UpdateUserDto.parse(rawBody)));
+  } catch (e) { next(e); }
+}
+
+export async function deleteOwnAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    DeleteAccountDto.parse(req.body);
+    res.json(await usersService.deleteOwnAccount(req.user!.sub));
+  } catch (e) { next(e); }
+}
+
+export async function listBlockedMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try { res.json(await usersService.listBlockedMembers(req.user!.sub)); } catch (e) { next(e); }
+}
+
+export async function blockMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.blockMember(req.user!.sub, userId));
+  } catch (e) { next(e); }
+}
+
+export async function unblockMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.unblockMember(req.user!.sub, userId));
   } catch (e) { next(e); }
 }
 

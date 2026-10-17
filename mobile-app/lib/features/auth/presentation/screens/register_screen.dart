@@ -12,6 +12,7 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/brand_button.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
+import '../../../../core/widgets/legal_links.dart';
 import '../../../../core/widgets/password_field.dart';
 import '../../data/google_auth_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
@@ -58,6 +59,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   _Step _step = _Step.country;
   Country? _country;
   bool _submitting = false;
+  bool _acceptedTerms = false;
   ServerErrors _errors = ServerErrors.none;
 
   // OTP step
@@ -297,6 +299,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               AuthDivider(label: tr('or')),
               const SizedBox(height: 20),
               GoogleAuthButton(countryId: _country?.id, enabled: _country != null, label: tr('Sign up with Google')),
+              const SizedBox(height: 8),
+              LegalLinksText(prefix: tr('By continuing you agree to the'), textAlign: TextAlign.center),
             ],
             const SizedBox(height: 16),
             AuthSwitchLink(
@@ -400,7 +404,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submitDetails(),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            TermsConsentField(
+              value: _acceptedTerms,
+              enabled: enabled,
+              onChanged: (v) => setState(() => _acceptedTerms = v),
+            ),
+            const SizedBox(height: 12),
             BrandButton(
               label: tr('Send code'),
               icon: Icons.arrow_forward_rounded,

@@ -4,7 +4,15 @@
     <application
         android:label="Tamilya"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false">
+        <!-- Backups are off so auth tokens in flutter_secure_storage (Android Keystore)
+             are never copied to cloud backup / device transfer, where they would fail
+             to decrypt. Cleartext HTTP is off; debug builds re-enable it via
+             src/debug/AndroidManifest.xml. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

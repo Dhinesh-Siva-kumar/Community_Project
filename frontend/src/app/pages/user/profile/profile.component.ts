@@ -14,7 +14,7 @@ import { EventService } from '../../../core/services/event.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { GeographyService } from '../../../core/services/geography.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES } from '../../../core/models';
+import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES, BlockedMember } from '../../../core/models';
 import { notificationTypeLabel } from '../../../shared/utils/notification-display';
 import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
@@ -562,6 +562,7 @@ export class UserProfileComponent implements OnInit {
   readonly allNotificationTypes = ALL_NOTIFICATION_TYPES;
 
   private loadNotificationPreferences(): void {
+    this.loadBlockedMembers();
     this.preferencesLoading.set(true);
     this.notificationService.getPreferences().subscribe({
       next: (prefs) => {
@@ -587,6 +588,38 @@ export class UserProfileComponent implements OnInit {
     else next.add(type);
     this.mutedTypes.set(next);
     this.notificationService.updatePreferences({ mutedTypes: Array.from(next) }).subscribe({ error: () => {} });
+  }
+
+  // ── Settings: blocked members & account deletion ───────────────────────
+  blockedMembers = signal<BlockedMember[]>([]);
+  deleteConfirmText = signal('');
+  deletingAccount = signal(false);
+
+  loadBlockedMembers(): void {
+    this.userService.getBlockedMembers().subscribe({ next: (list) => this.blockedMembers.set(list), error: () => {} });
+  }
+
+  unblockMember(member: BlockedMember): void {
+    this.userService.unblockMember(member.id).subscribe({
+      next: () => {
+        this.blockedMembers.update((list) => list.filter((m) => m.id !== member.id));
+        this.toast.success('shared.block.unblocked');
+      },
+      error: () => this.toast.error('shared.block.failed'),
+    });
+  }
+
+  deleteAccount(): void {
+    if (this.deleteConfirmText() !== 'DELETE' || this.deletingAccount()) return;
+    this.deletingAccount.set(true);
+    this.userService.deleteOwnAccount().pipe(finalize(() => this.deletingAccount.set(false))).subscribe({
+      next: () => {
+        this.toast.success('user.profile.deleteAccount.deleted');
+        this.authService.logout();
+        this.router.navigate(['/landing']);
+      },
+      error: () => this.toast.error('user.profile.deleteAccount.failed'),
+    });
   }
 
   toggleEmailDigest(): void {

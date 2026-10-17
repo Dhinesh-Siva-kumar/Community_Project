@@ -34,6 +34,7 @@ import '../../features/listings/presentation/forms/job_form_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listings_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
@@ -254,6 +255,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
             GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
             GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
+            GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
           ],
         ),
       for (final kind in ListingKind.values) ...[

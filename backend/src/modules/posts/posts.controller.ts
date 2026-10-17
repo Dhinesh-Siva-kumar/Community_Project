@@ -200,7 +200,7 @@ export async function unsavePost(req: Request, res: Response, next: NextFunction
 export async function getComments(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await postsService.getComments(req.params['id'] as string, page, limit);
+    const result = await postsService.getComments(req.params['id'] as string, page, limit, req.user?.sub);
     res.json(result);
   } catch (err) { next(err); }
 }

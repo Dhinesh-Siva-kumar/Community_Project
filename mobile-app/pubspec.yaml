@@ -1,7 +1,7 @@
 name: tamilya
 description: "Tamilya community app (Android + iOS). Talks to the same Express API as the web app."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.13.4

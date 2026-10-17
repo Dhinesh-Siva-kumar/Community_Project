@@ -1,0 +1,6 @@
+# Copy to android/key.properties (git-ignored) and fill in. NEVER commit the real file or the .jks.
+# storeFile is relative to android/app/ — e.g. keep the keystore OUTSIDE the repo and use an absolute path.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+storeFile=C:/Users/<you>/keys/tamilya-upload-keystore.jks

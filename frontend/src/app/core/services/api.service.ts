@@ -31,8 +31,8 @@ export class ApiService {
     return this.http.patch<T>(`${this.baseUrl}${path}`, body);
   }
 
-  delete<T>(path: string): Observable<T> {
-    return this.http.delete<T>(`${this.baseUrl}${path}`);
+  delete<T>(path: string, body?: object): Observable<T> {
+    return this.http.delete<T>(`${this.baseUrl}${path}`, body ? { body } : {});
   }
 
   postWithFile<T>(path: string, data: Record<string, any>, files: { field: string; file: File }[] = []): Observable<T> {

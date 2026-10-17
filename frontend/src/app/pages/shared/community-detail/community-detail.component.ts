@@ -7,6 +7,7 @@ import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -53,6 +54,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   authService = inject(AuthService);
   private toast = inject(ToastService);
   private reportService = inject(ReportService);
+  private userService = inject(UserService);
   protected shareSvc = inject(ShareService);
   private fb = inject(FormBuilder);
   private appRef = inject(ApplicationRef);
@@ -1180,6 +1182,21 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.postMenuOpenId.set(null);
     this.reportTarget.set({ type: 'USER', id: userId });
     this.reportModalOpen.set(true);
+  }
+
+  /** Hides the author's posts and comments for this user (UGC store requirement). */
+  blockAuthor(post: Post, event: Event): void {
+    event.stopPropagation();
+    const authorId = post.user?.id;
+    this.postMenuOpenId.set(null);
+    if (!authorId || !confirm(this.translate.instant('shared.block.confirm'))) return;
+    this.userService.blockMember(authorId).subscribe({
+      next: () => {
+        this.posts.update((list) => list.filter((p) => p.user?.id !== authorId));
+        this.toast.success('shared.block.blocked');
+      },
+      error: () => this.toast.error('shared.block.failed'),
+    });
   }
 
   closeReportModal(): void {
