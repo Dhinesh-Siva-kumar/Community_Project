@@ -367,7 +367,7 @@ export class AdminCommunityComponent implements OnInit, OnDestroy {
       // communities carry none; enforced manually in submitForm() since it
       // depends on the communityType field.
       interests:   [[] as number[]],
-      description: ['', [Validators.required, noWhitespace, Validators.maxLength(500)]],
+      description: ['', [Validators.required, noWhitespace, Validators.maxLength(2000)]],
       image:       [null],
       visibility:  [''],
       isDefault:   [false],

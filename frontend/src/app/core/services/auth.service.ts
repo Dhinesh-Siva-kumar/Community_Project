@@ -109,11 +109,43 @@ export class AuthService {
   }
 
   logout(): void {
+    this.revokeSessionOnServer();
     localStorage.removeItem(this.ACCESS_TOKEN_KEY);
     localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    this.clearUserScopedStorage();
     this.currentUser.set(null);
     this.isAuthenticated.set(false);
     this.authState$.next(null);
+  }
+
+  /**
+   * Best-effort server-side logout so the refresh token is invalidated, not just
+   * forgotten by this browser. Uses fetch (not HttpClient) so a stale token
+   * cannot trigger the interceptor's refresh/logout loop.
+   */
+  private revokeSessionOnServer(): void {
+    const token = localStorage.getItem(this.ACCESS_TOKEN_KEY);
+    if (!token || typeof fetch === 'undefined') return;
+    try {
+      fetch(`${this.baseUrl}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }).catch(() => { /* offline or already expired: nothing more to do */ });
+    } catch { /* ignore */ }
+  }
+
+  /** Remove everything stored for the signed-in user so the next account on this browser starts clean. */
+  private clearUserScopedStorage(): void {
+    try {
+      localStorage.removeItem('auth_user');
+      localStorage.removeItem('tamilya_selected_country_id');
+      const userScopedPrefixes = ['welcome_banner_pending_', 'student-connect:registration-draft:'];
+      for (const key of Object.keys(localStorage)) {
+        if (userScopedPrefixes.some((prefix) => key.startsWith(prefix))) localStorage.removeItem(key);
+      }
+      sessionStorage.clear();
+    } catch { /* storage unavailable */ }
   }
 
   refreshToken(): Observable<AuthResponse> {

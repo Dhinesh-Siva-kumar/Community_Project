@@ -950,3 +950,24 @@ textarea.form-control { border-radius: $radius-sm; }
   padding: 7px 2px;
   font-size: 13px; color: $color-text-primary;
 }
+
+// ── Settings: blocked members & delete account ──
+.prf-muted { color: $color-stone-500; }
+
+.prf-blocked-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid $color-stone-200;
+    &:last-child { border-bottom: 0; }
+  }
+}
+
+.prf-danger p { color: $color-danger; }

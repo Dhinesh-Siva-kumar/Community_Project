@@ -2,11 +2,6 @@ import type { Knex } from 'knex';
 import * as dotenv from 'dotenv';
 dotenv.config();
 
-const result = dotenv.config();
-console.log('dotenv result:', result.error);
-console.log('DB_PASSWORD:', process.env.DB_PASSWORD);
-console.log('type:', typeof process.env.DB_PASSWORD);
-
 const base: Knex.Config = {
   client: 'pg',
   connection: {
@@ -36,7 +31,9 @@ const config: { [key: string]: Knex.Config } = {
     pool: { min: 2, max: 10 },
     connection: {
       ...(base.connection as object),
-      ssl: { rejectUnauthorized: false },
+      // Certificate verification is on by default. Set
+      // DB_SSL_REJECT_UNAUTHORIZED=false only for a DB with a self-signed cert.
+      ssl: { rejectUnauthorized: process.env['DB_SSL_REJECT_UNAUTHORIZED'] !== 'false' },
     },
   },
 };

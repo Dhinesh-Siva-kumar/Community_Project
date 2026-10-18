@@ -6,6 +6,9 @@ import { logAudit } from '../../services/audit.service';
 import { getViewerScope, applyJobVisibilityRestriction } from '../../services/job-visibility.service';
 import * as notificationsService from '../notifications/notifications.service';
 import type { CreateJobDtoType, UpdateJobDtoType, ListJobsQueryDtoType } from './jobs.dto';
+import { escapeLike } from '../../common/like';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { contentChanged } from '../../common/moderation';
 
 async function notifyAdminsOfPendingJob(jobId: string, title: string): Promise<void> {
   const admins = await db('users').where({ role: 'ADMIN' }).select('id');
@@ -217,10 +220,18 @@ function shapeJob(j: Record<string, unknown>, user: Record<string, unknown>, isS
 // ─────────────────────────────────────────────────────────────
 // create
 // ─────────────────────────────────────────────────────────────
+// Edits to these fields send an approved job back through moderation.
+const JOB_MODERATED_FIELDS: Record<string, string> = {
+  title: 'title', specification: 'specification', description: 'description', images: 'images',
+  companyName: 'company_name', companyLogo: 'company_logo', companyWebsite: 'company_website', contactInfo: 'contact_info',
+};
+
 export async function create(data: CreateJobDtoType, userId: string) {
   const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
   const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
+
+  await assertOwnsUploads(userId, isAutoApproved, [data.companyLogo, ...(data.images ?? [])]);
 
   // The free-text country must agree with countryId; without this a job posted
   // for India with only a countryId was stored as "United Kingdom".
@@ -312,7 +323,7 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   if (pincode) qb.andWhere('j.pincode', pincode);
 
   if (search) {
-    const term = `%${search}%`;
+    const term = `%${escapeLike(search)}%`;
     qb.andWhere(function () {
       this.whereILike('j.title', term)
         .orWhereILike('j.company_name', term)
@@ -365,7 +376,7 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   if (skills) {
     qb.andWhereRaw(
       `EXISTS (SELECT 1 FROM unnest(j.skills) AS s WHERE s ILIKE ?)`,
-      [`%${skills.trim()}%`],
+      [`%${escapeLike(skills.trim())}%`],
     );
   }
 
@@ -375,7 +386,7 @@ function applyJobFilters(qb: Knex.QueryBuilder, params: JobFilterParams): void {
   // Recruiter/poster search (admin) — a subquery rather than a join, so it
   // works identically on the joined `query` and the un-joined `countQuery`.
   if (postedBy) {
-    const term = `%${postedBy}%`;
+    const term = `%${escapeLike(postedBy)}%`;
     qb.whereIn('j.user_id', function (this: Knex.QueryBuilder) {
       this.select('id').from('users').andWhere(function () {
         this.whereILike('user_name', term).orWhereILike('display_name', term);
@@ -518,7 +529,7 @@ function sanitizeJobForGuest<T extends Record<string, unknown>>(job: T): T {
 // ─────────────────────────────────────────────────────────────
 // findOne
 // ─────────────────────────────────────────────────────────────
-export async function findOne(id: string, viewerId?: string) {
+export async function findOne(id: string, viewerId?: string, viewerRole?: string) {
   const job = await db('jobs as j')
     .join('users as u', 'j.user_id', 'u.id')
     .where('j.id', id)
@@ -528,6 +539,14 @@ export async function findOne(id: string, viewerId?: string) {
   if (!job) throw new AppError(404, 'Job not found', 'JOB_FOUND');
 
   const jb = job as Record<string, unknown>;
+
+  // Unapproved or deactivated listings are visible only to their owner and admins;
+  // everyone else gets the same 404 as a missing record.
+  if (jb['status'] !== 'APPROVED' || jb['is_active'] === false) {
+    if (viewerRole !== 'ADMIN' && (!viewerId || jb['user_id'] !== viewerId)) {
+      throw new AppError(404, 'Job not found', 'JOB_FOUND');
+    }
+  }
   const isSaved = viewerId
     ? !!(await db('job_saves').where({ job_id: id, user_id: viewerId }).first())
     : false;
@@ -536,7 +555,9 @@ export async function findOne(id: string, viewerId?: string) {
     : false;
   const shaped = shapeJob(jb, {
     id: jb['uid'], userName: jb['user_name'],
-    displayName: jb['display_name'], email: jb['user_email'], avatar: jb['avatar'],
+    displayName: jb['display_name'],
+    email: viewerRole === 'ADMIN' || (viewerId && viewerId === jb['user_id']) ? jb['user_email'] : undefined,
+    avatar: jb['avatar'],
   }, isSaved, isInterested);
   return viewerId ? shaped : sanitizeJobForGuest(shaped);
 }
@@ -629,7 +650,7 @@ export async function findPendingOnly(options: FindPendingJobsOptions) {
   // needs this four-filter subset.
   for (const qb of [query, countQuery]) {
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       qb.andWhere(function () { this.whereILike('j.title', term).orWhereILike('j.company_name', term); });
     }
     if (country) qb.andWhereILike('j.country', `%${country}%`);
@@ -671,6 +692,10 @@ export async function approve(id: string, adminId: string) {
 export async function reject(id: string, adminId: string, reason?: string) {
   const job = await db('jobs').where({ id }).first() as Record<string, unknown> | undefined;
   if (!job) throw new AppError(404, 'Job not found', 'JOB_FOUND');
+  // Rejecting hard-deletes, so it must not be reachable on a live job; use delete for a takedown.
+  if (job['status'] === 'APPROVED') {
+    throw new AppError(409, 'An approved job cannot be rejected; delete it instead', 'INVALID_STATE_TRANSITION');
+  }
 
   const message = `Your job "${job['title']}" has been rejected.${reason ? ` Reason: ${reason}` : ''}`;
   await notificationsService.create(job['user_id'] as string, 'JOB_REJECTED', message);
@@ -707,6 +732,13 @@ export async function update(id: string, data: UpdateJobDtoType, userId: string)
     if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own jobs', 'ONLY_UPDATE_OWN_JOBS');
   }
 
+  await assertOwnsUploads(
+    userId,
+    byAdmin,
+    [data.companyLogo, ...(data.images ?? [])],
+    [job['company_logo'], ...((job['images'] as unknown[]) ?? [])],
+  );
+
   const updateData: Record<string, unknown> = {};
 
   // Legacy fields
@@ -729,7 +761,10 @@ export async function update(id: string, data: UpdateJobDtoType, userId: string)
   // job re-enters the approval gate exactly like a brand-new one, instead of
   // silently staying REJECTED/NEEDS_INFO after the edit.
   let reenteredPending = false;
-  if (!byAdmin && (job['status'] === 'REJECTED' || job['status'] === 'NEEDS_INFO')) {
+  if (!byAdmin && (
+    job['status'] === 'REJECTED' || job['status'] === 'NEEDS_INFO'
+    || (job['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, job, JOB_MODERATED_FIELDS))
+  )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
     const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';

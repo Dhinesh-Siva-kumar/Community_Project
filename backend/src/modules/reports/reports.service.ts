@@ -4,6 +4,7 @@ import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
 import * as usersService from '../users/users.service';
 import { CreateReportDtoType, AdminListReportsQueryDtoType, AdminResolveReportDtoType } from './reports.dto';
+import { escapeLike } from '../../common/like';
 
 const TARGET_TABLE: Record<CreateReportDtoType['targetType'], string> = {
   USER: 'users',
@@ -78,7 +79,7 @@ export async function adminListReports(query: AdminListReportsQueryDtoType) {
     if (targetType) qb.where('r.target_type', targetType);
     if (reason) qb.where('r.reason', reason);
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       qb.where((b) => {
         b.whereILike('ru.display_name', term).orWhereILike('ru.user_name', term);
       });
@@ -130,6 +131,11 @@ export async function adminResolveReport(reportId: string, adminId: string, dto:
   const report = await db('reports').where({ id: reportId }).first() as Record<string, unknown> | undefined;
   if (!report) throw new AppError(404, 'Report not found', 'REPORT_NOT_FOUND');
 
+  // Block first: blockUser refuses admin targets, and a refused block must not leave the report marked resolved.
+  if (dto.blockTarget && report['target_type'] === 'USER') {
+    await usersService.blockUser(report['target_id'] as string, adminId);
+  }
+
   await db('reports').where({ id: reportId }).update({
     status: dto.status,
     admin_note: dto.adminNote || null,
@@ -137,10 +143,6 @@ export async function adminResolveReport(reportId: string, adminId: string, dto:
     resolved_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
-
-  if (dto.blockTarget && report['target_type'] === 'USER') {
-    await usersService.blockUser(report['target_id'] as string, adminId);
-  }
 
   await logAudit(
     adminId,

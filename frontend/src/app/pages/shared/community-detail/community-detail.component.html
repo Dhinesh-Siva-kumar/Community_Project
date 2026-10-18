@@ -1128,6 +1128,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1403,6 +1408,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1643,6 +1653,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1883,6 +1898,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }

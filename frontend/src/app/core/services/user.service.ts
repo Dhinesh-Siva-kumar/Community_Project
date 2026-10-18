@@ -4,7 +4,7 @@ import { map, switchMap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import {
   User, UserDetail, UserListResponse, AuditLog, AuditLogResponse,
-  NotificationType, PaginatedResponse, DashboardStats, ChartData,
+  NotificationType, PaginatedResponse, DashboardStats, ChartData, BlockedMember,
 } from '../models';
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
@@ -82,6 +82,24 @@ export class UserService {
   // ── Admin — create / modify ───────────────────────────────────────────────
   adminCreateUser(payload: AdminCreateUserPayload): Observable<User> {
     return this.api.post<User>('/users', payload);
+  }
+
+  // ── Self-service — account deletion & member blocking ──────────────────
+  /** Permanently deletes the signed-in user's own account (Play / App Store requirement). */
+  deleteOwnAccount(): Observable<{ success: boolean; message: string }> {
+    return this.api.delete<{ success: boolean; message: string }>('/users/me', { confirm: 'DELETE' });
+  }
+
+  getBlockedMembers(): Observable<BlockedMember[]> {
+    return this.api.get<BlockedMember[]>('/users/blocks');
+  }
+
+  blockMember(userId: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>(`/users/blocks/${userId}`, {});
+  }
+
+  unblockMember(userId: string): Observable<{ success: boolean }> {
+    return this.api.delete<{ success: boolean }>(`/users/blocks/${userId}`);
   }
 
   softDeleteUser(id: string): Observable<{ success: boolean; message: string }> {

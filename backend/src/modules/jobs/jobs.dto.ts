@@ -1,10 +1,11 @@
+import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 
 // ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
 const optionalEmail = z.string().email().optional().or(z.literal(''));
-const optionalUrl   = z.string().url().optional().or(z.literal(''));
+const optionalUrl   = optionalHttpUrl(500);
 const optionalInt   = z.coerce.number().int().min(0).optional();
 // z.coerce.boolean() runs `Boolean(value)`, so a literal string "false"
 // (which multipart/form-data always sends — FormData has no real boolean

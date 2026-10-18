@@ -2233,6 +2233,16 @@
       "currentVideo": "Current video",
       "orAddVideo": "or add a video",
       "addMedia": "Add images or a video"
+    },
+    "block": {
+      "blockUser": "Block user",
+      "confirm": "Block this member? You won't see their posts or comments any more. You can unblock them in Profile > Settings.",
+      "blocked": "Member blocked. Their posts and comments are now hidden.",
+      "unblock": "Unblock",
+      "unblocked": "Member unblocked.",
+      "failed": "Something went wrong. Please try again.",
+      "blockedMembers": "Blocked members",
+      "noBlockedMembers": "You haven't blocked anyone."
     }
   },
   "user": {
@@ -3491,7 +3501,15 @@
       "graduationYearPlaceholder": "e.g. 2027",
       "confirmDeleteJob": "Delete this job?",
       "confirmDeletePost": "Delete this post?",
-      "confirmDeleteEvent": "Delete this event?"
+      "confirmDeleteEvent": "Delete this event?",
+      "deleteAccount": {
+        "title": "Delete account",
+        "warning": "This permanently deletes your account, profile, posts, comments, communities and listings you created. This cannot be undone.",
+        "typeDelete": "Type DELETE to confirm",
+        "button": "Delete my account",
+        "deleted": "Your account has been deleted.",
+        "failed": "Could not delete your account. Please try again."
+      }
     },
     "search": {
       "placeholder": "Search jobs, businesses, communities, posts, members…",

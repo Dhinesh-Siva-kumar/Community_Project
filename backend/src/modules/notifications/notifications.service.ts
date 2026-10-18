@@ -192,12 +192,13 @@ export async function findAll(userId: string, page: number, limit: number) {
   };
 }
 
-export async function markAsRead(notificationId: string) {
-  const notification = await db('notifications').where({ id: notificationId }).first();
+export async function markAsRead(notificationId: string, userId: string) {
+  // Scoped to the caller: another user's notification id looks exactly like a missing one.
+  const notification = await db('notifications').where({ id: notificationId, user_id: userId }).first();
   if (!notification) throw new AppError(404, 'Notification not found', 'NOTIFICATION_FOUND');
 
   const [updated] = await db('notifications')
-    .where({ id: notificationId })
+    .where({ id: notificationId, user_id: userId })
     .update({ is_read: true })
     .returning('*');
 

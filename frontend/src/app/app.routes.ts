@@ -74,6 +74,13 @@ export const routes: Routes = [
             (m) => m.ForgotPasswordComponent
           ),
       },
+      // Legal pages — public, linked from the Play / App Store listings.
+      ...(['privacy', 'terms', 'account-deletion'] as const).map((page) => ({
+        path: page,
+        data: { page },
+        loadComponent: () =>
+          import('./pages/legal/legal-page.component').then((m) => m.LegalPageComponent),
+      })),
     ],
   },
 

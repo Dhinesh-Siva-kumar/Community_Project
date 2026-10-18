@@ -29,6 +29,10 @@ const CACHE_CONFIG: Record<string, { maxAge: number; immutable: boolean }> = {
   '.ttf': { maxAge: 2592000, immutable: true },
 };
 
+// Extensions that are safe to render inline from the uploads directory (SVG is
+// deliberately excluded because it can carry script).
+const INLINE_SAFE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.ico', '.webm', '.mp4']);
+
 /**
  * Cache-busting key generator based on file content
  * Creates a stable ETag using file stats and content hash
@@ -113,8 +117,17 @@ export function imageServeWithCache(
   res: Response,
   next: NextFunction,
 ) {
-  const fileExt = path.extname(req.url).toLowerCase();
+  const fileExt = path.extname(req.path).toLowerCase();
   const cacheConfig = CACHE_CONFIG[fileExt];
+
+  // Uploaded files are untrusted: never let the browser sniff or execute them
+  // in the app origin, whatever their extension. Only known-safe media types
+  // render inline; anything else (html, svg, js, ...) is forced to download.
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+  if (!INLINE_SAFE_EXTENSIONS.has(fileExt)) {
+    res.set('Content-Disposition', 'attachment');
+  }
 
   if (cacheConfig) {
     // Set Cache-Control header based on file type

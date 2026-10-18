@@ -789,6 +789,37 @@
           </div>
         }
       </app-profile-info-card>
+
+      <app-profile-info-card [title]="'shared.block.blockedMembers' | translate" icon="bi-person-slash" [showEdit]="false">
+        @if (blockedMembers().length === 0) {
+          <p class="prf-muted mb-0">{{ 'shared.block.noBlockedMembers' | translate }}</p>
+        } @else {
+          <ul class="prf-blocked-list">
+            @for (m of blockedMembers(); track m.id) {
+              <li>
+                <span>{{ m.displayName || m.userName }}</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="unblockMember(m)">
+                  {{ 'shared.block.unblock' | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </app-profile-info-card>
+
+      <app-profile-info-card [title]="'user.profile.deleteAccount.title' | translate" icon="bi-exclamation-octagon" [showEdit]="false">
+        <div class="prf-danger">
+          <p>{{ 'user.profile.deleteAccount.warning' | translate }}</p>
+          <label class="cm-label" for="deleteConfirm">{{ 'user.profile.deleteAccount.typeDelete' | translate }}</label>
+          <input id="deleteConfirm" class="form-control mb-2" autocomplete="off"
+            [ngModel]="deleteConfirmText()" (ngModelChange)="deleteConfirmText.set($event)" [ngModelOptions]="{ standalone: true }" />
+          <button type="button" class="btn btn-danger"
+            [disabled]="deleteConfirmText() !== 'DELETE' || deletingAccount()" (click)="deleteAccount()">
+            @if (deletingAccount()) { <span class="spinner-border spinner-border-sm"></span> }
+            {{ 'user.profile.deleteAccount.button' | translate }}
+          </button>
+        </div>
+      </app-profile-info-card>
       </div>
     }
 

@@ -13,6 +13,7 @@ export type AuditAction =
   | 'USER_UNBLOCKED'
   | 'USER_CREATED'
   | 'USER_DELETED'
+  | 'ACCOUNT_SELF_DELETED'
   | 'ROLE_CHANGED'
   | 'TRUST_GRANTED'
   | 'TRUST_REVOKED'

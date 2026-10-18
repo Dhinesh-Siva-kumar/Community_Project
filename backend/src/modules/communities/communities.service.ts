@@ -5,6 +5,8 @@ import { logAudit } from '../../services/audit.service';
 import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
 import * as notificationsService from '../notifications/notifications.service';
 import type { CreateCommunityDtoType, UpdateCommunityDtoType } from './communities.dto';
+import { escapeLike } from '../../common/like';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
 // ---------------------------------------------------------------------------
 // Post counts are role-scoped. A non-admin only ever sees APPROVED posts in a
@@ -258,10 +260,10 @@ export async function findAll(params: {
 
   if (search) {
     query.where(function () {
-      this.whereILike('c.name', `%${search}%`).orWhereILike('c.description', `%${search}%`);
+      this.whereILike('c.name', `%${escapeLike(search)}%`).orWhereILike('c.description', `%${escapeLike(search)}%`);
     });
     countQuery.where(function () {
-      this.whereILike('name', `%${search}%`).orWhereILike('description', `%${search}%`);
+      this.whereILike('name', `%${escapeLike(search)}%`).orWhereILike('description', `%${escapeLike(search)}%`);
     });
   }
 
@@ -617,6 +619,43 @@ export async function getAnalytics(params: {
   };
 }
 
+/**
+ * Whether `userId` may see/join this community. Mirrors the browse-list rules
+ * (applyNonAdminVisibilityRestriction) plus moderation state, so a direct
+ * fetch-by-id can never reach something the list would have hidden.
+ * Admins and the community's creator always pass.
+ */
+async function assertCommunityAccessible(
+  community: Record<string, unknown>,
+  userId: string | undefined,
+  isAdmin: boolean,
+  opts: { allowMember: boolean },
+): Promise<void> {
+  const notFound = () => new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
+  if (isAdmin) return;
+  if (userId && community['created_by_id'] === userId) return;
+
+  if (community['status'] !== 'APPROVED' || community['is_active'] === false) throw notFound();
+
+  // Guests: official Hubs / global communities only (same as findAll()).
+  if (!userId) {
+    if (community['community_type'] !== 'HUB' && !community['is_global']) throw notFound();
+    return;
+  }
+
+  if (community['is_global']) return;
+  if (opts.allowMember) {
+    const member = await db('community_members')
+      .where({ community_id: community['id'] as string, user_id: userId }).first();
+    if (member) return;
+  }
+  if (community['is_private']) {
+    const country = await getUserCountry(userId);
+    if (country && community['country'] === country) return;
+  }
+  throw notFound();
+}
+
 export async function findOne(id: string, isAdmin = false, currentUserId?: string) {
   const community = await db('communities as c')
     .leftJoin('users as u', 'c.created_by_id', 'u.id')
@@ -634,15 +673,10 @@ export async function findOne(id: string, isAdmin = false, currentUserId?: strin
 
   if (!community) throw new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
 
-  // Guests (no account) only ever get official Hub / global communities —
-  // a private or individual-interest community's real content stays hidden,
-  // same restriction findAll() applies to the list.
-  if (!currentUserId) {
-    const c = community as Record<string, unknown>;
-    if (c['community_type'] !== 'HUB' && !c['is_global']) {
-      throw new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
-    }
-  }
+  // Guests only get Hub/global communities; signed-in users only what the
+  // browse list would show them (global, joined, or private to their country);
+  // unapproved/inactive communities are visible to their creator and admins only.
+  await assertCommunityAccessible(community as Record<string, unknown>, currentUserId, isAdmin, { allowMember: true });
 
   const counts = await db('community_members').where({ community_id: id }).count({ total: '*' }).first();
   const postCountQuery = db('posts').where({ community_id: id });
@@ -666,8 +700,10 @@ export async function findOne(id: string, isAdmin = false, currentUserId?: strin
       id: (community as Record<string, unknown>)['creator_id'],
       userName: (community as Record<string, unknown>)['creator_user_name'],
       displayName: (community as Record<string, unknown>)['creator_display_name'],
-      // Personal contact info — never returned to a guest.
-      email: currentUserId ? (community as Record<string, unknown>)['creator_email'] : undefined,
+      // Personal contact info — only the creator themself or an admin.
+      email: isAdmin || (currentUserId && currentUserId === (community as Record<string, unknown>)['created_by_id'])
+        ? (community as Record<string, unknown>)['creator_email']
+        : undefined,
     },
     is_joined: !!membership,
     _count: {
@@ -713,8 +749,8 @@ export async function findPendingOnly(options: FindPendingCommunitiesOptions) {
   const countQuery = db('communities').whereIn('status', ['PENDING', 'NEEDS_INFO']);
 
   if (search) {
-    query.andWhere(function () { this.whereILike('c.name', `%${search}%`).orWhereILike('c.description', `%${search}%`); });
-    countQuery.andWhere(function () { this.whereILike('name', `%${search}%`).orWhereILike('description', `%${search}%`); });
+    query.andWhere(function () { this.whereILike('c.name', `%${escapeLike(search)}%`).orWhereILike('c.description', `%${escapeLike(search)}%`); });
+    countQuery.andWhere(function () { this.whereILike('name', `%${escapeLike(search)}%`).orWhereILike('description', `%${escapeLike(search)}%`); });
   }
   if (country) {
     query.andWhere('c.country', country);
@@ -816,6 +852,7 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
   if (byAdmin && !callerIsAdmin) {
     throw new AppError(403, 'You can only update your own community', 'ONLY_UPDATE_OWN_COMMUNITY');
   }
+  await assertOwnsUploads(adminId, callerIsAdmin, data.image, before['image']);
   if (!callerIsAdmin && data.is_default) {
     throw new AppError(403, 'Only admins can set a community to Default', 'ONLY_ADMINS_SET_COMMUNITY');
   }
@@ -973,6 +1010,10 @@ export async function join(communityId: string, userId: string) {
   const community = await db('communities').where({ id: communityId }).first() as Record<string, unknown> | undefined;
   if (!community) throw new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
 
+  const actor = await db('users').where({ id: userId }).select('role').first() as { role: string } | undefined;
+  // Joining requires the community to be approved, active and visible to the user.
+  await assertCommunityAccessible(community, userId, actor?.role === 'ADMIN', { allowMember: false });
+
   const existing = await db('community_members').where({ user_id: userId, community_id: communityId }).first();
   if (existing) throw new AppError(409, 'You are already a member of this community', 'ALREADY_MEMBER_COMMUNITY');
 
@@ -1014,7 +1055,11 @@ export async function leave(communityId: string, userId: string) {
   return { message: 'Successfully left the community' };
 }
 
-export async function getMembers(communityId: string, page: number, limit: number) {
+export async function getMembers(communityId: string, page: number, limit: number, viewer: { id: string; isAdmin: boolean }) {
+  const target = await db('communities').where({ id: communityId }).first() as Record<string, unknown> | undefined;
+  if (!target) throw new AppError(404, 'Community not found', 'COMMUNITY_FOUND');
+  await assertCommunityAccessible(target, viewer.id, viewer.isAdmin, { allowMember: true });
+
   const offset = (page - 1) * limit;
 
   const [members, [{ total }]] = await Promise.all([
@@ -1039,7 +1084,8 @@ export async function getMembers(communityId: string, page: number, limit: numbe
       id: m['user_id'],
       userName: m['user_name'],
       displayName: m['display_name'],
-      email: m['email'],
+      // Member e-mail addresses are personal data: admins only.
+      email: viewer.isAdmin ? m['email'] : undefined,
       avatar: m['avatar'],
       professionalCategory: m['professional_category'],
       country: m['country'],

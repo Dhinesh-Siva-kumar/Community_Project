@@ -123,14 +123,14 @@
           <div class="cm-field-group">
             <div class="cm-label-row">
               <label class="cm-label">{{ 'components.communityForm.descriptionLabel' | translate }} <span class="cm-required">*</span></label>
-              <span class="cm-char-count">{{ f['description'].value?.length ?? 0 }}/500</span>
+              <span class="cm-char-count">{{ f['description'].value?.length ?? 0 }}/2000</span>
             </div>
             <div class="cm-input-wrap cm-textarea-wrap">
               <i class="bi bi-card-text cm-input-icon cm-textarea-icon"></i>
               <textarea
                 formControlName="description"
-                rows="3"
-                maxlength="500"
+                rows="5"
+                maxlength="2000"
                 spellcheck="true"
                 [placeholder]="'components.communityForm.descriptionPlaceholder' | translate"
                 class="cm-input cm-textarea"
@@ -143,7 +143,7 @@
                 @if (f['description'].errors?.['required'] || f['description'].errors?.['whitespace']) {
                   {{ 'components.communityForm.descriptionRequired' | translate }}
                 } @else if (f['description'].errors?.['maxlength']) {
-                  Maximum 500 characters allowed.
+                  Maximum 2000 characters allowed.
                 }
               </div>
             }

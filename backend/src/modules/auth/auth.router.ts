@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authLimiter } from '../../middleware/rateLimiter';
+import { authLimiter, credentialLimiter, accountLookupLimiter, usernameCheckLimiter } from '../../middleware/rateLimiter';
 import { authenticate } from '../../middleware/authenticate';
 import * as authController from './auth.controller';
 
@@ -12,10 +12,10 @@ router.use(authLimiter);
 router.post('/register', authController.register);
 
 // POST /api/auth/login
-router.post('/login', authController.login);
+router.post('/login', credentialLimiter, authController.login);
 
 // POST /api/auth/admin/login
-router.post('/admin/login', authController.adminLogin);
+router.post('/admin/login', credentialLimiter, authController.adminLogin);
 
 // POST /api/auth/refresh
 router.post('/refresh', authController.refresh);
@@ -27,16 +27,16 @@ router.post('/logout', authenticate, authController.logout);
 router.get('/me', authenticate, authController.me);
 
 // GET  /api/auth/check-username/:username
-router.get('/check-username/:username', authController.checkUsername);
+router.get('/check-username/:username', usernameCheckLimiter, authController.checkUsername);
 
 // GET  /api/auth/lookup-user?q=
-router.get('/lookup-user', authController.lookupUser);
+router.get('/lookup-user', accountLookupLimiter, authController.lookupUser);
 
 // POST /api/auth/forgot-password/send-otp
 router.post('/forgot-password/send-otp', authController.forgotPasswordSendOtp);
 
 // POST /api/auth/reset-password/verify
-router.post('/reset-password/verify', authController.resetPasswordVerify);
+router.post('/reset-password/verify', credentialLimiter, authController.resetPasswordVerify);
 
 // POST /api/auth/google/initiate
 router.post('/google/initiate', authController.googleInitiate);

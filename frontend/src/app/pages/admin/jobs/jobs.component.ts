@@ -31,6 +31,7 @@ import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { environment } from '../../../../environments/environment';
 import { JobFormModalComponent } from '../../../shared/components/job-form-modal/job-form-modal.component';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
+import { mailtoHref, telHref } from '../../../shared/utils/contact-links';
 
 type JobSharePlatform = 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'linkedin' | 'email' | 'pinterest';
 
@@ -1114,6 +1115,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
   private openShareTarget(target: string, platform: JobSharePlatform): void {
     const popupFeatures = platform === 'whatsapp' ? 'width=980,height=760' : 'width=680,height=720';
 
+    if (!/^https?:\/\//i.test(target)) return;
     const popup = window.open(target, '_blank', popupFeatures);
     if (!popup) {
       this.sharePopupBlocked.set(true);
@@ -1155,7 +1157,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
     event.preventDefault();
     event.stopPropagation();
     if (!email) return;
-    if (this.isTouchDevice()) { window.location.href = 'mailto:' + email; return; }
+    if (this.isTouchDevice()) { window.location.href = mailtoHref(email); return; }
     navigator.clipboard.writeText(email)
       .then(() => this.toast.success('admin.jobs.toast.emailCopied'))
       .catch(() => this.toast.error('admin.jobs.toast.failedCopyEmail'));
@@ -1165,7 +1167,7 @@ export class AdminJobsComponent implements OnInit, OnDestroy, CanComponentDeacti
     event.preventDefault();
     event.stopPropagation();
     if (!phone) return;
-    if (this.isTouchDevice()) { window.location.href = 'tel:' + phone; return; }
+    if (this.isTouchDevice()) { window.location.href = telHref(phone); return; }
     navigator.clipboard.writeText(phone)
       .then(() => this.toast.success('admin.jobs.toast.phoneCopied'))
       .catch(() => this.toast.error('admin.jobs.toast.failedCopyPhone'));

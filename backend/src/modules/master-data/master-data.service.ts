@@ -9,6 +9,7 @@ import type {
   CreateCourseDtoType,
   LinkUniversityCourseDtoType,
 } from './master-data.dto';
+import { escapeLike } from '../../common/like';
 
 function isoToFlagEmoji(iso2: string): string {
   return [...iso2.toUpperCase()]
@@ -222,7 +223,7 @@ export async function adminListUniversities(query: AdminListUniversitiesQueryDto
 
   const base = () => {
     const qb = db('master_universities as mu');
-    if (search) qb.whereILike('mu.name', `%${search}%`);
+    if (search) qb.whereILike('mu.name', `%${escapeLike(search)}%`);
     if (countryId) qb.where('mu.country_id', countryId);
     return qb;
   };
@@ -358,7 +359,7 @@ export async function adminListCourses(query: AdminListCoursesQueryDtoType) {
 
   const base = () => {
     const qb = db('master_courses as mc');
-    if (search) qb.whereILike('mc.name', `%${search}%`);
+    if (search) qb.whereILike('mc.name', `%${escapeLike(search)}%`);
     return qb;
   };
 

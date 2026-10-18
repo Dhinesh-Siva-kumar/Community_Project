@@ -1,3 +1,4 @@
+import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 import { DAY_KEYS, type DayKey } from './opening-hours.util';
 
@@ -115,7 +116,7 @@ const BusinessBaseObject = z.object({
   longitude: z.coerce.number().optional(),
   phone: z.string().optional(),
   email: optionalEmail,
-  website: z.string().optional(),
+  website: optionalHttpUrl(300),
   openingHours: z.string().optional(),
   // New fields
   city: z.string().min(1, 'City is required'),
@@ -125,7 +126,7 @@ const BusinessBaseObject = z.object({
   state: z.string().optional(),
   openingDays: z.string().optional(),
   whatsapp: z.string().optional(),
-  mapsLink: z.string().optional(),
+  mapsLink: optionalHttpUrl(500),
   logo: z.string().optional(),
   // Country-aware address hierarchy — optional so existing callers that
   // only send the free-text country/state/city/pincode above keep working

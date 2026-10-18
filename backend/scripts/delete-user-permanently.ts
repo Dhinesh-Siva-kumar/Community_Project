@@ -1,9 +1,7 @@
 import 'dotenv/config';
-import fs from 'fs/promises';
-import path from 'path';
 import { z } from 'zod';
 import db from '../src/config/db';
-import { UPLOADS_BASE } from '../src/services/upload-storage.service';
+import { deleteUserPermanently } from '../src/modules/users/users.service';
 
 /**
  * Permanently (hard) deletes ONE user and everything that cascades from them.
@@ -15,12 +13,9 @@ import { UPLOADS_BASE } from '../src/services/upload-storage.service';
  * All FKs to users are ON DELETE CASCADE (or SET NULL), so content the user
  * created (posts, communities, businesses, events, jobs, ...) is deleted too.
  * audit_logs has no FK and is intentionally kept as an audit trail.
- * Admin accounts are refused.
+ * Admin accounts are refused. The deletion itself is shared with the in-app
+ * "Delete account" endpoint (usersService.deleteUserPermanently).
  */
-
-const VERIFICATION_DOCS_DIR = path.resolve(
-  path.dirname(UPLOADS_BASE), 'private-uploads', 'student-verification',
-);
 
 interface FkRef { table: string; column: string; deleteRule: string }
 
@@ -36,15 +31,6 @@ async function findUserFks(): Promise<FkRef[]> {
     ORDER BY kcu.table_name, kcu.column_name
   `);
   return rows as FkRef[];
-}
-
-/** Maps a stored "/uploads/..." URL to a file under UPLOADS_BASE; null if it is not a local upload. */
-function toLocalUploadPath(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const match = /\/uploads\/(.+)$/.exec(url);
-  if (!match) return null;
-  const resolved = path.resolve(UPLOADS_BASE, match[1]);
-  return resolved.startsWith(UPLOADS_BASE + path.sep) ? resolved : null;
 }
 
 async function main(): Promise<void> {
@@ -79,18 +65,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
-  const files = [toLocalUploadPath(user.avatar), toLocalUploadPath(student?.photo_url)]
-    .filter((p): p is string => !!p);
-
-  await db.transaction(async (trx) => {
-    await trx('users').where({ id: userId }).delete();
-  });
-  console.log('\nUser and dependent rows deleted.');
-
-  for (const f of files) await fs.rm(f, { force: true }).catch(() => undefined);
-  await fs.rm(path.join(VERIFICATION_DOCS_DIR, userId), { recursive: true, force: true }).catch(() => undefined);
-  console.log('Associated uploaded files removed (best effort).');
+  await deleteUserPermanently(userId);
+  console.log('\nUser, dependent rows and uploaded files (best effort) deleted.');
 }
 
 main()

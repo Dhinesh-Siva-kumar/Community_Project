@@ -8,13 +8,30 @@ import { AppError } from '../middleware/errorHandler';
 
 ensureUploadDirs();
 
+// Stored extension is derived from the (filtered) MIME type, never from the
+// client-supplied filename.
+const EXTENSION_FOR_MIME: Record<string, string> = {
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+};
+
 function makeStorage(folder: string): StorageEngine {
   return multer.diskStorage({
     destination: (_req, _file, cb) => {
       cb(null, path.join(UPLOADS_BASE, folder));
     },
     filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname);
+      const ext = EXTENSION_FOR_MIME[file.mimetype];
+      if (!ext) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
       cb(null, uuidv4() + ext);
     },
   });
@@ -111,7 +128,7 @@ const MB = 1024 * 1024;
 export const uploadProfile = multer({
   storage: multer.memoryStorage(),
   fileFilter: mimeFilter(['image/jpeg', 'image/png', 'image/webp']),
-  limits: { fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 1 },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 1 },
 });
 
 export const uploadResume = multer({
@@ -121,13 +138,13 @@ export const uploadResume = multer({
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ]),
-  limits: { fileSize: 10 * MB },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
 });
 
 export const uploadCertificate = multer({
   storage: makeStorage('certificates'),
   fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png']),
-  limits: { fileSize: 10 * MB },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
 });
 
 // Student Connect proof of student status (ID card / enrolment letter).
@@ -136,13 +153,13 @@ export const uploadCertificate = multer({
 export const uploadVerificationDocument = multer({
   storage: multer.memoryStorage(),
   fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
-  limits: { fileSize: 10 * MB, files: 1 },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB, files: 1 },
 });
 
 export const uploadVideo = multer({
   storage: makeStorage('videos'),
   fileFilter: mimeFilter(['video/mp4', 'video/webm', 'video/quicktime']),
-  limits: { fileSize: 200 * MB },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 200 * MB },
 });
 
 // Businesses carry three separate galleries (gallery photos, menu cards,
@@ -157,7 +174,7 @@ export const uploadVideo = multer({
 export const uploadBusinessMedia = multer({
   storage: multer.memoryStorage(),
   fileFilter: mimeFilter(['image/jpeg', 'image/png', 'image/gif', 'image/webp']),
-  limits: { fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 31 },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 31 },
 });
 
 // Generic image + PDF uploader used by business/events/jobs/upload endpoints
@@ -175,7 +192,7 @@ export const uploadImages = multer({
     'image/webp',
     'application/pdf',
   ]),
-  limits: { fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 11 },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 11 },
 });
 
 /**
@@ -192,5 +209,5 @@ export const uploadPostMedia = multer({
     images: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
     video: POST_VIDEO_MIMETYPES,
   }),
-  limits: { fileSize: env.VIDEO_MAX_UPLOAD_BYTES, files: 11 },
+  limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.VIDEO_MAX_UPLOAD_BYTES, files: 11 },
 });

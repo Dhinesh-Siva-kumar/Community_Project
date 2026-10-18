@@ -3,6 +3,9 @@ import sharp, { Sharp } from 'sharp';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { env } from '../config/env';
+import { AppError } from '../middleware/errorHandler';
+import { currentUserId } from './user-context';
+import { recordUpload } from './upload-ownership.service';
 
 /**
  * Single source of truth for the upload storage location.
@@ -174,6 +177,43 @@ async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
   }
 }
 
+const SAFE_IMAGE_EXTENSIONS: Record<string, string> = {
+  jpeg: '.jpg',
+  png: '.png',
+  webp: '.webp',
+  gif: '.gif',
+};
+
+/** Extension for an upload derived from its actual content (image via Sharp, or PDF magic bytes). */
+async function detectSafeExtension(buffer: Buffer): Promise<string> {
+  if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') return '.pdf';
+  try {
+    const { format } = await sharp(buffer, { failOn: 'none' }).metadata();
+    const ext = format ? SAFE_IMAGE_EXTENSIONS[format] : undefined;
+    if (ext) return ext;
+  } catch {
+    // fall through to rejection
+  }
+  throw new AppError(400, 'Unsupported or corrupt file', 'UPLOAD_INVALID_TYPE');
+}
+
+/**
+ * True if the file at `filePath` starts with an MP4 (`ftyp` box) or WebM/EBML
+ * signature. The client-supplied MIME type is not evidence of content.
+ */
+export async function hasVideoSignature(filePath: string): Promise<boolean> {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const head = Buffer.alloc(12);
+    await handle.read(head, 0, 12, 0);
+    const isMp4 = head.subarray(4, 8).toString('latin1') === 'ftyp';
+    const isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+    return isMp4 || isWebm;
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * Writes a buffer (e.g. from multer's memoryStorage, after Sharp-based
  * validation) to disk under a generated uuid filename, optionally inside a
@@ -196,13 +236,19 @@ export async function saveBufferToFile(buffer: Buffer, originalName: string, fol
   }
 
   const compressed = await compressImageBuffer(buffer);
-  // compressImageBuffer only reports an extension when it had to change
-  // format, so the stored name always matches the stored bytes.
-  const ext = compressed.extension ?? path.extname(originalName);
+  // The extension comes from the bytes, never the client's filename: a
+  // `.html`/`.svg` name on a valid image would otherwise be served back as a
+  // script-capable document from our origin.
+  const ext = compressed.extension ?? (await detectSafeExtension(buffer));
   const filename = uuidv4() + ext;
 
   await fs.promises.writeFile(path.join(targetDir, filename), compressed.buffer);
-  return folder ? `${folder}/${filename}` : filename;
+  const stored = folder ? `${folder}/${filename}` : filename;
+
+  // Remember who uploaded it so later references can be ownership-checked.
+  const uploaderId = currentUserId();
+  if (uploaderId) await recordUpload(`/uploads/${stored}`, uploaderId);
+  return stored;
 }
 
 /**

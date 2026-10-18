@@ -9,6 +9,9 @@ import type {
   CreateEventDtoType, UpdateEventDtoType, ListEventsQueryDtoType,
   CreateEventCategoryDtoType, UpdateEventCategoryDtoType,
 } from './events.dto';
+import { escapeLike } from '../../common/like';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { contentChanged } from '../../common/moderation';
 
 async function notifyAdminsOfPendingEvent(eventId: string, title: string): Promise<void> {
   const admins = await db('users').where({ role: 'ADMIN' }).select('id');
@@ -148,8 +151,14 @@ function assertCountryForVisibility(visibility: string, hasCountry: boolean): vo
   }
 }
 
+// Edits to these fields send an approved event back through moderation.
+const EVENT_MODERATED_FIELDS: Record<string, string> = {
+  title: 'title', description: 'description', images: 'images', address: 'address', location: 'location',
+};
+
 export async function create(data: CreateEventDtoType, userId: string) {
   await assertActiveEventCategory(data.eventCategory);
+  await assertOwnsUploads(userId, false, data.images);
 
   const mode = data.eventMode ?? 'Offline';
   // Online events never carry physical-location data, regardless of what
@@ -303,8 +312,8 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
   if (eventMode) { query.andWhere('e.event_mode', eventMode); countQuery.andWhere({ event_mode: eventMode }); }
   if (eventCategory) { query.andWhere('e.event_category', eventCategory); countQuery.andWhere({ event_category: eventCategory }); }
   if (search) {
-    query.andWhere(function () { this.whereILike('e.title', `%${search}%`).orWhereILike('e.description', `%${search}%`); });
-    countQuery.andWhere(function () { this.whereILike('title', `%${search}%`).orWhereILike('description', `%${search}%`); });
+    query.andWhere(function () { this.whereILike('e.title', `%${escapeLike(search)}%`).orWhereILike('e.description', `%${escapeLike(search)}%`); });
+    countQuery.andWhere(function () { this.whereILike('title', `%${escapeLike(search)}%`).orWhereILike('description', `%${escapeLike(search)}%`); });
   }
   if (country) {
     query.andWhereILike('e.country', `%${country}%`);
@@ -456,6 +465,14 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
 
   const e = event as Record<string, unknown>;
 
+  // Unapproved or deactivated listings are visible only to their owner and admins;
+  // everyone else gets the same 404 as a missing record.
+  if (e['status'] !== 'APPROVED' || e['is_active'] === false) {
+    if (viewerRole !== 'ADMIN' && (!viewerId || e['user_id'] !== viewerId)) {
+      throw new AppError(404, 'Event not found', 'EVENT_FOUND');
+    }
+  }
+
   if (viewerId && viewerRole !== 'ADMIN' && e['user_id'] !== viewerId) {
     const scope = await getViewerScope(viewerId);
     const visible = await db('events as e')
@@ -505,7 +522,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
     isSaved,
     user: {
       id: e['uid'], userName: e['user_name'], displayName: e['display_name'],
-      email: viewerId ? e['user_email'] : undefined,
+      email: viewerRole === 'ADMIN' || (viewerId && viewerId === e['user_id']) ? e['user_email'] : undefined,
       avatar: e['avatar'],
     },
   };
@@ -705,8 +722,8 @@ export async function findPendingOnly(options: FindPendingEventsOptions) {
   const countQuery = db('events').where({ status: 'PENDING' });
 
   if (search) {
-    query.andWhere(function () { this.whereILike('e.title', `%${search}%`).orWhereILike('e.description', `%${search}%`); });
-    countQuery.andWhere(function () { this.whereILike('title', `%${search}%`).orWhereILike('description', `%${search}%`); });
+    query.andWhere(function () { this.whereILike('e.title', `%${escapeLike(search)}%`).orWhereILike('e.description', `%${escapeLike(search)}%`); });
+    countQuery.andWhere(function () { this.whereILike('title', `%${escapeLike(search)}%`).orWhereILike('description', `%${escapeLike(search)}%`); });
   }
   if (country) {
     query.andWhereILike('e.country', `%${country}%`);
@@ -819,6 +836,8 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
     if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own events', 'ONLY_UPDATE_OWN_EVENTS');
   }
 
+  await assertOwnsUploads(userId, byAdmin, data.images, event['images']);
+
   const updateData: Record<string, unknown> = {};
   if (data.title !== undefined) updateData['title'] = data.title;
   if (data.description !== undefined) updateData['description'] = data.description;
@@ -913,7 +932,10 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
   // event re-enters the approval gate exactly like a brand-new one, instead
   // of silently staying REJECTED/NEEDS_INFO after the edit.
   let reenteredPending = false;
-  if (!byAdmin && (event['status'] === 'REJECTED' || event['status'] === 'NEEDS_INFO')) {
+  if (!byAdmin && (
+    event['status'] === 'REJECTED' || event['status'] === 'NEEDS_INFO'
+    || (event['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, event, EVENT_MODERATED_FIELDS))
+  )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
     const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';

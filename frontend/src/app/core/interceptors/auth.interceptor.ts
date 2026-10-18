@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError, BehaviorSubject, filter, take } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { SKIP_AUTH_REDIRECT } from './http-context-tokens';
+import { environment } from '../../../environments/environment';
 
 const AUTH_ENDPOINTS = [
   '/auth/login',
@@ -21,11 +22,16 @@ function shouldSkipToken(url: string): boolean {
   return AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
 }
 
+// The bearer token is only ever sent to our own API, never to third-party URLs.
+function isOwnApiUrl(url: string): boolean {
+  return url.startsWith(environment.apiUrl);
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (shouldSkipToken(req.url)) {
+  if (shouldSkipToken(req.url) || !isOwnApiUrl(req.url)) {
     return next(req);
   }
 
