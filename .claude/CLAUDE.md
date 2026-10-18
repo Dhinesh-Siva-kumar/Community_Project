@@ -228,6 +228,11 @@ test      npm test           # ng test (Karma + Jasmine)
   in `auth.service.ts` enrols every new user) and `is_readonly` (migration 20240085). In an `is_readonly`
   community only ADMIN can post/like/comment (`assertCommunityMember` in `posts.service.ts`) and nobody
   can leave (`leave()` in `communities.service.ts`); no category/country.
+  **It is identified by those three flags, never by its name** (admins may rename it): the deploy-time script
+  `ensureTamilyaCommunity()` finds it by `is_readonly`+`is_default`+`is_global` (oldest first), falls back to the
+  name only if the flags were removed, and creates one only if neither exists. It warns, but never deletes, if
+  several flagged communities exist. The app refuses to delete a read-only community (403), so an accidental
+  duplicate must be removed with SQL. Matching by name once created a duplicate after a rename.
 - **Post approval workflow:** user posts can require admin approval before becoming visible
   (pending → approved/rejected), surfaced in the admin console's post-approval page.
 - **Master data:** reference lookups seeded into the DB (countries, interests) exposed via

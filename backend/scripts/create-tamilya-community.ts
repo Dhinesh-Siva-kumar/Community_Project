@@ -3,7 +3,7 @@ import db from '../src/config/db';
 import { logAudit } from '../src/services/audit.service';
 
 /**
- * One-time setup of the official worldwide "Tamilya" community.
+ * Setup of the official worldwide "Tamilya" community.
  *
  * Run with: npm run create:tamilya-community [-- [--admin=<admin email>] [--repair]]
  *
@@ -12,34 +12,54 @@ import { logAudit } from '../src/services/audit.service';
  *   autoJoinDefaultCommunities() in auth.service.ts — no extra code needed.
  * - is_readonly, so only admins can post/like/comment and nobody can leave.
  * - No category, no country, no private scoping.
- * - Enrols every existing user.
+ * - Enrolls every existing user.
  *
- * Idempotent, so it runs on every deploy (scripts/deploy.sh): if a community
- * named "Tamilya" already exists it is left untouched — admin edits made in
- * the console (description, rules, tabs, ...) are never overwritten — and
- * only users not yet enrolled are added. Pass --repair to re-apply the
- * official flags/settings below to the existing community.
+ * Idempotent, so it runs on every deploy (scripts/deploy.sh). The existing
+ * community is recognised by its FLAGS (is_readonly + is_default + is_global),
+ * never by its name, because admins are free to rename it — matching on the
+ * name created a second community once the original was renamed. The name is
+ * only a fallback for a community whose flags were switched off. An existing
+ * community is left untouched (admin edits to the name, description, rules,
+ * tabs, ... are never overwritten) and only users not yet enrolled are added.
+ * Pass --repair to re-apply the official flags/settings below to it (the name
+ * is never reset).
+ *
+ * If more than one flagged community exists the oldest is used and the others
+ * are reported in a warning; nothing is ever deleted by this script.
  */
 
-const COMMUNITY_NAME = 'Tamilya';
+export const COMMUNITY_NAME = 'Tamilya';
 const COMMUNITY_DESCRIPTION = 'The official worldwide Tamilya community.';
 
-const REPAIR = process.argv.slice(2).includes('--repair');
-
-function getAdminEmailArg(): string | undefined {
-  const arg = process.argv.slice(2).find((a) => a.startsWith('--admin='));
-  return arg ? arg.slice('--admin='.length).trim() || undefined : undefined;
+export interface EnsureOptions {
+  /** Owner for a newly created community: this ADMIN's email, else the oldest ADMIN. */
+  adminEmail?: string;
+  /** Re-apply the official flags/settings to the existing community. */
+  repair?: boolean;
 }
 
-async function main(): Promise<void> {
-  const adminEmail = getAdminEmailArg();
+export interface EnsureResult {
+  communityId: string;
+  /** Current name of the chosen community (may differ from COMMUNITY_NAME). */
+  name: string;
+  created: boolean;
+  matchedBy: 'flags' | 'name' | 'created';
+  enrolled: number;
+  totalMembers: number;
+  /** Other communities that also carry the official flags (reported, never touched). */
+  duplicateIds: string[];
+  ownerLabel: string;
+}
+
+export async function ensureTamilyaCommunity(options: EnsureOptions = {}): Promise<EnsureResult> {
+  const repair = options.repair === true;
 
   const adminQuery = db('users').where({ role: 'ADMIN' });
-  if (adminEmail) adminQuery.andWhere({ email: adminEmail });
+  if (options.adminEmail) adminQuery.andWhere({ email: options.adminEmail });
   const admin = await adminQuery.orderBy('created_at', 'asc').select('id', 'email').first() as
     { id: string; email: string | null } | undefined;
   if (!admin) {
-    throw new Error(adminEmail ? `No ADMIN user found with email ${adminEmail}` : 'No ADMIN user found — run the seed first');
+    throw new Error(options.adminEmail ? `No ADMIN user found with email ${options.adminEmail}` : 'No ADMIN user found — run the seed first');
   }
 
   const fields = {
@@ -60,19 +80,41 @@ async function main(): Promise<void> {
     community_modes: ['HELP', 'EMERGENCY', 'ENQUIRE'],
   };
 
-  const { communityId, created, enrolled } = await db.transaction(async (trx) => {
-    const existing = await trx('communities').where({ name: COMMUNITY_NAME }).select('id').first() as { id: string } | undefined;
+  const outcome = await db.transaction(async (trx) => {
+    // 1) By flags (oldest first): survives any rename of the community.
+    const flagged = await trx('communities')
+      .where({ is_readonly: true, is_default: true, is_global: true })
+      .orderBy('created_at', 'asc')
+      .select('id', 'name') as Array<{ id: string; name: string }>;
 
     let id: string;
-    if (existing) {
-      id = existing.id;
-      if (REPAIR) await trx('communities').where({ id }).update(fields);
+    let name: string;
+    let matchedBy: EnsureResult['matchedBy'];
+    let duplicateIds: string[] = [];
+
+    if (flagged.length > 0) {
+      ({ id, name } = flagged[0]);
+      matchedBy = 'flags';
+      duplicateIds = flagged.slice(1).map((c) => c.id);
     } else {
-      const [row] = await trx('communities')
-        .insert({ name: COMMUNITY_NAME, created_by_id: admin.id, ...fields })
-        .returning('id');
-      id = (row as { id: string }).id;
+      // 2) Fallback: a community that still has the official name but lost its flags.
+      const byName = await trx('communities').where({ name: COMMUNITY_NAME }).orderBy('created_at', 'asc').select('id', 'name').first() as
+        { id: string; name: string } | undefined;
+      if (byName) {
+        ({ id, name } = byName);
+        matchedBy = 'name';
+      } else {
+        // 3) Nothing matches: create it.
+        const [row] = await trx('communities')
+          .insert({ name: COMMUNITY_NAME, created_by_id: admin.id, ...fields })
+          .returning('id');
+        id = (row as { id: string }).id;
+        name = COMMUNITY_NAME;
+        matchedBy = 'created';
+      }
     }
+
+    if (matchedBy !== 'created' && repair) await trx('communities').where({ id }).update(fields);
 
     const result = await trx.raw(
       `INSERT INTO community_members (user_id, community_id)
@@ -81,33 +123,67 @@ async function main(): Promise<void> {
       [id],
     );
 
-    return { communityId: id, created: !existing, enrolled: Number(result.rowCount ?? 0) };
+    return { id, name, matchedBy, duplicateIds, enrolled: Number(result.rowCount ?? 0) };
   });
+
+  const created = outcome.matchedBy === 'created';
 
   // Only audit real changes — a routine deploy run that found nothing to do
   // shouldn't add a log row every time.
-  if (created || REPAIR || enrolled > 0) {
+  if (created || repair || outcome.enrolled > 0) {
     await logAudit(
       admin.id,
       created ? 'COMMUNITY_CREATED' : 'COMMUNITY_UPDATED',
-      { name: COMMUNITY_NAME, script: 'create-tamilya-community', enrolled, repair: REPAIR },
+      { name: outcome.name, script: 'create-tamilya-community', enrolled: outcome.enrolled, repair, matchedBy: outcome.matchedBy },
       'communities',
-      communityId,
+      outcome.id,
     );
   }
 
-  const [{ total }] = await db('community_members').where({ community_id: communityId }).count({ total: '*' });
-  console.log(
-    `${created ? 'Created' : REPAIR ? 'Repaired existing' : 'Found existing (left unchanged)'} "${COMMUNITY_NAME}" community (${communityId}), ` +
-    `owner ${admin.email ?? admin.id}. Enrolled ${enrolled} new member(s); ${total} member(s) total.`,
-  );
+  const [{ total }] = await db('community_members').where({ community_id: outcome.id }).count({ total: '*' });
+
+  return {
+    communityId: outcome.id,
+    name: outcome.name,
+    created,
+    matchedBy: outcome.matchedBy,
+    enrolled: outcome.enrolled,
+    totalMembers: Number(total),
+    duplicateIds: outcome.duplicateIds,
+    ownerLabel: admin.email ?? admin.id,
+  };
 }
 
-main()
-  .then(() => db.destroy())
-  .then(() => process.exit(0))
-  .catch(async (err) => {
-    console.error('Tamilya community setup failed:', err);
-    await db.destroy().catch(() => undefined);
-    process.exit(1);
-  });
+function getAdminEmailArg(argv: string[]): string | undefined {
+  const arg = argv.find((a) => a.startsWith('--admin='));
+  return arg ? arg.slice('--admin='.length).trim() || undefined : undefined;
+}
+
+async function runCli(): Promise<void> {
+  const argv = process.argv.slice(2);
+  const result = await ensureTamilyaCommunity({ adminEmail: getAdminEmailArg(argv), repair: argv.includes('--repair') });
+
+  const verb = result.created ? 'Created' : argv.includes('--repair') ? 'Repaired existing' : 'Found existing (left unchanged)';
+  console.log(
+    `${verb} official community "${result.name}" (${result.communityId}, matched by ${result.matchedBy}), ` +
+    `owner ${result.ownerLabel}. Enrolled ${result.enrolled} new member(s); ${result.totalMembers} member(s) total.`,
+  );
+  if (result.duplicateIds.length > 0) {
+    console.warn(
+      `WARNING: ${result.duplicateIds.length} other community(ies) also carry the official flags ` +
+      `(is_readonly + is_default + is_global): ${result.duplicateIds.join(', ')}. ` +
+      `Used the oldest one; nothing was deleted. Remove the extra one(s) manually.`,
+    );
+  }
+}
+
+if (require.main === module) {
+  runCli()
+    .then(() => db.destroy())
+    .then(() => process.exit(0))
+    .catch(async (err) => {
+      console.error('Tamilya community setup failed:', err);
+      await db.destroy().catch(() => undefined);
+      process.exit(1);
+    });
+}
