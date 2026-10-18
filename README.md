@@ -68,7 +68,7 @@ DB_PASSWORD=your-db-password
 
 # ── JWT (each secret must be at least 32 characters) ──────────────────
 JWT_SECRET=your-access-token-secret-min-32-chars
-JWT_ACCESS_EXPIRES_IN=7d
+JWT_ACCESS_EXPIRES_IN=2h
 JWT_REFRESH_SECRET=your-refresh-token-secret-min-32-chars
 JWT_REFRESH_EXPIRES_IN=30d
 
@@ -120,7 +120,7 @@ GOOGLE_CLIENT_ID=
 | `DB_USER`               | yes      | Database user                                               |
 | `DB_PASSWORD`           | yes      | Database password                                           |
 | `JWT_SECRET`            | yes      | Access-token signing secret (min 32 chars)                  |
-| `JWT_ACCESS_EXPIRES_IN` | no (7d)  | Access token expiry (e.g. `7d`, `1h`)                       |
+| `JWT_ACCESS_EXPIRES_IN` | no (2h)  | Access token expiry (e.g. `2h`, `15m`); clients refresh automatically |
 | `JWT_REFRESH_SECRET`    | yes      | Refresh-token signing secret (min 32 chars)                 |
 | `JWT_REFRESH_EXPIRES_IN`| no (30d) | Refresh token expiry                                        |
 | `OTP_TOKEN_SECRET`      | yes      | OTP token signing secret (min 32 chars)                     |
@@ -132,7 +132,9 @@ GOOGLE_CLIENT_ID=
 | `FRONTEND_URL`          | no       | Frontend URL used in links/redirects                        |
 | `UPLOADS_PATH`          | no       | Directory for uploaded files (default `uploads`)            |
 | `FRONTEND_DIST_PATH`    | no       | Path to the built Angular app (`ng build` output) for same-domain production deployment; skipped if it has no `index.html` |
-| `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account |
+| `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account (**development only** - in other environments email is not sent without SMTP) |
+| `DB_SSL_REJECT_UNAUTHORIZED` | no (true) | Production DB TLS certificate verification; set `false` only for a self-signed DB certificate |
+| `SEED_ADMIN_PASSWORD`   | prod seed | Password (min 12 chars) for the initial `admin` user created by `npm run seed`; in production the admin is **not** created without it. Remove it from `.env` after the first run |
 | `TWILIO_*`              | no       | WhatsApp OTP via Twilio; omit to disable                    |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | no | OpenAI integration; omit to disable                       |
 | `GOOGLE_CLIENT_ID`      | no       | Google OAuth client ID; omit to disable Google sign-in      |
@@ -245,6 +247,8 @@ The API will be available at: **http://localhost:3000/api**
 |----------------------------|----------------------------------------------|
 | `npm run dev`              | Development mode with hot reload (nodemon)   |
 | `npm run build`            | Compile TypeScript to `dist/`                |
+| `npm test`                 | Security unit tests (Node test runner, no DB needed) |
+| `npm run test:integration` | DB-backed security tests; runs only against a database whose name ends in `_test` (default `tamilya_security_test`, migrated first with `DB_NAME=tamilya_security_test npm run migrate`) |
 | `npm run start`            | Run the compiled server (`dist/src/server.js`) |
 | `npm run migrate`          | Apply pending Knex migrations                |
 | `npm run migrate:rollback` | Roll back the last migration batch           |

@@ -104,6 +104,8 @@ API — never add mobile-only business logic or schema changes. Full guide: `mob
 install            npm install
 dev                npm run dev              # nodemon + ts-node, watches src/
 build              npm run build            # tsc -> dist/
+test               npm test                 # security unit tests (node:test, no DB)
+test:integration   npm run test:integration # DB-backed; only runs on a *_test database (see README)
 start              npm run start            # node dist/src/server.js
 migrate            npm run migrate          # knex migrate:latest
 migrate:rollback   npm run migrate:rollback # knex migrate:rollback
@@ -182,10 +184,16 @@ test      npm test           # ng test (Karma + Jasmine)
 - Keep `README.md` and this file consistent when the stack or structure changes.
 
 ## 9. Known Issues / Quirks
-- `backend/.env.example` currently contains a **real-looking `DB_PASSWORD`** value — treat it as a
-  leaked credential to scrub/rotate; use placeholders going forward.
-- `knexfile.ts` has leftover `console.log` debug lines (including printing `DB_PASSWORD`) — a good
-  early cleanup target for the stabilize/refactor effort.
+- **Security hardening (done):** `.env.example` and `knexfile.ts` no longer carry/print secrets, and the
+  default access-token TTL is 2h. `backend/.env` and `backend/uploads/` were once tracked in git; they are now
+  untracked and ignored, but **the old secrets still exist in git history and must be rotated**. `scripts/deploy.sh`
+  backs up/restores `backend/.env` and `backend/uploads/` around `git pull` for that reason.
+- **Uploads ownership:** `saveBufferToFile` records each stored file in `upload_ownership` (user bound via
+  `services/user-context.ts` by `authenticate`). Services that accept client-supplied `/uploads/...` paths call
+  `assertOwnsUploads()`; non-admins can only reference files they uploaded or that are already on the record.
+- **Re-moderation:** a non-admin edit that changes moderated fields of an APPROVED post/business/job/event sends
+  it back to PENDING (`common/moderation.ts`). Rejecting an APPROVED business/job returns 409 (reject hard-deletes).
+- **Seeds:** `npm run seed` creates the `admin` user in production only if `SEED_ADMIN_PASSWORD` (>= 12 chars) is set.
 - Some frontend files are very large (e.g. `pages/landing/landing.component.*` and several
   `*.scss`); refactor with care.
 - `GOOGLE_MAPS_API_KEY` is a **frontend-only** value (set in `frontend/src/environments/`), not a
