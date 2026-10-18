@@ -31,6 +31,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { finalize } from 'rxjs/operators';
+import { mailtoHref } from '../../../shared/utils/contact-links';
 
 // Remembers the last selected category view mode (grid/list) across navigations.
 const CAT_VIEW_STORAGE_KEY = 'admin-business:viewMode';
@@ -1539,9 +1540,9 @@ getCategoryAccent(icon?: string): string {
     const win = window.open('', '_blank');
     if (win) {
       win.opener = null;
-      win.location.href = 'mailto:' + email;
+      win.location.href = mailtoHref(email);
     } else {
-      window.location.href = 'mailto:' + email;
+      window.location.href = mailtoHref(email);
     }
   }
 

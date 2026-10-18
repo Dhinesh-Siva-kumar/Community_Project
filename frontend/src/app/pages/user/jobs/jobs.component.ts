@@ -37,6 +37,7 @@ import { ShareService } from '../../../core/services/share.service';
 import { ReportService } from '../../../core/services/report.service';
 import { ReportReason } from '../../../core/models';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
+import { mailtoHref, telHref } from '../../../shared/utils/contact-links';
 
 // ─── Active filter chip model ────────────────────────────────
 export interface FilterChip {
@@ -1099,7 +1100,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     event.preventDefault();
     event.stopPropagation();
     if (!email) return;
-    if (this.isTouchDevice()) { window.location.href = 'mailto:' + email; return; }
+    if (this.isTouchDevice()) { window.location.href = mailtoHref(email); return; }
     navigator.clipboard.writeText(email)
       .then(() => this.toast.success('user.jobs.toast.emailCopied'))
       .catch(() => this.toast.error('user.jobs.toast.failedCopyEmail'));
@@ -1109,7 +1110,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
     event.preventDefault();
     event.stopPropagation();
     if (!phone) return;
-    if (this.isTouchDevice()) { window.location.href = 'tel:' + phone; return; }
+    if (this.isTouchDevice()) { window.location.href = telHref(phone); return; }
     navigator.clipboard.writeText(phone)
       .then(() => this.toast.success('user.jobs.toast.phoneCopied'))
       .catch(() => this.toast.error('user.jobs.toast.failedCopyPhone'));
