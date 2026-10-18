@@ -168,6 +168,34 @@ test('unapproved communities cannot be joined or fetched by non-owners, and memb
   assert.equal(JSON.stringify(asMember.json).includes('@example.test'), false, 'member emails leaked to a non-admin');
 });
 
+test('admin community totals ignore REJECTED communities (they are hidden from the admin list) but count the rest', async () => {
+  const admin = await mkUser('totadmin', { role: 'ADMIN' });
+  const owner = await mkUser('totowner');
+  const totals = async () => ({
+    page: Number((await api('GET', '/communities/analytics', admin.token)).json['total']),
+    dashboard: Number((await api('GET', '/users/dashboard', admin.token)).json['totalCommunities']),
+  });
+  const before = await totals();
+
+  // Rejected: still a row in the database, but must not move either total.
+  await mkCommunity(owner.id, { status: 'REJECTED', is_active: true });
+  assert.deepEqual(await totals(), before, 'a rejected community must not change the totals');
+
+  // Every other state is visible to admins and must be counted: approved, pending, needs-info, inactive.
+  await mkCommunity(owner.id, { status: 'APPROVED', is_active: true });
+  await mkCommunity(owner.id, { status: 'PENDING', is_active: true });
+  await mkCommunity(owner.id, { status: 'NEEDS_INFO', is_active: true });
+  await mkCommunity(owner.id, { status: 'APPROVED', is_active: false });
+  const after = await totals();
+  assert.equal(after.page, before.page + 4);
+  assert.equal(after.dashboard, before.dashboard + 4);
+
+  // The admin list (what the page shows) agrees with the card when it hides rejected communities.
+  const list = await api('GET', '/communities?limit=100&excludeRejected=true', admin.token);
+  assert.equal(list.status, 200, JSON.stringify(list.json));
+  assert.equal(Number(list.json['total']), after.page, 'the Total card must equal the number of listed communities');
+});
+
 test('a partial community PATCH does not reset visibility flags', async () => {
   const creator = await mkUser('cpatch');
   const id = await mkCommunity(creator.id, { status: 'APPROVED', is_active: true, is_private: true, is_global: false });

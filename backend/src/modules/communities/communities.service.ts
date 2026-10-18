@@ -583,6 +583,11 @@ export async function getAnalytics(params: {
 
   if (!skipActiveFilter) {
     baseQuery.where('c.is_active', true);
+  } else {
+    // Admin counts must match the admin list, which hides REJECTED communities
+    // (the page requests it with excludeRejected). Without this the "Total"
+    // card counted rows the list never shows.
+    baseQuery.whereNot('c.status', 'REJECTED');
   }
 
   // Same restriction as findAll()'s browse list, so a user's header counts
