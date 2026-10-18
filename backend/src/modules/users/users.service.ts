@@ -699,7 +699,8 @@ export async function getDashboardStats(userId: string, role: string) {
       recentUsers, recentPosts, recentBusinesses, recentEvents, recentJobs,
     ] = await Promise.all([
       db('users').count({ total: '*' }),
-      db('communities').count({ total: '*' }),
+      // Rejected communities are hidden from the admin list, so they are not counted here either.
+      db('communities').whereNot({ status: 'REJECTED' }).count({ total: '*' }),
       db('posts').count({ total: '*' }),
       db('posts').where({ status: 'PENDING' }).count({ total: '*' }),
       db('businesses').count({ total: '*' }),
