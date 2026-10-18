@@ -1,4 +1,5 @@
 import db from '../../config/db';
+import type { Knex } from 'knex';
 import { AppError } from '../../middleware/errorHandler';
 import { deleteUploadedFile, deleteUploadedFiles } from '../../services/upload-storage.service';
 import { logAudit } from '../../services/audit.service';
@@ -155,6 +156,12 @@ export async function create(data: CreatePostDtoType, userId: string) {
   return formatPost(row, 0, 0);
 }
 
+/** Hides content authored by members the viewer has blocked (user_blocks). */
+function excludeBlockedAuthors(qb: Knex.QueryBuilder, authorColumn: string, viewerId?: string): void {
+  if (!viewerId) return;
+  qb.whereNotIn(authorColumn, db('user_blocks').select('blocked_id').where('blocker_id', viewerId));
+}
+
 export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolean; currentUserId?: string }) {
   const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId } = params;
   const offset = (page - 1) * limit;
@@ -228,6 +235,12 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
     countQuery.where(function () {
       this.where('c.community_type', 'HUB').orWhere('c.is_global', true);
     });
+  }
+
+  // Admin listings are moderation views — a member an admin blocked must stay visible there.
+  if (!isAdmin) {
+    excludeBlockedAuthors(query, 'p.user_id', currentUserId);
+    excludeBlockedAuthors(countQuery, 'p.user_id', currentUserId);
   }
 
   const [posts, [{ total }]] = await Promise.all([
@@ -702,17 +715,20 @@ export async function getComments(postId: string, page: number, limit: number, v
   // community the viewer cannot see exposes nothing.
   await findOne(postId, viewer?.id, viewer?.isAdmin ?? false);
 
+  const currentUserId = viewer?.id;
   const offset = (page - 1) * limit;
 
+  const listQuery = db('comments as cm')
+    .join('users as u', 'cm.user_id', 'u.id')
+    .where('cm.post_id', postId)
+    .select('cm.*', 'u.id as uid', 'u.user_name', 'u.display_name', 'u.avatar');
+  const countQuery = db('comments as cm').where('cm.post_id', postId);
+  excludeBlockedAuthors(listQuery, 'cm.user_id', currentUserId);
+  excludeBlockedAuthors(countQuery, 'cm.user_id', currentUserId);
+
   const [comments, [{ total }]] = await Promise.all([
-    db('comments as cm')
-      .join('users as u', 'cm.user_id', 'u.id')
-      .where('cm.post_id', postId)
-      .select('cm.*', 'u.id as uid', 'u.user_name', 'u.display_name', 'u.avatar')
-      .orderBy('cm.created_at', 'desc')
-      .limit(limit)
-      .offset(offset),
-    db('comments').where({ post_id: postId }).count({ total: '*' }),
+    listQuery.orderBy('cm.created_at', 'desc').limit(limit).offset(offset),
+    countQuery.count({ total: '*' }),
   ]);
 
   const data = (comments as Array<Record<string, unknown>>).map((c) => ({

@@ -207,7 +207,9 @@ test      npm test           # ng test (Karma + Jasmine)
 - **Mobile app API URL** comes only from `mobile-app/env/*.json` via `--dart-define-from-file`
   (Android emulator → `10.0.2.2`, physical phone → laptop LAN IP). Plain HTTP is allowed in
   **debug builds only** (Android `src/debug` network config; iOS "Debug Network Exceptions" build
-  phase). Release Android builds still use the debug signing key until a keystore is configured.
+  phase). Release Android builds are signed only via the git-ignored `android/key.properties`
+  (upload keystore); without it the release build fails on purpose. Never re-add debug signing:
+  Play Protect flags it as harmful. Store-compliance checklist: `mobile-app/README.md` §4.
 - **One refresh token per user:** `users.refresh_token` is a single column, so a login on mobile
   invalidates the web session's refresh token and vice versa.
 

@@ -86,6 +86,40 @@ test('a still-valid JWT stops working once the account is blocked, deactivated o
   assert.equal((await api('GET', '/users/profile', gone.token)).status, 401);
 });
 
+test('self-deleting an account revokes its token immediately (no cache grace period)', async () => {
+  const u = await mkUser('selfdel');
+  // Warm the account-state cache so a missing invalidation would keep the token alive.
+  assert.equal((await api('GET', '/users/profile', u.token)).status, 200);
+
+  const del = await api('DELETE', '/users/me', u.token, { confirm: 'DELETE' });
+  assert.ok(del.status < 300, `delete failed: ${del.status} ${JSON.stringify(del.json)}`);
+  created.users = created.users.filter((id) => id !== u.id);
+
+  assert.equal((await api('GET', '/users/profile', u.token)).status, 401);
+});
+
+test('member blocking hides the blocked member\'s comments from the blocker', async () => {
+  const blocker = await mkUser('mblocker');
+  const author = await mkUser('mauthor');
+  const [community] = await db('communities')
+    .insert({ name: `it_blk_${suffix}`, created_by_id: author.id, status: 'APPROVED', is_active: true, is_global: true, is_private: false })
+    .returning(['id']);
+  created.communities.push(community.id);
+  const [post] = await db('posts')
+    .insert({ content: 'hello', community_id: community.id, user_id: author.id, status: 'APPROVED' })
+    .returning(['id']);
+  await db('comments').insert({ post_id: post.id, user_id: author.id, content: 'visible-until-blocked' });
+
+  const before = await api('GET', `/posts/${post.id}/comments`, blocker.token);
+  assert.equal(before.status, 200);
+  assert.match(JSON.stringify(before.json), /visible-until-blocked/);
+
+  assert.ok((await api('POST', `/users/blocks/${author.id}`, blocker.token)).status < 300);
+  const after = await api('GET', `/posts/${post.id}/comments`, blocker.token);
+  assert.equal(after.status, 200);
+  assert.doesNotMatch(JSON.stringify(after.json), /visible-until-blocked/);
+});
+
 test('role comes from the database, not the token claim', async () => {
   const u = await mkUser('claim');
   const forged = generateAccessToken({ sub: u.id, userName: u.userName, role: 'ADMIN', roleLevel: 100 });

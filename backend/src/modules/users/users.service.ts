@@ -7,6 +7,7 @@ import fs from 'fs';
 import { AppError } from '../../middleware/errorHandler';
 import { env } from '../../config/env';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
+import { UPLOADS_BASE } from '../../services/upload-storage.service';
 import { validateAddressHierarchy, getDivisionChain } from '../geography/geography.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { calculateProfileCompletion, getProfileCompletionBreakdown } from './profile-completion';
@@ -465,6 +466,95 @@ export async function softDeleteUser(adminId: string, userId: string) {
   await notificationsService.create(userId, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated by an administrator.', undefined, undefined, {});
 
   return { success: true, message: 'User deactivated' };
+}
+
+// ---------------------------------------------------------------------------
+// Member-to-member blocking (UGC store requirement) — hides the blocked
+// member's posts/comments from the blocker (see posts.service.ts)
+// ---------------------------------------------------------------------------
+export async function listBlockedMembers(userId: string) {
+  const rows = await db('user_blocks as b')
+    .join('users as u', 'b.blocked_id', 'u.id')
+    .where('b.blocker_id', userId)
+    .orderBy('b.created_at', 'desc')
+    .select('u.id', 'u.user_name', 'u.display_name', 'u.avatar', 'b.created_at');
+  return (rows as Array<Record<string, unknown>>).map((r) => ({
+    id: r['id'],
+    userName: r['user_name'],
+    displayName: r['display_name'],
+    avatar: r['avatar'],
+    blockedAt: r['created_at'],
+  }));
+}
+
+export async function blockMember(userId: string, targetId: string) {
+  if (userId === targetId) throw new AppError(400, 'You cannot block yourself', 'BLOCK_SELF');
+  const target = await db('users').where({ id: targetId }).first('role') as Pick<UserRow, 'role'> | undefined;
+  if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
+  if (target.role === 'ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
+
+  await db('user_blocks').insert({ blocker_id: userId, blocked_id: targetId }).onConflict(['blocker_id', 'blocked_id']).ignore();
+  return { success: true, message: 'User blocked' };
+}
+
+export async function unblockMember(userId: string, targetId: string) {
+  await db('user_blocks').where({ blocker_id: userId, blocked_id: targetId }).delete();
+  return { success: true, message: 'User unblocked' };
+}
+
+// ---------------------------------------------------------------------------
+// Permanent deletion — self-service (store requirement) + ops script
+// ---------------------------------------------------------------------------
+const VERIFICATION_DOCS_DIR = path.resolve(path.dirname(UPLOADS_BASE), 'private-uploads', 'student-verification');
+
+/** Maps a stored "/uploads/..." URL to a file under UPLOADS_BASE; null if it is not a local upload. */
+function toLocalUploadPath(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const match = /\/uploads\/(.+)$/.exec(url);
+  if (!match) return null;
+  const resolved = path.resolve(UPLOADS_BASE, match[1]);
+  return resolved.startsWith(UPLOADS_BASE + path.sep) ? resolved : null;
+}
+
+/**
+ * Hard-deletes ONE user and everything that cascades from them. All FKs to
+ * users are ON DELETE CASCADE (or SET NULL), so content the user created
+ * (posts, communities, businesses, events, jobs, ...) goes too; audit_logs has
+ * no FK and is kept. Admin accounts are refused. Uploaded files are removed
+ * best effort after the row is gone.
+ */
+export async function deleteUserPermanently(userId: string): Promise<void> {
+  const user = await db('users').where({ id: userId }).first('id', 'role', 'avatar') as
+    Pick<UserRow, 'id' | 'role' | 'avatar'> | undefined;
+  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+
+  const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
+  const files = [toLocalUploadPath(user.avatar), toLocalUploadPath(student?.photo_url)]
+    .filter((p): p is string => !!p);
+
+  await db.transaction(async (trx) => {
+    await trx('users').where({ id: userId }).delete();
+  });
+
+  // The row is gone: drop the cached account state and live sockets so a still-valid token stops working at once.
+  invalidateAccountState(userId);
+  disconnectUser(userId);
+
+  for (const f of files) await fs.promises.rm(f, { force: true }).catch(() => undefined);
+  await fs.promises.rm(path.join(VERIFICATION_DOCS_DIR, userId), { recursive: true, force: true }).catch(() => undefined);
+}
+
+/** DELETE /api/users/me — the signed-in user permanently deletes their own account. */
+export async function deleteOwnAccount(userId: string) {
+  const user = await db('users').where({ id: userId }).first('user_name', 'role') as
+    Pick<UserRow, 'user_name' | 'role'> | undefined;
+  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+  if (user.role === 'ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
+
+  await deleteUserPermanently(userId);
+  await logAudit(userId, 'ACCOUNT_SELF_DELETED', { deletedUser: user.user_name }, 'users', userId);
+  return { success: true, message: 'Your account and its data have been permanently deleted' };
 }
 
 // ---------------------------------------------------------------------------

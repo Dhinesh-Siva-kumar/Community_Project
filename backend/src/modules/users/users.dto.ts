@@ -103,6 +103,15 @@ export const BroadcastNotificationDto = z.object({
   userId:      z.string().uuid().optional(),
 });
 
+// Self-service account deletion — the client must send the literal word so a
+// stray request can't wipe an account.
+export const DeleteAccountDto = z.object({
+  confirm: z.literal('DELETE', { errorMap: () => ({ message: 'Type DELETE to confirm' }) }),
+});
+
+export const MemberIdParamDto = z.object({ userId: z.string().uuid() });
+
+export type DeleteAccountDtoType         = z.infer<typeof DeleteAccountDto>;
 export type UpdateUserDtoType            = z.infer<typeof UpdateUserDto>;
 export type ListUsersQueryDtoType        = z.infer<typeof ListUsersQueryDto>;
 export type SearchMembersQueryDtoType    = z.infer<typeof SearchMembersQueryDto>;

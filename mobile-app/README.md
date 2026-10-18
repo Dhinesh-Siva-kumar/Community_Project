@@ -152,17 +152,58 @@ flutter build ipa --release --dart-define-from-file=env/prod.json
 Outputs: `build/app/outputs/flutter-apk/`, `build/app/outputs/bundle/release/`,
 `build/ios/ipa/`.
 
-### ⚠ Android release signing — required before Play Store upload
+### Android release signing (required)
 
-`android/app/build.gradle.kts` still signs release builds with the **debug
-key** (Flutter's default), which is fine for testing but **Google Play will
-reject it**. Before publishing:
+Release builds are signed **only** with your upload keystore. With no
+`android/key.properties`, `flutter build apk|appbundle --release` **fails on
+purpose**. It never falls back to the debug key, which Play Console rejects and
+Play Protect flags as harmful or unknown.
 
-1. Create an upload keystore (keep it and its passwords safe — losing it means
-   you can't update the app):
-   `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
-2. Add `android/key.properties` (git-ignored) and wire a `release`
-   `signingConfig` — see <https://docs.flutter.dev/deployment/android#sign-the-app>.
+1. Create an upload keystore **once**, outside the repo. Back up the file and
+   its passwords: if you lose them you need a Play support upload-key reset.
+   `keytool -genkey -v -keystore C:/Users/<you>/keys/tamilya-upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+2. Copy `android/key.properties.example` → `android/key.properties`
+   (git-ignored) and fill in the passwords and the absolute `storeFile` path.
+3. Release builds then use R8 shrinking (`proguard-rules.pro`), have backups
+   off (`data_extraction_rules.xml`), and allow **HTTPS only**.
+
+### Why sideloaded APKs show "harmful app" / "unsafe app" warnings
+
+Play Protect warns about apps that are **debug-signed**, or signed by a key it
+has never seen, and installed outside Play. The fix is distribution, not code:
+
+- **Publish through Google Play** (start with *Internal testing*: testers get
+  it from Play within minutes, with no warning). Enrol in **Play App
+  Signing**: Google re-signs installs with the app signing key, and your
+  keystore stays the *upload* key.
+- For APKs shared directly, Play Protect may still prompt for an unknown
+  developer. Register the package name and signing key under **Android
+  developer verification** in Play Console so sideloaded installs are trusted too.
+- Google sign-in: add the SHA-1 of **both** the upload key and the Play App
+  Signing key (Play Console ▸ *Test and release ▸ App integrity*) to the
+  Android OAuth client.
+
+### Store submission checklist
+
+Already in the app: account deletion in the app (Profile ▸ Delete account),
+public pages at `/privacy`, `/terms` and `/account-deletion` (web app),
+terms accepted at sign-up, report post + block user (UGC policy), targetSdk =
+Flutter's current (36), minimal permissions (INTERNET only, plus the
+biometric permissions `flutter_secure_storage` declares), iOS
+`PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption=false`, and Google
+sign-in turned off on iOS (guideline 4.8).
+
+In the consoles:
+
+- **Play:** Data safety form (name, email, phone, coarse location,
+  photos/videos, user content, user ID; encrypted in transit; deletion
+  available), privacy policy URL `https://<domain>/privacy`, account-deletion
+  URL `https://<domain>/account-deletion`, content rating questionnaire (UGC,
+  user interaction), target audience 13+ (not designed for children), and a
+  demo reviewer account in *App access* (OTP login needs one).
+- **App Store:** App Privacy answers matching `PrivacyInfo.xcprivacy`, a demo
+  account in review notes, and the support/privacy URLs.
+- Bump `version:` in `pubspec.yaml` (the `+N` build number) on **every** upload.
 
 ## 5. iOS on Windows
 

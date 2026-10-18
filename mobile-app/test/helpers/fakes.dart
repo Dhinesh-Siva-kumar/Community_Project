@@ -681,6 +681,22 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<NotificationPreferences> setPreferences(NotificationPreferences p) async => prefs = p;
+
+  bool accountDeleted = false;
+  final blocked = <BlockedMember>[];
+
+  @override
+  Future<void> deleteAccount() async => accountDeleted = true;
+
+  @override
+  Future<List<BlockedMember>> blockedMembers() async => List.of(blocked);
+
+  @override
+  Future<void> blockMember(String userId) async =>
+      blocked.add(BlockedMember(id: userId, userName: userId, displayName: userId));
+
+  @override
+  Future<void> unblockMember(String userId) async => blocked.removeWhere((m) => m.id == userId);
 }
 
 class FakeAdminToolsRepository implements AdminToolsRepository {
