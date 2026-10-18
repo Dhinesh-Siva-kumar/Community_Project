@@ -13,7 +13,7 @@ const envSchema = z.object({
 
   // JWT
   JWT_SECRET: z.string().min(32),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('7d'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('2h'),
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
 
@@ -119,6 +119,16 @@ try {
     console.error('[Config] Unknown error during env validation:', err);
   }
   process.exit(1);
+}
+
+// Production safety net: signing secrets must be distinct, otherwise a token
+// minted for one purpose (e.g. an OTP token) could be replayed as another.
+if (env.NODE_ENV === 'production') {
+  const secrets = [env.JWT_SECRET, env.JWT_REFRESH_SECRET, env.OTP_TOKEN_SECRET];
+  if (new Set(secrets).size !== secrets.length) {
+    console.error('[Config] JWT_SECRET, JWT_REFRESH_SECRET and OTP_TOKEN_SECRET must all be different in production.');
+    process.exit(1);
+  }
 }
 
 export { env };

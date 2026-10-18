@@ -149,7 +149,7 @@ export async function requestMoreInfo(req: Request, res: Response, next: NextFun
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.findOne(req.params['id'] as string, req.user?.sub);
+    const result = await jobsService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role);
     res.json(result);
   } catch (err) { next(err); }
 }

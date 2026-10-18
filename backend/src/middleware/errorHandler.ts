@@ -63,6 +63,20 @@ export function errorHandler(
     return;
   }
 
+  // body-parser failures (malformed JSON, payload too large, bad charset) carry
+  // a 4xx `status`; answer them as client errors instead of a 500.
+  const parserStatus = (err as { status?: unknown; type?: unknown } | null)?.status;
+  const parserType = (err as { type?: unknown } | null)?.type;
+  if (typeof parserStatus === 'number' && parserStatus >= 400 && parserStatus < 500 && typeof parserType === 'string') {
+    res.status(parserStatus).json({
+      statusCode: parserStatus,
+      message: parserStatus === 413 ? 'Request body too large' : 'Invalid request body',
+      code: parserStatus === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_REQUEST_BODY',
+      requestId,
+    });
+    return;
+  }
+
   const isDev = env.NODE_ENV === 'development';
   const stack = isDev && err instanceof Error ? err.stack : undefined;
 

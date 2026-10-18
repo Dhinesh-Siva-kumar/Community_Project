@@ -8,10 +8,8 @@ import { SendOtpDto, VerifyOtpDto } from './otp.dto';
 
 const router = Router();
 
-router.use(otpLimiter);
-
 // POST /api/send-otp
-router.post('/send-otp', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/send-otp', otpLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { mobile } = SendOtpDto.parse(req.body);
 
@@ -28,7 +26,7 @@ router.post('/send-otp', async (req: Request, res: Response, next: NextFunction)
     const otp = await otpService.requestOtpDelivery(mobile);
 
     const response: Record<string, unknown> = { success: true, message: 'OTP sent' };
-    if (env.NODE_ENV === 'development' || !otpService.isDeliveryConfigured()) {
+    if (env.NODE_ENV === 'development') {
       response['devOtp'] = otp;
     }
 
@@ -39,7 +37,7 @@ router.post('/send-otp', async (req: Request, res: Response, next: NextFunction)
 });
 
 // POST /api/verify-otp
-router.post('/verify-otp', (req: Request, res: Response, next: NextFunction) => {
+router.post('/verify-otp', otpLimiter, (req: Request, res: Response, next: NextFunction) => {
   try {
     const { mobile, otp } = VerifyOtpDto.parse(req.body);
     const result = otpService.verifyOtp(mobile, otp);

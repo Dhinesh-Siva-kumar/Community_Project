@@ -1,3 +1,5 @@
+import { invalidateAccountState } from '../../middleware/authenticate';
+import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
 import bcrypt from 'bcryptjs';
 import path from 'path';
@@ -14,6 +16,8 @@ import type {
   AdminResetPasswordDtoType,
   BroadcastNotificationDtoType,
 } from './users.dto';
+import { escapeLike } from '../../common/like';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -138,6 +142,8 @@ export async function getProfile(userId: string) {
 export async function updateProfile(userId: string, data: UpdateUserDtoType) {
   const currentUser = await db('users').where({ id: userId }).first() as UserRow | undefined;
 
+  if (data.avatar) await assertOwnsUploads(userId, false, data.avatar, currentUser?.avatar);
+
   if (data.avatar) {
     const oldAvatar = currentUser?.avatar;
     if (oldAvatar && oldAvatar.startsWith('/uploads/profiles/')) {
@@ -253,10 +259,10 @@ export async function getUsers(options: GetUsersOptions) {
   function applyFilters(q: ReturnType<typeof db>) {
     if (search) {
       q.where(function () {
-        this.whereILike('user_name', `%${search}%`)
-          .orWhereILike('display_name', `%${search}%`)
-          .orWhereILike('email', `%${search}%`)
-          .orWhereILike('phone_no', `%${search}%`);
+        this.whereILike('user_name', `%${escapeLike(search)}%`)
+          .orWhereILike('display_name', `%${escapeLike(search)}%`)
+          .orWhereILike('email', `%${escapeLike(search)}%`)
+          .orWhereILike('phone_no', `%${escapeLike(search)}%`);
       });
     }
     if (role) q.where({ role });
@@ -334,7 +340,7 @@ function applyMemberFilters(q: ReturnType<typeof db>, options: SearchMembersOpti
   q.where('u.is_active', true);
   if (search) {
     q.andWhere(function () {
-      this.whereILike('u.display_name', `%${search}%`).orWhereILike('u.user_name', `%${search}%`);
+      this.whereILike('u.display_name', `%${escapeLike(search)}%`).orWhereILike('u.user_name', `%${escapeLike(search)}%`);
     });
   }
   if (countryId) q.andWhere('u.country_id', countryId);
@@ -416,7 +422,7 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
     if (emailTaken) throw new AppError(409, 'Email is already in use', 'EMAIL_ALREADY_USE');
   }
 
-  const hashedPassword = await bcrypt.hash(data.password, 10);
+  const hashedPassword = await bcrypt.hash(data.password, 12);
 
   let countryName = 'United Kingdom';
   if (data.countryId) {
@@ -452,7 +458,9 @@ export async function softDeleteUser(adminId: string, userId: string) {
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
   if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
-  await db('users').where({ id: userId }).update({ is_active: false, is_blocked: true });
+  await db('users').where({ id: userId }).update({ is_active: false, is_blocked: true, refresh_token: null });
+  invalidateAccountState(userId);
+  disconnectUser(userId);
   await logAudit(adminId, 'USER_DELETED', { deletedUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated by an administrator.', undefined, undefined, {});
 
@@ -466,8 +474,16 @@ export async function adminResetPassword(adminId: string, userId: string, data: 
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  const hashed = await bcrypt.hash(data.newPassword, 10);
-  await db('users').where({ id: userId }).update({ password: hashed });
+  // One admin must not be able to take over another admin's account.
+  if (user.role === 'ADMIN' && userId !== adminId) {
+    throw new AppError(403, 'Cannot reset the password of another admin', 'RESET_ADMIN_PASSWORD');
+  }
+
+  const hashed = await bcrypt.hash(data.newPassword, 12);
+  // Clearing the refresh token ends any session started with the old password.
+  await db('users').where({ id: userId }).update({ password: hashed, refresh_token: null });
+  invalidateAccountState(userId);
+  disconnectUser(userId);
   await logAudit(adminId, 'PASSWORD_RESET', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(
     userId, 'PASSWORD_RESET_BY_ADMIN',
@@ -522,9 +538,13 @@ export async function blockUser(userId: string, adminId?: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  const [updated] = await db('users').where({ id: userId }).update({ is_blocked: true })
+  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot block an admin account', 'BLOCK_ADMIN_ACCOUNT');
+
+  const [updated] = await db('users').where({ id: userId }).update({ is_blocked: true, refresh_token: null })
     .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked']);
 
+  invalidateAccountState(userId);
+  disconnectUser(userId);
   if (adminId) await logAudit(adminId, 'USER_BLOCKED', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'USER_BLOCKED', 'Your account has been blocked by an administrator.');
 
@@ -538,6 +558,7 @@ export async function unblockUser(userId: string, adminId?: string) {
   const [updated] = await db('users').where({ id: userId }).update({ is_blocked: false })
     .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked']);
 
+  invalidateAccountState(userId);
   if (adminId) await logAudit(adminId, 'USER_UNBLOCKED', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'USER_UNBLOCKED', 'Your account has been unblocked. Welcome back!');
 

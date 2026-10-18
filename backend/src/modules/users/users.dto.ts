@@ -1,3 +1,4 @@
+import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 
 export const UpdateUserDto = z.object({
@@ -17,8 +18,8 @@ export const UpdateUserDto = z.object({
   avatar:               z.string().optional(),
   occupation:           z.string().max(100).optional(),
   company:              z.string().max(100).optional(),
-  website:              z.string().max(200).optional(),
-  linkedinUrl:          z.string().max(200).optional(),
+  website:              optionalHttpUrl(200),
+  linkedinUrl:          optionalHttpUrl(200),
   occupationType:       z.enum(['PROFESSIONAL', 'STUDENT']).optional(),
   institution:          z.string().max(150).optional(),
   course:               z.string().max(150).optional(),

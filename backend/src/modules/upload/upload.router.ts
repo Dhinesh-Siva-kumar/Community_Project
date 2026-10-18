@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/authenticate';
 import { uploadImages } from '../../config/multer';
 import { FileValidationService } from '../../services/file-validation.service';
 import { saveBufferToFile, isAllowedUploadFolder } from '../../services/upload-storage.service';
+import { uploadLimiter } from '../../middleware/rateLimiter';
 
 function resolveFolder(body: Request['body'], res: Response): string | undefined | false {
   const folder = body?.folder;
@@ -16,6 +17,7 @@ function resolveFolder(body: Request['body'], res: Response): string | undefined
 
 const router = Router();
 router.use(authenticate);
+router.use(uploadLimiter);
 
 // POST /api/upload — single file
 router.post(

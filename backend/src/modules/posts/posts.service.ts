@@ -5,6 +5,9 @@ import { logAudit } from '../../services/audit.service';
 import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
 import * as notificationsService from '../notifications/notifications.service';
 import type { CreatePostDtoType, ListPostsQueryDtoType, UpdatePostBodyDtoType } from './posts.dto';
+import { escapeLike } from '../../common/like';
+import { contentChanged } from '../../common/moderation';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
 const POST_USER_SELECT = [
   'u.id as user_id', 'u.user_name', 'u.display_name', 'u.avatar', 'u.is_trusted', 'u.is_blocked',
@@ -175,10 +178,10 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
 
   if (search) {
     query.andWhere(function () {
-      this.whereILike('p.content', `%${search}%`).orWhereILike('c.name', `%${search}%`);
+      this.whereILike('p.content', `%${escapeLike(search)}%`).orWhereILike('c.name', `%${escapeLike(search)}%`);
     });
     countQuery.andWhere(function () {
-      this.whereILike('p.content', `%${search}%`).orWhereILike('c.name', `%${search}%`);
+      this.whereILike('p.content', `%${escapeLike(search)}%`).orWhereILike('c.name', `%${escapeLike(search)}%`);
     });
   }
 
@@ -343,10 +346,10 @@ export async function findPendingOnly(options: FindPendingOnlyOptions) {
 
   if (search) {
     query.andWhere(function () {
-      this.whereILike('c.name', `%${search}%`).orWhereILike('p.content', `%${search}%`);
+      this.whereILike('c.name', `%${escapeLike(search)}%`).orWhereILike('p.content', `%${escapeLike(search)}%`);
     });
     countQuery.andWhere(function () {
-      this.whereILike('c.name', `%${search}%`).orWhereILike('p.content', `%${search}%`);
+      this.whereILike('c.name', `%${escapeLike(search)}%`).orWhereILike('p.content', `%${escapeLike(search)}%`);
     });
   }
   if (country) {
@@ -527,6 +530,8 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
     throw new AppError(403, 'You can only edit your own posts', 'ONLY_EDIT_OWN_POSTS');
   }
 
+  await assertOwnsUploads(userId, !isOwner, [...(data.images ?? []), data.video], [...((post['images'] as unknown[]) ?? []), post['video']]);
+
   const updateFields: Record<string, unknown> = {};
   if (data.content  !== undefined) updateFields['content'] = data.content;
   if (data.type     !== undefined) updateFields['type']    = data.type;
@@ -539,6 +544,13 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
   if (isOwner && editor && (post['status'] === 'REJECTED' || post['status'] === 'NEEDS_INFO')) {
     const isAutoApproved = editor['role'] === 'ADMIN';
     updateFields['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
+    updateFields['rejection_reason'] = null;
+  } else if (
+    isOwner && editor && editor['role'] !== 'ADMIN' && post['status'] === 'APPROVED'
+    && contentChanged(data as Record<string, unknown>, post, { content: 'content', type: 'type', images: 'images', video: 'video' })
+  ) {
+    // Editing live content sends it back through moderation, otherwise approval is a one-time bypass.
+    updateFields['status'] = 'PENDING';
     updateFields['rejection_reason'] = null;
   }
 
@@ -581,12 +593,22 @@ export async function like(postId: string, userId: string) {
   const post = await db('posts').where({ id: postId }).first() as Record<string, unknown> | undefined;
   if (!post) throw new AppError(404, 'Post not found', 'POST_FOUND');
 
+  if (post['status'] !== 'APPROVED' && post['user_id'] !== userId) throw new AppError(404, 'Post not found', 'POST_FOUND');
   await assertCommunityMember(post['community_id'] as string, userId, 'like posts in it');
 
   const existing = await db('likes').where({ post_id: postId, user_id: userId }).first();
   if (existing) throw new AppError(409, 'You have already liked this post', 'HAVE_ALREADY_LIKED_POST');
 
-  await db('likes').insert({ post_id: postId, user_id: userId });
+  // A concurrent duplicate request loses the unique-constraint race: report it as
+  // "already liked" instead of a 500.
+  try {
+    await db('likes').insert({ post_id: postId, user_id: userId });
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      throw new AppError(409, 'You have already liked this post', 'HAVE_ALREADY_LIKED_POST');
+    }
+    throw err;
+  }
   const [{ total: likeCount }] = await db('likes').where({ post_id: postId }).count({ total: '*' });
 
   const ownerId = post['user_id'] as string;
@@ -612,9 +634,9 @@ export async function unlike(postId: string, userId: string) {
   return { message: 'Post unliked successfully', likeCount: Number(likeCount) };
 }
 
-export async function savePost(postId: string, userId: string) {
-  const post = await db('posts').where({ id: postId }).first();
-  if (!post) throw new AppError(404, 'Post not found', 'POST_FOUND');
+export async function savePost(postId: string, userId: string, isAdmin = false) {
+  // findOne applies the moderation/visibility gate (404 for hidden posts).
+  await findOne(postId, userId, isAdmin);
 
   const existing = await db('post_saves').where({ post_id: postId, user_id: userId }).first();
   if (existing) throw new AppError(409, 'You have already saved this post', 'HAVE_ALREADY_SAVED_POST');
@@ -675,7 +697,11 @@ export async function findSaved(userId: string, options: { page: number; limit: 
 }
 
 
-export async function getComments(postId: string, page: number, limit: number) {
+export async function getComments(postId: string, page: number, limit: number, viewer?: { id?: string; isAdmin: boolean }) {
+  // Comments inherit the post's visibility: a pending/rejected post or one in a
+  // community the viewer cannot see exposes nothing.
+  await findOne(postId, viewer?.id, viewer?.isAdmin ?? false);
+
   const offset = (page - 1) * limit;
 
   const [comments, [{ total }]] = await Promise.all([
@@ -705,6 +731,7 @@ export async function addComment(postId: string, userId: string, content: string
   const post = await db('posts').where({ id: postId }).first() as Record<string, unknown> | undefined;
   if (!post) throw new AppError(404, 'Post not found', 'POST_FOUND');
 
+  if (post['status'] !== 'APPROVED' && post['user_id'] !== userId) throw new AppError(404, 'Post not found', 'POST_FOUND');
   await assertCommunityMember(post['community_id'] as string, userId, 'comment in it');
 
   const [comment] = await db('comments')

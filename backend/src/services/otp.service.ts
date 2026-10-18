@@ -16,7 +16,31 @@ interface OtpEntry {
 // In-memory store: key = phone/email
 const store = new Map<string, OtpEntry>();
 
+// Failed-guess tracking survives OTP regeneration and entry deletion. Without
+// it, exhausting the attempts (which deletes the entry) let an attacker request
+// a fresh OTP at once and keep guessing without limit.
+const LOCKOUT_MS = 15 * 60 * 1000;
+const failures = new Map<string, { count: number; lockedUntil: number }>();
+
+function assertNotLocked(key: string): void {
+  const f = failures.get(key);
+  if (!f) return;
+  if (f.lockedUntil > Date.now()) {
+    const minutes = Math.ceil((f.lockedUntil - Date.now()) / 60000);
+    throw new AppError(429, `Too many failed attempts. Try again in ${minutes} minute(s).`, 'OTP_LOCKED');
+  }
+  if (f.lockedUntil) failures.delete(key); // lock elapsed
+}
+
+// Periodic cleanup so abandoned entries don't accumulate in memory.
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, e] of store) if (now > e.expiresAt) store.delete(k);
+  for (const [k, f] of failures) if (f.lockedUntil && f.lockedUntil < now) failures.delete(k);
+}, 5 * 60 * 1000).unref();
+
 export function generateOtp(key: string, userId?: string): string {
+  assertNotLocked(key);
   const existing = store.get(key);
   if (existing) {
     const cooldownMs = env.OTP_RESEND_COOLDOWN_SECONDS * 1000;
@@ -31,7 +55,7 @@ export function generateOtp(key: string, userId?: string): string {
     }
   }
 
-  const otp = crypto.randomInt(100000, 999999).toString();
+  const otp = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = Date.now() + env.OTP_EXPIRES_MINUTES * 60 * 1000;
   store.set(key, { otp, expiresAt, attempts: 0, lastSentAt: Date.now(), verified: false, userId });
   return otp;
@@ -62,7 +86,8 @@ export async function deliverOtp(mobile: string, otp: string): Promise<void> {
   const hasSms = !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_SMS_FROM);
 
   if (!hasWhatsApp && !hasSms) {
-    console.log(`[OTP] ${mobile} → ${otp}`);
+    // Never write codes to logs outside local development.
+    if (env.NODE_ENV === 'development') console.log(`[OTP] ${mobile} → ${otp}`);
     return;
   }
 
@@ -124,14 +149,28 @@ export function verifyOtp(key: string, otp: string): { success: boolean; message
     return { success: false, message: 'OTP has expired' };
   }
 
-  entry.attempts += 1;
-  if (entry.attempts >= env.OTP_MAX_ATTEMPTS) {
-    store.delete(key);
+  const fail = failures.get(key) ?? { count: 0, lockedUntil: 0 };
+  if (fail.lockedUntil > Date.now()) {
     return { success: false, message: 'Too many failed attempts' };
   }
 
-  if (entry.otp !== otp) return { success: false, message: 'Invalid OTP' };
+  const a = Buffer.from(entry.otp);
+  const b = Buffer.from(String(otp));
+  const matches = a.length === b.length && crypto.timingSafeEqual(a, b);
 
+  if (!matches) {
+    fail.count += 1;
+    if (fail.count >= env.OTP_MAX_ATTEMPTS) {
+      store.delete(key);
+      fail.lockedUntil = Date.now() + LOCKOUT_MS;
+      failures.set(key, fail);
+      return { success: false, message: 'Too many failed attempts' };
+    }
+    failures.set(key, fail);
+    return { success: false, message: 'Invalid OTP' };
+  }
+
+  failures.delete(key);
   entry.verified = true;
   return { success: true, message: 'OTP verified successfully' };
 }

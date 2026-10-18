@@ -2,6 +2,7 @@ import { Server as HttpServer } from 'http';
 import { Server as SocketIOServer, Namespace, Socket } from 'socket.io';
 import { env } from '../config/env';
 import { verifyAccessToken } from './token.service';
+import { loadAccountState } from '../middleware/authenticate';
 
 let notificationsNs: Namespace | null = null;
 
@@ -20,7 +21,7 @@ export function createSocketIOServer(httpServer: HttpServer): SocketIOServer {
 // socket. A socket can only ever join its own room — there is no
 // client-supplied `join` event to trust, closing the hole where any socket
 // could join any user's room by just naming an id.
-function verifySocketToken(socket: Socket, next: (err?: Error) => void): void {
+async function verifySocketToken(socket: Socket, next: (err?: Error) => void): Promise<void> {
   const token = socket.handshake.auth?.['token'] as string | undefined;
   if (!token) {
     next(new Error('Authentication required'));
@@ -28,11 +29,22 @@ function verifySocketToken(socket: Socket, next: (err?: Error) => void): void {
   }
   try {
     const decoded = verifyAccessToken(token);
+    // A still-valid JWT must not open a socket for a blocked, deactivated or deleted account.
+    const state = await loadAccountState(decoded.sub);
+    if (!state || state.isBlocked || !state.isActive) {
+      next(new Error('Invalid or expired token'));
+      return;
+    }
     socket.data['userId'] = decoded.sub;
     next();
   } catch {
     next(new Error('Invalid or expired token'));
   }
+}
+
+/** Closes every live socket for a user, e.g. right after they are blocked or deleted. */
+export function disconnectUser(userId: string): void {
+  notificationsNs?.in(`user:${userId}`).disconnectSockets(true);
 }
 
 export function initNotificationsGateway(io: SocketIOServer): void {
@@ -42,11 +54,6 @@ export function initNotificationsGateway(io: SocketIOServer): void {
   notificationsNs.on('connection', (socket) => {
     const userId = socket.data['userId'] as string;
     void socket.join(`user:${userId}`);
-    console.log(`[Notifications] Client connected: ${socket.id} (user:${userId})`);
-
-    socket.on('disconnect', () => {
-      console.log(`[Notifications] Client disconnected: ${socket.id} (user:${userId})`);
-    });
   });
 }
 

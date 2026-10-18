@@ -2,9 +2,11 @@ import { Request, Response, NextFunction } from 'express';
 import { CreatePostDto, UpdatePostBodyDto, ListPostsQueryDto, AddCommentDto, PaginationQueryDto, ListPendingPostsQueryDto, ListMyPostsQueryDto, RejectPostDto, RequestMoreInfoPostDto } from './posts.dto';
 import * as postsService from './posts.service';
 import { FileValidationService } from '../../services/file-validation.service';
-import { saveBufferToFile, deleteUploadedFile } from '../../services/upload-storage.service';
+import { saveBufferToFile, deleteUploadedFile, hasVideoSignature } from '../../services/upload-storage.service';
 import { AppError } from '../../middleware/errorHandler';
 import { env } from '../../config/env';
+import { currentUserId } from '../../services/user-context';
+import { recordUpload } from '../../services/upload-ownership.service';
 
 /**
  * Post media arrives as EITHER `images` (in memory, for Sharp) OR a single
@@ -28,6 +30,10 @@ async function savePostMedia(
     throw new AppError(400, message, code);
   };
 
+  if (videoFile && !(await hasVideoSignature(videoFile.path))) {
+    reject('The uploaded file is not a valid MP4 or WebM video', 'UPLOAD_INVALID_TYPE');
+  }
+
   if (imageFiles.length && videoFile) {
     reject('A post can have either images or a video, not both', 'POST_MEDIA_CONFLICT');
   }
@@ -48,6 +54,10 @@ async function savePostMedia(
   const filenames = await Promise.all(
     imageFiles.map((f) => saveBufferToFile(f.buffer, f.originalname, 'posts')),
   );
+
+  // Videos are written by multer rather than saveBufferToFile, so record ownership here.
+  const uploaderId = currentUserId();
+  if (videoPath && uploaderId) await recordUpload(videoPath, uploaderId);
 
   return { imagePaths: filenames.map((f) => `/uploads/${f}`), videoPath };
 }
@@ -185,7 +195,7 @@ export async function unlike(req: Request, res: Response, next: NextFunction): P
 
 export async function savePost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.savePost(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.savePost(req.params['id'] as string, req.user!.sub, req.user!.role === 'ADMIN');
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -200,7 +210,7 @@ export async function unsavePost(req: Request, res: Response, next: NextFunction
 export async function getComments(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await postsService.getComments(req.params['id'] as string, page, limit);
+    const result = await postsService.getComments(req.params['id'] as string, page, limit, { id: req.user?.sub, isAdmin: req.user?.role === 'ADMIN' });
     res.json(result);
   } catch (err) { next(err); }
 }

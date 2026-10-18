@@ -13,8 +13,25 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
+# backend/.env and backend/uploads/ used to be tracked in git. If the pulled commit
+# untracks them, git deletes them from this server's working tree, so keep a copy
+# and restore anything that went missing. No-op once they are no longer tracked.
+PRESERVE_DIR="$(mktemp -d)"
+trap 'rm -rf "$PRESERVE_DIR"' EXIT
+[ -f backend/.env ] && cp -p backend/.env "$PRESERVE_DIR/.env"
+[ -d backend/uploads ] && cp -a backend/uploads "$PRESERVE_DIR/uploads"
+
 echo "==> Pulling latest changes from main"
 git pull origin main
+
+if [ -f "$PRESERVE_DIR/.env" ] && [ ! -f backend/.env ]; then
+  cp -p "$PRESERVE_DIR/.env" backend/.env
+  echo "    restored backend/.env"
+fi
+if [ -d "$PRESERVE_DIR/uploads" ]; then
+  mkdir -p backend/uploads
+  cp -a -n "$PRESERVE_DIR/uploads/." backend/uploads/
+fi
 
 echo "==> Installing backend dependencies"
 cd "$REPO_ROOT/backend"
@@ -24,6 +41,8 @@ echo "==> Running database migrations"
 NODE_ENV=production npm run migrate
 
 echo "==> Running database seeds"
+# Reference data only is idempotent here. The initial ADMIN is created only when
+# SEED_ADMIN_PASSWORD (>= 12 chars) is set in backend/.env; there is no default password.
 NODE_ENV=production npm run seed
 
 echo "==> Importing/refreshing geography data (countries/states/cities)"

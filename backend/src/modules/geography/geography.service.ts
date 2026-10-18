@@ -1,6 +1,7 @@
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
 import { CitiesQueryDtoType } from './geography.dto';
+import { escapeLike } from '../../common/like';
 
 // ── Types ───────────────────────────────────────────────────────
 
@@ -197,7 +198,7 @@ export async function searchCities(params: CitiesQueryDtoType): Promise<Paginate
     let q = db('master_cities');
     if (divisionId) q = q.where({ state_id: divisionId });
     else if (countryId) q = q.where({ country_id: countryId });
-    if (search) q = q.andWhereILike('name', `%${search}%`);
+    if (search) q = q.andWhereILike('name', `%${escapeLike(search)}%`);
     return q;
   };
 

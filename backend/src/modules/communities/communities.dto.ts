@@ -25,18 +25,18 @@ const communityFields = z.object({
   no_category: z.boolean().optional(),
   country: z.string().optional(),
   country_id: z.number().int().positive().optional(),
-  is_private: z.boolean().optional().default(false),
-  is_global: z.boolean().optional().default(false),
-  is_default: z.boolean().optional().default(false),
+  is_private: z.boolean().optional(),
+  is_global: z.boolean().optional(),
+  is_default: z.boolean().optional(),
   // Which post tabs the community offers — any combination of Help,
   // Emergency and Enquire (admin-only choice; non-admin submissions always
   // end up ['ENQUIRE'] regardless of what's sent — enforced in the service).
-  community_modes: z.array(z.enum(['HELP', 'EMERGENCY', 'ENQUIRE'])).min(1, 'Select at least one community mode').optional().default(['ENQUIRE']),
+  community_modes: z.array(z.enum(['HELP', 'EMERGENCY', 'ENQUIRE'])).min(1, 'Select at least one community mode').optional(),
   // Hub = an official, admin-managed country community; Individual = a
   // regular user-interest group. Only admins may set HUB (enforced in the
   // service layer) — non-admin submissions always end up INDIVIDUAL.
-  community_type: z.enum(['HUB', 'INDIVIDUAL']).optional().default('INDIVIDUAL'),
-  rules: rulesSchema,
+  community_type: z.enum(['HUB', 'INDIVIDUAL']).optional(),
+  rules: z.array(z.string().trim().min(1).max(500, 'Each rule must be at most 500 characters')).max(20, 'A community can have at most 20 rules').optional(),
 });
 
 // ── Create — all mandatory fields are required ────────────────────────────────
