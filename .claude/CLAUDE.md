@@ -15,9 +15,9 @@ in the prompt, not here.
   the existing Express + Knex backend and Angular frontend.
 
 ## 2. Tech Stack
-- **Language(s):** TypeScript (backend `~5.7`, frontend `~5.7`).
+- **Language(s):** TypeScript (backend `~5.7`, frontend `~5.9`).
 - **Backend framework:** Express 5.
-- **Frontend framework:** Angular 19 (standalone components) with Angular Material 19 + Bootstrap 5.3.
+- **Frontend framework:** Angular 20 (standalone components) with Angular Material 20 + Bootstrap 5.3. Building it needs Node >= 20.19 (22.12+/24+), including on the production server (`scripts/deploy.sh` builds the frontend there).
 - **Database:** PostgreSQL, accessed via **Knex 3** query builder over the raw `pg` driver.
   (There is **no ORM** — Prisma was fully removed.)
 - **Key backend libraries:** `knex` + `pg` (DB & migrations/seeds), `zod` (validation of both env
