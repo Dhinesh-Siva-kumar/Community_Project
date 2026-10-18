@@ -2,8 +2,8 @@ import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
-import { generateTokenPair, verifyRefreshToken, JwtPayload } from '../../services/token.service';
-import { requestOtpDelivery, verifyOtp, getUserIdByPhone, isOtpVerified, clearOtp, isDeliveryConfigured } from '../../services/otp.service';
+import { generateTokenPair, verifyRefreshToken, hashRefreshToken, refreshTokenMatches, JwtPayload } from '../../services/token.service';
+import { requestOtpDelivery, verifyOtp, getUserIdByPhone, isOtpVerified, clearOtp, shouldEchoOtp } from '../../services/otp.service';
 import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { calculateProfileCompletion, getProfileCompletionBreakdown } from '../users/profile-completion';
@@ -133,7 +133,7 @@ export async function register(dto: RegisterDtoType) {
     }
   }
 
-  const hashedPassword = await bcrypt.hash(dto.password, 10);
+  const hashedPassword = await bcrypt.hash(dto.password, 12);
   const countryName = await lookupCountryName(dto.country_id);
 
   const [user] = await db('users')
@@ -155,7 +155,7 @@ export async function register(dto: RegisterDtoType) {
 
   const tokens = generateTokenPair(toJwtPayload(user as UserRow));
 
-  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
   if (dto.phone_no) clearOtp(dto.phone_no);
 
@@ -201,7 +201,7 @@ export async function login(dto: LoginDtoType) {
   if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
 
   const tokens = generateTokenPair(toJwtPayload(user));
-  await db('users').where({ id: user.id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+  await db('users').where({ id: user.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
   await logAudit(user.id, 'USER_LOGIN', undefined, 'users', user.id);
 
@@ -231,9 +231,10 @@ export async function adminLogin(dto: LoginDtoType) {
   if (!isPasswordValid) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
   if (user.role !== 'ADMIN') throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
+  if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
 
   const tokens = generateTokenPair(toJwtPayload(user));
-  await db('users').where({ id: user.id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+  await db('users').where({ id: user.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
   await logAudit(user.id, 'USER_LOGIN', { adminPanel: true }, 'users', user.id);
 
@@ -283,16 +284,19 @@ export async function forgotPasswordSendOtp(dto: ForgotPasswordDtoType): Promise
     .andWhere({ phone_no: dto.phoneNumber })
     .first() as UserRow | undefined;
 
-  if (!user) throw new AppError(404, 'User not found. Please check your details and try again.', 'USER_FOUND_CHECK_DETAILS');
+  const result: { success: boolean; message: string; devOtp?: string } = {
+    success: true,
+    message: 'If the details match an account, an OTP has been sent.',
+  };
+
+  // Same response whether or not the account exists, so this endpoint cannot
+  // be used to enumerate usernames/emails/phones.
+  if (!user || user.is_blocked) return result;
 
   const otp = await requestOtpDelivery(dto.phoneNumber, user.id);
 
-  const result: { success: boolean; message: string; devOtp?: string } = {
-    success: true,
-    message: 'OTP sent successfully',
-  };
-
-  if (env.NODE_ENV === 'development' || !isDeliveryConfigured()) {
+  // Echoed only in development, or under the explicit OTP_ECHO_ON_SCREEN bridge while no sender is configured.
+  if (shouldEchoOtp()) {
     result.devOtp = otp;
   }
 
@@ -311,8 +315,9 @@ export async function resetPasswordVerify(dto: ResetPasswordDtoType): Promise<{ 
     throw new AppError(400, otpResult.message, 'OTP_VERIFICATION_FAILED');
   }
 
-  const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
-  await db('users').where({ id: userId }).update({ password: hashedPassword });
+  const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
+  // Revoke existing sessions: a reset must invalidate any refresh token an attacker may hold.
+  await db('users').where({ id: userId }).update({ password: hashedPassword, refresh_token: null });
 
   clearOtp(dto.phoneNumber);
 
@@ -330,12 +335,16 @@ export async function refreshToken(rawToken: string) {
 
     const user = await db('users').where({ id: payload.sub }).first() as UserRow | undefined;
 
-    if (!user || user.refresh_token !== rawToken) {
+    if (!user || !refreshTokenMatches(user.refresh_token, rawToken)) {
       throw new AppError(401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+    if (user.is_blocked || user.is_active === false) {
+      await db('users').where({ id: user.id }).update({ refresh_token: null });
+      throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
     }
 
     const tokens = generateTokenPair(toJwtPayload(user));
-    await db('users').where({ id: user.id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+    await db('users').where({ id: user.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
     return tokens;
   } catch (err) {
@@ -388,6 +397,10 @@ async function verifyGoogleToken(credential: string) {
     });
     const payload = ticket.getPayload();
     if (!payload) throw new AppError(400, 'Invalid Google credential. Please try again.', 'INVALID_GOOGLE_CREDENTIAL');
+    // An unverified Google e-mail must not become the e-mail on one of our accounts.
+    if (payload.email && payload.email_verified === false) {
+      throw new AppError(400, 'Your Google email address is not verified.', 'GOOGLE_EMAIL_NOT_VERIFIED');
+    }
     return payload;
   } catch (err) {
     if (err instanceof AppError) throw err;
@@ -468,7 +481,7 @@ export async function googleInitiate(dto: GoogleInitiateDtoType) {
   if (existingGoogle) {
     if (existingGoogle.is_blocked) throw new AppError(403, 'Your account has been blocked.', 'ACCOUNT_HAS_BEEN_BLOCKED_2');
     const tokens = generateTokenPair(toJwtPayload(existingGoogle));
-    await db('users').where({ id: existingGoogle.id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+    await db('users').where({ id: existingGoogle.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
     await logAudit(existingGoogle.id, 'USER_LOGIN', { google: true }, 'users', existingGoogle.id);
     return {
       needsUsername: false as const,
@@ -517,7 +530,7 @@ export async function googleInitiate(dto: GoogleInitiateDtoType) {
     .returning('*');
 
   const tokens = generateTokenPair(toJwtPayload(user as UserRow));
-  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
   // Enrol the new user in any active default communities they qualify for
   await autoJoinDefaultCommunities((user as UserRow).id, countryName);
@@ -554,7 +567,7 @@ export async function googleComplete(dto: GoogleCompleteDtoType) {
   const existingGoogle = await db('users').where({ google_id: googleId }).first() as UserRow | undefined;
   if (existingGoogle) {
     const tokens = generateTokenPair(toJwtPayload(existingGoogle));
-    await db('users').where({ id: existingGoogle.id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+    await db('users').where({ id: existingGoogle.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
     await logAudit(existingGoogle.id, 'USER_LOGIN', { google: true }, 'users', existingGoogle.id);
     return {
       isNewUser: false as const,
@@ -589,7 +602,7 @@ export async function googleComplete(dto: GoogleCompleteDtoType) {
     .returning('*');
 
   const tokens = generateTokenPair(toJwtPayload(user as UserRow));
-  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: tokens.refreshToken, last_active_at: db.fn.now() });
+  await db('users').where({ id: (user as UserRow).id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
 
   // Enrol the new user in any active default communities they qualify for
   await autoJoinDefaultCommunities((user as UserRow).id, countryName);

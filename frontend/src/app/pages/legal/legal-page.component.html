@@ -1,0 +1,162 @@
+<article class="legal">
+  <nav class="legal-nav">
+    <a routerLink="/privacy" [class.active]="page() === 'privacy'">Privacy Policy</a>
+    <a routerLink="/terms" [class.active]="page() === 'terms'">Terms of Use</a>
+    <a routerLink="/account-deletion" [class.active]="page() === 'account-deletion'">Delete account</a>
+  </nav>
+
+  <h1>{{ title() }}</h1>
+  <p class="legal-updated">Last updated: {{ lastUpdated }}</p>
+
+  @switch (page()) {
+    @case ('privacy') {
+      <p>
+        This policy explains what information {{ appName }} (the website and the Android / iOS apps) collects,
+        why, and the choices you have. {{ appName }} is a community platform for the Tamil diaspora: communities,
+        posts, businesses, events, jobs and Student Connect.
+      </p>
+
+      <h2>Information we collect</h2>
+      <ul>
+        <li><strong>Account details</strong>: name, user name, email address, phone / WhatsApp number, password (stored hashed), and your country, region, city and postcode.</li>
+        <li><strong>Profile details you choose to add</strong>: photo, bio, interests, profession and, for Student Connect, study details and verification documents.</li>
+        <li><strong>Content you create</strong>: posts, comments, likes, photos and videos, communities, business, event and job listings, reports and messages.</li>
+        <li><strong>Google sign-in</strong>: if you use it, we receive your name, email address and profile photo from Google.</li>
+        <li><strong>Technical data</strong>: IP address, device / browser type and request logs, used for security and abuse prevention.</li>
+      </ul>
+      <p>We do <strong>not</strong> sell your data, show third-party advertising or track you across other apps and websites.</p>
+
+      <h2>How we use it</h2>
+      <ul>
+        <li>To run your account and show your content to the communities and audiences you choose.</li>
+        <li>To verify your email / phone with one-time codes (sent by email or WhatsApp).</li>
+        <li>To send notifications about activity on your account.</li>
+        <li>To moderate content, act on reports and keep the platform safe.</li>
+        <li>To place businesses and events on a map using the address you enter.</li>
+      </ul>
+
+      <h2>Service providers</h2>
+      <p>
+        We use trusted providers only to operate the service: hosting, email delivery, Twilio (WhatsApp one-time codes),
+        Google (sign-in and maps / geocoding) and OpenAI (translating content between English and Tamil). They process data on our behalf
+        and may not use it for their own purposes.
+      </p>
+
+      <h2>Who can see your information</h2>
+      <p>
+        Your public profile and approved content are visible to other members according to each community's visibility.
+        Contact details on listings you publish (e.g. a business phone number) are shown to other users. Student
+        verification documents are visible only to you and {{ appName }} administrators.
+      </p>
+
+      <h2>Security and retention</h2>
+      <p>
+        Data is sent over encrypted connections (HTTPS). On mobile, sign-in tokens are kept in the device's secure storage.
+        We keep your data while your account exists. When you delete your account it is permanently removed, apart from
+        minimal security audit records we must keep.
+      </p>
+
+      <h2>Your choices and rights</h2>
+      <ul>
+        <li>View and edit your profile at any time in the app.</li>
+        <li>Block other members, and report content or users.</li>
+        <li><a routerLink="/account-deletion">Delete your account</a> and its data permanently.</li>
+        <li>Contact us to access, correct or export your data.</li>
+      </ul>
+
+      <h2>Children</h2>
+      <p>{{ appName }} is not intended for children under 13, and we do not knowingly collect their data.</p>
+
+      <h2>Contact</h2>
+      <p>Questions about privacy: <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>.</p>
+    }
+
+    @case ('terms') {
+      <p>By creating an account or using {{ appName }} you agree to these terms.</p>
+
+      <h2>Your account</h2>
+      <ul>
+        <li>Give accurate information and keep your password secret. You are responsible for activity on your account.</li>
+        <li>You must be at least 13 years old (or the minimum age in your country).</li>
+      </ul>
+
+      <h2>Zero tolerance for objectionable content and abusive users</h2>
+      <p>You must not post or send content that:</p>
+      <ul>
+        <li>is hateful, harassing, threatening, bullying or discriminatory;</li>
+        <li>is sexually explicit, violent or graphic;</li>
+        <li>is illegal, fraudulent, spam or misleading (including fake jobs, businesses or events);</li>
+        <li>infringes someone else's rights or shares their private information without consent.</li>
+      </ul>
+      <p>
+        Posts can require administrator approval before they are visible. Any member can <strong>report</strong> content
+        or users and <strong>block</strong> a member, which hides that member's posts and comments from them. We review
+        reports promptly (normally within 24 hours), remove offending content and suspend or remove users who break these
+        terms.
+      </p>
+
+      <h2>Your content</h2>
+      <p>
+        You own the content you post. You give {{ appName }} permission to store and show it to the audiences you choose,
+        for as long as it stays on the platform. You can delete your content, or your whole account, at any time.
+      </p>
+
+      <h2>Listings</h2>
+      <p>
+        Businesses, events and jobs are published by members. {{ appName }} does not verify every listing and is not a party
+        to any arrangement between users. Use your own judgement.
+      </p>
+
+      <h2>Termination</h2>
+      <p>
+        You can stop using {{ appName }} and <a routerLink="/account-deletion">delete your account</a> whenever you like. We
+        may suspend accounts that break these terms.
+      </p>
+
+      <h2>Disclaimer</h2>
+      <p>
+        The service is provided "as is". To the extent the law allows, {{ appName }} is not liable for content posted by
+        users or for losses that come from using the service.
+      </p>
+
+      <h2>Contact</h2>
+      <p><a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a></p>
+    }
+
+    @case ('account-deletion') {
+      <p>You can permanently delete your {{ appName }} account and its data at any time.</p>
+
+      <h2>In the mobile app</h2>
+      <ol>
+        <li>Open <strong>Profile</strong>.</li>
+        <li>Tap <strong>Delete account</strong>.</li>
+        <li>Type <strong>DELETE</strong> to confirm.</li>
+      </ol>
+
+      <h2>On the website</h2>
+      <ol>
+        <li>Sign in and open <strong>My Profile</strong>.</li>
+        <li>In the <strong>Delete account</strong> section, click <strong>Delete my account</strong>.</li>
+        <li>Type <strong>DELETE</strong> to confirm.</li>
+      </ol>
+
+      <h2>Can't sign in?</h2>
+      <p>
+        Email <a [href]="'mailto:' + contactEmail + '?subject=Account%20deletion%20request'">{{ contactEmail }}</a> from the
+        email address on your account (or include your phone number). We will verify it is you and delete the account
+        within 30 days.
+      </p>
+
+      <h2>What is deleted</h2>
+      <ul>
+        <li>Your profile, photo, contact details and settings.</li>
+        <li>Your posts, comments, likes, saved items, reports and messages.</li>
+        <li>Communities, businesses, events and job listings you created, and your Student Connect profile and documents.</li>
+      </ul>
+      <p>
+        Deletion is immediate and cannot be undone. A minimal security audit record (that an account was deleted, with no
+        profile content) is kept as the law requires.
+      </p>
+    }
+  }
+</article>

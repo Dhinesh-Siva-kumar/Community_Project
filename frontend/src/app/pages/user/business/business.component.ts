@@ -37,6 +37,7 @@ import { ReportReason } from '../../../core/models';
 import { GuestPreviewBannerComponent } from '../../../shared/components/guest-preview-banner/guest-preview-banner.component';
 import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
+import { mailtoHref } from '../../../shared/utils/contact-links';
 
 type ViewState = 'categories' | 'list' | 'detail';
 
@@ -1021,9 +1022,9 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
     const win = window.open('', '_blank');
     if (win) {
       win.opener = null;
-      win.location.href = 'mailto:' + email;
+      win.location.href = mailtoHref(email);
     } else {
-      window.location.href = 'mailto:' + email;
+      window.location.href = mailtoHref(email);
     }
   }
 

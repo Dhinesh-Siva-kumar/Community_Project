@@ -64,6 +64,36 @@ class ProfileRepositoryImpl implements ProfileRepository {
         return _prefs(jsonObject(res.data));
       });
 
+  @override
+  Future<void> deleteAccount() => guardApi(() async {
+        await _dio.delete<Object?>('/users/me', data: {'confirm': 'DELETE'});
+      });
+
+  @override
+  Future<List<BlockedMember>> blockedMembers() => guardApi(() async {
+        final res = await _dio.get<Object?>('/users/blocks');
+        final list = res.data is List<dynamic> ? res.data as List<dynamic> : const <dynamic>[];
+        return [
+          for (final item in list.whereType<Map<String, dynamic>>())
+            BlockedMember(
+              id: item['id'] as String,
+              userName: _s(item['userName']) ?? '',
+              displayName: _s(item['displayName']) ?? _s(item['userName']) ?? '',
+              avatar: _s(item['avatar']),
+            ),
+        ];
+      });
+
+  @override
+  Future<void> blockMember(String userId) => guardApi(() async {
+        await _dio.post<Object?>('/users/blocks/${Uri.encodeComponent(userId)}');
+      });
+
+  @override
+  Future<void> unblockMember(String userId) => guardApi(() async {
+        await _dio.delete<Object?>('/users/blocks/${Uri.encodeComponent(userId)}');
+      });
+
   static NotificationPreferences _prefs(Map<String, dynamic> j) {
     final muted = j['mutedTypes'];
     return NotificationPreferences(

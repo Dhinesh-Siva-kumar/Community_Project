@@ -497,28 +497,37 @@ export async function seed(knex: Knex): Promise<void> {
   // Admin user
   // ------------------------------------------------------------------
   console.log('Seeding admin user...');
-  const adminPassword = await bcrypt.hash('Admin@123', 10);
+  // Production never gets a well-known default: the admin is only created when
+  // SEED_ADMIN_PASSWORD is provided. Non-production keeps the dev convenience default.
+  const isProd = process.env['NODE_ENV'] === 'production';
+  const seedAdminPassword = process.env['SEED_ADMIN_PASSWORD'] ?? (isProd ? '' : 'Admin@123');
+  if (isProd && seedAdminPassword.length < 12) {
+    console.warn('Skipping admin seed: set SEED_ADMIN_PASSWORD (min 12 chars) to create the initial admin in production.');
+  }
 
-  const indiaRow = await knex('master_countries')
-    .where({ name: 'India' })
-    .first();
-  const indiaId: number | null = indiaRow ? (indiaRow as { id: number }).id : null;
+  if (!isProd || seedAdminPassword.length >= 12) {
+    const adminPassword = await bcrypt.hash(seedAdminPassword, 12);
+    const indiaRow = await knex('master_countries')
+      .where({ name: 'India' })
+      .first();
+    const indiaId: number | null = indiaRow ? (indiaRow as { id: number }).id : null;
 
-  await knex('users')
-    .insert({
-      user_name: 'admin',
-      display_name: 'Administrator',
-      email: 'admin@tamilconnect.com',
-      password: adminPassword,
-      role: 'ADMIN',
-      role_level: 100,
-      country_id: indiaId,
-      is_active: true,
-    })
-    .onConflict('user_name')
-    .ignore();
+    await knex('users')
+      .insert({
+        user_name: 'admin',
+        display_name: 'Administrator',
+        email: 'admin@tamilconnect.com',
+        password: adminPassword,
+        role: 'ADMIN',
+        role_level: 100,
+        country_id: indiaId,
+        is_active: true,
+      })
+      .onConflict('user_name')
+      .ignore();
 
-  console.log('Admin user seeded: username=admin, password=Admin@123');
+    console.log('Admin user seeded (username=admin).');
+  }
 
   // ------------------------------------------------------------------
   // Business Categories

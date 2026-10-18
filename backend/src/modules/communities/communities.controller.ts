@@ -89,7 +89,7 @@ export async function leave(req: Request, res: Response, next: NextFunction): Pr
 export async function getMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await communitiesService.getMembers(req.params['id'] as string, page, limit);
+    const result = await communitiesService.getMembers(req.params['id'] as string, page, limit, { id: req.user!.sub, isAdmin: req.user!.role === 'ADMIN' });
     res.json(result);
   } catch (err) { next(err); }
 }

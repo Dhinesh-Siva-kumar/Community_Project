@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/feedback_widgets.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/legal_links.dart';
 import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/reason_dialog.dart';
@@ -23,6 +25,7 @@ import '../../community/presentation/screens/create_post_screen.dart';
 import '../../feed/domain/entities/post.dart';
 import '../../feed/presentation/widgets/post_card.dart';
 import '../domain/profile.dart';
+import 'account_safety.dart';
 import 'profile_controllers.dart';
 
 /// My profile (both roles): photo, details, completion, and shortcuts to
@@ -123,10 +126,34 @@ class ProfileScreen extends ConsumerWidget {
                         onTap: () => context.push('$basePath/notifications'),
                       ),
                       ListTile(
+                        leading: const Icon(Icons.block),
+                        title: Text(tr('Blocked users')),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('$basePath/blocked'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.privacy_tip_outlined),
+                        title: Text(tr('Privacy Policy')),
+                        trailing: const Icon(Icons.open_in_new, size: 18),
+                        onTap: () => openExternal(context, legalUri(ref.read(appConfigProvider).apiBaseUrl, 'privacy')),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.description_outlined),
+                        title: Text(tr('Terms of Use')),
+                        trailing: const Icon(Icons.open_in_new, size: 18),
+                        onTap: () => openExternal(context, legalUri(ref.read(appConfigProvider).apiBaseUrl, 'terms')),
+                      ),
+                      ListTile(
                         leading: Icon(Icons.logout, color: theme.colorScheme.error),
                         title: Text(tr('Log out'), style: TextStyle(color: theme.colorScheme.error)),
                         onTap: () => _logout(context, ref),
                       ),
+                      if (!p.isAdmin)
+                        ListTile(
+                          leading: Icon(Icons.delete_forever_outlined, color: theme.colorScheme.error),
+                          title: Text(tr('Delete account'), style: TextStyle(color: theme.colorScheme.error)),
+                          onTap: () => deleteAccountFlow(context, ref),
+                        ),
                     ],
                   );
                 }),

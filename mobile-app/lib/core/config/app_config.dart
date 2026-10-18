@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AppEnvironment { dev, prod }
@@ -41,7 +42,10 @@ class AppConfig {
   /// URL scheme in `ios/Runner/Info.plist`).
   final String googleIosClientId;
 
-  bool get googleSignInEnabled => googleWebClientId.isNotEmpty;
+  /// Off on iOS: App Store guideline 4.8 requires Sign in with Apple whenever
+  /// a third-party login is offered, so iOS uses email / phone login only.
+  bool get googleSignInEnabled =>
+      googleWebClientId.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS;
 
   bool get isDev => environment == AppEnvironment.dev;
 

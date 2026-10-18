@@ -1091,3 +1091,12 @@ export interface Report {
   adminNote: string | null;
   reporter: { id: string; displayName: string | null; userName: string | null };
 }
+
+/** GET /api/users/blocks — a member the signed-in user has blocked. */
+export interface BlockedMember {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatar: string | null;
+  blockedAt: string;
+}

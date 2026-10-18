@@ -16,7 +16,10 @@ async function getTransporter(): Promise<Transporter> {
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     });
   } else {
-    // Ethereal fallback for development
+    // Ethereal is a public test inbox: outside development it would leak real mail (OTPs included).
+    if (env.NODE_ENV !== 'development') {
+      throw new Error('SMTP is not configured (SMTP_HOST/SMTP_USER/SMTP_PASS)');
+    }
     const testAccount = await nodemailer.createTestAccount();
     transporter = nodemailer.createTransport({
       host: 'smtp.ethereal.email',
@@ -24,7 +27,7 @@ async function getTransporter(): Promise<Transporter> {
       secure: false,
       auth: { user: testAccount.user, pass: testAccount.pass },
     });
-    console.log('[EmailService] Using Ethereal test account:', testAccount.user);
+    console.log('[EmailService] Using an Ethereal test account (development only).');
   }
 
   return transporter;
@@ -46,10 +49,12 @@ export async function sendEmail(options: {
       text: options.text,
     });
     console.log('[EmailService] Message sent:', info.messageId);
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) console.log('[EmailService] Preview URL:', previewUrl);
+    if (env.NODE_ENV === 'development') {
+      const previewUrl = nodemailer.getTestMessageUrl(info);
+      if (previewUrl) console.log('[EmailService] Preview URL:', previewUrl);
+    }
   } catch (err) {
-    console.error('[EmailService] Failed to send email:', err);
+    console.error('[EmailService] Failed to send email:', err instanceof Error ? err.message : 'unknown error');
     // Don't throw — email failure should never crash a request
   }
 }

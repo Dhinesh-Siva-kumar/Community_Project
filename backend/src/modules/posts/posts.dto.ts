@@ -4,7 +4,7 @@ import { z } from 'zod';
 // which no longer exposes .partial()/.omit(), so the update variants have to
 // branch off the plain object first.
 const PostBaseDto = z.object({
-  content: z.string().min(1, 'Content is required'),
+  content: z.string().min(1, 'Content is required').max(10000, 'Content is too long'),
   communityId: z.string().uuid('Valid community ID required'),
   type: z.enum(['GENERAL', 'HELP', 'EMERGENCY', 'ENQUIRY']).optional(),
   images: z
@@ -91,7 +91,7 @@ export const RequestMoreInfoPostDto = z.object({
 });
 
 export const AddCommentDto = z.object({
-  content: z.string().min(1, 'Comment content is required'),
+  content: z.string().min(1, 'Comment content is required').max(2000, 'Comment is too long'),
 });
 
 export const PaginationQueryDto = z.object({

@@ -12,6 +12,7 @@ import '../../../../core/utils/share.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/reason_dialog.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../profile/presentation/account_safety.dart';
 import '../../data/repositories/feed_repository_impl.dart';
 import '../../domain/entities/post.dart';
 import '../controllers/post_actions.dart';
@@ -74,6 +75,8 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  Future<void> _block() => blockMember(context, userId: widget.post.author.id, name: widget.post.author.name);
+
   Future<void> _run(Future<void> Function(PostActions a) action) async {
     try {
       await action(widget.actions);
@@ -84,6 +87,15 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Content from members blocked this session disappears immediately.
+    return Consumer(
+      builder: (context, ref, _) => ref.watch(hiddenAuthorsProvider).contains(widget.post.author.id)
+          ? const SizedBox.shrink()
+          : _buildCard(context),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final post = widget.post;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -203,11 +215,17 @@ class _PostCardState extends State<PostCard> {
               PopupMenuButton<String>(
                 tooltip: tr('More options'),
                 icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
-                onSelected: (a) => a == 'share' ? shareItem(context, ShareType.post, post.id, title: post.communityName) : _report(),
+                onSelected: (a) => switch (a) {
+                  'share' => shareItem(context, ShareType.post, post.id, title: post.communityName),
+                  'block' => _block(),
+                  _ => _report(),
+                },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'share', child: ListTile(leading: const Icon(Icons.share_outlined), title: Text(tr('Share')))),
-                  if (!_isMine)
+                  if (!_isMine) ...[
                     PopupMenuItem(value: 'report', child: ListTile(leading: const Icon(Icons.flag_outlined), title: Text(tr('Report post')))),
+                    PopupMenuItem(value: 'block', child: ListTile(leading: const Icon(Icons.block), title: Text(tr('Block user')))),
+                  ],
                 ],
               ),
             ],

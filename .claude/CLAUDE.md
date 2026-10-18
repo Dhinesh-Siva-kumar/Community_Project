@@ -104,6 +104,8 @@ API — never add mobile-only business logic or schema changes. Full guide: `mob
 install            npm install
 dev                npm run dev              # nodemon + ts-node, watches src/
 build              npm run build            # tsc -> dist/
+test               npm test                 # security unit tests (node:test, no DB)
+test:integration   npm run test:integration # DB-backed; only runs on a *_test database (see README)
 start              npm run start            # node dist/src/server.js
 migrate            npm run migrate          # knex migrate:latest
 migrate:rollback   npm run migrate:rollback # knex migrate:rollback
@@ -182,10 +184,19 @@ test      npm test           # ng test (Karma + Jasmine)
 - Keep `README.md` and this file consistent when the stack or structure changes.
 
 ## 9. Known Issues / Quirks
-- `backend/.env.example` currently contains a **real-looking `DB_PASSWORD`** value — treat it as a
-  leaked credential to scrub/rotate; use placeholders going forward.
-- `knexfile.ts` has leftover `console.log` debug lines (including printing `DB_PASSWORD`) — a good
-  early cleanup target for the stabilize/refactor effort.
+- **Security hardening (done):** `.env.example` and `knexfile.ts` no longer carry/print secrets, and the
+  default access-token TTL is 2h. `backend/.env` and `backend/uploads/` were once tracked in git; they are now
+  untracked and ignored, but **the old secrets still exist in git history and must be rotated**. `scripts/deploy.sh`
+  backs up/restores `backend/.env` and `backend/uploads/` around `git pull` for that reason.
+- **Uploads ownership:** `saveBufferToFile` records each stored file in `upload_ownership` (user bound via
+  `services/user-context.ts` by `authenticate`). Services that accept client-supplied `/uploads/...` paths call
+  `assertOwnsUploads()`; non-admins can only reference files they uploaded or that are already on the record.
+- **Re-moderation:** a non-admin edit that changes moderated fields of an APPROVED post/business/job/event sends
+  it back to PENDING (`common/moderation.ts`). Rejecting an APPROVED business/job returns 409 (reject hard-deletes).
+- **Seeds:** `npm run seed` creates the `admin` user in production only if `SEED_ADMIN_PASSWORD` (>= 12 chars) is set.
+- **OTP on screen:** the code is returned as `devOtp` only in `development`, or in other environments while the opt-in
+  `OTP_ECHO_ON_SCREEN=true` bridge is set AND no Twilio sender is configured (`shouldEchoOtp()` in `otp.service.ts`). While
+  it is on, anyone can pass phone verification and reset accounts whose username+phone they know; remove it once Twilio exists.
 - Some frontend files are very large (e.g. `pages/landing/landing.component.*` and several
   `*.scss`); refactor with care.
 - `GOOGLE_MAPS_API_KEY` is a **frontend-only** value (set in `frontend/src/environments/`), not a
@@ -199,7 +210,9 @@ test      npm test           # ng test (Karma + Jasmine)
 - **Mobile app API URL** comes only from `mobile-app/env/*.json` via `--dart-define-from-file`
   (Android emulator → `10.0.2.2`, physical phone → laptop LAN IP). Plain HTTP is allowed in
   **debug builds only** (Android `src/debug` network config; iOS "Debug Network Exceptions" build
-  phase). Release Android builds still use the debug signing key until a keystore is configured.
+  phase). Release Android builds are signed only via the git-ignored `android/key.properties`
+  (upload keystore); without it the release build fails on purpose. Never re-add debug signing:
+  Play Protect flags it as harmful. Store-compliance checklist: `mobile-app/README.md` §4.
 - **One refresh token per user:** `users.refresh_token` is a single column, so a login on mobile
   invalidates the web session's refresh token and vice versa.
 

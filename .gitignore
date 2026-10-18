@@ -1,6 +1,20 @@
 # Each package keeps its own detailed .gitignore (backend/, frontend/,
-# mobile-app/). This root file only backstops the mobile app's outputs and
-# local-only environment file in case the nested one is ever removed.
+# mobile-app/). This root file backstops secrets and runtime data in case a
+# nested one is ever removed or added too late.
+
+# Secrets / local environment (templates stay tracked)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Runtime data (user uploads, private verification documents) and logs
+backend/uploads/
+backend/private-uploads/
+*.log
+node_modules/
 
 # Flutter mobile app
 mobile-app/build/
