@@ -1,6 +1,6 @@
 # Community Project
 
-A full-stack community platform built with **Express**, **Angular 19**, and **PostgreSQL**, plus a **Flutter** mobile app (Android + iOS) that uses the same API. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
+A full-stack community platform built with **Express**, **Angular 20**, and **PostgreSQL**, plus a **Flutter** mobile app (Android + iOS) that uses the same API. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
 
 ---
 
@@ -8,7 +8,7 @@ A full-stack community platform built with **Express**, **Angular 19**, and **Po
 
 | Layer     | Technology                                      |
 |-----------|-------------------------------------------------|
-| Frontend  | Angular 19, Angular Material 19, Bootstrap 5.3  |
+| Frontend  | Angular 20, Angular Material 20, Bootstrap 5.3  |
 | Backend   | Express 5, TypeScript 5.7                       |
 | Database  | PostgreSQL 14+                                  |
 | DB access | Knex 3 query builder over the `pg` driver (no ORM) |
@@ -23,7 +23,7 @@ A full-stack community platform built with **Express**, **Angular 19**, and **Po
 
 Make sure the following are installed before starting:
 
-- **Node.js** v18 or higher — https://nodejs.org
+- **Node.js** v20.19 or higher (or v22.12+ / v24+; required by Angular 20 and sharp) — https://nodejs.org
 - **npm** v9 or higher (comes with Node.js)
 - **PostgreSQL** v14 or higher — https://www.postgresql.org/download
 - **Angular CLI** (optional, for `ng` commands)
@@ -363,7 +363,7 @@ Community_Project/
 │       ├── core/               # config, network (Dio + auth/refresh), storage, router, theme
 │       └── features/           # greeting, auth (data/domain/presentation), home
 │
-└── frontend/                   # Angular 19 app (standalone components)
+└── frontend/                   # Angular 20 app (standalone components)
     └── src/
         ├── app/
         │   ├── core/           # services, models, guards, interceptors
