@@ -3,7 +3,7 @@ import { OAuth2Client } from 'google-auth-library';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
 import { generateTokenPair, verifyRefreshToken, hashRefreshToken, refreshTokenMatches, JwtPayload } from '../../services/token.service';
-import { requestOtpDelivery, verifyOtp, getUserIdByPhone, isOtpVerified, clearOtp, isDeliveryConfigured } from '../../services/otp.service';
+import { requestOtpDelivery, verifyOtp, getUserIdByPhone, isOtpVerified, clearOtp, shouldEchoOtp } from '../../services/otp.service';
 import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { calculateProfileCompletion, getProfileCompletionBreakdown } from '../users/profile-completion';
@@ -295,8 +295,8 @@ export async function forgotPasswordSendOtp(dto: ForgotPasswordDtoType): Promise
 
   const otp = await requestOtpDelivery(dto.phoneNumber, user.id);
 
-  // Only ever echo the OTP in a real development environment.
-  if (env.NODE_ENV === 'development') {
+  // Echoed only in development, or under the explicit OTP_ECHO_ON_SCREEN bridge while no sender is configured.
+  if (shouldEchoOtp()) {
     result.devOtp = otp;
   }
 

@@ -244,11 +244,29 @@ test('a user can only attach files they uploaded themselves', async () => {
 // ── auth hardening ───────────────────────────────────────────────────────
 test('forgot-password answers identically for existing and unknown accounts', async () => {
   const u = await mkUser('fp', { phone_no: '+15550009999' });
-  const known = await api('POST', '/auth/forgot-password', undefined, { usernameOrEmail: u.userName, phoneNumber: '+15550009999' });
-  const unknown = await api('POST', '/auth/forgot-password', undefined, { usernameOrEmail: 'nobody_here_xyz', phoneNumber: '+15550000000' });
-  assert.equal(known.status, unknown.status);
+  const known = await api('POST', '/auth/forgot-password/send-otp', undefined, { usernameOrEmail: u.userName, phoneNumber: '+15550009999' });
+  const unknown = await api('POST', '/auth/forgot-password/send-otp', undefined, { usernameOrEmail: 'nobody_here_xyz', phoneNumber: '+15550000000' });
+  // Guard against comparing two error responses: both must be real, successful answers.
+  assert.equal(known.status, 200, JSON.stringify(known.json));
+  assert.equal(unknown.status, 200, JSON.stringify(unknown.json));
   assert.equal(known.json['message'], unknown.json['message']);
-  assert.equal('devOtp' in known.json, false);
+  assert.equal('devOtp' in known.json, false, 'OTP must not be echoed outside development by default');
+});
+
+test('OTP_ECHO_ON_SCREEN bridge returns the code on the real route while enabled', async () => {
+  // The "ignored once a sender is configured" half is a unit test (shouldEchoOtp); doing it here
+  // would make the server call the real Twilio API.
+  const { env } = await import('../src/config/env');
+  const u = await mkUser('fpbridge', { phone_no: '+15550008888' });
+  const savedFlag = env.OTP_ECHO_ON_SCREEN;
+  try {
+    env.OTP_ECHO_ON_SCREEN = true;
+    const echoed = await api('POST', '/auth/forgot-password/send-otp', undefined, { usernameOrEmail: u.userName, phoneNumber: '+15550008888' });
+    assert.equal(echoed.status, 200, JSON.stringify(echoed.json));
+    assert.match(String(echoed.json['devOtp']), /^[0-9]{6}$/);
+  } finally {
+    env.OTP_ECHO_ON_SCREEN = savedFlag;
+  }
 });
 
 test('refresh tokens are persisted hashed, and a blocked user cannot refresh', async () => {

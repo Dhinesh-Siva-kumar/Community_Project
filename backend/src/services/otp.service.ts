@@ -74,6 +74,16 @@ export function isDeliveryConfigured(): boolean {
 }
 
 /**
+ * Whether the API may return the OTP to the caller (shown as `devOtp` on screen):
+ * always in development, and in other environments only while the opt-in
+ * OTP_ECHO_ON_SCREEN bridge is set AND no real sender is configured, so
+ * configuring Twilio switches it off even if the flag is left in place.
+ */
+export function shouldEchoOtp(): boolean {
+  return env.NODE_ENV === 'development' || (env.OTP_ECHO_ON_SCREEN && !isDeliveryConfigured());
+}
+
+/**
  * Delivers the OTP to the recipient via WhatsApp (Twilio), falling back to a
  * plain SMS (also Twilio) if the WhatsApp send fails and an SMS sender is
  * configured. Logs to the console instead when no Twilio credentials are

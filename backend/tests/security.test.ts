@@ -15,6 +15,8 @@ import { saveBufferToFile } from '../src/services/upload-storage.service';
 import { escapeLike } from '../src/common/like';
 import { contentChanged } from '../src/common/moderation';
 import { assertOwnsUploads } from '../src/services/upload-ownership.service';
+import { env } from '../src/config/env';
+import { shouldEchoOtp } from '../src/services/otp.service';
 
 // ── tokens ──────────────────────────────────────────────────────────────
 test('refresh token is compared by hash, constant-time, and legacy plaintext still works', () => {
@@ -149,4 +151,27 @@ test('assertOwnsUploads short-circuits for admins, empty input, external URLs an
   await assertOwnsUploads('u1', false, undefined);
   await assertOwnsUploads('u1', false, ['https://cdn.example.com/a.png']);
   await assertOwnsUploads('u1', false, ['/uploads/x/a.png'], ['/uploads/x/a.png']);
+});
+
+// ── OTP on-screen bridge ─────────────────────────────────────────────────
+test('shouldEchoOtp: off by default, on in development, opt-in bridge only while no sender is configured', () => {
+  const saved = { ...env };
+  const set = (patch: Partial<typeof env>) => Object.assign(env, saved, patch);
+  try {
+    const noSender = { TWILIO_ACCOUNT_SID: undefined, TWILIO_AUTH_TOKEN: undefined, TWILIO_WHATSAPP_FROM: undefined, TWILIO_SMS_FROM: undefined };
+
+    set({ ...noSender, NODE_ENV: 'production', OTP_ECHO_ON_SCREEN: false });
+    assert.equal(shouldEchoOtp(), false, 'production without the flag must not echo');
+
+    set({ ...noSender, NODE_ENV: 'development', OTP_ECHO_ON_SCREEN: false });
+    assert.equal(shouldEchoOtp(), true, 'development echoes');
+
+    set({ ...noSender, NODE_ENV: 'production', OTP_ECHO_ON_SCREEN: true });
+    assert.equal(shouldEchoOtp(), true, 'bridge flag echoes while no sender exists');
+
+    set({ NODE_ENV: 'production', OTP_ECHO_ON_SCREEN: true, TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_SMS_FROM: '+15550001111' });
+    assert.equal(shouldEchoOtp(), false, 'configuring a sender switches the bridge off even if the flag remains');
+  } finally {
+    Object.assign(env, saved);
+  }
 });

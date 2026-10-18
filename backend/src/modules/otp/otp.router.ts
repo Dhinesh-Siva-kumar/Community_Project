@@ -1,7 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import * as otpService from '../../services/otp.service';
 import { checkPhoneExists } from '../auth/auth.service';
-import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { otpLimiter } from '../../middleware/rateLimiter';
 import { SendOtpDto, VerifyOtpDto } from './otp.dto';
@@ -26,7 +25,7 @@ router.post('/send-otp', otpLimiter, async (req: Request, res: Response, next: N
     const otp = await otpService.requestOtpDelivery(mobile);
 
     const response: Record<string, unknown> = { success: true, message: 'OTP sent' };
-    if (env.NODE_ENV === 'development') {
+    if (otpService.shouldEchoOtp()) {
       response['devOtp'] = otp;
     }
 

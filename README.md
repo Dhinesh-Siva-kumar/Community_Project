@@ -135,6 +135,7 @@ GOOGLE_CLIENT_ID=
 | `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account (**development only** - in other environments email is not sent without SMTP) |
 | `DB_SSL_REJECT_UNAUTHORIZED` | no (true) | Production DB TLS certificate verification; set `false` only for a self-signed DB certificate |
 | `SEED_ADMIN_PASSWORD`   | prod seed | Password (min 12 chars) for the initial `admin` user created by `npm run seed`; in production the admin is **not** created without it. Remove it from `.env` after the first run |
+| `OTP_ECHO_ON_SCREEN`    | no (off) | **Temporary, insecure bridge:** `true` returns the OTP in the API response (shown on screen) when no Twilio sender is configured; always on in `development`. Remove once Twilio is set up |
 | `TWILIO_*`              | no       | WhatsApp OTP via Twilio; omit to disable                    |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | no | OpenAI integration; omit to disable                       |
 | `GOOGLE_CLIENT_ID`      | no       | Google OAuth client ID; omit to disable Google sign-in      |

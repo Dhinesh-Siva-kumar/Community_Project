@@ -194,6 +194,9 @@ test      npm test           # ng test (Karma + Jasmine)
 - **Re-moderation:** a non-admin edit that changes moderated fields of an APPROVED post/business/job/event sends
   it back to PENDING (`common/moderation.ts`). Rejecting an APPROVED business/job returns 409 (reject hard-deletes).
 - **Seeds:** `npm run seed` creates the `admin` user in production only if `SEED_ADMIN_PASSWORD` (>= 12 chars) is set.
+- **OTP on screen:** the code is returned as `devOtp` only in `development`, or in other environments while the opt-in
+  `OTP_ECHO_ON_SCREEN=true` bridge is set AND no Twilio sender is configured (`shouldEchoOtp()` in `otp.service.ts`). While
+  it is on, anyone can pass phone verification and reset accounts whose username+phone they know; remove it once Twilio exists.
 - Some frontend files are very large (e.g. `pages/landing/landing.component.*` and several
   `*.scss`); refactor with care.
 - `GOOGLE_MAPS_API_KEY` is a **frontend-only** value (set in `frontend/src/environments/`), not a
