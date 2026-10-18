@@ -11,6 +11,7 @@ import app from '../src/app';
 import { generateAccessToken } from '../src/services/token.service';
 import { hashRefreshToken } from '../src/services/token.service';
 import * as businessService from '../src/modules/business/business.service';
+import { ensureTamilyaCommunity } from '../scripts/create-tamilya-community';
 
 let server: Server;
 let base = '';
@@ -282,4 +283,70 @@ test('refresh tokens are persisted hashed, and a blocked user cannot refresh', a
   await db('users').where({ id: u.id }).update({ is_blocked: true });
   const res = await api('POST', '/auth/refresh', undefined, { refreshToken: refresh });
   assert.ok(res.status === 401 || res.status === 403, `expected rejection, got ${res.status}`);
+});
+
+// ── official "Tamilya" community setup (runs on every deploy) ────────────
+// Regression: the script used to look the community up by NAME, so after an admin renamed it
+// the next deploy created a second one. These run only on the throwaway *_test database.
+test('official community is found by its flags after a rename and is never duplicated', async () => {
+  const admin = await mkUser('tcadmin', { role: 'ADMIN' });
+  const member = await mkUser('tcmember');
+  await db('communities').where({ is_readonly: true }).del(); // throwaway DB: start from "none exists"
+
+  const first = await ensureTamilyaCommunity();
+  assert.equal(first.created, true);
+  assert.equal(first.matchedBy, 'created');
+  created.communities.push(first.communityId);
+
+  // An admin renames it (the production situation).
+  await db('communities').where({ id: first.communityId }).update({ name: 'Tamilya Worldwide (renamed)' });
+
+  const second = await ensureTamilyaCommunity();
+  assert.equal(second.created, false, 'a renamed official community must not be recreated');
+  assert.equal(second.communityId, first.communityId);
+  assert.equal(second.matchedBy, 'flags');
+  assert.equal(second.name, 'Tamilya Worldwide (renamed)', 'the admin-chosen name must be left alone');
+  assert.equal((await db('communities').where({ is_readonly: true }).count({ n: '*' }).first())?.n, '1');
+  assert.equal((await db('communities').where({ name: 'Tamilya' }).count({ n: '*' }).first())?.n, '0');
+
+  // Everyone is enrolled in the one official community.
+  const members = await db('community_members').where({ community_id: first.communityId }).pluck('user_id');
+  assert.ok(members.includes(admin.id) && members.includes(member.id));
+
+  // --repair re-applies flags but still must not rename it back.
+  const repaired = await ensureTamilyaCommunity({ repair: true });
+  assert.equal(repaired.communityId, first.communityId);
+  assert.equal((await db('communities').where({ id: first.communityId }).first()).name, 'Tamilya Worldwide (renamed)');
+});
+
+test('with two flagged communities the oldest is used, none is created or deleted, and the extra is reported', async () => {
+  const admin = await mkUser('tcadmin2', { role: 'ADMIN' });
+  await db('communities').where({ is_readonly: true }).del();
+
+  const original = await ensureTamilyaCommunity();
+  created.communities.push(original.communityId);
+  await db('communities').where({ id: original.communityId }).update({ name: 'Original (renamed)' });
+
+  // The accidental duplicate, created later with the old official name.
+  const duplicateId = await mkCommunity(admin.id, {
+    name: 'Tamilya', status: 'APPROVED', is_active: true, is_default: true, is_global: true, is_readonly: true,
+    created_at: new Date(Date.now() + 60_000),
+  });
+
+  const again = await ensureTamilyaCommunity();
+  assert.equal(again.communityId, original.communityId, 'the oldest community must win');
+  assert.deepEqual(again.duplicateIds, [duplicateId]);
+  assert.equal((await db('communities').where({ is_readonly: true }).count({ n: '*' }).first())?.n, '2', 'nothing may be created or deleted');
+});
+
+test('a community that kept the official name but lost its flags is reused, not duplicated', async () => {
+  const admin = await mkUser('tcadmin3', { role: 'ADMIN' });
+  await db('communities').where({ is_readonly: true }).del();
+  const unflagged = await mkCommunity(admin.id, { name: 'Tamilya', status: 'APPROVED', is_active: true, is_readonly: false, is_default: false, is_global: false });
+
+  const result = await ensureTamilyaCommunity();
+  assert.equal(result.created, false);
+  assert.equal(result.communityId, unflagged);
+  assert.equal(result.matchedBy, 'name');
+  assert.equal((await db('communities').where({ name: 'Tamilya' }).count({ n: '*' }).first())?.n, '1');
 });
