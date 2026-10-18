@@ -561,9 +561,21 @@
 
 <div class="lp-section-divider"></div>
 
-<!-- ═══ HOW IT WORKS — four steps on one track that light up in order
-     (Step 1 → Step 4) when the section scrolls into view. ═══ -->
+<!-- ═══ HOW IT WORKS — matches the Figma reference (Tamilya · Why Tamilya
+     Bento Grid, node 19:349): four uniform white cards, a flat colored
+     number badge + "Step N" label, title, description. The static mock has
+     no animation, so the motion layer is this build's own addition: a jet
+     hops across each gutter — appearing, arcing over, disappearing — as the
+     section scrolls into view and the next card lights up, rather than one
+     plane flying the full row. ═══ -->
 <section id="how-it-works" class="jr-band">
+  <!-- Ambient drifting clouds behind the whole band — purely decorative,
+       ties the "flying abroad" motif into the section background. -->
+  <div class="hw-sky" aria-hidden="true">
+    <svg class="hw-cloud hw-cloud--1" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+    <svg class="hw-cloud hw-cloud--2" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+    <svg class="hw-cloud hw-cloud--3" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+  </div>
   <div class="lp-wrap jr-wrap">
     <div class="sh-head rv">
       <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.timeline_pill' | translate }}</span>
@@ -572,24 +584,70 @@
     </div>
 
     @if (('landing.steps' | translate); as steps) {
-      <!-- Four steps on one track. When the section scrolls into view the steps
-           light up one after another — Step 1 → Step 4 — while the line fills
-           between them, then it stays complete. Pure CSS (driven by .rv → .in). -->
       <div class="hw-track rv" role="list">
-        <span class="hw-line" aria-hidden="true"><span class="hw-line-fill"></span></span>
-        @for (s of steps; track s.num; let i = $index) {
+        <!-- Mobile-only: straight dashed progress line behind the stacked
+             cards (desktop has no equivalent — the gutter hops below carry
+             that role there instead). -->
+        <div class="hw-flight" aria-hidden="true">
+          <span class="hw-line" aria-hidden="true"><span class="hw-line-fill"></span></span>
+        </div>
+        @for (s of steps; track s.num; let i = $index; let last = $last) {
           <div class="hw-step" role="listitem" [style.--i]="i">
-            <span class="hw-dot" aria-hidden="true">
+            <!-- Mobile-only: small numbered/check dot to the left of the
+                 stacked card (the desktop journey line becomes a single
+                 vertical line + per-card dot here instead). -->
+            <span class="hw-dot" aria-hidden="true" [style.background]="journeyAccent(i).bg" [style.color]="journeyAccent(i).color" [style.borderColor]="journeyAccent(i).color">
               <span class="hw-dot-num">{{ i + 1 }}</span>
-              <i class="bi bi-check-lg hw-dot-done"></i>
+              <svg class="hw-dot-done" viewBox="0 0 24 24" [style.background]="journeyAccent(i).color"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
             </span>
             <div class="hw-card">
-              <span class="hw-ic" aria-hidden="true"><i class="bi" [ngClass]="s.icon"></i></span>
-              <span class="hw-eyebrow">{{ 'landing.timeline_step_label' | translate }} {{ i + 1 }}</span>
-              <h3 class="hw-title">{{ s.title }}</h3>
-              <p class="hw-desc">{{ s.desc }}</p>
+              <div class="hw-art" [class]="'hw-art--' + i" aria-hidden="true"></div>
+              <div class="hw-card-body">
+                <div class="hw-card-top">
+                  <span class="hw-num-badge" [style.background]="journeyAccent(i).bg" [style.color]="journeyAccent(i).color">{{ s.num }}</span>
+                  <span class="hw-eyebrow" [style.color]="journeyAccent(i).color">{{ 'landing.timeline_step_label' | translate }} {{ i + 1 }}</span>
+                </div>
+                <div class="hw-card-text">
+                  <!-- The visible text types itself in (see journeyTyped() /
+                       setupJourneyTyping() in landing.component.ts); the real,
+                       complete string stays on the element itself via
+                       aria-label so screen readers get one stable announcement
+                       instead of a mutating, piecemeal one. -->
+                  <h3 class="hw-title" [attr.aria-label]="s.title">
+                    <span aria-hidden="true">{{ s.title.slice(0, journeyTyped()[i].title) }}</span>
+                    @if (journeyTyped()[i].title < s.title.length) {
+                      <span class="hw-caret" aria-hidden="true"></span>
+                    }
+                  </h3>
+                  <p class="hw-desc" [attr.aria-label]="s.desc">
+                    <span aria-hidden="true">{{ s.desc.slice(0, journeyTyped()[i].desc) }}</span>
+                    @if (journeyTyped()[i].desc > 0 && journeyTyped()[i].desc < s.desc.length) {
+                      <span class="hw-caret" aria-hidden="true"></span>
+                    }
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
+          @if (!last) {
+            <!-- Desktop-only: a jet hops across this one gutter — appears,
+                 arcs over, disappears — right as the next card lights up,
+                 instead of one plane flying the whole row. -->
+            <span class="hw-hop" aria-hidden="true" [style.left.%]="(i + 1) * 25" [style.--i]="i">
+              <svg class="hw-hop-route" viewBox="0 0 110 60" preserveAspectRatio="none">
+                <path class="hw-hop-route-bg" d="M 5 45 Q 55 8 105 45" />
+                <path class="hw-hop-route-fill" pathLength="100" d="M 5 45 Q 55 8 105 45" />
+              </svg>
+              <span class="hw-jet">
+                <svg viewBox="0 0 40 40">
+                  <polygon class="hw-jet-fuselage" points="2,20 9,19.2 36,19.5 39,20 36,20.5 9,20.8" />
+                  <polygon class="hw-jet-wing" points="23,2 31,20 23,38 15,20" />
+                  <polygon class="hw-jet-tailwing" points="9,13 13,20 9,27 5,20" />
+                  <polygon class="hw-jet-fin" points="4,20 7,12 10,19" />
+                </svg>
+              </span>
+            </span>
+          }
         }
       </div>
     }

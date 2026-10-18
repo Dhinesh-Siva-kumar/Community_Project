@@ -5,7 +5,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ThemeService } from '../../core/services/theme.service';
 import { LanguageService } from '../../core/services/language.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
@@ -81,6 +81,16 @@ const POST_TYPE_BADGE: Record<string, { labelKey: string; bg: string; color: str
   GENERAL:   { labelKey: 'user.dashboard.postType.general',   bg: '#eff6ff', color: '#1d4ed8' },
 };
 
+// Per-step number-badge colors for the "How It Works" journey cards — matches
+// the Figma reference (Tamilya · Why Tamilya Bento Grid, node 19:349) exactly;
+// indexed by step position (0-3), not tied to the i18n step content.
+const JOURNEY_STEP_ACCENT: ReadonlyArray<{ bg: string; color: string }> = [
+  { bg: '#fbeedf', color: '#e9954a' },
+  { bg: '#ede8ee', color: '#8356d1' },
+  { bg: '#efeeea', color: '#579872' },
+  { bg: '#fbeedf', color: '#d96d32' },
+];
+
 // All visible landing-page text lives in the shared catalogs under the
 // `landing.*` namespace — see public/assets/i18n/{en,ta}.json. The card decks
 // (features, steps, testimonials, …) are arrays of objects there, so switching
@@ -102,6 +112,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     private el: ElementRef,
     private zone: NgZone,
     private languageService: LanguageService,
+    private translateService: TranslateService,
     private themeService: ThemeService,
     private contactService: ContactService,
     private discoveryService: DiscoveryService,
@@ -120,6 +131,81 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   initialFor(name: string | undefined | null): string {
     const trimmed = (name ?? '').trim();
     return trimmed ? trimmed.charAt(0).toUpperCase() : '?';
+  }
+
+  /** Number-badge colors for a "How It Works" journey card — see JOURNEY_STEP_ACCENT above. */
+  journeyAccent(i: number): { bg: string; color: string } {
+    return JOURNEY_STEP_ACCENT[i] ?? JOURNEY_STEP_ACCENT[0];
+  }
+
+  // ── "How It Works" title/description type themselves in once the journey
+  // track scrolls into view. journeyTyped()[i] holds how many characters of
+  // that step's title/desc are currently revealed — the template slices the
+  // real, LIVE s.title/s.desc (already reactive to language switches via the
+  // | translate pipe) by this count, so this state is only ever a number,
+  // never a frozen copy of the text itself. See setupJourneyTyping(). ──
+  journeyTyped = signal<{ title: number; desc: number }[]>(
+    Array.from({ length: 4 }, () => ({ title: 0, desc: 0 }))
+  );
+  private journeyTypeObserver?: IntersectionObserver;
+  private journeyTypeTimers: ReturnType<typeof setTimeout>[] = [];
+
+  /** Watches the journey track and kicks off the per-card typing sequence the first time it scrolls into view. */
+  private setupJourneyTyping(): void {
+    const track = this.el.nativeElement.querySelector('#how-it-works .hw-track');
+    if (!track) return;
+    this.journeyTypeObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            this.startJourneyTyping();
+            this.journeyTypeObserver?.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -50px 0px' }
+    );
+    this.journeyTypeObserver.observe(track);
+  }
+
+  /** Schedules the character-by-character reveal for every step, staggered the same $hw-gap (0.6s) apart as the card entrance animations in _design3.scss. */
+  private startJourneyTyping(): void {
+    const steps = this.translateService.instant('landing.steps') as Array<{ title: string; desc: string }>;
+    if (!Array.isArray(steps) || !steps.length) return;
+
+    const reducedMotion = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      this.journeyTyped.set(steps.map(s => ({ title: s.title.length, desc: s.desc.length })));
+      return;
+    }
+
+    const HW_GAP_MS = 600;       // keep in sync with $hw-gap in _design3.scss
+    const START_OFFSET_MS = 910; // matches when --t + the card-text fade-in settles
+    const TITLE_MS_PER_CHAR = 45;
+    const DESC_MS_PER_CHAR = 18;
+    const GAP_TITLE_TO_DESC = 150;
+
+    this.zone.runOutsideAngular(() => {
+      steps.forEach((s, i) => {
+        const stepStart = i * HW_GAP_MS + START_OFFSET_MS;
+        this.scheduleJourneyField(i, 'title', s.title, stepStart, TITLE_MS_PER_CHAR);
+        const descStart = stepStart + s.title.length * TITLE_MS_PER_CHAR + GAP_TITLE_TO_DESC;
+        this.scheduleJourneyField(i, 'desc', s.desc, descStart, DESC_MS_PER_CHAR);
+      });
+    });
+  }
+
+  private scheduleJourneyField(i: number, field: 'title' | 'desc', text: string, startMs: number, msPerChar: number): void {
+    for (let c = 1; c <= text.length; c++) {
+      this.journeyTypeTimers.push(setTimeout(() => {
+        this.zone.run(() => this.journeyTyped.update(arr => {
+          const next = [...arr];
+          next[i] = { ...next[i], [field]: c };
+          return next;
+        }));
+      }, startMs + c * msPerChar));
+    }
   }
 
   /** Post-type badge (label key + colors) for the Home stage card — see POST_TYPE_BADGE above. */
@@ -460,6 +546,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     if (isPlatformBrowser(this.platformId)) {
       this.setupSectionObserver();
       this.setupRevealObserver();
+      this.setupJourneyTyping();
       this.setupMasonry();
       // after first paint, so the arrow/fade state reflects the real overflow
       requestAnimationFrame(() => this.onCountryScroll());
@@ -469,6 +556,8 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   ngOnDestroy(): void {
     this.sectionObserver?.disconnect();
     this.revealObserver?.disconnect();
+    this.journeyTypeObserver?.disconnect();
+    this.journeyTypeTimers.forEach(t => clearTimeout(t));
     this.masonryRo?.disconnect();
     this.masonryMo?.disconnect();
     if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.masonryFrame);

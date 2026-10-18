@@ -1074,98 +1074,281 @@ $wyb-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 // ============================================================
-// HOW IT WORKS — four steps on one track, animated once: Step 1 → Step 4
+// HOW IT WORKS — four illustrated step cards connected by a dashed flight
+// route, animated once: Step 1 → Step 4 as the section scrolls into view,
+// with a plane flying the route and "landing" at each step in turn.
 // ============================================================
-$hw-ease: cubic-bezier(0.22, 1, 0.36, 1);
-$hw-gap: 0.75s; // time between one step lighting up and the next
+$hw-ease: cubic-bezier(0.22, 1, 0.36, 1); // smooth, no-overshoot settle — card/text entrances
+$hw-spring: cubic-bezier(0.34, 1.56, 0.64, 1); // gentle overshoot — pops, badges, hover response
+$hw-gap: 0.6s; // time between one step lighting up and the next
+
+// band needs to clip + anchor the drifting cloud backdrop below
+.jr-band { position: relative; overflow: hidden; }
+
+// Ambient drifting clouds behind the whole band — purely decorative, loops
+// forever independent of the scroll-reveal sequence (paused under reduced
+// motion below).
+.hw-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+// custom cloud silhouette (3 overlapping ellipses + a base) instead of an
+// icon-font glyph — fill, not color, since it's real SVG geometry now.
+.hw-cloud {
+  position: absolute; aspect-ratio: 64 / 40; fill: color-mix(in srgb, #F59E0B 16%, var(--lp-bg-alt)); filter: blur(0.5px);
+}
+.hw-cloud--1 { top: 9%;  left: -12%; width: 84px; opacity: 0.5;  animation: hwdrift 46s linear infinite; }
+.hw-cloud--2 { top: 58%; left: -16%; width: 54px; opacity: 0.32; animation: hwdrift 60s linear infinite -14s; }
+.hw-cloud--3 { top: 30%; left: -9%;  width: 40px; opacity: 0.4;  animation: hwdrift 36s linear infinite -6s; }
+@keyframes hwdrift { to { transform: translateX(130vw); } }
+:host[data-theme="dark"] {
+  .hw-cloud { fill: color-mix(in srgb, #F59E0B 10%, var(--lp-bg-alt)); }
+}
 
 .hw-track {
   position: relative; width: 100%; list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; align-items: stretch;
   // the reveal itself is handled per step below — keep the list in place
   &.rv { opacity: 1; transform: none; }
-  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-left: 64px; }
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-left: 64px; }
 }
 
-// connecting line through the step dots, filling 1 → 4
+// Mobile-only straight dashed progress line behind the stacked cards (same
+// draw-in technique as before, via clip-path since it has no SVG path
+// length to key off). Desktop has no row-spanning line — the gutter hops
+// below are self-contained instead.
+.hw-flight {
+  display: none;
+  @media (max-width: 900px) { display: block; position: absolute; left: 25px; top: 10px; bottom: 10px; width: 3px; z-index: 0; pointer-events: none; }
+}
 .hw-line {
-  position: absolute; left: 12.5%; right: 12.5%; top: 27px; height: 4px; border-radius: 4px;
-  background: color-mix(in srgb, #F59E0B 18%, var(--lp-border));
-  @media (max-width: 900px) { left: 25px; right: auto; top: 28px; bottom: 28px; width: 4px; height: auto; }
+  position: absolute; inset: 0; width: 3px;
+  background-image: repeating-linear-gradient(180deg, color-mix(in srgb, #F59E0B 40%, var(--lp-border)) 0 7px, transparent 7px 15px);
 }
 .hw-line-fill {
-  position: absolute; inset: 0; border-radius: inherit;
-  background: linear-gradient(90deg, #F59E0B, #B45309);
-  transform: scaleX(0); transform-origin: left center;
-  @media (max-width: 900px) { background: linear-gradient(180deg, #F59E0B, #B45309); transform: scaleY(0); transform-origin: center top; }
+  position: absolute; inset: 0;
+  background-image: repeating-linear-gradient(180deg, #F59E0B 0 7px, transparent 7px 15px);
+  clip-path: inset(0 0 100% 0);
 }
-.hw-track.in .hw-line-fill { animation: hwfill calc(#{$hw-gap} * 3) 0.35s linear forwards; }
-@keyframes hwfill { to { transform: none; } }
+.hw-track.in .hw-line-fill { animation: hwfillmobile calc(#{$hw-gap} * 3) 0.35s linear forwards; }
+@keyframes hwfillmobile { to { clip-path: inset(0 0 0% 0); } }
 
-.hw-step {
-  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px;
-  @media (max-width: 900px) { flex-direction: row; align-items: flex-start; text-align: left; gap: 0; }
+// ── Desktop-only: a jet hops across each gutter, localized to that one
+// card-to-card transition, instead of one plane flying the full row. Each
+// .hw-hop carries its own little dashed arc + jet, positioned on its own
+// gutter and triggered the moment the NEXT card lights up — i + 1 gutters
+// matching the i + 1 cards already lit. ──
+.hw-hop {
+  position: absolute; top: -50px; left: 0; width: 126px; height: 64px; transform: translateX(-50%);
+  z-index: 3; pointer-events: none;
+  @media (max-width: 900px) { display: none; }
 }
+.hw-hop-route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hw-hop-route-bg, .hw-hop-route-fill { fill: none; stroke-linecap: round; stroke-width: 3px; }
+.hw-hop-route-bg { stroke: color-mix(in srgb, #F59E0B 40%, var(--lp-border)); stroke-dasharray: 2 6; opacity: 0; }
+.hw-hop-route-fill { stroke: #F59E0B; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+.hw-track.in .hw-hop {
+  .hw-hop-route-bg { animation: hwhopshow 0.01s calc((var(--i) + 1) * #{$hw-gap} - 0.14s) linear forwards; }
+  .hw-hop-route-fill { animation: hwhopshow 0.01s calc((var(--i) + 1) * #{$hw-gap} - 0.14s) linear forwards, hwhoproute 0.5s calc((var(--i) + 1) * #{$hw-gap} - 0.14s) linear forwards; }
+  .hw-jet { animation: hwhopjet 0.75s calc((var(--i) + 1) * #{$hw-gap} - 0.14s) linear forwards; }
+}
+@keyframes hwhopshow { to { opacity: 1; } }
+@keyframes hwhoproute { to { stroke-dashoffset: 0; } }
+
+// The jet: a realistic top-down silhouette (fuselage, swept main wings,
+// tail wings, fin) rather than a folded-paper dart — appears at this
+// gutter's left edge, arcs up and over, fades out at the right edge, so it
+// reads as a hop between the two adjacent cards rather than a continuous
+// flight across the whole row. One fixed amber identity across all three
+// hops (not per-step) — same "journey" color as the dashed arc it flies.
+.hw-jet {
+  position: absolute; left: 0%; top: 80%; width: 38px; height: 38px; opacity: 0;
+  display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, #FDE68A 65%, transparent) 0%, transparent 72%);
+  transform: translate(-50%, -50%) rotate(-8deg);
+  filter: drop-shadow(0 3px 6px rgba(124, 45, 18, 0.4));
+  svg { width: 100%; height: 100%; }
+}
+// visible for most of the hop (a long dwell at full opacity/scale in the
+// middle) rather than a quick blink, with only a brief fade at each end
+@keyframes hwhopjet {
+  0%   { left: 0%;   top: 80%; opacity: 0;   transform: translate(-50%, -50%) rotate(-16deg) scale(0.65); }
+  10%  { opacity: 1; transform: translate(-50%, -50%) rotate(-14deg) scale(1); }
+  50%  { left: 50%;  top: 2%;  opacity: 1;   transform: translate(-50%, -50%) rotate(0deg) scale(1.15); }
+  90%  { opacity: 1; transform: translate(-50%, -50%) rotate(14deg) scale(1); }
+  100% { left: 100%; top: 80%; opacity: 0;   transform: translate(-50%, -50%) rotate(16deg) scale(0.65); }
+}
+.hw-jet-fuselage, .hw-jet-tailwing, .hw-jet-fin { fill: #E9954A; }
+.hw-jet-wing { fill: #B9672B; }
+
+.hw-step { position: relative; }
+// Mobile-only numbered/check dot (desktop hides this — the vertical line
+// alone carries that role there instead). Colors are set inline per-card
+// from journeyAccent(i) (see landing.component.ts) to match the Figma
+// badge colors exactly; this rule only handles shape/structure.
 .hw-dot {
-  position: relative; z-index: 1; flex: none; width: 58px; height: 58px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-family: $lp-font; font-size: 20px; font-weight: $font-weight-extrabold;
-  color: #B45309; background: var(--lp-card-bg);
-  border: 3px solid color-mix(in srgb, #F59E0B 35%, var(--lp-border));
-  box-shadow: 0 6px 14px rgba(124, 45, 18, 0.08);
-  .hw-dot-done { position: absolute; font-size: 24px; color: #fff; opacity: 0; transform: scale(0.4); }
-  @media (max-width: 900px) { position: absolute; left: -64px; top: 0; }
+  display: none;
+  @media (max-width: 900px) {
+    position: absolute; left: -64px; top: 6px; z-index: 1; display: flex; flex: none; width: 44px; height: 44px; border-radius: 50%;
+    align-items: center; justify-content: center;
+    font-family: $lp-font; font-size: 17px; font-weight: $font-weight-extrabold;
+    border: 3px solid; opacity: 0.45; transform: scale(0.82);
+    box-shadow: 0 6px 14px rgba(48, 35, 25, 0.1);
+  }
+  .hw-dot-done {
+    position: absolute; width: 19px; height: 19px; border-radius: 50%; opacity: 0; transform: scale(0.4);
+    path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  }
 }
+// Card: a full-bleed photo card — the standalone per-step illustration
+// (public/assets/landing/journey/step-0..3.png, pre-cropped from the
+// original composite so each is an isolated character with no baked-in
+// text or neighboring scene) covers the whole card; a gradient scrim keeps
+// the badge/label/title/desc legible wherever they land. Same "photo +
+// scrim" convention already used by .bc, .bc-comm, .ev-cover and .ab-photo
+// elsewhere on this page.
 .hw-card {
-  position: relative; width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 26px 22px 24px; border-radius: 22px;
-  background: var(--lp-card-bg); border: 1px solid var(--lp-border); box-shadow: var(--lp-shadow);
-  opacity: 0.35; transform: translateY(14px);
-  @media (max-width: 900px) { align-items: flex-start; padding: 18px 18px 20px; }
+  position: relative; z-index: 1; width: 100%; height: 100%; min-width: 0; min-height: 260px; display: flex; flex-direction: column;
+  border-radius: 22px; overflow: hidden;
+  background: var(--lp-card-bg); border: 1px solid var(--lp-border); box-shadow: 0 10px 24px -6px rgba(48, 35, 25, 0.13);
+  opacity: 0.35; transform: translateY(16px);
+  transition: transform 0.35s $hw-ease, box-shadow 0.35s $hw-ease;
+  &:hover { transform: translateY(-4px); box-shadow: 0 18px 32px -8px rgba(48, 35, 25, 0.18); }
+  // a light warm tint at the top (just enough for the badge to sit on),
+  // nearly clear through the upper-middle so the character's face/body
+  // reads at full color, then ramps up solidly starting around the
+  // half-way point so the title/desc block — which can start as high as
+  // ~45% down on short-description cards — always lands on a genuinely
+  // dark, legible backdrop rather than a half-measure. Warm brown, not
+  // flat black, so it still reads as a tint rather than a heavy shadow.
+  &::before {
+    content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg,
+      rgba(40, 24, 8, 0.25) 0%,
+      rgba(40, 24, 8, 0.03) 18%,
+      rgba(32, 19, 7, 0.4) 46%,
+      rgba(20, 11, 3, 0.84) 66%,
+      rgba(14, 8, 2, 0.92) 100%);
+  }
 }
-.hw-ic {
-  width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
-  font-size: 22px; color: #B45309; background: color-mix(in srgb, #FBBF24 22%, var(--lp-card-bg));
-  @media (max-width: 900px) { width: 44px; height: 44px; font-size: 19px; }
+:host[data-theme="dark"] .hw-card::before {
+  background: linear-gradient(180deg,
+    rgba(0, 0, 0, 0.4) 0%,
+    rgba(0, 0, 0, 0.05) 18%,
+    rgba(0, 0, 0, 0.3) 46%,
+    rgba(0, 0, 0, 0.78) 66%,
+    rgba(0, 0, 0, 0.88) 100%);
 }
-.hw-eyebrow { margin-top: 4px; font-size: 11px; font-weight: $font-weight-bold; letter-spacing: 0.14em; text-transform: uppercase; color: #D97706; }
-.hw-title { margin: 0; font-family: $lp-font; font-size: 18px; font-weight: $font-weight-bold; line-height: 1.3; color: var(--lp-text); }
-.hw-desc { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--lp-text2); }
 
-// ── the sequence: each step lights up $hw-gap after the previous one ──
+// ── illustration: a standalone, pre-cropped photo per step — true full-bleed
+// cover now that each file holds exactly one scene (no shared-sprite
+// position math needed, so no risk of bleeding into a neighbor or the
+// original mockup's own baked-in text). ──
+.hw-art {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-repeat: no-repeat; background-size: cover; background-position: center;
+  opacity: 0; transform: scale(0.96);
+}
+.hw-art--0 { background-image: url('/assets/landing/journey/step-0.png'); }
+.hw-art--1 { background-image: url('/assets/landing/journey/step-1.png'); }
+.hw-art--2 { background-image: url('/assets/landing/journey/step-2.png'); }
+.hw-art--3 { background-image: url('/assets/landing/journey/step-3.png'); }
+
+.hw-card-body {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  gap: 10px; justify-content: space-between;
+  padding: 20px 20px 24px;
+  @media (max-width: 900px) { padding: 18px 18px 22px; }
+}
+
+.hw-card-top { display: flex; align-items: center; gap: 10px; }
+// Flat rounded-square number badge — bg/color set inline from
+// journeyAccent(i), matching the Figma reference's exact per-step hexes.
+// transition (separate from its entrance animation below) gives it a
+// playful little wiggle on card hover.
+.hw-num-badge {
+  flex: none; min-width: 42px; height: 38px; padding: 0 8px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: $lp-font; font-size: 17px; font-weight: $font-weight-extrabold;
+  opacity: 0; transform: scale(0.7);
+  transition: transform 0.35s $hw-spring;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  color: #fff;
+}
+.hw-card:hover .hw-num-badge { transform: scale(1.08) rotate(-5deg); }
+// a small glass pill (not bare colored text) so the label stays legible
+// regardless of what's locally behind it in the photo
+.hw-eyebrow {
+  display: inline-flex; align-items: center; width: fit-content;
+  padding: 3px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-size: 13px; font-weight: $font-weight-bold; opacity: 0; transform: translateY(6px);
+}
+
+// Title + description stay snug together as one block — .hw-card-body's own
+// justify-content: space-between pushes the slack from unequal card
+// heights into the gap ABOVE this block, between it and the badge row,
+// rather than stranding it below the description. White now that both sit
+// over a photo + scrim instead of a plain card surface.
+.hw-card-text { display: flex; flex-direction: column; gap: 8px; opacity: 0; transform: translateY(10px); }
+.hw-title { margin: 0; font-family: $lp-font; font-size: 19px; font-weight: $font-weight-bold; line-height: 1.3; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35); }
+.hw-desc { margin: 0; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.95); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 6px rgba(0, 0, 0, 0.3); }
+
+// ── the sequence: each step lights up $hw-gap after the previous one, and
+// within that, content cascades front-to-back — card frame, then the
+// illustration, then badge (springing in), then the "Step N" label, then
+// the title/description — instead of the whole card appearing as one flat
+// block. ──
 .hw-track.in .hw-step {
   --t: calc(var(--i) * #{$hw-gap} + 0.2s);
-  .hw-card { animation: hwcard 0.6s var(--t) $hw-ease forwards; }
-  .hw-dot { animation: hwdot 0.5s var(--t) $hw-ease forwards; }
-  .hw-ic { animation: hwic 0.5s var(--t) $hw-ease forwards; }
+  .hw-card { animation: hwcard 0.55s var(--t) $hw-ease forwards; }
+  .hw-art { animation: hwartfade 0.5s calc(var(--t) + 0.05s) $hw-ease forwards; }
+  .hw-num-badge { animation: hwicon 0.55s calc(var(--t) + 0.1s) $hw-spring forwards; }
+  .hw-eyebrow { animation: hwfade 0.4s calc(var(--t) + 0.18s) $hw-ease forwards; }
+  .hw-card-text { animation: hwfade 0.45s calc(var(--t) + 0.26s) $hw-ease forwards; }
+  .hw-dot { animation: hwdot 0.55s var(--t) $hw-spring forwards; }
 }
-// earlier steps flip to a ✓ once the next one starts; the last stays highlighted
+// mobile dots flip to a ✓ once the next step starts; the last stays highlighted
 .hw-track.in .hw-step:not(:last-child) {
-  .hw-dot { animation: hwdot 0.5s var(--t) $hw-ease forwards, hwdone 0.4s calc(var(--t) + #{$hw-gap}) $hw-ease forwards; }
+  .hw-dot { animation: hwdot 0.55s var(--t) $hw-spring forwards, hwdone 0.4s calc(var(--t) + #{$hw-gap}) $hw-ease forwards; }
   .hw-dot-num { animation: hwhide 0.2s calc(var(--t) + #{$hw-gap}) forwards; }
-  .hw-dot-done { animation: hwshow 0.35s calc(var(--t) + #{$hw-gap}) $hw-ease forwards; }
-}
-.hw-track.in .hw-step:last-child .hw-card {
-  animation: hwcard 0.6s var(--t) $hw-ease forwards, hwglow 0.6s calc(var(--t) + 0.4s) $hw-ease forwards;
+  .hw-dot-done { animation: hwshow 0.35s calc(var(--t) + #{$hw-gap}) $hw-spring forwards; }
 }
 @keyframes hwcard { to { opacity: 1; transform: none; } }
-@keyframes hwdot { to { color: #3B1A03; background: #FBBF24; border-color: #F59E0B; transform: scale(1.08); box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.22), 0 10px 20px rgba(217, 119, 6, 0.25); } }
-@keyframes hwdone { to { background: #B45309; border-color: #B45309; transform: none; box-shadow: 0 6px 14px rgba(124, 45, 18, 0.18); } }
+@keyframes hwartfade { to { opacity: 1; transform: none; } }
+@keyframes hwicon { to { opacity: 1; transform: none; } }
+@keyframes hwfade { to { opacity: 1; transform: none; } }
+@keyframes hwdot { to { opacity: 1; transform: scale(1.08); } }
+@keyframes hwdone { to { transform: none; } }
 @keyframes hwhide { to { opacity: 0; } }
 @keyframes hwshow { to { opacity: 1; transform: none; } }
-@keyframes hwic { to { color: #fff; background: linear-gradient(135deg, #F59E0B, #B45309); box-shadow: 0 10px 20px rgba(180, 83, 9, 0.25); } }
-@keyframes hwglow { to { border-color: #F59E0B; box-shadow: 0 18px 36px rgba(217, 119, 6, 0.2); } }
+
+// Typing caret — a real element (not a pure ::after) so it can be
+// conditionally removed once that field finishes, rather than just hidden.
+.hw-caret {
+  display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.15em;
+  background: currentColor; animation: hwcaret 0.9s steps(1) infinite;
+}
+@keyframes hwcaret { 50% { opacity: 0; } }
 
 // reduced motion: show the finished state straight away
 @media (prefers-reduced-motion: reduce) {
-  .hw-track .hw-line-fill { transform: none; animation: none !important; }
+  .hw-track .hw-line-fill { clip-path: inset(0 0 0% 0) !important; animation: none !important; }
   .hw-track .hw-card { opacity: 1; transform: none; animation: none !important; }
-  .hw-track .hw-step .hw-dot, .hw-track .hw-step .hw-ic, .hw-track .hw-step .hw-dot-num, .hw-track .hw-step .hw-dot-done { animation: none !important; }
-  .hw-track .hw-step:not(:last-child) .hw-dot { color: #fff; background: #B45309; border-color: #B45309; }
+  .hw-track .hw-art { opacity: 1; transform: none; animation: none !important; }
+  .hw-track .hw-num-badge { opacity: 1; transform: none; animation: none !important; }
+  .hw-track .hw-eyebrow { opacity: 1; transform: none; animation: none !important; }
+  .hw-track .hw-card-text { opacity: 1; transform: none; animation: none !important; }
+  // show each gutter's dashed arc fully drawn; the jet itself is a
+  // transient hop with no sensible "landed" position for three at once, so
+  // it's simply not shown
+  .hw-track .hw-hop-route-bg, .hw-track .hw-hop-route-fill { opacity: 1 !important; stroke-dashoffset: 0 !important; animation: none !important; }
+  .hw-track .hw-jet { opacity: 0 !important; animation: none !important; }
+  .hw-cloud { animation: none !important; }
+  .hw-track .hw-step .hw-dot, .hw-track .hw-step .hw-dot-num, .hw-track .hw-step .hw-dot-done { animation: none !important; }
+  .hw-track .hw-step .hw-dot { opacity: 1 !important; transform: scale(1.08) !important; }
   .hw-track .hw-step:not(:last-child) .hw-dot-num { opacity: 0; }
   .hw-track .hw-step:not(:last-child) .hw-dot-done { opacity: 1; transform: none; }
-  .hw-track .hw-step:last-child .hw-dot { color: #3B1A03; background: #FBBF24; border-color: #F59E0B; }
-  .hw-track .hw-ic { color: #fff; background: linear-gradient(135deg, #F59E0B, #B45309); }
+  .hw-track .hw-caret { display: none !important; }
 }
 
 // ============================================================
