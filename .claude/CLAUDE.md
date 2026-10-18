@@ -112,7 +112,7 @@ migrate:rollback   npm run migrate:rollback # knex migrate:rollback
 seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
 delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
-create:tamilya-community  npm run create:tamilya-community [-- [--admin=<email>] [--repair]] # create the official Tamilya community if missing + enrol missing users (idempotent; runs in scripts/deploy.sh; --repair re-applies its settings)
+create:tamilya-community  npm run create:tamilya-community [-- [--admin=<email>] [--repair]] # create the official Tamilya community if missing + enrol missing users (MANUAL, one-time: NOT run by scripts/deploy.sh; idempotent; --repair re-applies its settings)
 ```
 
 ### Mobile app (run from `mobile-app/`)
@@ -228,8 +228,8 @@ test      npm test           # ng test (Karma + Jasmine)
   in `auth.service.ts` enrols every new user) and `is_readonly` (migration 20240085). In an `is_readonly`
   community only ADMIN can post/like/comment (`assertCommunityMember` in `posts.service.ts`) and nobody
   can leave (`leave()` in `communities.service.ts`); no category/country.
-  **It is identified by those three flags, never by its name** (admins may rename it): the deploy-time script
-  `ensureTamilyaCommunity()` finds it by `is_readonly`+`is_default`+`is_global` (oldest first), falls back to the
+  **It is identified by those three flags, never by its name** (admins may rename it): the manual script
+  `ensureTamilyaCommunity()` (not run by deploy) finds it by `is_readonly`+`is_default`+`is_global` (oldest first), falls back to the
   name only if the flags were removed, and creates one only if neither exists. It warns, but never deletes, if
   several flagged communities exist. The app refuses to delete a read-only community (403), so an accidental
   duplicate must be removed with SQL. Matching by name once created a duplicate after a rename.

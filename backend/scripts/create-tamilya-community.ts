@@ -14,7 +14,9 @@ import { logAudit } from '../src/services/audit.service';
  * - No category, no country, no private scoping.
  * - Enrolls every existing user.
  *
- * Idempotent, so it runs on every deploy (scripts/deploy.sh). The existing
+ * A MANUAL, one-time task: scripts/deploy.sh does NOT run it. Run it by hand
+ * only on a fresh install, or to enrol users missing from the community.
+ * It is idempotent, so an accidental extra run changes nothing. The existing
  * community is recognised by its FLAGS (is_readonly + is_default + is_global),
  * never by its name, because admins are free to rename it — matching on the
  * name created a second community once the original was renamed. The name is
