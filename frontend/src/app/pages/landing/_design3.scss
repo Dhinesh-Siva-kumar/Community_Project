@@ -1518,35 +1518,165 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   @media (max-width: 1000px) { grid-template-columns: minmax(0, 1fr); }
 }
 
-// ── Photo column ──
-.ab-photo-col { position: relative; padding: 0 0 56px; max-width: 520px; width: 100%; justify-self: center; }
-.ab-photo {
-  position: relative; aspect-ratio: 4 / 5; overflow: hidden;
-  border-radius: 260px 260px 32px 32px;
-  border: 8px solid var(--lp-card-bg);
-  box-shadow: 0 30px 60px rgba(124, 45, 18, 0.2);
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  &::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(180deg, transparent, rgba(28, 12, 3, 0.55)); pointer-events: none; }
+// ── Photo column → product-preview mockup ──
+.ab-photo-col { position: relative; padding: 30px 0 70px; max-width: 520px; width: 100%; justify-self: center; }
+
+// decorative backdrop behind the mockup card: a soft blob, a dotted-grid
+// patch, and two dashed rings — pure CSS, pointer-events:none throughout.
+.ab-mock { position: relative; }
+.ab-mock-blob {
+  position: absolute; z-index: -1; left: 50%; top: 46%; width: 130%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, #FBBF24 24%, transparent), transparent);
 }
-.ab-photo-cap {
-  position: absolute; z-index: 1; left: 22px; bottom: 22px;
-  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
-  padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: $font-weight-semibold; color: #fff;
-  background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  i { color: #FDE68A; }
+// second, offset layer for visible color depth (the reference's background
+// reads as layered blobs, not one faint halo)
+.ab-mock-blob--2 {
+  position: absolute; z-index: -2; left: 82%; top: 18%; width: 80%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, #FDBA74 26%, transparent), transparent);
 }
-// floating cards
-.ab-proof, .ab-quote {
+.ab-mock-dots {
+  position: absolute; z-index: -1; left: -15%; top: -17%; width: 58%; height: 50%; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, #B45309 42%, transparent) 1.6px, transparent 2px);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(circle, #000 68%, transparent 95%);
+          mask-image: radial-gradient(circle, #000 68%, transparent 95%);
+  @media (max-width: 560px) { left: -8%; top: -10%; width: 46%; height: 40%; }
+}
+// dashed rings now large enough that most of the circle sits behind the
+// card and only an arc peeks out past its edges — plus a slow continuous
+// spin (opposite directions) for the "add motions" ask.
+.ab-mock-ring {
+  position: absolute; z-index: -1; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, #F59E0B 42%, transparent);
+  pointer-events: none; animation: abringspin 42s linear infinite;
+}
+.ab-mock-ring--1 {
+  right: -16%; top: -18%; width: 260px; height: 260px; animation-duration: 46s;
+  @media (max-width: 560px) { width: 190px; height: 190px; right: -10%; top: -12%; }
+}
+.ab-mock-ring--2 {
+  left: -14%; bottom: -6%; width: 190px; height: 190px; animation-duration: 38s; animation-direction: reverse;
+  @media (max-width: 560px) { width: 130px; height: 130px; left: -10%; bottom: -2%; }
+}
+@keyframes abringspin { to { transform: rotate(360deg); } }
+// thin square outline accents in the previously-empty mid-left/mid-right
+// zones (top corners already have the dots/ring/badge; bottom corners have
+// .ab-welcome/.ab-quote) — a plain bordered box, no fill, hand-placed tilt.
+.ab-mock-sq {
+  position: absolute; z-index: -1; border: 1.5px solid color-mix(in srgb, #B45309 24%, transparent);
+  border-radius: 6px; pointer-events: none;
+}
+.ab-mock-sq--1 {
+  left: -7%; top: 40%; width: 44px; height: 44px; transform: rotate(10deg);
+  @media (max-width: 560px) { width: 32px; height: 32px; left: -5%; }
+}
+.ab-mock-sq--2 {
+  right: -6%; bottom: 32%; width: 30px; height: 30px; transform: rotate(-14deg);
+  @media (max-width: 560px) { width: 22px; height: 22px; right: -4%; }
+}
+// floating globe badge, outside the card near its top-right corner — same
+// warm marigold gradient as .ab-mock-node/.ab-val-ic, anchored to
+// .ab-photo-col like the other 3 floating cards (not nested in .ab-mock).
+.ab-mock-badge {
+  position: absolute; z-index: 2; top: -34px; right: -16px; width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff;
+  background: linear-gradient(135deg, #F59E0B, #B45309);
+  box-shadow: 0 14px 26px -6px rgba(180, 83, 9, 0.4);
+  opacity: 0;
+  @media (max-width: 560px) { top: -20px; right: -6px; width: 40px; height: 40px; font-size: 17px; }
+}
+
+.ab-mock-window {
+  position: relative; z-index: 1; border-radius: 28px; overflow: hidden;
+  background: var(--lp-card-bg); border: 1px solid var(--lp-border);
+  box-shadow: 0 30px 60px rgba(124, 45, 18, 0.18);
+  // Slight permanent tilt (matches the reference) baked into the resting
+  // transform — the entrance animates INTO this rotation, not away from it.
+  opacity: 0; transform: translateY(18px) scale(0.97) rotate(-2deg);
+}
+.ab-mock-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--lp-border); }
+.ab-mock-brand {
+  display: flex; align-items: center; gap: 8px; margin-right: auto;
+  img { width: 22px; height: 22px; }
+  b { font-family: $lp-font; font-size: 14px; font-weight: $font-weight-extrabold; color: var(--lp-text); }
+}
+.ab-mock-head-ic {
+  position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 13px;
+  color: var(--lp-muted); background: color-mix(in srgb, #FBBF24 10%, var(--lp-card-bg));
+  &--alert::after { content: ''; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #EF4444; border: 1.5px solid var(--lp-card-bg); }
+}
+.ab-mock-body { display: flex; }
+.ab-mock-side { display: flex; flex-direction: column; gap: 10px; padding: 16px 12px; border-right: 1px solid var(--lp-border); }
+.ab-mock-side-ic {
+  width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--lp-muted);
+  &.is-active { color: #fff; background: linear-gradient(135deg, #F59E0B, #B45309); }
+}
+.ab-mock-main { flex: 1; min-width: 0; padding: 18px 18px 16px; }
+.ab-mock-greet { margin: 0; font-family: $lp-font; font-size: 17px; font-weight: $font-weight-extrabold; color: var(--lp-text); }
+.ab-mock-wave { display: inline-block; transform-origin: 70% 70%; animation: abwave 2.4s ease-in-out 1.6s infinite; }
+@keyframes abwave { 0%, 100% { transform: rotate(0deg); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-8deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(0deg); } }
+.ab-mock-greet-sub { margin: 2px 0 14px; font-size: 12.5px; color: var(--lp-muted); }
+
+.ab-mock-map { position: relative; width: 100%; height: 210px; }
+.ab-mock-map-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.8; }
+:host[data-theme="dark"] .ab-mock-map-img { opacity: 0.35; filter: invert(1) brightness(1.4); }
+.ab-mock-arcs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+// Solid path still does the one-shot "draw in" reveal (stroke-dasharray:100
+// as one full-length dash), then fades out once the dashed overlay below
+// takes over — dasharray/dashoffset can't cleanly keyframe-morph from a
+// solid line to a real dash+gap pattern without glitching, so two parallel
+// paths (identical `d`) handle the two jobs instead of one path doing both.
+.ab-mock-arc { fill: none; stroke: #F59E0B; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.ab-mock-arc-dash {
+  fill: none; stroke: #F59E0B; stroke-width: 1.6; stroke-linecap: round;
+  stroke-dasharray: 6 5; stroke-dashoffset: 0; opacity: 0;
+}
+.ab-mock-node {
+  position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #F59E0B, #B45309); box-shadow: 0 0 0 3px color-mix(in srgb, #F59E0B 18%, transparent);
+  opacity: 0;
+  // pulsing halo behind the dot — inset:0 tracks whichever variant's own
+  // size/position below, so one rule covers the center dot and the 4 outer
+  // pins without per-variant sizing math
+  &::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, #F59E0B 55%, transparent), transparent);
+    animation: abnodepulse 2.4s ease-in-out infinite;
+  }
+}
+.ab-mock-node--center {
+  width: 34px; height: 34px; left: 50%; top: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff;
+  box-shadow: 0 8px 18px -4px rgba(180, 83, 9, 0.4);
+  &::before { animation-delay: 0s; }
+}
+// Positions read off /assets/landing/why/bento/dotted-world-map.svg's own
+// path data (viewBox 0 0 240 150) so each pin actually lands on a landmass
+// instead of floating in open space — percentages (not px) so this stays
+// correct regardless of .ab-mock-map's actual rendered height.
+.ab-mock-node--1 { left: 17.9%;  top: 27.3%; &::before { animation-delay: .2s; } } // North America
+.ab-mock-node--2 { left: 53.75%; top: 20.7%; &::before { animation-delay: .4s; } } // Europe
+.ab-mock-node--3 { left: 78.75%; top: 30.7%; &::before { animation-delay: .6s; } } // Asia
+.ab-mock-node--4 { left: 26.25%; top: 70%;   &::before { animation-delay: .8s; } } // South America
+.ab-mock-node--5 { left: 73.3%;  top: 49.3%; &::before { animation-delay: 1.0s; } } // South/Southeast Asia
+.ab-mock-node--6 { left: 88.3%;  top: 72%;   &::before { animation-delay: 1.2s; } } // Australia
+@keyframes abnodepulse { 0%, 100% { transform: scale(1); opacity: .6; } 50% { transform: scale(2.2); opacity: 0; } }
+
+// floating cards — real data unchanged, just re-anchored to the new
+// rectangular mockup instead of the old arch photo
+.ab-proof, .ab-quote, .ab-welcome {
   position: absolute; z-index: 2; background: var(--lp-card-bg);
   border: 1px solid var(--lp-border); box-shadow: 0 16px 34px rgba(124, 45, 18, 0.16);
-  animation: abfloat 6s ease-in-out infinite;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
+  opacity: 0; animation: abfloat 6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) { animation: none; opacity: 1; }
 }
 @keyframes abfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .ab-proof {
-  top: 18%; left: -28px; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 12px; border-radius: 18px;
-  @media (max-width: 560px) { left: -6px; }
+  top: -22px; left: 24px; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 12px; border-radius: 18px;
+  @media (max-width: 560px) { left: 4px; }
 }
 .ab-proof-stack { display: flex; padding-left: 8px; }
 .ab-proof-av {
@@ -1560,13 +1690,71 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 .ab-proof-txt { display: flex; flex-direction: column; line-height: 1.2;
   b { font-size: 18px; font-weight: $font-weight-extrabold; color: var(--lp-text); }
   small { font-size: 11.5px; color: var(--lp-muted); } }
+// new third card — reuses landing.aboutChips[2] ("Everyone is welcome"),
+// already rendered in .ab-values on the right; no new copy introduced.
+.ab-welcome {
+  bottom: 66px; left: -14px; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 16px;
+  @media (max-width: 560px) { left: 4px; bottom: 96px; }
+}
+.ab-welcome-ic {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #fff; background: linear-gradient(135deg, #34D399, #059669);
+}
+.ab-welcome-txt { font-size: 13.5px; font-weight: $font-weight-semibold; color: var(--lp-text); white-space: nowrap; }
 .ab-quote {
-  right: -24px; bottom: 0; max-width: 260px; margin: 0; padding: 18px 20px 18px 22px; border-radius: 20px;
-  border-left: 4px solid #F59E0B; animation-delay: -3s;
+  right: -18px; bottom: -26px; max-width: 240px; margin: 0; padding: 18px 20px 18px 22px; border-radius: 20px;
   i { position: absolute; top: -18px; left: 16px; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; background: linear-gradient(135deg, #F59E0B, #B45309); box-shadow: 0 6px 14px rgba(180, 83, 9, 0.3); }
   blockquote { margin: 6px 0 0; font-family: $lp-font; font-size: 15px; font-weight: $font-weight-semibold; line-height: 1.5; color: var(--lp-text); }
-  @media (max-width: 560px) { right: -6px; max-width: 78%; }
+  @media (max-width: 560px) { right: -4px; max-width: 72%; bottom: -34px; }
 }
+
+// ── one-time reveal, triggered when .ab-photo-col (class .rvl) gets .in:
+// the window settles in, then the center node pops, then each arc draws in
+// in turn with its outer node popping right behind it, then the three
+// floating data cards fade in — a front-to-back cascade rather than
+// everything appearing at once. abfloat (the continuous bob) keeps running
+// throughout on transform, untouched by this opacity-only entrance, so the
+// two animations never fight over the same property. ──
+.ab-photo-col.in {
+  .ab-mock-window { animation: abmockin 0.6s $ab-ease forwards; }
+  .ab-mock-node--center { animation: abnode 0.4s 0.3s $ab-ease forwards; }
+  .ab-mock-node--1 { animation: abnode 0.3s 0.65s $ab-ease forwards; }
+  .ab-mock-node--2 { animation: abnode 0.3s 0.77s $ab-ease forwards; }
+  .ab-mock-node--3 { animation: abnode 0.3s 0.89s $ab-ease forwards; }
+  .ab-mock-node--4 { animation: abnode 0.3s 1.01s $ab-ease forwards; }
+  .ab-mock-node--5 { animation: abnode 0.3s 1.13s $ab-ease forwards; }
+  .ab-mock-node--6 { animation: abnode 0.3s 1.25s $ab-ease forwards; }
+  .ab-proof   { animation: abfloat 6s 1.05s ease-in-out infinite, abcardin 0.5s 0.55s $ab-ease forwards; }
+  .ab-welcome { animation: abfloat 6s -1.5s ease-in-out infinite, abcardin 0.5s 0.95s $ab-ease forwards; }
+  .ab-quote   { animation: abfloat 6s -3s ease-in-out infinite, abcardin 0.5s 1.3s $ab-ease forwards; }
+  // badge's own delay keeps its bob out of phase with the 3 cards above
+  .ab-mock-badge { animation: abfloat 5s -0.8s ease-in-out infinite, abcardin 0.5s 1.45s $ab-ease forwards; }
+  // dashed overlay fades in right as its matching solid path finishes
+  // drawing, then takes over with its own continuous march
+  .ab-mock-arc-dash {
+    &--1 { animation: abarcdashin 0.25s 0.85s $ab-ease forwards, abarcmarch 2.3s 1.1s  linear infinite; }
+    &--2 { animation: abarcdashin 0.25s 0.97s $ab-ease forwards, abarcmarch 2.5s 1.22s linear infinite; }
+    &--3 { animation: abarcdashin 0.25s 1.09s $ab-ease forwards, abarcmarch 2.4s 1.34s linear infinite; }
+    &--4 { animation: abarcdashin 0.25s 1.21s $ab-ease forwards, abarcmarch 2.6s 1.46s linear infinite; }
+    &--5 { animation: abarcdashin 0.25s 1.33s $ab-ease forwards, abarcmarch 2.2s 1.58s linear infinite; }
+    &--6 { animation: abarcdashin 0.25s 1.45s $ab-ease forwards, abarcmarch 2.7s 1.70s linear infinite; }
+  }
+  .ab-mock-arc {
+    &:nth-child(1) { animation: abarc 0.4s 0.4s  $ab-ease forwards, abarcout 0.25s 0.85s $ab-ease forwards; }
+    &:nth-child(2) { animation: abarc 0.4s 0.52s $ab-ease forwards, abarcout 0.25s 0.97s $ab-ease forwards; }
+    &:nth-child(3) { animation: abarc 0.4s 0.64s $ab-ease forwards, abarcout 0.25s 1.09s $ab-ease forwards; }
+    &:nth-child(4) { animation: abarc 0.4s 0.76s $ab-ease forwards, abarcout 0.25s 1.21s $ab-ease forwards; }
+    &:nth-child(5) { animation: abarc 0.4s 0.88s $ab-ease forwards, abarcout 0.25s 1.33s $ab-ease forwards; }
+    &:nth-child(6) { animation: abarc 0.4s 1.0s  $ab-ease forwards, abarcout 0.25s 1.45s $ab-ease forwards; }
+  }
+}
+@keyframes abmockin    { to { opacity: 1; transform: rotate(-2deg); } }
+@keyframes abarc       { to { stroke-dashoffset: 0; } }
+@keyframes abarcout    { to { opacity: 0; } }
+@keyframes abarcdashin { to { opacity: 1; } }
+@keyframes abarcmarch  { to { stroke-dashoffset: -22; } }
+@keyframes abnode      { to { opacity: 1; } }
+@keyframes abcardin    { to { opacity: 1; } }
 
 // ── Copy column ──
 .ab-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; min-width: 0; }
@@ -1598,30 +1786,66 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 .ab-contact {
   display: flex; flex-wrap: wrap; gap: 10px;
   a, span {
-    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 9px; padding: 7px 16px 7px 8px; border-radius: 999px;
     font-size: 13.5px; color: var(--lp-text2); text-decoration: none;
     background: color-mix(in srgb, #FBBF24 10%, var(--lp-card-bg)); border: 1px solid var(--lp-border);
-    i { color: #D97706; }
+    // icon in its own round swatch, not a bare glyph — matches .ab-val-ic's
+    // "icon in a tinted badge" language instead of introducing a new look
+    i {
+      display: flex; align-items: center; justify-content: center; flex: none;
+      width: 24px; height: 24px; border-radius: 50%; font-size: 11px;
+      color: #B45309; background: color-mix(in srgb, #FBBF24 24%, var(--lp-card-bg));
+    }
   }
-  a { transition: border-color 0.3s $ab-ease, color 0.3s $ab-ease; &:hover, &:focus-visible { border-color: #F59E0B; color: var(--lp-text); } }
+  a { transition: border-color 0.3s $ab-ease, color 0.3s $ab-ease, transform 0.3s $ab-ease; &:hover, &:focus-visible { border-color: #F59E0B; color: var(--lp-text); transform: translateY(-2px); } }
 }
 .ab-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
 .ab-btn {
   display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 26px; border-radius: 999px;
   font-size: 15px; font-weight: $font-weight-bold; text-decoration: none;
-  transition: background-color 0.3s $ab-ease, border-color 0.3s $ab-ease, box-shadow 0.3s $ab-ease, filter 0.3s $ab-ease;
+  transition: background-color 0.3s $ab-ease, border-color 0.3s $ab-ease, box-shadow 0.3s $ab-ease, filter 0.3s $ab-ease, transform 0.2s $ab-ease;
   i { transition: transform 0.3s $ab-ease; }
   &:focus-visible { outline: 2px solid #F59E0B; outline-offset: 3px; }
+  &:active { transform: scale(0.97); }
   &--primary {
     color: #3B1A03; background: linear-gradient(135deg, #FBBF24, #F59E0B); box-shadow: 0 10px 22px rgba(217, 119, 6, 0.28);
-    &:hover, &:focus-visible { filter: brightness(1.05); box-shadow: 0 14px 28px rgba(217, 119, 6, 0.36); i { transform: translateX(3px); } }
+    &:hover, &:focus-visible { filter: brightness(1.05); box-shadow: 0 16px 30px rgba(217, 119, 6, 0.38); transform: translateY(-2px); i { transform: translateX(3px); } }
   }
   &--ghost {
     color: #7A3A06; background: var(--lp-card-bg); border: 1px solid color-mix(in srgb, #F59E0B 45%, var(--lp-border));
-    &:hover, &:focus-visible { border-color: #F59E0B; background: color-mix(in srgb, #FBBF24 14%, var(--lp-card-bg)); }
+    &:hover, &:focus-visible { border-color: #F59E0B; background: color-mix(in srgb, #FBBF24 14%, var(--lp-card-bg)); transform: translateY(-2px); }
   }
 }
 :host[data-theme="dark"] .ab-btn--ghost { color: #FDE9B0; }
+
+// ── right-column cascade: once .ab-copy (class .rvr) gets .in, its five
+// fixed blocks fade up one after another — heading, story, chips, contact,
+// actions — instead of appearing as one flat block alongside the parent's
+// own fade. Fixed children, not a loop, so each gets an explicit delay. ──
+.ab-eyebrow, .ab-story, .ab-values, .ab-contact, .ab-actions { opacity: 0; transform: translateY(14px); }
+.ab-copy.in {
+  .ab-eyebrow { animation: abfadeup 0.5s 0.05s $ab-ease forwards; }
+  .ab-story   { animation: abfadeup 0.5s 0.16s $ab-ease forwards; }
+  .ab-values  { animation: abfadeup 0.5s 0.3s $ab-ease forwards; }
+  .ab-contact { animation: abfadeup 0.5s 0.42s $ab-ease forwards; }
+  .ab-actions { animation: abfadeup 0.5s 0.52s $ab-ease forwards; }
+}
+@keyframes abfadeup { to { opacity: 1; transform: none; } }
+
+// reduced motion: show every About-section element in its finished state
+// immediately — no draw-in, no cascade, no continuous bob/wave.
+@media (prefers-reduced-motion: reduce) {
+  .ab-mock-window { opacity: 1; transform: rotate(-2deg); animation: none !important; }
+  .ab-mock-node { opacity: 1; animation: none !important; }
+  .ab-mock-node::before { animation: none !important; opacity: .4; }
+  // solid draw-in path hidden; dashed overlay shown statically at rest
+  .ab-mock-arc { opacity: 0; stroke-dashoffset: 0 !important; animation: none !important; }
+  .ab-mock-arc-dash { opacity: 1 !important; stroke-dashoffset: 0 !important; animation: none !important; }
+  .ab-mock-ring { animation: none !important; }
+  .ab-mock-badge { opacity: 1; animation: none !important; }
+  .ab-mock-wave { animation: none !important; }
+  .ab-eyebrow, .ab-story, .ab-values, .ab-contact, .ab-actions { opacity: 1; transform: none; animation: none !important; }
+}
 
 // ============================================================
 // TRUST & SAFETY — photo + pill, 2x2 icon grid, emergency banner

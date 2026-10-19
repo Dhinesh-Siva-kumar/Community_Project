@@ -656,7 +656,7 @@
 
 <div class="lp-section-divider lp-divider-violet"></div>
 
-<!-- ═══ ABOUT US — Mission, arch photo, chips ═══ -->
+<!-- ═══ ABOUT US — Mission, product-preview mockup, chips ═══ -->
 <section class="lp-section lp-about-section" id="about">
   <div class="lp-wrap">
     <div class="sh-head sh-head--spaced rv">
@@ -666,12 +666,77 @@
     </div>
 
     <div class="ab-grid">
-      <!-- Left: arch photo with floating proof + promise cards -->
+      <!-- Left: a decorative "home screen" preview of the product itself
+           (not a stock photo) — sidebar nav, greeting, a mini world map with
+           animated connection lines drawing in once on scroll, plus the
+           same real member data as before floating on top. Everything in
+           .ab-mock is aria-hidden: it's illustrative chrome depicting the
+           app, not page content — the accessible copy lives entirely in
+           .ab-copy on the right, unchanged. -->
       <div class="ab-photo-col rvl">
-        <div class="ab-photo">
-          <img src="/assets/landing/about/about-family-video-call.jpg" [alt]="'landing.about_photo_caption' | translate" loading="lazy" />
-          <span class="ab-photo-cap"><i class="bi bi-camera-video-fill" aria-hidden="true"></i>{{ 'landing.about_photo_caption' | translate }}</span>
+        <div class="ab-mock" aria-hidden="true">
+          <span class="ab-mock-blob" aria-hidden="true"></span>
+          <span class="ab-mock-blob ab-mock-blob--2" aria-hidden="true"></span>
+          <span class="ab-mock-ring ab-mock-ring--1" aria-hidden="true"></span>
+          <span class="ab-mock-ring ab-mock-ring--2" aria-hidden="true"></span>
+          <span class="ab-mock-dots" aria-hidden="true"></span>
+          <span class="ab-mock-sq ab-mock-sq--1" aria-hidden="true"></span>
+          <span class="ab-mock-sq ab-mock-sq--2" aria-hidden="true"></span>
+
+          <div class="ab-mock-window">
+            <div class="ab-mock-head">
+              <span class="ab-mock-brand"><img src="logo.svg" alt="" /><b>Tamilya</b></span>
+              <span class="ab-mock-head-ic"><i class="bi bi-search"></i></span>
+              <span class="ab-mock-head-ic ab-mock-head-ic--alert"><i class="bi bi-bell-fill"></i></span>
+            </div>
+            <div class="ab-mock-body">
+              <nav class="ab-mock-side">
+                <span class="ab-mock-side-ic is-active"><i class="bi bi-house-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-people-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-calendar-event-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-journal-text"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-life-preserver"></i></span>
+              </nav>
+              <div class="ab-mock-main">
+                <p class="ab-mock-greet">Vanakkam <span class="ab-mock-wave">👋</span></p>
+                <p class="ab-mock-greet-sub">A global space for Tamils, everywhere.</p>
+                <div class="ab-mock-map">
+                  <img class="ab-mock-map-img" src="/assets/landing/why/bento/dotted-world-map.svg" alt="" />
+                  <!-- Endpoints match .ab-mock-node--1..6's percentage positions,
+                       which are read off the map SVG's own path data so each
+                       of the 6 pins lands on a real landmass (North America /
+                       Europe / Asia / South America / South-&-SE Asia /
+                       Australia) instead of open space. -->
+                  <svg class="ab-mock-arcs" viewBox="0 0 220 150" preserveAspectRatio="none">
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 85 48, 55 38, 39 41" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 108 50, 112 38, 118 31" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 135 50, 158 42, 173 46" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 88 98, 65 102, 58 105" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 130 60, 148 62, 161 74" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 140 98, 170 104, 194 108" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--1" pathLength="100" d="M110 75 C 85 48, 55 38, 39 41" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--2" pathLength="100" d="M110 75 C 108 50, 112 38, 118 31" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--3" pathLength="100" d="M110 75 C 135 50, 158 42, 173 46" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--4" pathLength="100" d="M110 75 C 88 98, 65 102, 58 105" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--5" pathLength="100" d="M110 75 C 130 60, 148 62, 161 74" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--6" pathLength="100" d="M110 75 C 140 98, 170 104, 194 108" />
+                  </svg>
+                  <span class="ab-mock-node ab-mock-node--center"><i class="bi bi-people-fill"></i></span>
+                  <span class="ab-mock-node ab-mock-node--1"></span>
+                  <span class="ab-mock-node ab-mock-node--2"></span>
+                  <span class="ab-mock-node ab-mock-node--3"></span>
+                  <span class="ab-mock-node ab-mock-node--4"></span>
+                  <span class="ab-mock-node ab-mock-node--5"></span>
+                  <span class="ab-mock-node ab-mock-node--6"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+        <span class="ab-mock-badge" aria-hidden="true"><i class="bi bi-globe2" aria-hidden="true"></i></span>
+
+        <!-- Real data, unchanged from before — just restyled to anchor to
+             the new rectangular mockup instead of the old arch photo. -->
         @let aps = platformStats.stats();
         @if (aps && aps.members) {
           <div class="ab-proof">
@@ -685,6 +750,13 @@
             <span class="ab-proof-txt"><b>{{ aps.members | number }}</b><small>{{ 'landing.stats_members' | translate }} · {{ aps.countries | number }} {{ 'landing.stats_countries' | translate }}</small></span>
           </div>
         }
+        <!-- Reuses the 3rd landing.aboutChips string ("Everyone is welcome")
+             already rendered in .ab-values on the right — no new copy, just
+             a second, visual presentation of existing content. -->
+        <div class="ab-welcome">
+          <span class="ab-welcome-ic" aria-hidden="true"><i class="bi bi-people-fill"></i></span>
+          <span class="ab-welcome-txt">{{ ('landing.aboutChips' | translate)[2] }}</span>
+        </div>
         <figure class="ab-quote">
           <i class="bi bi-quote" aria-hidden="true"></i>
           <blockquote>{{ 'landing.about_mission_closing' | translate }}</blockquote>
