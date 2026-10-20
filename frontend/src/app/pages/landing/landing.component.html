@@ -1186,63 +1186,54 @@
         </div>
       </div>
 
-      <div class="cta-hs rvs" aria-hidden="true">
-        <svg viewBox="0 0 800 450" fill="none" xmlns="http://www.w3.org/2000/svg" class="cta-hs-svg">
-          <g class="cta-hs-shake-group">
+      <div class="cta-crowd rv" aria-hidden="true" (click)="replayCtaCrowd()" role="button" tabindex="0" title="Click to replay" (keydown.enter)="replayCtaCrowd()" (keydown.space)="replayCtaCrowd()">
+        <svg viewBox="0 60 800 480" class="cta-crowd-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <symbol id="cta-crowd-person" viewBox="-40 -50 80 240" overflow="visible">
+              <circle cx="0" cy="-18" r="20" />
+              <path d="M -16 8
+                       C -27 8, -32 15, -31 28
+                       L -27 88
+                       C -26 94, -22 96, -19 96
+                       L -17 166
+                       C -17 174, -13 178, -8 178
+                       C -3 178, -1 174, -1 166
+                       L -1 105
+                       L 1 105
+                       L 1 166
+                       C 1 174, 3 178, 8 178
+                       C 13 178, 17 174, 17 166
+                       L 19 96
+                       C 22 96, 26 94, 27 88
+                       L 31 28
+                       C 32 15, 27 8, 16 8
+                       Z" />
+            </symbol>
+            <linearGradient id="cta-crowd-primary" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#6E1B2A" /><stop offset="100%" stop-color="#52121E" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#9A5B66" /><stop offset="100%" stop-color="#B37D87" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#C299A1" /><stop offset="100%" stop-color="#D9BDC2" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-light" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#E3CED2" /><stop offset="100%" stop-color="#F5EBED" />
+            </linearGradient>
+          </defs>
 
-            <!-- Left arm & sleeve -->
-            <g class="cta-hs-left-arm">
-              <path class="cta-hs-arm-l" d="M-10 85 L215 142 L188 272 L-10 228 Z" stroke-width="3" stroke-linejoin="round" />
-              <path class="cta-hs-arm-l-shadow" d="M-10 190 L195 240 L188 272 L-10 228 Z" />
-              <path class="cta-hs-cuff-l" d="M180 132 L245 148 C250 150 252 155 250 160 L222 280 C220 285 214 287 208 285 L152 270 C147 268 145 260 147 254 L172 139 C174 134 177 132 180 132 Z" stroke-width="3" />
-              <path class="cta-hs-cuff-l-shadow" d="M150 238 L226 256 L220 282 L147 264 Z" />
-            </g>
-
-            <!-- Right arm & sleeve -->
-            <g class="cta-hs-right-arm">
-              <path class="cta-hs-arm-r" d="M810 90 L585 145 L608 274 L810 232 Z" stroke-width="3" stroke-linejoin="round" />
-              <path class="cta-hs-arm-r-shadow" d="M810 192 L602 238 L608 274 L810 232 Z" />
-              <path class="cta-hs-cuff-r" d="M620 135 L558 149 C553 151 551 156 553 161 L576 280 C578 285 584 287 590 285 L646 272 C651 270 652 262 650 256 L628 142 C626 137 623 135 620 135 Z" stroke-width="3" />
-              <path class="cta-hs-cuff-r-shadow" d="M570 245 L649 230 L646 270 L578 283 Z" />
-              <circle class="cta-hs-cuff-button" cx="616" cy="256" r="7" stroke-width="2.5" />
-            </g>
-
-            <!-- Clasped hands -->
-            <g class="cta-hs-hands-core">
-              <path class="cta-hs-hand" d="M558 156 C520 164 495 150 452 132 C428 122 405 128 380 144 L350 205 L508 292 C532 272 554 262 574 265 Z" stroke-width="3" stroke-linejoin="round" />
-              <path class="cta-hs-hand-shadow" d="M505 286 C528 262 552 252 572 256 L574 266 C552 263 530 273 508 292 Z" />
-              <path class="cta-hs-hand" d="M245 154 C282 165 312 155 348 136 C370 125 390 125 408 135" stroke-width="3" stroke-linecap="round" />
-              <path class="cta-hs-hand" d="M245 154 C282 165 312 155 348 136 C370 125 392 128 415 148 L520 264 C534 280 518 308 496 294 L486 286 C500 304 482 332 458 315 L444 303 C456 322 436 348 412 330 L394 315 C404 332 384 356 362 338 L280 268 C260 254 240 252 224 262 Z" stroke-width="3" stroke-linejoin="round" />
-              <path class="cta-hs-hand-shadow" d="M225 245 C255 242 280 255 305 278 L295 282 C270 262 248 255 224 262 Z" />
-
-              <path class="cta-hs-crease" d="M486 286 L435 236" stroke-width="3" stroke-linecap="round" />
-              <path class="cta-hs-crease" d="M444 303 L402 262" stroke-width="3" stroke-linecap="round" />
-              <path class="cta-hs-crease" d="M394 315 L362 286" stroke-width="3" stroke-linecap="round" />
-
-              <path class="cta-hs-highlight" d="M498 272 C503 276 505 282 501 287" stroke-width="2.5" stroke-linecap="round" />
-              <path class="cta-hs-highlight" d="M462 292 C467 296 469 302 465 307" stroke-width="2.5" stroke-linecap="round" />
-
-              <g transform="rotate(28 282 272)">
-                <rect class="cta-hs-finger" x="268" y="255" width="26" height="38" rx="13" stroke-width="3" />
+          @if (ctaCrowdAnimating) {
+            @for (p of ctaCrowd; track p.id) {
+              <g [attr.transform]="'translate(' + p.x + ',' + p.y + ')'">
+                <g class="cta-crowd-person-pop" [class]="p.variant" [style.animation-delay]="p.delay">
+                  <g [attr.transform]="'scale(' + p.scale + ')'">
+                    <use href="#cta-crowd-person" x="-40" y="-50" width="80" height="240" />
+                  </g>
+                </g>
               </g>
-              <g transform="rotate(32 312 288)">
-                <rect class="cta-hs-finger" x="295" y="262" width="32" height="54" rx="16" stroke-width="3" />
-                <path class="cta-hs-finger-nail" d="M303 278 C303 270 319 270 319 278 L319 286 C319 290 303 290 303 286 Z" stroke-width="2" />
-              </g>
-              <g transform="rotate(32 342 302)">
-                <rect class="cta-hs-finger" x="325" y="274" width="32" height="56" rx="16" stroke-width="3" />
-                <path class="cta-hs-finger-nail" d="M333 290 C333 282 349 282 349 290 L349 298 C349 302 333 302 333 298 Z" stroke-width="2" />
-              </g>
-              <g transform="rotate(32 372 318)">
-                <rect class="cta-hs-finger" x="356" y="292" width="30" height="48" rx="15" stroke-width="3" />
-                <path class="cta-hs-finger-nail" d="M364 306 C364 299 378 299 378 306 L378 313 C378 317 364 317 364 313 Z" stroke-width="2" />
-              </g>
-
-              <path class="cta-hs-thumb-shadow" d="M326 205 C330 225 352 232 372 220 C392 208 402 192 425 194 C442 195 458 208 475 224 C455 195 435 178 410 178 C382 178 355 212 326 205 Z" />
-              <path class="cta-hs-thumb" d="M452 132 C422 128 395 138 372 152 C352 165 336 188 328 202 C320 215 338 230 358 222 C378 214 392 196 402 184 C420 188 440 182 458 172" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-              <path class="cta-hs-thumb-nail" d="M334 202 C340 192 350 189 358 194 C355 204 347 212 336 210 Z" stroke-width="2" stroke-linejoin="round" />
-            </g>
-          </g>
+            }
+          }
         </svg>
       </div>
     </div>

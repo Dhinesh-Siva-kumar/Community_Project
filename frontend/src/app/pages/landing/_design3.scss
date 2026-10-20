@@ -2211,66 +2211,52 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:hover { background: #5A1220; box-shadow: 0 14px 30px rgba(59, 18, 9, 0.34); }
 }
 
-// Hand-drawn handshake illustration replacing the old 4-photo collage —
-// recolored from its original gray/slate reference palette to this panel's
-// own cream/marigold/maroon tones so it reads as part of the CTA design
-// rather than a dropped-in white card.
-.cta-hs {
+// Crowd pop-in illustration replacing the earlier handshake graphic — 18
+// silhouette figures in a back-to-front V formation, each popping up from
+// its feet once, staggered, the first time this scrolls into view (not a
+// continuous loop — reuses the page's existing `rv`/`.in` scroll-reveal
+// system, same as every other illustration on this page). Click/Enter/
+// Space replays it on demand via ctaCrowdAnimating in the component. The
+// palette is this panel's own maroon (var(--lp-maroon), #6E1B2A) faded
+// toward blush for the background figures — no separate color system,
+// just depth cues on the one brand color. Background stays transparent so
+// it sits directly on the marigold panel instead of a white card.
+.cta-crowd {
   position: relative;
   width: 100%;
   max-width: 640px;
   margin: $spacing-2xl auto 0;
+  cursor: pointer;
   @include media-sm { margin-top: $spacing-lg; max-width: 420px; }
 }
-.cta-hs-svg {
+.cta-crowd-svg {
   width: 100%;
   height: auto;
+  display: block;
   overflow: visible;
-  filter: drop-shadow(0 10px 22px rgba(59, 18, 9, 0.18));
 }
-.cta-hs-shake-group { transform-origin: 400px 225px; animation: ctahspump 3.2s ease-in-out infinite; }
-.cta-hs-left-arm     { transform-origin: 0px 180px;   animation: ctahsflexl 3.2s ease-in-out infinite; }
-.cta-hs-right-arm    { transform-origin: 800px 180px; animation: ctahsflexr 3.2s ease-in-out infinite; }
-@keyframes ctahspump {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  25%      { transform: translateY(-4px) rotate(-0.6deg); }
-  50%      { transform: translateY(3px) rotate(0.6deg); }
-  75%      { transform: translateY(-2px) rotate(-0.3deg); }
+.cta-crowd-person-pop {
+  transform-origin: 0px 90px;
+  opacity: 0;
+  transform: scale(0);
+
+  &.primary    { fill: url(#cta-crowd-primary); }
+  &.fade-dark  { fill: url(#cta-crowd-fade-dark); }
+  &.fade-mid   { fill: url(#cta-crowd-fade-mid); }
+  &.fade-light { fill: url(#cta-crowd-fade-light); }
 }
-@keyframes ctahsflexl { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.6deg); } }
-@keyframes ctahsflexr { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-0.6deg); } }
+.cta-crowd.in .cta-crowd-person-pop {
+  animation: ctacrowdpop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes ctacrowdpop {
+  0%   { opacity: 0; transform: scale(0) translateY(20px); }
+  60%  { opacity: 1; transform: scale(1.08) translateY(-4px); }
+  80%  { transform: scale(0.96) translateY(1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .cta-hs-shake-group, .cta-hs-left-arm, .cta-hs-right-arm { animation: none !important; }
+  .cta-crowd-person-pop { animation: none !important; opacity: 1; transform: scale(1) translateY(0); }
 }
-
-// Sleeves: left = cream, right = marigold, both outlined in maroon —
-// the hands themselves stay white so they still read as "hands" against
-// either sleeve color.
-.cta-hs-arm-l        { fill: #FFF6E8; }
-.cta-hs-arm-l-shadow { fill: #E8D7B4; }
-.cta-hs-cuff-l       { fill: #FBEFDA; }
-.cta-hs-cuff-l-shadow{ fill: #E8D7B4; }
-
-.cta-hs-arm-r        { fill: var(--lp-marigold); }
-.cta-hs-arm-r-shadow { fill: #D99A1E; }
-.cta-hs-cuff-r       { fill: #F7C65C; }
-.cta-hs-cuff-r-shadow{ fill: #D99A1E; }
-.cta-hs-cuff-button  { fill: #FFFBF2; }
-
-.cta-hs-hand         { fill: #FFFFFF; }
-.cta-hs-hand-shadow  { fill: #F5E9D1; }
-.cta-hs-finger       { fill: #FFFFFF; }
-.cta-hs-finger-nail  { fill: #FFFBF2; }
-.cta-hs-thumb        { fill: #FFFFFF; }
-.cta-hs-thumb-nail   { fill: #FFFBF2; }
-.cta-hs-thumb-shadow { fill: #E3C7A0; }
-
-.cta-hs-arm-l, .cta-hs-cuff-l, .cta-hs-arm-r, .cta-hs-cuff-r, .cta-hs-cuff-button,
-.cta-hs-hand, .cta-hs-finger, .cta-hs-finger-nail, .cta-hs-thumb, .cta-hs-thumb-nail,
-.cta-hs-crease {
-  stroke: var(--lp-maroon);
-}
-.cta-hs-highlight { stroke: #E8D7B4; }
 
 // ============================================================
 // FOOTER — marigold dot row
