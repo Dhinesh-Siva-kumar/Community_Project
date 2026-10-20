@@ -562,6 +562,105 @@
 
 
 // ============================================================
+// COMMUNITY EVENTS
+// ============================================================
+.lp-events-section {
+  background: var(--lp-bg);
+}
+
+.lp-events-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+
+  @media (max-width: 1100px) { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 768px)  { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 480px)  { grid-template-columns: 1fr; }
+}
+
+.lp-event-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px 22px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: $radius-lg;
+  transition: transform .30s $easing-standard, box-shadow .30s $easing-standard, border-color .25s $easing-standard;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute; inset: 0; border-radius: inherit;
+    background: var(--lp-grad-primary);
+    opacity: 0;
+    transition: opacity .3s $easing-standard;
+    z-index: 0;
+  }
+  &:hover::before { opacity: .06; }
+  &:hover { transform: translateY(-6px); }
+
+  &[data-color="primary"]:hover { box-shadow: 0 12px 32px rgba(251,191,36,.22); border-color: rgba(251,191,36,.35); }
+  &[data-color="green"]:hover   { box-shadow: 0 12px 32px rgba(16,185,129,.18);  border-color: rgba(16,185,129,.35); }
+  &[data-color="violet"]:hover  { box-shadow: 0 12px 32px rgba(139,92,246,.18);  border-color: rgba(139,92,246,.35); }
+  &[data-color="pink"]:hover    { box-shadow: 0 12px 32px rgba(244,63,94,.18);   border-color: rgba(244,63,94,.35); }
+  &[data-color="yellow"]:hover  { box-shadow: 0 12px 32px rgba(251,191,36,.16);  border-color: rgba(251,191,36,.30); }
+
+  & > * { position: relative; z-index: 1; }
+}
+
+.lp-event-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+  color: #ffffff;
+  transition: transform .3s $easing-standard;
+  margin-bottom: 2px;
+
+  .lp-event-card:hover & { transform: scale(1.1) rotate(-5deg); }
+
+  &[data-color="primary"] { background: linear-gradient(135deg, #FBBF24, #F97316); box-shadow: 0 4px 16px rgba(251,191,36,.40); }
+  &[data-color="green"]   { background: linear-gradient(135deg, #34D399, #059669); box-shadow: 0 4px 16px rgba(5,150,105,.38); }
+  &[data-color="violet"]  { background: linear-gradient(135deg, #A78BFA, #7C3AED); box-shadow: 0 4px 16px rgba(124,58,237,.38); }
+  &[data-color="pink"]    { background: linear-gradient(135deg, #FB7185, #E11D48); box-shadow: 0 4px 16px rgba(225,29,72,.38); }
+  &[data-color="yellow"]  { background: linear-gradient(135deg, #FCD34D, #F59E0B); box-shadow: 0 4px 16px rgba(245,158,11,.40); color: #1c1917; }
+}
+
+.lp-event-label {
+  font-family: $font-family-header;
+  font-size: .98rem;
+  font-weight: $font-weight-extrabold;
+  color: var(--lp-text);
+  line-height: 1.3;
+  display: block;
+}
+
+.lp-event-sublabel {
+  font-size: .75rem;
+  font-weight: $font-weight-semibold;
+  color: var(--lp-muted);
+  letter-spacing: .5px;
+  display: block;
+}
+
+.lp-event-arrow {
+  font-size: 1.15rem;
+  color: var(--lp-primary);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .25s $easing-standard, transform .25s $easing-standard;
+  display: block;
+
+  .lp-event-card:hover & { opacity: 1; transform: translateY(0); }
+}
+
+
+// ============================================================
 // ASK THE COMMUNITY
 // ============================================================
 .lp-ask-section {

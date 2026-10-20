@@ -901,13 +901,16 @@
       <h2 class="h2 sh-title">{{ 'landing.discover_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.discover_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
       <p class="sh-sub">{{ 'landing.discover_sub' | translate }}</p>
     </div>
-    <div class="lp-discover-grid rv">
-      @for (card of ('landing.discoverCards' | translate); track card.fragment) {
-        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-card" [attr.data-color]="card.color">
-          <span class="lp-discover-card-icon"><i class="bi" [ngClass]="card.icon"></i></span>
-          <span class="lp-discover-card-title">{{ card.title }}</span>
-          <span class="lp-discover-card-blurb">{{ card.blurb }}</span>
-          <span class="lp-discover-card-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
+    <div class="lp-discover-list rv">
+      @for (card of ('landing.discoverCards' | translate); track card.fragment; let i = $index) {
+        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-row" [attr.data-color]="card.color">
+          <span class="lp-discover-row-num">{{ i + 1 < 10 ? '0' + (i + 1) : (i + 1) }}</span>
+          <span class="lp-discover-row-icon"><i class="bi" [ngClass]="card.icon"></i></span>
+          <span class="lp-discover-row-text">
+            <span class="lp-discover-row-title">{{ card.title }}</span>
+            <span class="lp-discover-row-blurb">{{ card.blurb }}</span>
+          </span>
+          <span class="lp-discover-row-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
         </a>
       }
     </div>

@@ -822,7 +822,7 @@
       },
       {
         "icon": "bi-chat-dots-fill",
-        "color": "green",
+        "color": "blue",
         "fragment": "ask",
         "title": "Community Q&A",
         "blurb": "Real questions, answered by real Tamils abroad."
@@ -850,14 +850,14 @@
       },
       {
         "icon": "bi-people-fill",
-        "color": "primary",
+        "color": "accent",
         "fragment": "everyone",
         "title": "Who It's For",
         "blurb": "Students, professionals, families — see if this platform fits you."
       },
       {
         "icon": "bi-stars",
-        "color": "primary",
+        "color": "teal",
         "fragment": "features",
         "title": "Platform Features",
         "blurb": "Everything you need abroad, all in one place."
@@ -875,6 +875,13 @@
         "fragment": "testimonials",
         "title": "Real Stories",
         "blurb": "Hear how Tamils abroad connect and support each other."
+      },
+      {
+        "icon": "bi-calendar-event-fill",
+        "color": "green",
+        "fragment": "events",
+        "title": "Community Events",
+        "blurb": "Meetups, festivals, and gatherings hosted by Tamils abroad."
       }
     ],
     "why_pill": "Why Us",
@@ -958,6 +965,41 @@
         "icon": "bi-people-fill",
         "label": "Referral Jobs",
         "sublabel": "Shared by Tamil members",
+        "color": "yellow"
+      }
+    ],
+    "events_pill": "Community Events",
+    "events_heading": "Events Happening Near You",
+    "events_sub": "From casual meetups to cultural festivals — find and join events hosted by the Tamil community.",
+    "events": [
+      {
+        "icon": "bi-cup-hot-fill",
+        "label": "Meetups",
+        "sublabel": "Casual get-togethers nearby",
+        "color": "green"
+      },
+      {
+        "icon": "bi-stars",
+        "label": "Festivals & Celebrations",
+        "sublabel": "Pongal, Diwali & cultural events",
+        "color": "primary"
+      },
+      {
+        "icon": "bi-laptop-fill",
+        "label": "Webinars & Workshops",
+        "sublabel": "Online sessions from experts",
+        "color": "violet"
+      },
+      {
+        "icon": "bi-people-fill",
+        "label": "Career & Networking",
+        "sublabel": "Meet employers & mentors",
+        "color": "pink"
+      },
+      {
+        "icon": "bi-heart-fill",
+        "label": "Volunteer Drives",
+        "sublabel": "Give back to the community",
         "color": "yellow"
       }
     ],

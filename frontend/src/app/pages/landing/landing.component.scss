@@ -1019,51 +1019,70 @@ $lp-cat-colors: (
 // ============================================================
 // DISCOVER TEASER
 // ============================================================
-.lp-discover-grid {
+.lp-discover-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: $spacing-lg;
-  @include media-lg { grid-template-columns: repeat(2, 1fr); }
-  @include media-sm { grid-template-columns: 1fr; }
+  grid-template-columns: repeat(2, 1fr);
+  border-top: 1px solid var(--lp-border);
+  @include media-md { grid-template-columns: 1fr; }
 }
-.lp-discover-card {
+.lp-discover-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: $spacing-xs;
-  padding: $spacing-lg;
-  border-radius: $radius-2xl $radius-2xl $radius-2xl $radius-sm;
-  background: var(--lp-card-bg);
-  border: 1px solid var(--lp-border);
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-lg $spacing-md;
   text-decoration: none;
-  transition: transform $duration-short $easing-standard,
-              border-color $duration-short $easing-standard,
-              box-shadow $duration-short $easing-standard;
+  border-bottom: 1px solid var(--lp-border);
+  transition: padding-left $duration-short $easing-standard, background-color $duration-short $easing-standard;
+
+  &:nth-child(odd) { border-right: 1px solid var(--lp-border); }
+  @include media-md {
+    &:nth-child(odd) { border-right: none; }
+  }
 
   &:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--lp-cat-color) 45%, var(--lp-border));
-    box-shadow: $shadow-lg;
-    .lp-discover-card-arrow { transform: translateX(3px); color: var(--lp-cat-color); }
+    padding-left: $spacing-lg;
+    background: var(--lp-cat-tint);
+    .lp-discover-row-title { color: var(--lp-cat-color); }
+    .lp-discover-row-arrow { transform: translateX(4px); opacity: 1; color: var(--lp-cat-color); }
   }
 }
-.lp-discover-card-icon {
+.lp-discover-row-num {
+  flex-shrink: 0;
+  width: 28px;
+  font-family: $lp-font;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: var(--lp-muted);
+  opacity: 0.5;
+}
+.lp-discover-row-icon {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px; height: 48px;
-  border-radius: $radius-lg $radius-lg $radius-lg $radius-xs;
-  background: var(--lp-cat-tint);
-  color: var(--lp-cat-color);
+  width: 36px; height: 36px;
   font-size: $font-size-lg;
-  box-shadow: 0 8px 20px var(--lp-cat-tint);
+  color: var(--lp-cat-color);
 }
-.lp-discover-card-title { margin-top: $spacing-xs; font-family: $lp-font; font-weight: $font-weight-semibold; font-size: $font-size-md; color: var(--lp-text); }
-.lp-discover-card-blurb { flex: 1; font-size: $font-size-sm; line-height: $line-height-lg; color: var(--lp-muted); }
-.lp-discover-card-arrow {
-  align-self: flex-end;
+.lp-discover-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lp-discover-row-title {
+  font-family: $lp-font;
+  font-weight: $font-weight-semibold;
+  font-size: $font-size-md;
+  color: var(--lp-text);
+  transition: color $duration-short $easing-standard;
+}
+.lp-discover-row-blurb { font-size: $font-size-sm; line-height: $line-height-lg; color: var(--lp-muted); }
+.lp-discover-row-arrow {
+  flex-shrink: 0;
   color: var(--lp-muted);
-  transition: transform $duration-short $easing-standard, color $duration-short $easing-standard;
+  opacity: 0;
+  transition: transform $duration-short $easing-standard, color $duration-short $easing-standard, opacity $duration-short $easing-standard;
 }
 
 // ============================================================
