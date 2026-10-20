@@ -2322,9 +2322,22 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 .as-store-badge {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 9px 18px; border-radius: 14px;
-  background: #1C1917; color: #fff;
-  opacity: 0.6;
+  background: #000; color: #fff;
+  opacity: 0.92;
   i { font-size: 22px; }
+
+  // Both badges share the same plain black pill (the real-world norm for
+  // both App Store and Google Play badges) — only the Play icon itself
+  // carries Google's actual 4-color brand palette (blue/red/yellow/green,
+  // the same set as the Google "G" and the Play triangle), via the same
+  // text-clip trick as .grad elsewhere on this page.
+  &--google i {
+    background: linear-gradient(135deg, #4285F4 0%, #EA4335 34%, #FBBC05 67%, #34A853 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
 }
 .as-store-text {
   display: flex; flex-direction: column; line-height: 1.2;
