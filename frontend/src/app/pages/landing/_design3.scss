@@ -2166,7 +2166,7 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   overflow: visible;
   border-radius: 40px;
   background: var(--lp-marigold);
-  padding: $spacing-3xl $spacing-xl $spacing-2xl;
+  padding: $spacing-2xl $spacing-xl $spacing-xl;
 }
 .cta-kolam {
   position: absolute;
@@ -2188,7 +2188,7 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: $radius-md;
   transform: rotate(-1.5deg);
 }
-.cta-desc { color: rgba(59, 18, 9, 0.75); line-height: $line-height-lg; margin: 0 0 $spacing-xl; }
+.cta-desc { color: rgba(59, 18, 9, 0.75); line-height: $line-height-lg; margin: 0 0 $spacing-lg; }
 .cta-actions { display: flex; justify-content: center; gap: $spacing-md; flex-wrap: wrap; }
 .lp-btn-cta-outline {
   background: #fff;
@@ -2215,19 +2215,38 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 // silhouette figures in a back-to-front V formation, each popping up from
 // its feet once, staggered, the first time this scrolls into view (not a
 // continuous loop — reuses the page's existing `rv`/`.in` scroll-reveal
-// system, same as every other illustration on this page). Click/Enter/
-// Space replays it on demand via ctaCrowdAnimating in the component. The
+// system, same as every other illustration on this page). The
 // palette is this panel's own maroon (var(--lp-maroon), #6E1B2A) faded
 // toward blush for the background figures — no separate color system,
 // just depth cues on the one brand color. Background stays transparent so
 // it sits directly on the marigold panel instead of a white card.
+//
+// Bled to the panel's full edge-to-edge width (negative margins cancel
+// .cta-panel's own $spacing-xl side padding) instead of being capped and
+// centered, so the crowd reads as one wide gathering across the CTA.
+// A blurred ground-contact ellipse (::before, painted behind the SVG) plus
+// a per-figure drop-shadow ground each silhouette instead of leaving them
+// looking like they're floating on the marigold panel.
 .cta-crowd {
   position: relative;
-  width: 100%;
-  max-width: 640px;
-  margin: $spacing-2xl auto 0;
-  cursor: pointer;
-  @include media-sm { margin-top: $spacing-lg; max-width: 420px; }
+  width: calc(100% + #{$spacing-xl * 2});
+  max-width: none;
+  margin: $spacing-lg (-$spacing-xl) 0;
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 10%;
+    right: 10%;
+    bottom: 4%;
+    height: 9%;
+    background: radial-gradient(ellipse at center, rgba(43, 10, 6, 0.38) 0%, rgba(43, 10, 6, 0.16) 55%, transparent 80%);
+    filter: blur(7px);
+    pointer-events: none;
+  }
+
+  @include media-sm { margin-top: $spacing-md; }
 }
 .cta-crowd-svg {
   width: 100%;
@@ -2239,6 +2258,7 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: 0px 90px;
   opacity: 0;
   transform: scale(0);
+  filter: drop-shadow(0 9px 6px rgba(43, 10, 6, 0.3));
 
   &.primary    { fill: url(#cta-crowd-primary); }
   &.fade-dark  { fill: url(#cta-crowd-fade-dark); }

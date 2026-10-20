@@ -1186,10 +1186,10 @@
         </div>
       </div>
 
-      <div class="cta-crowd rv" aria-hidden="true" (click)="replayCtaCrowd()" role="button" tabindex="0" title="Click to replay" (keydown.enter)="replayCtaCrowd()" (keydown.space)="replayCtaCrowd()">
-        <svg viewBox="0 60 800 480" class="cta-crowd-svg" xmlns="http://www.w3.org/2000/svg">
+      <div class="cta-crowd rv" aria-hidden="true">
+        <svg viewBox="0 204 800 300" class="cta-crowd-svg" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <symbol id="cta-crowd-person" viewBox="-40 -50 80 240" overflow="visible">
+            <symbol id="cta-crowd-person" viewBox="-40 -50 80 220" overflow="visible">
               <circle cx="0" cy="-18" r="20" />
               <path d="M -16 8
                        C -27 8, -32 15, -31 28
@@ -1228,7 +1228,7 @@
               <g [attr.transform]="'translate(' + p.x + ',' + p.y + ')'">
                 <g class="cta-crowd-person-pop" [class]="p.variant" [style.animation-delay]="p.delay">
                   <g [attr.transform]="'scale(' + p.scale + ')'">
-                    <use href="#cta-crowd-person" x="-40" y="-50" width="80" height="240" />
+                    <use href="#cta-crowd-person" x="-40" y="-50" width="80" height="220" />
                   </g>
                 </g>
               </g>

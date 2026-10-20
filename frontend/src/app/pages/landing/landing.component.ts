@@ -150,36 +150,35 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   // depth, not a separate palette. ──
   ctaCrowdAnimating = true;
 
+  // y values are vertically compressed a single, even amount toward a pivot
+  // near the front row (vs. the original full back-to-front spread) — short
+  // without rows pressing into each other. (An earlier, more aggressive
+  // double-compression made the rows overlap too much; this single pass
+  // keeps the scale-based depth cue readable.) See the matching viewBox.
   readonly ctaCrowd: CtaCrowdPerson[] = [
     // Back row (smallest)
-    { id: 1,  x: 245, y: 155, scale: 0.42, variant: 'primary',    delay: '0.10s' },
-    { id: 2,  x: 340, y: 150, scale: 0.48, variant: 'fade-light', delay: '0.05s' },
-    { id: 3,  x: 400, y: 155, scale: 0.42, variant: 'fade-light', delay: '0.55s' },
-    { id: 4,  x: 480, y: 152, scale: 0.44, variant: 'primary',    delay: '1.15s' },
-    { id: 5,  x: 540, y: 158, scale: 0.42, variant: 'fade-light', delay: '0.15s' },
-    { id: 6,  x: 598, y: 175, scale: 0.42, variant: 'fade-light', delay: '0.70s' },
+    { id: 1,  x: 245, y: 234.8, scale: 0.42, variant: 'primary',    delay: '0.10s' },
+    { id: 2,  x: 340, y: 232.5, scale: 0.48, variant: 'fade-light', delay: '0.05s' },
+    { id: 3,  x: 400, y: 234.8, scale: 0.42, variant: 'fade-light', delay: '0.55s' },
+    { id: 4,  x: 480, y: 233.4, scale: 0.44, variant: 'primary',    delay: '1.15s' },
+    { id: 5,  x: 540, y: 236.1, scale: 0.42, variant: 'fade-light', delay: '0.15s' },
+    { id: 6,  x: 598, y: 243.8, scale: 0.42, variant: 'fade-light', delay: '0.70s' },
     // Upper-mid row
-    { id: 7,  x: 190, y: 205, scale: 0.65, variant: 'fade-light', delay: '1.25s' },
-    { id: 8,  x: 505, y: 185, scale: 0.60, variant: 'fade-dark',  delay: '0.50s' },
-    { id: 9,  x: 125, y: 205, scale: 0.62, variant: 'primary',    delay: '0.45s' },
-    { id: 10, x: 722, y: 205, scale: 0.62, variant: 'primary',    delay: '0.60s' },
+    { id: 7,  x: 190, y: 257.3, scale: 0.65, variant: 'fade-light', delay: '1.25s' },
+    { id: 8,  x: 505, y: 248.3, scale: 0.60, variant: 'fade-dark',  delay: '0.50s' },
+    { id: 9,  x: 125, y: 257.3, scale: 0.62, variant: 'primary',    delay: '0.45s' },
+    { id: 10, x: 722, y: 257.3, scale: 0.62, variant: 'primary',    delay: '0.60s' },
     // Lower-mid row
-    { id: 11, x: 438, y: 215, scale: 0.64, variant: 'primary',    delay: '1.20s' },
-    { id: 12, x: 652, y: 222, scale: 0.62, variant: 'fade-dark',  delay: '1.35s' },
-    { id: 13, x: 362, y: 235, scale: 0.85, variant: 'primary',    delay: '1.30s' },
-    { id: 14, x: 295, y: 245, scale: 0.92, variant: 'fade-mid',   delay: '0.20s' },
-    { id: 15, x: 500, y: 245, scale: 0.92, variant: 'fade-mid',   delay: '1.40s' },
+    { id: 11, x: 438, y: 261.8, scale: 0.64, variant: 'primary',    delay: '1.20s' },
+    { id: 12, x: 652, y: 264.9, scale: 0.62, variant: 'fade-dark',  delay: '1.35s' },
+    { id: 13, x: 362, y: 270.8, scale: 0.85, variant: 'primary',    delay: '1.30s' },
+    { id: 14, x: 295, y: 275.3, scale: 0.92, variant: 'fade-mid',   delay: '0.20s' },
+    { id: 15, x: 500, y: 275.3, scale: 0.92, variant: 'fade-mid',   delay: '1.40s' },
     // Front row (largest foreground figures)
-    { id: 16, x: 222, y: 270, scale: 0.95, variant: 'primary',    delay: '1.75s' },
-    { id: 17, x: 582, y: 270, scale: 0.95, variant: 'primary',    delay: '0.80s' },
-    { id: 18, x: 408, y: 315, scale: 1.05, variant: 'fade-dark',  delay: '0.40s' },
+    { id: 16, x: 222, y: 286.5, scale: 0.95, variant: 'primary',    delay: '1.75s' },
+    { id: 17, x: 582, y: 286.5, scale: 0.95, variant: 'primary',    delay: '0.80s' },
+    { id: 18, x: 408, y: 306.8, scale: 1.05, variant: 'fade-dark',  delay: '0.40s' },
   ];
-
-  /** Re-triggers the staggered pop-in by briefly removing/re-adding the figures from the DOM. */
-  replayCtaCrowd(): void {
-    this.ctaCrowdAnimating = false;
-    setTimeout(() => { this.ctaCrowdAnimating = true; }, 50);
-  }
 
   // ── "How It Works" title/description type themselves in once the journey
   // track scrolls into view. journeyTyped()[i] holds how many characters of
