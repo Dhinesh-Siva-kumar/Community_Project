@@ -166,7 +166,7 @@
       </div>
 
       <ng-template #modCard let-m let-i="i">
-          <article class="bc rv" [class.bc-lead]="i === 0" [style.order]="i" [attr.data-mod-i]="i">
+          <article class="bc rv" [class.bc-lead]="i === 0" [style.order]="i" [attr.data-mod-i]="i" [attr.data-mod-key]="m.key">
             <div class="bc-top">
               <span class="bc-title">{{ m.title }}</span>
               <span class="bc-num">0{{ i + 1 }}</span>
@@ -859,11 +859,21 @@
             </span>
           </span>
 
-          <span class="sf-ill-badge sf-ill-badge--1 sf-ill-badge--peach"><i class="bi bi-people-fill"></i></span>
-          <span class="sf-ill-badge sf-ill-badge--2 sf-ill-badge--mint"><i class="bi bi-shield-fill-check"></i></span>
-          <span class="sf-ill-badge sf-ill-badge--3 sf-ill-badge--peach"><i class="bi bi-file-earmark-text-fill"></i></span>
-          <span class="sf-ill-badge sf-ill-badge--4 sf-ill-badge--peach"><i class="bi bi-globe2"></i></span>
-          <span class="sf-ill-badge sf-ill-badge--5 sf-ill-badge--mint"><i class="bi bi-gear-fill"></i></span>
+          <span class="sf-ill-orbit sf-ill-orbit--1">
+            <span class="sf-ill-badge sf-ill-badge--1 sf-ill-badge--peach"><i class="bi bi-people-fill"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--2">
+            <span class="sf-ill-badge sf-ill-badge--2 sf-ill-badge--mint"><i class="bi bi-shield-fill-check"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--3">
+            <span class="sf-ill-badge sf-ill-badge--3 sf-ill-badge--peach"><i class="bi bi-file-earmark-text-fill"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--4">
+            <span class="sf-ill-badge sf-ill-badge--4 sf-ill-badge--peach"><i class="bi bi-globe2"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--5">
+            <span class="sf-ill-badge sf-ill-badge--5 sf-ill-badge--mint"><i class="bi bi-gear-fill"></i></span>
+          </span>
         </div>
       </div>
 
