@@ -1667,16 +1667,19 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: 0 8px 18px -4px rgba(180, 83, 9, 0.4);
   &::before { animation-delay: 0s; }
 }
-// Positions read off /assets/landing/why/bento/dotted-world-map.svg's own
-// path data (viewBox 0 0 240 150) so each pin actually lands on a landmass
-// instead of floating in open space — percentages (not px) so this stays
-// correct regardless of .ab-mock-map's actual rendered height.
-.ab-mock-node--1 { left: 17.9%;  top: 27.3%; &::before { animation-delay: .2s; } } // North America
-.ab-mock-node--2 { left: 53.75%; top: 20.7%; &::before { animation-delay: .4s; } } // Europe
-.ab-mock-node--3 { left: 78.75%; top: 30.7%; &::before { animation-delay: .6s; } } // Asia
-.ab-mock-node--4 { left: 26.25%; top: 70%;   &::before { animation-delay: .8s; } } // South America
-.ab-mock-node--5 { left: 73.3%;  top: 49.3%; &::before { animation-delay: 1.0s; } } // South/Southeast Asia
-.ab-mock-node--6 { left: 88.3%;  top: 72%;   &::before { animation-delay: 1.2s; } } // Australia
+// Positions read off /assets/landing/why/bento/world-map.png's own pixel
+// geography (720x450, sampled so each point lands on solid landmass, not
+// open ocean) expressed as % of that image. Since the image and
+// .ab-mock-map's object-fit: contain box share the same 1.6 aspect ratio,
+// % of the image == % of the rendered box (object-fit: contain scales both
+// axes uniformly), so this stays correct regardless of the container's
+// actual rendered width.
+.ab-mock-node--1 { left: 20.83%; top: 33.33%; &::before { animation-delay: .2s; } } // North America
+.ab-mock-node--2 { left: 53.47%; top: 37.78%; &::before { animation-delay: .4s; } } // Europe
+.ab-mock-node--3 { left: 79.17%; top: 40%;    &::before { animation-delay: .6s; } } // Asia
+.ab-mock-node--4 { left: 34.72%; top: 68.89%; &::before { animation-delay: .8s; } } // South America
+.ab-mock-node--5 { left: 72.22%; top: 57.78%; &::before { animation-delay: 1.0s; } } // South/Southeast Asia
+.ab-mock-node--6 { left: 84.03%; top: 77.78%; &::before { animation-delay: 1.2s; } } // Australia
 @keyframes abnodepulse { 0%, 100% { transform: scale(1); opacity: .6; } 50% { transform: scale(2.2); opacity: 0; } }
 
 // floating cards — real data unchanged, just re-anchored to the new
@@ -1925,35 +1928,30 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes sfringspin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 
-// A fresh map treatment, not the dotted-world-map.svg already used in the
-// Why/About sections — a dot-grid is masked directly against the project's
-// own /assets/world-map.png silhouette (the same proven technique the
-// "Find Your Country" section already uses), giving real continent shapes
-// instead of the other sections' abstract diamond-dot pattern.
+// The literal world-map.png artwork (same file used across Why/About — the
+// bento card and the dashboard mockup), shown directly rather than used as
+// a dot-grid mask, so the shield's backing globe reads as the same map
+// everywhere else on the page.
 .sf-ill-globe {
   position: absolute; left: 50%; top: 48%; width: 50%; aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%; overflow: hidden; pointer-events: none;
   background: radial-gradient(circle at 38% 32%, #FBF0DA 0%, #F3E1BC 55%, #E9D2A3 100%);
   box-shadow: inset -10px -10px 30px rgba(180, 130, 60, 0.18), 0 10px 28px rgba(180, 130, 60, 0.18);
-  // Sized to the map image's own aspect ratio (1250:834, same as the "Find
-  // Your Country" section's use of this file) with mask-size: contain — a
-  // percentage mask-size on a square box would squash the wide map and push
-  // its visible band outside the circle, masking out everything but empty
-  // top/bottom slivers.
-  &::before {
-    content: ''; position: absolute; left: 50%; top: 50%; width: 145%; aspect-ratio: 1250 / 834;
-    transform: translate(-50%, -50%);
-    background-image: radial-gradient(circle, #8A5A22 2.1px, transparent 2.6px);
-    background-size: 4.2% 4.2%;
-    -webkit-mask: url('/assets/world-map.png') center / contain no-repeat;
-            mask: url('/assets/world-map.png') center / contain no-repeat;
-    opacity: 0.85;
-  }
 }
 :host[data-theme="dark"] .sf-ill-globe {
   background: radial-gradient(circle at 38% 32%, #3A3226 0%, #2C2619 55%, #211C12 100%);
-  &::before { background-image: radial-gradient(circle, #F59E0B 2.1px, transparent 2.6px); opacity: 0.6; }
 }
+// Sized to the map image's own aspect ratio (720:450) with object-fit:
+// contain inside a wider-than-the-circle box — a percentage width on an
+// exact-circle box would squash the wide map and push its visible band
+// outside the circle, leaving empty top/bottom slivers.
+.sf-ill-globe-map {
+  position: absolute; left: 50%; top: 50%; width: 145%; aspect-ratio: 720 / 450;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  opacity: 0.85;
+}
+:host[data-theme="dark"] .sf-ill-globe-map { opacity: 0.55; filter: invert(1) brightness(1.4); }
 // Latitude/longitude wireframe — the classic "globe" cartographic read, on
 // top of the dotted continent mask above, instead of leaving the sphere as
 // a flat tinted disc with texture only where there happens to be land.

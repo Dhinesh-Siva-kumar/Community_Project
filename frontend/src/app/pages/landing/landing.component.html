@@ -468,7 +468,7 @@
               <p>{{ wb[2].desc }}</p>
             </div>
             <div class="wyb-map" aria-hidden="true">
-              <img class="wyb-map-img" src="/assets/landing/why/bento/dotted-world-map.svg" alt="" />
+              <img class="wyb-map-img" src="/assets/landing/why/bento/world-map.png" alt="" />
               <img class="wyb-map-arcs" src="/assets/landing/why/bento/network-arcs.svg" alt="" />
               <span class="wyb-city wyb-city--london"><img src="/assets/landing/flags/gb.svg" alt="" />London</span>
               <span class="wyb-city wyb-city--toronto"><img src="/assets/landing/flags/ca.svg" alt="" />Toronto</span>
@@ -701,25 +701,29 @@
                 <p class="ab-mock-greet">Vanakkam <span class="ab-mock-wave">👋</span></p>
                 <p class="ab-mock-greet-sub">A global space for Tamils, everywhere.</p>
                 <div class="ab-mock-map">
-                  <img class="ab-mock-map-img" src="/assets/landing/why/bento/dotted-world-map.svg" alt="" />
-                  <!-- Endpoints match .ab-mock-node--1..6's percentage positions,
-                       which are read off the map SVG's own path data so each
-                       of the 6 pins lands on a real landmass (North America /
-                       Europe / Asia / South America / South-&-SE Asia /
-                       Australia) instead of open space. -->
+                  <img class="ab-mock-map-img" src="/assets/landing/why/bento/world-map.png" alt="" />
+                  <!-- Endpoints match .ab-mock-node--1..6's percentage positions
+                       (left%/100*220, top%/100*150 — this SVG's viewBox is
+                       220x150 with preserveAspectRatio="none", i.e. it's
+                       stretched 1:1 onto the same box the % positions are
+                       relative to), which are read off world-map.png's own
+                       pixel geography so each of the 6 pins lands on a real
+                       landmass (North America / Europe / Asia / South
+                       America / South-&-SE Asia / Australia) instead of
+                       open space. -->
                   <svg class="ab-mock-arcs" viewBox="0 0 220 150" preserveAspectRatio="none">
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 85 48, 55 38, 39 41" />
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 108 50, 112 38, 118 31" />
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 135 50, 158 42, 173 46" />
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 88 98, 65 102, 58 105" />
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 130 60, 148 62, 161 74" />
-                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 140 98, 170 104, 194 108" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--1" pathLength="100" d="M110 75 C 85 48, 55 38, 39 41" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--2" pathLength="100" d="M110 75 C 108 50, 112 38, 118 31" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--3" pathLength="100" d="M110 75 C 135 50, 158 42, 173 46" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--4" pathLength="100" d="M110 75 C 88 98, 65 102, 58 105" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--5" pathLength="100" d="M110 75 C 130 60, 148 62, 161 74" />
-                    <path class="ab-mock-arc-dash ab-mock-arc-dash--6" pathLength="100" d="M110 75 C 140 98, 170 104, 194 108" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 92.6 57.1, 66.3 54.3, 45.8 50" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 115.3 70.1, 116.3 62.6, 117.6 56.7" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 133.4 79.7, 155.7 67.7, 174.2 60" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 94.7 79.3, 85.1 93.2, 76.4 103.3" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 124.4 86.2, 143.6 85.6, 158.9 86.7" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 128.5 100, 160.3 107.9, 184.9 116.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--1" pathLength="100" d="M110 75 C 92.6 57.1, 66.3 54.3, 45.8 50" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--2" pathLength="100" d="M110 75 C 115.3 70.1, 116.3 62.6, 117.6 56.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--3" pathLength="100" d="M110 75 C 133.4 79.7, 155.7 67.7, 174.2 60" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--4" pathLength="100" d="M110 75 C 94.7 79.3, 85.1 93.2, 76.4 103.3" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--5" pathLength="100" d="M110 75 C 124.4 86.2, 143.6 85.6, 158.9 86.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--6" pathLength="100" d="M110 75 C 128.5 100, 160.3 107.9, 184.9 116.7" />
                   </svg>
                   <span class="ab-mock-node ab-mock-node--center"><i class="bi bi-people-fill"></i></span>
                   <span class="ab-mock-node ab-mock-node--1"></span>
@@ -814,6 +818,7 @@
           <span class="sf-ill-ring sf-ill-ring--1"></span>
           <span class="sf-ill-ring sf-ill-ring--2"></span>
           <span class="sf-ill-globe">
+            <img class="sf-ill-globe-map" src="/assets/landing/why/bento/world-map.png" alt="" />
             <svg class="sf-ill-globe-grid" viewBox="0 0 200 200" aria-hidden="true">
               <!-- <ellipse cx="100" cy="100" rx="99" ry="99" /> -->
               <!-- <ellipse cx="100" cy="100" rx="56" ry="99" /> -->
