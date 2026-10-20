@@ -2157,53 +2157,66 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .lp-btn-cta-primary { box-sizing: border-box; min-height: 52px; }
 
-.cta-photos {
+// Hand-drawn handshake illustration replacing the old 4-photo collage —
+// recolored from its original gray/slate reference palette to this panel's
+// own cream/marigold/maroon tones so it reads as part of the CTA design
+// rather than a dropped-in white card.
+.cta-hs {
   position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(3px, 1.5vw, 16px);
-  margin-top: $spacing-2xl;
-  // Fluid padding too — the fixed $spacing-lg this used to carry doesn't
-  // leave enough room for 4 wider columns on the narrowest phones (down
-  // to a 320px viewport); it still settles at $spacing-lg (24px) itself
-  // from ~600px up.
-  padding: 0 clamp(8px, 4vw, $spacing-lg);
+  width: 100%;
+  max-width: 640px;
+  margin: $spacing-2xl auto 0;
+  @include media-sm { margin-top: $spacing-lg; max-width: 420px; }
 }
-.cta-ar {
-  position: relative;
-  // Fluid width instead of a single hard breakpoint jump — scales
-  // continuously between the mobile floor and desktop ceiling so the
-  // photo strip stays proportioned at every viewport, not just the two
-  // sizes that used to be pinned. Tuned against .cta-photos's padding/gap
-  // above so 4 columns never overflow down to a 320px-wide viewport.
-  width: clamp(40px, 2px + 12vw, 176px);
-  border-radius: 999px 999px 0 0;
-  overflow: hidden;
-  box-shadow: $shadow-lg;
-  flex-shrink: 0;
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  span {
-    position: absolute;
-    left: 50%; bottom: $spacing-sm;
-    transform: translateX(-50%);
-    font-size: 10px; font-weight: $font-weight-semibold;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.4);
-    padding: 3px 10px;
-    border-radius: $radius-full;
-    white-space: nowrap;
-  }
+.cta-hs-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 10px 22px rgba(59, 18, 9, 0.18));
 }
-// aspect-ratio (not a fixed height) keeps each column's proportions
-// correct as `width` above scales fluidly across breakpoints. Less
-// extreme than the original 120/330..440 ratios (height ~3x width made
-// the columns read as narrow slivers) — same relative stagger, shorter
-// overall so width reads as more than a sliver next to the height.
-.cta-ar-1 { aspect-ratio: 120 / 200; }
-.cta-ar-2 { aspect-ratio: 120 / 250; }
-.cta-ar-3 { aspect-ratio: 120 / 220; }
-.cta-ar-4 { aspect-ratio: 120 / 270; }
+.cta-hs-shake-group { transform-origin: 400px 225px; animation: ctahspump 3.2s ease-in-out infinite; }
+.cta-hs-left-arm     { transform-origin: 0px 180px;   animation: ctahsflexl 3.2s ease-in-out infinite; }
+.cta-hs-right-arm    { transform-origin: 800px 180px; animation: ctahsflexr 3.2s ease-in-out infinite; }
+@keyframes ctahspump {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25%      { transform: translateY(-4px) rotate(-0.6deg); }
+  50%      { transform: translateY(3px) rotate(0.6deg); }
+  75%      { transform: translateY(-2px) rotate(-0.3deg); }
+}
+@keyframes ctahsflexl { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.6deg); } }
+@keyframes ctahsflexr { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-0.6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .cta-hs-shake-group, .cta-hs-left-arm, .cta-hs-right-arm { animation: none !important; }
+}
+
+// Sleeves: left = cream, right = marigold, both outlined in maroon —
+// the hands themselves stay white so they still read as "hands" against
+// either sleeve color.
+.cta-hs-arm-l        { fill: #FFF6E8; }
+.cta-hs-arm-l-shadow { fill: #E8D7B4; }
+.cta-hs-cuff-l       { fill: #FBEFDA; }
+.cta-hs-cuff-l-shadow{ fill: #E8D7B4; }
+
+.cta-hs-arm-r        { fill: var(--lp-marigold); }
+.cta-hs-arm-r-shadow { fill: #D99A1E; }
+.cta-hs-cuff-r       { fill: #F7C65C; }
+.cta-hs-cuff-r-shadow{ fill: #D99A1E; }
+.cta-hs-cuff-button  { fill: #FFFBF2; }
+
+.cta-hs-hand         { fill: #FFFFFF; }
+.cta-hs-hand-shadow  { fill: #F5E9D1; }
+.cta-hs-finger       { fill: #FFFFFF; }
+.cta-hs-finger-nail  { fill: #FFFBF2; }
+.cta-hs-thumb        { fill: #FFFFFF; }
+.cta-hs-thumb-nail   { fill: #FFFBF2; }
+.cta-hs-thumb-shadow { fill: #E3C7A0; }
+
+.cta-hs-arm-l, .cta-hs-cuff-l, .cta-hs-arm-r, .cta-hs-cuff-r, .cta-hs-cuff-button,
+.cta-hs-hand, .cta-hs-finger, .cta-hs-finger-nail, .cta-hs-thumb, .cta-hs-thumb-nail,
+.cta-hs-crease {
+  stroke: var(--lp-maroon);
+}
+.cta-hs-highlight { stroke: #E8D7B4; }
 
 // ============================================================
 // FOOTER — marigold dot row

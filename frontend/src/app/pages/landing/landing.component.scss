@@ -1109,12 +1109,12 @@ $lp-cat-colors: (
 // Faint marigold kolam pattern, decorative — sits under the content.
 .ct-kolam {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 220px;
-  height: 220px;
+  bottom: -10px;
+  right: -10px;
+  width: 260px;
+  height: 260px;
   color: var(--lp-marigold);
-  opacity: 0.22;
+  opacity: 0.26;
   pointer-events: none;
   z-index: 0;
 }

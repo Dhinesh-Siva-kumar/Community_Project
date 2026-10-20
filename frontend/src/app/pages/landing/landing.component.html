@@ -933,11 +933,18 @@
       <!-- ── Left: Maroon info panel with a faint kolam pattern ── -->
       <div class="lp-contact-panel rvl">
         <svg class="ct-kolam" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-          <g fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="150" cy="150" r="14" />
-            <circle cx="150" cy="150" r="34" />
-            <circle cx="150" cy="150" r="54" />
-            <path d="M150 96 L150 204 M96 150 L204 150 M114 114 L186 186 M114 186 L186 114" />
+          <g fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="150" cy="150" r="76" stroke-dasharray="2 6" opacity="0.6" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(45 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(90 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(135 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(180 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(225 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(270 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(315 150 150)" />
+            <circle cx="150" cy="150" r="18" />
+            <circle cx="150" cy="150" r="4" fill="currentColor" stroke="none" />
           </g>
         </svg>
 
@@ -1169,11 +1176,64 @@
         </div>
       </div>
 
-      <div class="cta-photos">
-        <div class="cta-ar cta-ar-1"><img src="/assets/landing/cta/cta-london.jpg" alt="" loading="lazy" /><span>{{ 'landing.cta_label_london' | translate }}</span></div>
-        <div class="cta-ar cta-ar-2"><img src="/assets/landing/cta/cta-amsterdam.jpg" alt="" loading="lazy" /><span>{{ 'landing.cta_label_amsterdam' | translate }}</span></div>
-        <div class="cta-ar cta-ar-3"><img src="/assets/landing/cta/cta-paris.jpg" alt="" loading="lazy" /><span>{{ 'landing.cta_label_paris' | translate }}</span></div>
-        <div class="cta-ar cta-ar-4"><img src="/assets/landing/cta/cta-pongal.jpg" alt="" loading="lazy" /><span class="cx"> {{ 'landing.cta_label_pongal_suffix' | translate }}</span></div>
+      <div class="cta-hs rvs" aria-hidden="true">
+        <svg viewBox="0 0 800 450" fill="none" xmlns="http://www.w3.org/2000/svg" class="cta-hs-svg">
+          <g class="cta-hs-shake-group">
+
+            <!-- Left arm & sleeve -->
+            <g class="cta-hs-left-arm">
+              <path class="cta-hs-arm-l" d="M-10 85 L215 142 L188 272 L-10 228 Z" stroke-width="3" stroke-linejoin="round" />
+              <path class="cta-hs-arm-l-shadow" d="M-10 190 L195 240 L188 272 L-10 228 Z" />
+              <path class="cta-hs-cuff-l" d="M180 132 L245 148 C250 150 252 155 250 160 L222 280 C220 285 214 287 208 285 L152 270 C147 268 145 260 147 254 L172 139 C174 134 177 132 180 132 Z" stroke-width="3" />
+              <path class="cta-hs-cuff-l-shadow" d="M150 238 L226 256 L220 282 L147 264 Z" />
+            </g>
+
+            <!-- Right arm & sleeve -->
+            <g class="cta-hs-right-arm">
+              <path class="cta-hs-arm-r" d="M810 90 L585 145 L608 274 L810 232 Z" stroke-width="3" stroke-linejoin="round" />
+              <path class="cta-hs-arm-r-shadow" d="M810 192 L602 238 L608 274 L810 232 Z" />
+              <path class="cta-hs-cuff-r" d="M620 135 L558 149 C553 151 551 156 553 161 L576 280 C578 285 584 287 590 285 L646 272 C651 270 652 262 650 256 L628 142 C626 137 623 135 620 135 Z" stroke-width="3" />
+              <path class="cta-hs-cuff-r-shadow" d="M570 245 L649 230 L646 270 L578 283 Z" />
+              <circle class="cta-hs-cuff-button" cx="616" cy="256" r="7" stroke-width="2.5" />
+            </g>
+
+            <!-- Clasped hands -->
+            <g class="cta-hs-hands-core">
+              <path class="cta-hs-hand" d="M558 156 C520 164 495 150 452 132 C428 122 405 128 380 144 L350 205 L508 292 C532 272 554 262 574 265 Z" stroke-width="3" stroke-linejoin="round" />
+              <path class="cta-hs-hand-shadow" d="M505 286 C528 262 552 252 572 256 L574 266 C552 263 530 273 508 292 Z" />
+              <path class="cta-hs-hand" d="M245 154 C282 165 312 155 348 136 C370 125 390 125 408 135" stroke-width="3" stroke-linecap="round" />
+              <path class="cta-hs-hand" d="M245 154 C282 165 312 155 348 136 C370 125 392 128 415 148 L520 264 C534 280 518 308 496 294 L486 286 C500 304 482 332 458 315 L444 303 C456 322 436 348 412 330 L394 315 C404 332 384 356 362 338 L280 268 C260 254 240 252 224 262 Z" stroke-width="3" stroke-linejoin="round" />
+              <path class="cta-hs-hand-shadow" d="M225 245 C255 242 280 255 305 278 L295 282 C270 262 248 255 224 262 Z" />
+
+              <path class="cta-hs-crease" d="M486 286 L435 236" stroke-width="3" stroke-linecap="round" />
+              <path class="cta-hs-crease" d="M444 303 L402 262" stroke-width="3" stroke-linecap="round" />
+              <path class="cta-hs-crease" d="M394 315 L362 286" stroke-width="3" stroke-linecap="round" />
+
+              <path class="cta-hs-highlight" d="M498 272 C503 276 505 282 501 287" stroke-width="2.5" stroke-linecap="round" />
+              <path class="cta-hs-highlight" d="M462 292 C467 296 469 302 465 307" stroke-width="2.5" stroke-linecap="round" />
+
+              <g transform="rotate(28 282 272)">
+                <rect class="cta-hs-finger" x="268" y="255" width="26" height="38" rx="13" stroke-width="3" />
+              </g>
+              <g transform="rotate(32 312 288)">
+                <rect class="cta-hs-finger" x="295" y="262" width="32" height="54" rx="16" stroke-width="3" />
+                <path class="cta-hs-finger-nail" d="M303 278 C303 270 319 270 319 278 L319 286 C319 290 303 290 303 286 Z" stroke-width="2" />
+              </g>
+              <g transform="rotate(32 342 302)">
+                <rect class="cta-hs-finger" x="325" y="274" width="32" height="56" rx="16" stroke-width="3" />
+                <path class="cta-hs-finger-nail" d="M333 290 C333 282 349 282 349 290 L349 298 C349 302 333 302 333 298 Z" stroke-width="2" />
+              </g>
+              <g transform="rotate(32 372 318)">
+                <rect class="cta-hs-finger" x="356" y="292" width="30" height="48" rx="15" stroke-width="3" />
+                <path class="cta-hs-finger-nail" d="M364 306 C364 299 378 299 378 306 L378 313 C378 317 364 317 364 313 Z" stroke-width="2" />
+              </g>
+
+              <path class="cta-hs-thumb-shadow" d="M326 205 C330 225 352 232 372 220 C392 208 402 192 425 194 C442 195 458 208 475 224 C455 195 435 178 410 178 C382 178 355 212 326 205 Z" />
+              <path class="cta-hs-thumb" d="M452 132 C422 128 395 138 372 152 C352 165 336 188 328 202 C320 215 338 230 358 222 C378 214 392 196 402 184 C420 188 440 182 458 172" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <path class="cta-hs-thumb-nail" d="M334 202 C340 192 350 189 358 194 C355 204 347 212 336 210 Z" stroke-width="2" stroke-linejoin="round" />
+            </g>
+          </g>
+        </svg>
       </div>
     </div>
   </div>
