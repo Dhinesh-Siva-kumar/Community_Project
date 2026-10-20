@@ -48,11 +48,8 @@ $lp-nav-h-mobile: 52px; // 8px * 2 padding + 36px-tall controls
 
 * { box-sizing: border-box; }
 
-// Fixed (non theme-reactive) muted tones for the always-dark zones of this
-// page — nav/footer dark backgrounds, CTA gloss band — which keep roughly
-// the same dark skin in both light and dark site-theme.
+// Dark-theme muted gray — reused by the dark theme's own --lp-text2/--lp-muted tokens.
 $lp-dark-muted:   #A8A29E;
-$lp-dark-muted-2: #78716C;
 
 // ── Page-level theme tokens ──
 :host[data-theme="light"] {
@@ -78,11 +75,13 @@ $lp-dark-muted-2: #78716C;
   --lp-glass-shine:    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --lp-glass-shadow:   0 4px 14px rgba(124, 45, 18, 0.12);
   --lp-nav-link:       #44403C;
-  // Footer, maroon contact panel and marigold CTA panel are intentionally
-  // the SAME literal color in both themes (design spec §2/§5.7) — only
-  // text/contrast is allowed to differ, never the panel color itself.
-  --lp-footer-bg:      #7C2D12;
-  --lp-footer-text:    #FDE8CF;
+  // Maroon contact panel and marigold CTA panel are intentionally the SAME
+  // literal color in both themes (design spec §2/§5.7) — only text/contrast
+  // is allowed to differ, never the panel color itself. The footer is NOT
+  // one of those fixed panels — it follows the page's own background/text
+  // tokens so it blends with the rest of the page in both themes.
+  --lp-footer-bg:      var(--lp-bg);
+  --lp-footer-text:    var(--lp-muted);
   --lp-maroon:         #6E1B2A;
   --lp-maroon-text:    #FFF6E8;
   --lp-marigold:       #F5B83D;
@@ -144,8 +143,8 @@ $lp-dark-muted-2: #78716C;
   --lp-glass-shine:    inset 0 1px 0 rgba(255, 255, 255, 0.28);
   --lp-glass-shadow:   0 6px 18px rgba(0, 0, 0, 0.35);
   --lp-nav-link:       #E7E5E4;
-  --lp-footer-bg:      #7C2D12;
-  --lp-footer-text:    #FDE8CF;
+  --lp-footer-bg:      var(--lp-bg);
+  --lp-footer-text:    var(--lp-muted);
   --lp-maroon:         #6E1B2A;
   --lp-maroon-text:    #FFF6E8;
   --lp-marigold:       #F5B83D;
@@ -1195,13 +1194,13 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   grid-template-columns: 1.4fr 1fr 1fr 1fr;
   gap: $spacing-2xl;
   padding-bottom: $spacing-2xl;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--lp-border);
   @include media-lg { grid-template-columns: 1fr 1fr; }
   @include media-sm { grid-template-columns: 1fr; }
 }
 .lp-footer-brand {
   .lp-logo-img { width: 32px; height: 32px; filter: none; }
-  .lp-logo-text { color: #FAFAF9; font-size: $font-size-lg; font-weight: $font-weight-bold; letter-spacing: normal; }
+  .lp-logo-text { color: var(--lp-text); font-size: $font-size-lg; font-weight: $font-weight-bold; letter-spacing: normal; }
   .lp-footer-desc { font-size: $font-size-sm; line-height: $line-height-lg; margin: $spacing-md 0 $spacing-sm; max-width: 320px; }
   .lp-footer-tagline { font-size: $font-size-sm; font-weight: $font-weight-medium; color: $color-primary; margin: 0 0 $spacing-md; }
 }
@@ -1210,13 +1209,13 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   display: flex; align-items: center; justify-content: center;
   width: 32px; height: 32px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--lp-border);
   color: var(--lp-footer-text);
   text-decoration: none;
   &:hover { border-color: $color-primary; color: $color-primary; }
 }
 .lp-fcol {
-  h4 { font-family: $lp-font; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: #FAFAF9; margin: 0 0 $spacing-md; }
+  h4 { font-family: $lp-font; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-md; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: $spacing-sm; }
   a { font-size: $font-size-sm; color: var(--lp-footer-text); text-decoration: none; &:hover { color: $color-primary; } }
 }
@@ -1226,7 +1225,7 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   p { margin: 0; }
   .lp-footer-made-with i { color: $color-saffron; margin: 0 2px; }
 }
-.lp-footer-links { display: flex; gap: $spacing-md; a { color: $lp-dark-muted-2; text-decoration: none; font-size: $font-size-xs; &:hover { color: $color-primary; } } }
+.lp-footer-links { display: flex; gap: $spacing-md; a { color: var(--lp-muted); text-decoration: none; font-size: $font-size-xs; &:hover { color: $color-primary; } } }
 
 // ============================================================
 // BACK TO TOP
