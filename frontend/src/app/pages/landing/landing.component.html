@@ -800,25 +800,76 @@
     </div>
 
     <div class="sf-grid">
-      <div class="sf-visual rvl">
-        <img src="/assets/landing/trust/trust-elder-and-young-woman-cafe.jpg" alt="" loading="lazy" />
-        <span class="sf-shield"><i class="bi bi-shield-fill-check"></i></span>
-        <span class="sf-pill">
-          <span class="sf-pill-avatars">
-            <img src="/assets/landing/trust/avatar-1.jpg" alt="" loading="lazy" />
-            <img src="/assets/landing/trust/avatar-2.jpg" alt="" loading="lazy" />
-            <img src="/assets/landing/trust/avatar-3.jpg" alt="" loading="lazy" />
+      <!-- Custom shield + lock illustration (no photo/mockup) — a dimensional
+           shield (gradient-clipped bi-shield-fill, same trick as a two-tone
+           icon fill), a translucent world map behind it, 5 orbiting badges
+           connected by curved dashed lines (same draw-in + marching-ants
+           technique as the About section's map arcs), and layered platform
+           ellipses beneath the shield for depth. -->
+      <div class="sf-visual rvr">
+        <div class="sf-ill" aria-hidden="true">
+          <span class="sf-ill-blob sf-ill-blob--1"></span>
+          <span class="sf-ill-blob sf-ill-blob--2"></span>
+          <span class="sf-ill-dots"></span>
+          <span class="sf-ill-ring sf-ill-ring--1"></span>
+          <span class="sf-ill-ring sf-ill-ring--2"></span>
+          <span class="sf-ill-globe">
+            <svg class="sf-ill-globe-grid" viewBox="0 0 200 200" aria-hidden="true">
+              <!-- <ellipse cx="100" cy="100" rx="99" ry="99" /> -->
+              <!-- <ellipse cx="100" cy="100" rx="56" ry="99" /> -->
+              <!-- <ellipse cx="100" cy="100" rx="99" ry="34" /> -->
+              <!-- <path d="M1 100 H199" /> -->
+              <!-- <path d="M100 1 V199" /> -->
+            </svg>
           </span>
-          <span class="sf-pill-text">
-            <span class="sf-pill-title">{{ 'landing.trust_verified_members' | translate }}</span>
-            <span class="sf-pill-sub">{{ 'landing.trust_verified_note' | translate }}</span>
+
+          <!-- <svg class="sf-ill-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path class="sf-ill-line sf-ill-line--1" pathLength="100" d="M50 50 C 38 38, 28 28, 20 24" />
+            <path class="sf-ill-line sf-ill-line--2" pathLength="100" d="M50 50 C 60 38, 70 28, 78 24" />
+            <path class="sf-ill-line sf-ill-line--3" pathLength="100" d="M50 50 C 35 48, 22 47, 12 47" />
+            <path class="sf-ill-line sf-ill-line--4" pathLength="100" d="M50 50 C 65 48, 78 47, 88 47" />
+            <path class="sf-ill-line sf-ill-line--5" pathLength="100" d="M50 50 C 62 58, 72 64, 80 68" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--1" pathLength="100" d="M50 50 C 38 38, 28 28, 20 24" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--2" pathLength="100" d="M50 50 C 60 38, 70 28, 78 24" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--3" pathLength="100" d="M50 50 C 35 48, 22 47, 12 47" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--4" pathLength="100" d="M50 50 C 65 48, 78 47, 88 47" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--5" pathLength="100" d="M50 50 C 62 58, 72 64, 80 68" />
+            small waypoint dots marking each line's midpoint
+            <circle class="sf-ill-waypoint sf-ill-waypoint--1" cx="34" cy="33" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--2" cx="65" cy="33" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--3" cx="31" cy="47.5" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--4" cx="69" cy="47.5" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--5" cx="66" cy="59" r="1.3" />
+          </svg> -->
+
+          <span class="sf-ill-platform sf-ill-platform--1"></span>
+          <span class="sf-ill-platform sf-ill-platform--2"></span>
+          <span class="sf-ill-platform sf-ill-platform--3"></span>
+
+          <span class="sf-ill-shield">
+            <i class="bi bi-shield-fill sf-ill-shield-halo"></i>
+            <i class="bi bi-shield-fill sf-ill-shield-ic"></i>
+            <span class="sf-ill-lock">
+              <svg viewBox="0 0 100 100">
+                <path d="M32 42 V28 a18 18 0 0 1 36 0 V42" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+                <rect x="18" y="42" width="64" height="50" rx="13" fill="#fff"/>
+                <circle cx="50" cy="61" r="7.5" fill="#15663F"/>
+                <rect x="46" y="65" width="8" height="15" rx="3" fill="#15663F"/>
+              </svg>
+            </span>
           </span>
-        </span>
+
+          <span class="sf-ill-badge sf-ill-badge--1 sf-ill-badge--peach"><i class="bi bi-people-fill"></i></span>
+          <span class="sf-ill-badge sf-ill-badge--2 sf-ill-badge--mint"><i class="bi bi-shield-fill-check"></i></span>
+          <span class="sf-ill-badge sf-ill-badge--3 sf-ill-badge--peach"><i class="bi bi-file-earmark-text-fill"></i></span>
+          <span class="sf-ill-badge sf-ill-badge--4 sf-ill-badge--peach"><i class="bi bi-globe2"></i></span>
+          <span class="sf-ill-badge sf-ill-badge--5 sf-ill-badge--mint"><i class="bi bi-gear-fill"></i></span>
+        </div>
       </div>
 
-      <div class="sf-list rvr">
-        @for (c of ('landing.trustCards' | translate); track c.title) {
-          <div class="sf-item">
+      <div class="sf-list rvl">
+        @for (c of ('landing.trustCards' | translate); track c.title; let i = $index) {
+          <div class="sf-item glass-card" [attr.data-color]="c.color" [style.transition-delay]="(i * 0.06) + 's'">
             <div class="sf-icon" [attr.data-color]="c.color"><i class="bi" [ngClass]="c.icon"></i></div>
             <h4>{{ c.title }}</h4>
             <p>{{ c.desc }}</p>

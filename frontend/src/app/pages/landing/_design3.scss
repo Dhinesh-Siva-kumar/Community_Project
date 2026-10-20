@@ -1856,51 +1856,214 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sf-grid {
   display: grid;
-  grid-template-columns: 5fr 6fr;
+  grid-template-columns: 1fr 1fr;
   gap: $spacing-3xl;
   align-items: center;
   margin-bottom: $spacing-2xl;
   @include media-lg { grid-template-columns: 1fr; gap: $spacing-2xl; }
 }
+.sf-list { order: 1; @include media-lg { order: 2; } }
 .sf-visual {
-  position: relative;
-  aspect-ratio: 9 / 10;
-  img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-    border-radius: 44px 180px 44px 44px;
-    box-shadow: $shadow-lg;
+  order: 2; position: relative; aspect-ratio: 1 / 1;
+  // width:100% is required here — a grid item with auto side-margins
+  // (margin: 0 auto, to center it once capped) no longer stretches to fill
+  // its column automatically, and with no other intrinsic size to fall
+  // back on (aspect-ratio alone can't resolve width) it collapses to 0×0.
+  @include media-lg { order: 1; width: 100%; max-width: 460px; margin: 0 auto; }
+}
+
+// ============================================================
+// Shield + lock illustration — dimensional shield (gradient-clipped icon
+// glyph, same trick as a two-tone fill), a translucent world map behind it,
+// 5 orbiting badges on curved dashed connectors (solid draw-in + dashed
+// marching-ants overlay, same technique as the About section's map arcs),
+// and layered platform ellipses beneath the shield for depth.
+// ============================================================
+.sf-ill { position: relative; width: 100%; height: 100%; }
+
+.sf-ill-blob {
+  position: absolute; z-index: -1; border-radius: 50%; pointer-events: none;
+}
+.sf-ill-blob--1 {
+  left: 8%; top: 4%; width: 60%; aspect-ratio: 1;
+  background: radial-gradient(closest-side, color-mix(in srgb, #218653 18%, transparent), transparent);
+}
+.sf-ill-blob--2 {
+  right: -6%; bottom: 2%; width: 55%; aspect-ratio: 1;
+  background: radial-gradient(closest-side, color-mix(in srgb, #F59A23 16%, transparent), transparent);
+}
+.sf-ill-dots {
+  position: absolute; z-index: -1; right: -4%; top: -6%; width: 40%; height: 36%; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, #218653 40%, transparent) 1.5px, transparent 2px);
+  background-size: 15px 15px;
+  -webkit-mask-image: radial-gradient(circle, #000 60%, transparent 92%);
+          mask-image: radial-gradient(circle, #000 60%, transparent 92%);
+}
+.sf-ill-ring {
+  position: absolute; z-index: 0; border-radius: 50%; pointer-events: none;
+  border: 1.5px dashed color-mix(in srgb, #F59A23 50%, transparent);
+  animation: sfringspin 50s linear infinite;
+}
+.sf-ill-ring--1 { left: 50%; top: 48%; width: 82%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.sf-ill-ring--2 {
+  left: 50%; top: 48%; width: 64%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-color: color-mix(in srgb, #218653 44%, transparent); animation-duration: 38s; animation-direction: reverse;
+}
+@keyframes sfringspin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+// A fresh map treatment, not the dotted-world-map.svg already used in the
+// Why/About sections — a dot-grid is masked directly against the project's
+// own /assets/world-map.png silhouette (the same proven technique the
+// "Find Your Country" section already uses), giving real continent shapes
+// instead of the other sections' abstract diamond-dot pattern.
+.sf-ill-globe {
+  position: absolute; left: 50%; top: 48%; width: 50%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; overflow: hidden; pointer-events: none;
+  background: radial-gradient(circle at 38% 32%, #FBF0DA 0%, #F3E1BC 55%, #E9D2A3 100%);
+  box-shadow: inset -10px -10px 30px rgba(180, 130, 60, 0.18), 0 10px 28px rgba(180, 130, 60, 0.18);
+  // Sized to the map image's own aspect ratio (1250:834, same as the "Find
+  // Your Country" section's use of this file) with mask-size: contain — a
+  // percentage mask-size on a square box would squash the wide map and push
+  // its visible band outside the circle, masking out everything but empty
+  // top/bottom slivers.
+  &::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 145%; aspect-ratio: 1250 / 834;
+    transform: translate(-50%, -50%);
+    background-image: radial-gradient(circle, #8A5A22 2.1px, transparent 2.6px);
+    background-size: 4.2% 4.2%;
+    -webkit-mask: url('/assets/world-map.png') center / contain no-repeat;
+            mask: url('/assets/world-map.png') center / contain no-repeat;
+    opacity: 0.85;
   }
 }
-.sf-shield {
-  position: absolute;
-  top: -16px; right: -16px;
-  width: 72px; height: 72px;
-  border-radius: 50%;
-  background: $color-success;
-  color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: $font-size-2xl;
-  box-shadow: $shadow-md;
-  transform: rotate(6deg);
+:host[data-theme="dark"] .sf-ill-globe {
+  background: radial-gradient(circle at 38% 32%, #3A3226 0%, #2C2619 55%, #211C12 100%);
+  &::before { background-image: radial-gradient(circle, #F59E0B 2.1px, transparent 2.6px); opacity: 0.6; }
 }
-.sf-pill {
-  position: absolute;
-  left: $spacing-md; bottom: $spacing-md;
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  background: var(--lp-card-bg);
-  border-radius: $radius-full;
-  padding: $spacing-xs $spacing-md $spacing-xs $spacing-xs;
-  box-shadow: $shadow-md;
+// Latitude/longitude wireframe — the classic "globe" cartographic read, on
+// top of the dotted continent mask above, instead of leaving the sphere as
+// a flat tinted disc with texture only where there happens to be land.
+.sf-ill-globe-grid {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  fill: none; stroke: #8A5A22; stroke-width: 1; opacity: 0.4;
 }
-.sf-pill-avatars {
-  display: flex;
-  img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 2px solid var(--lp-card-bg); margin-left: -10px; &:first-child { margin-left: 0; } }
+:host[data-theme="dark"] .sf-ill-globe-grid { stroke: #F59E0B; opacity: 0.3; }
+
+.sf-ill-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sf-ill-line {
+  fill: none; stroke-width: 0.7; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+  &--1, &--4 { stroke: #218653; }
+  &--2, &--3, &--5 { stroke: #F59A23; }
 }
-.sf-pill-text { display: flex; flex-direction: column; }
-.sf-pill-title { font-size: $font-size-xs; font-weight: $font-weight-semibold; color: var(--lp-text); }
-.sf-pill-sub { font-size: 10px; color: var(--lp-muted); }
+.sf-ill-line-dash {
+  fill: none; stroke-width: 0.7; stroke-linecap: round; stroke-dasharray: 2.6 2.2; stroke-dashoffset: 0; opacity: 0;
+  &--1, &--4 { stroke: #218653; }
+  &--2, &--3, &--5 { stroke: #F59A23; }
+}
+.sf-ill-waypoint {
+  opacity: 0;
+  &--1, &--4 { fill: #218653; }
+  &--2, &--3, &--5 { fill: #F59A23; }
+}
+
+.sf-ill-platform {
+  position: absolute; left: 50%; border-radius: 50%; transform: translateX(-50%); pointer-events: none;
+}
+.sf-ill-platform--1 { bottom: 11%; width: 34%; height: 5%; background: color-mix(in srgb, #218653 22%, transparent); }
+.sf-ill-platform--2 { bottom: 7%;  width: 44%; height: 4.5%; background: color-mix(in srgb, #218653 14%, transparent); }
+.sf-ill-platform--3 { bottom: 3%;  width: 54%; height: 4%; background: color-mix(in srgb, #218653 8%, transparent); }
+
+.sf-ill-shield {
+  position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%) scale(0.85); z-index: 2;
+  container-type: inline-size;
+  width: 44%; aspect-ratio: 0.86; display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+}
+// Perfectly concentric with the main shield below (no offset) — reads as an
+// even outline/border all the way around, not a mis-aligned double-exposure.
+.sf-ill-shield-halo {
+  position: absolute; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 92cqw; line-height: 1;
+  color: color-mix(in srgb, #218653 22%, white);
+}
+.sf-ill-shield-ic {
+  position: relative; z-index: 1;
+  font-size: 85cqw; line-height: 1;
+  background: linear-gradient(120deg, #3FBE83 0%, #218653 55%, #15663F 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 20px 32px rgba(21, 102, 63, 0.35));
+}
+// A custom SVG (not an icon-font glyph) so the keyhole detail actually
+// renders — bi-lock-fill has no keyhole cutout.
+.sf-ill-lock {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
+  width: 36cqw; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+  svg { display: block; width: 100%; height: auto; }
+}
+
+.sf-ill-badge {
+  position: absolute; z-index: 3; width: 52px; height: 52px; border-radius: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+  box-shadow: 0 10px 22px rgba(21, 102, 63, 0.16);
+  opacity: 0;
+  @media (max-width: 480px) { width: 40px; height: 40px; font-size: 16px; }
+  &--peach { background: linear-gradient(160deg, #FFF6E8, #FBEBD0); }
+  &--mint  { background: linear-gradient(160deg, #F2FBF6, #E3F5EB); }
+}
+:host[data-theme="dark"] .sf-ill-badge {
+  &--peach { background: linear-gradient(160deg, #3A2E1C, #2C2314); }
+  &--mint  { background: linear-gradient(160deg, #1E3328, #16271F); }
+}
+.sf-ill-badge--1 { left: 20%;   top: 24%; color: #F59A23; }
+.sf-ill-badge--2 { left: 78%;   top: 24%; color: #218653; }
+.sf-ill-badge--3 { left: 12%;   top: 47%; color: #F59A23; }
+.sf-ill-badge--4 { left: 88%;   top: 47%; color: #F59A23; }
+.sf-ill-badge--5 { left: 80%;   top: 68%; color: #4B4B4B; }
+
+.sf-visual.in {
+  .sf-ill-shield { animation: sfshieldin 0.6s 0.1s $ab-ease forwards; }
+  .sf-ill-line {
+    &:nth-child(1) { animation: abarc 0.4s 0.4s  $ab-ease forwards, abarcout 0.25s 0.85s $ab-ease forwards; }
+    &:nth-child(2) { animation: abarc 0.4s 0.52s $ab-ease forwards, abarcout 0.25s 0.97s $ab-ease forwards; }
+    &:nth-child(3) { animation: abarc 0.4s 0.64s $ab-ease forwards, abarcout 0.25s 1.09s $ab-ease forwards; }
+    &:nth-child(4) { animation: abarc 0.4s 0.76s $ab-ease forwards, abarcout 0.25s 1.21s $ab-ease forwards; }
+    &:nth-child(5) { animation: abarc 0.4s 0.88s $ab-ease forwards, abarcout 0.25s 1.33s $ab-ease forwards; }
+  }
+  .sf-ill-line-dash {
+    &--1 { animation: abarcdashin 0.25s 0.85s $ab-ease forwards, abarcmarch 2.3s 1.1s  linear infinite; }
+    &--2 { animation: abarcdashin 0.25s 0.97s $ab-ease forwards, abarcmarch 2.5s 1.22s linear infinite; }
+    &--3 { animation: abarcdashin 0.25s 1.09s $ab-ease forwards, abarcmarch 2.4s 1.34s linear infinite; }
+    &--4 { animation: abarcdashin 0.25s 1.21s $ab-ease forwards, abarcmarch 2.6s 1.46s linear infinite; }
+    &--5 { animation: abarcdashin 0.25s 1.33s $ab-ease forwards, abarcmarch 2.2s 1.58s linear infinite; }
+  }
+  .sf-ill-waypoint {
+    &--1 { animation: abarcdashin 0.25s 0.85s $ab-ease forwards; }
+    &--2 { animation: abarcdashin 0.25s 0.97s $ab-ease forwards; }
+    &--3 { animation: abarcdashin 0.25s 1.09s $ab-ease forwards; }
+    &--4 { animation: abarcdashin 0.25s 1.21s $ab-ease forwards; }
+    &--5 { animation: abarcdashin 0.25s 1.33s $ab-ease forwards; }
+  }
+  .sf-ill-badge {
+    &--1 { animation: abnode 0.3s 0.9s  $ab-ease forwards, sfbob 5s   -0.2s ease-in-out infinite; }
+    &--2 { animation: abnode 0.3s 1.02s $ab-ease forwards, sfbob 5.4s -1.1s ease-in-out infinite; }
+    &--3 { animation: abnode 0.3s 1.14s $ab-ease forwards, sfbob 4.8s -2.0s ease-in-out infinite; }
+    &--4 { animation: abnode 0.3s 1.26s $ab-ease forwards, sfbob 5.2s -2.8s ease-in-out infinite; }
+    &--5 { animation: abnode 0.3s 1.38s $ab-ease forwards, sfbob 5.6s -3.6s ease-in-out infinite; }
+  }
+}
+@keyframes sfshieldin { to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes sfbob {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+  50% { transform: translate(-50%, -50%) translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-ill-ring { animation: none !important; }
+  .sf-ill-shield { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: none !important; }
+  .sf-ill-line { opacity: 0; stroke-dashoffset: 0 !important; animation: none !important; }
+  .sf-ill-line-dash { opacity: 1 !important; stroke-dashoffset: 0 !important; animation: none !important; }
+  .sf-ill-waypoint { opacity: 1 !important; animation: none !important; }
+  .sf-ill-badge { opacity: 1; animation: none !important; }
+}
 .sf-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1908,6 +2071,8 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   @include media-sm { grid-template-columns: 1fr; }
 }
 .sf-item {
+  padding: $spacing-lg $spacing-xl;
+
   h4 { font-family: $lp-font; font-size: $font-size-md; font-weight: $font-weight-semibold; color: var(--lp-text); margin: $spacing-sm 0 $spacing-xs; }
   p { font-size: $font-size-sm; color: var(--lp-muted); margin: 0; line-height: $line-height-lg; }
 }
@@ -1918,7 +2083,6 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--lp-cat-tint);
   color: var(--lp-cat-color);
   font-size: $font-size-xl;
-  box-shadow: 0 10px 24px var(--lp-cat-tint);
 }
 .sf-help {
   display: flex;
