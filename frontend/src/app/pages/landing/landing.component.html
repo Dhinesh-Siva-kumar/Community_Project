@@ -1230,6 +1230,88 @@
   </div>
 </section>
 
+<!-- ═══ MOBILE APP — COMING SOON ═══ -->
+<section class="lp-section lp-appsoon-section" id="app-soon">
+  <div class="lp-wrap">
+    <div class="as-grid">
+      <div class="as-copy rvl">
+        <span class="badge sh-badge as-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.app_soon_badge' | translate }}</span>
+        <h2 class="h2 as-title">{{ 'landing.app_soon_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.app_soon_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+        <p class="as-desc">{{ 'landing.app_soon_desc' | translate }}</p>
+
+        <!-- Not real store links yet — the app isn't live, so these are
+             presentational badges (dimmed + non-interactive) rather than
+             dead/misleading links. -->
+        <div class="as-stores" aria-hidden="true">
+          <div class="as-store-badge">
+            <i class="bi bi-apple"></i>
+            <span class="as-store-text"><small>{{ 'landing.app_soon_appstore_label' | translate }}</small><b>{{ 'landing.app_soon_appstore_name' | translate }}</b></span>
+          </div>
+          <div class="as-store-badge">
+            <i class="bi bi-google-play"></i>
+            <span class="as-store-text"><small>{{ 'landing.app_soon_googleplay_label' | translate }}</small><b>{{ 'landing.app_soon_googleplay_name' | translate }}</b></span>
+          </div>
+        </div>
+
+        <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-lg as-waitlist-btn">
+          <i class="bi bi-bell-fill"></i> {{ 'landing.app_soon_waitlist_cta' | translate }}
+        </a>
+        <p class="as-note"><i class="bi bi-info-circle-fill" aria-hidden="true"></i>{{ 'landing.app_soon_waitlist_note' | translate }}</p>
+      </div>
+
+      <!-- Illustrative phone mockup — aria-hidden, same convention as the
+           About section's .ab-mock dashboard preview: it's decorative
+           chrome, not page content. -->
+      <div class="as-visual rvr">
+        <div class="as-phone-stage" aria-hidden="true">
+          <span class="as-blob"></span>
+          <span class="as-ring as-ring--1"></span>
+          <span class="as-ring as-ring--2"></span>
+
+          <div class="as-phone">
+            <span class="as-phone-notch"></span>
+            <div class="as-phone-screen">
+              <div class="as-screen-status">
+                <span>9:41</span>
+                <span class="as-screen-status-icons"><i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i><i class="bi bi-battery-full"></i></span>
+              </div>
+              <div class="as-screen-bar">
+                <span class="as-screen-logo"><img src="logo.svg" alt="" /></span>
+                <b>Tamilya</b>
+                <i class="bi bi-bell-fill as-screen-bell"></i>
+              </div>
+              <div class="as-screen-post">
+                <span class="as-post-av"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <div class="as-screen-post">
+                <span class="as-post-av as-post-av--2"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <div class="as-screen-post as-screen-post--wide">
+                <span class="as-post-av as-post-av--3"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <nav class="as-screen-nav">
+                <i class="bi bi-house-fill is-active"></i>
+                <i class="bi bi-people-fill"></i>
+                <i class="bi bi-briefcase-fill"></i>
+                <i class="bi bi-calendar-event-fill"></i>
+                <i class="bi bi-person-circle"></i>
+              </nav>
+            </div>
+          </div>
+
+          <span class="as-float as-float--1"><i class="bi bi-heart-fill"></i></span>
+          <span class="as-float as-float--2"><i class="bi bi-chat-dots-fill"></i></span>
+          <span class="as-float as-float--3"><i class="bi bi-people-fill"></i></span>
+          <span class="as-soon-ribbon">{{ 'landing.app_soon_badge' | translate }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ═══ FOOTER ═══ -->
 <div class="ft-dots"></div>
 <footer class="lp-footer">
