@@ -608,23 +608,8 @@
                   <span class="hw-eyebrow" [style.color]="journeyAccent(i).color">{{ 'landing.timeline_step_label' | translate }} {{ i + 1 }}</span>
                 </div>
                 <div class="hw-card-text">
-                  <!-- The visible text types itself in (see journeyTyped() /
-                       setupJourneyTyping() in landing.component.ts); the real,
-                       complete string stays on the element itself via
-                       aria-label so screen readers get one stable announcement
-                       instead of a mutating, piecemeal one. -->
-                  <h3 class="hw-title" [attr.aria-label]="s.title">
-                    <span aria-hidden="true">{{ s.title.slice(0, journeyTyped()[i].title) }}</span>
-                    @if (journeyTyped()[i].title < s.title.length) {
-                      <span class="hw-caret" aria-hidden="true"></span>
-                    }
-                  </h3>
-                  <p class="hw-desc" [attr.aria-label]="s.desc">
-                    <span aria-hidden="true">{{ s.desc.slice(0, journeyTyped()[i].desc) }}</span>
-                    @if (journeyTyped()[i].desc > 0 && journeyTyped()[i].desc < s.desc.length) {
-                      <span class="hw-caret" aria-hidden="true"></span>
-                    }
-                  </p>
+                  <h3 class="hw-title">{{ s.title }}</h3>
+                  <p class="hw-desc">{{ s.desc }}</p>
                 </div>
               </div>
             </div>
