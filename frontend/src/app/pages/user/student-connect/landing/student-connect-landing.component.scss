@@ -205,7 +205,23 @@
   .scl { gap: 22px; }
   .scl-hero { padding: 26px 18px; border-radius: $radius-xl; }
   .scl-hero__cta .scl-btn { width: 100%; }
-  .scl-people { grid-template-columns: repeat(2, 1fr); }
+  // Full-width rows here, same as .scl-benefits right below — a 2-up grid
+  // of small centered tiles reads as a different (narrower) card width than
+  // every other card on the page at this breakpoint. Switch each tile from
+  // a centered column (avatar over text) to a left-aligned row (avatar
+  // beside text) so it still reads well stretched across the full width.
+  .scl-people { grid-template-columns: 1fr; }
+  .scl-person {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 12px 14px;
+    text-align: left;
+    &__avatar { grid-row: 1 / 4; margin-bottom: 0; }
+    &__name, &__course, &__where { justify-content: flex-start; }
+  }
   .scl-benefits { grid-template-columns: 1fr; }
   .scl-final { padding: 22px 18px; .scl-btn { width: 100%; } }
 }

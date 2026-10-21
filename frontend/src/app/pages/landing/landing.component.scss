@@ -523,7 +523,21 @@ $lp-cat-colors: (
   @include media-lg { display: none; }
 }
 
-.lp-nav-right { display: flex; align-items: center; gap: 6px; @include media-lg { display: none; } }
+// Groups .lp-nav-right + .lp-burger as one right-hand cluster so the
+// language pill, theme button, and hamburger sit hugged together instead
+// of being spread apart by .lp-nav's own space-between.
+.lp-nav-actions { display: flex; align-items: center; gap: 10px; }
+
+.lp-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  // Language pill + theme button stay visible next to the hamburger on
+  // mobile; only Login/Get Started collapse into the drawer below.
+  @include media-lg {
+    a.lp-btn { display: none; }
+  }
+}
 
 .lp-theme-btn {
   display: inline-flex;
@@ -545,7 +559,6 @@ $lp-cat-colors: (
   .bi { transition: transform $duration-base $easing-standard; }
   &:hover { border-color: var(--lp-primary); background: var(--lp-glass-hover); color: var(--lp-primary); .bi { transform: rotate(18deg) scale(1.08); } }
 }
-.lp-theme-btn-wide { width: 100%; gap: $spacing-sm; font-size: $font-size-sm; font-weight: 600; }
 
 .lp-burger {
   display: none;
