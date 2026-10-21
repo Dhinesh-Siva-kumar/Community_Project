@@ -525,6 +525,9 @@
       "ONLY_DELETE_OWN_COMMUNITY": "You can only delete your own community",
       "ALREADY_MEMBER_COMMUNITY": "You are already a member of this community",
       "MEMBER_COMMUNITY": "You are not a member of this community",
+      "COMMUNITY_LEAVE_NOT_ALLOWED": "You cannot leave this community",
+      "COMMUNITY_READ_ONLY": "Only admins can post or interact in this community",
+      "COMMUNITY_DELETE_NOT_ALLOWED": "This official community cannot be deleted",
       "EVENT_FOUND": "Event not found",
       "ONLY_UPDATE_OWN_EVENTS": "You can only update your own events",
       "ONLY_DELETE_OWN_EVENTS": "You can only delete your own events",
@@ -2317,6 +2320,7 @@
         "haveJoinedCommunity": "You have joined the community!",
         "haveLeftCommunity": "You have left the community",
         "joinToInteract": "Join this community to take part in it",
+        "readOnly": "This is an official read-only community",
         "commentDeleted": "Comment deleted",
         "failedDeleteComment": "Failed to delete comment"
       },
@@ -2343,12 +2347,23 @@
       "maxCharactersReached": "Maximum {{max}} characters reached.",
       "membersOnly": "Members only",
       "joinToParticipate": "Join this community to post, like and comment. You can keep browsing everything here.",
+      "official": "Official",
       "joinToComment": "Join this community to comment",
       "joinCommunity": "Join Community",
       "addVideo": "Add a video",
       "currentVideo": "Current video",
       "orAddVideo": "or add a video",
       "addMedia": "Add images or a video"
+    },
+    "block": {
+      "blockUser": "Block user",
+      "confirm": "Block this member? You won't see their posts or comments any more. You can unblock them in Profile > Settings.",
+      "blocked": "Member blocked. Their posts and comments are now hidden.",
+      "unblock": "Unblock",
+      "unblocked": "Member unblocked.",
+      "failed": "Something went wrong. Please try again.",
+      "blockedMembers": "Blocked members",
+      "noBlockedMembers": "You haven't blocked anyone."
     }
   },
   "user": {
@@ -3607,7 +3622,15 @@
       "graduationYearPlaceholder": "e.g. 2027",
       "confirmDeleteJob": "Delete this job?",
       "confirmDeletePost": "Delete this post?",
-      "confirmDeleteEvent": "Delete this event?"
+      "confirmDeleteEvent": "Delete this event?",
+      "deleteAccount": {
+        "title": "Delete account",
+        "warning": "This permanently deletes your account, profile, posts, comments, communities and listings you created. This cannot be undone.",
+        "typeDelete": "Type DELETE to confirm",
+        "button": "Delete my account",
+        "deleted": "Your account has been deleted.",
+        "failed": "Could not delete your account. Please try again."
+      }
     },
     "search": {
       "placeholder": "Search jobs, businesses, communities, posts, members…",

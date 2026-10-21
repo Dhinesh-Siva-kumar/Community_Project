@@ -59,6 +59,8 @@ app.use(
     origin: env.CORS_ORIGIN,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Accept-Language', 'X-Requested-With'],
+    exposedHeaders: ['X-Request-ID'],
   }),
 );
 
@@ -95,7 +97,8 @@ app.get('/health', (_req, res) => {
 
 // 9. Global request logger
 app.use((req, _res, next) => {
-  console.log('[REQUEST]', req.method, req.url);
+  // Path only: query strings can carry tokens or personal data.
+  console.log('[REQUEST]', req.method, req.path);
   next();
 });
 

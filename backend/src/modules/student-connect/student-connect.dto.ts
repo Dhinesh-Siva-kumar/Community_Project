@@ -1,3 +1,4 @@
+import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 import {
   GUIDANCE_AREAS, GRADUATE_STATUSES, EXPERIENCED_STATUSES, AVAILABILITY_STATUSES, MENTOR_STATUSES,
@@ -29,7 +30,7 @@ export const VERIFICATION_DOCUMENT_RE = /^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
 
 export const RegisterStudentProfileDto = z.object({
   firstName: z.string().trim().min(1, 'First name is required').max(100),
-  photoUrl: z.string().max(500).optional(),
+  photoUrl: optionalHttpUrl(500),
 
   countryId: z.coerce.number().int().positive(),
   regionId: z.coerce.number().int().positive().optional(),
@@ -69,7 +70,7 @@ export const UpdateStudentProfileDto = RegisterStudentProfileDto.partial().exten
   universityId: z.coerce.number().int().positive().nullable().optional(),
   universityFreeText: z.string().trim().max(200).nullable().optional(),
   previousCountryId: z.coerce.number().int().positive().nullable().optional(),
-  photoUrl: z.string().max(500).nullable().optional(),
+  photoUrl: httpUrl(500).nullable().optional(),
   verificationDocument: z.string().regex(VERIFICATION_DOCUMENT_RE, 'Invalid document reference').nullable().optional(),
   mentoringType: z.enum(MENTORING_TYPES).optional(),
 });
@@ -138,8 +139,8 @@ export const SendChatMessageDto = z.object({
 });
 
 export const ListChatMessagesQueryDto = z.object({
-  before: z.string().optional(),
-  limit: optionalInt.default(30),
+  before: z.string().datetime({ offset: true }).optional(),
+  limit: optionalInt.pipe(z.number().int().min(1).max(100)).default(30),
 });
 
 // ─────────────────────────────────────────────────────────────

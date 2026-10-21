@@ -9,6 +9,9 @@ import { getViewerScope, applyBusinessVisibilityRestriction } from '../../servic
 import { formatLegacyDays, formatLegacyHours } from './opening-hours.util';
 import * as notificationsService from '../notifications/notifications.service';
 import type { CreateBusinessDtoType, UpdateBusinessDtoType, CreateBusinessCategoryDtoType, UpdateBusinessCategoryDtoType, ListBusinessQueryDtoType } from './business.dto';
+import { escapeLike } from '../../common/like';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { contentChanged } from '../../common/moderation';
 
 async function notifyAdminsOfPendingBusiness(businessId: string, name: string): Promise<void> {
   const admins = await db('users').where({ role: 'ADMIN' }).select('id');
@@ -99,6 +102,13 @@ export async function getCategories(activeOnly = false) {
   }));
 }
 
+// Edits to these fields send an approved listing back through moderation.
+const BUSINESS_MODERATED_FIELDS: Record<string, string> = {
+  name: 'name', description: 'description', images: 'images', menuImages: 'menu_images',
+  cardImages: 'card_images', logo: 'logo', website: 'website', mapsLink: 'maps_link',
+  phone: 'phone', email: 'email', whatsapp: 'whatsapp', address: 'address',
+};
+
 export async function create(data: CreateBusinessDtoType, userId: string) {
   const category = await db('business_categories').where({ id: data.categoryId }).first();
   if (!category) throw new AppError(404, 'Business category not found', 'BUSINESS_CATEGORY_FOUND');
@@ -106,6 +116,8 @@ export async function create(data: CreateBusinessDtoType, userId: string) {
   const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
   const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
+
+  await assertOwnsUploads(userId, isAutoApproved, [data.logo, ...(data.images ?? []), ...(data.menuImages ?? []), ...(data.cardImages ?? [])]);
 
   await validateAddressHierarchy({
     countryId: data.countryId,
@@ -229,7 +241,7 @@ function applyBusinessFilters(qb: Knex.QueryBuilder, params: BusinessFilterParam
   if (pincode) qb.andWhere('b.pincode', pincode);
   if (search) {
     qb.andWhere(function () {
-      this.whereILike('b.name', `%${search}%`).orWhereILike('b.description', `%${search}%`);
+      this.whereILike('b.name', `%${escapeLike(search)}%`).orWhereILike('b.description', `%${escapeLike(search)}%`);
     });
   }
   if (country) qb.andWhereILike('b.country', `%${country}%`);
@@ -367,7 +379,7 @@ export async function findAll(
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
 }
 
-export async function findOne(id: string, viewerId?: string) {
+export async function findOne(id: string, viewerId?: string, viewerRole?: string) {
   const business = await db('businesses as b')
     .join('users as u', 'b.user_id', 'u.id')
     .join('business_categories as bc', 'b.category_id', 'bc.id')
@@ -385,6 +397,14 @@ export async function findOne(id: string, viewerId?: string) {
   if (!business) throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
 
   const b = business as Record<string, unknown>;
+
+  // Unapproved or deactivated listings are visible only to their owner and admins;
+  // everyone else gets the same 404 as a missing record.
+  if (b['status'] !== 'APPROVED' || b['is_active'] === false) {
+    if (viewerRole !== 'ADMIN' && (!viewerId || b['user_id'] !== viewerId)) {
+      throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
+    }
+  }
 
   // Walks the selected division's parent chain (top-level → leaf) so the
   // Angular edit form can populate every division dropdown's options from
@@ -422,7 +442,7 @@ export async function findOne(id: string, viewerId?: string) {
     // (a separate field, from the users table) is guest-hidden.
     user: {
       id: b['uid'], userName: b['user_name'], displayName: b['display_name'],
-      email: viewerId ? b['user_email'] : undefined,
+      email: viewerRole === 'ADMIN' || (viewerId && viewerId === b['user_id']) ? b['user_email'] : undefined,
       avatar: b['avatar'],
     },
     category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'] },
@@ -504,7 +524,7 @@ export async function findPendingOnly(options: FindPendingBusinessOptions) {
   for (const qb of [query, countQuery]) {
     if (search) {
       qb.andWhere(function () {
-        this.whereILike('b.name', `%${search}%`).orWhereILike('b.description', `%${search}%`);
+        this.whereILike('b.name', `%${escapeLike(search)}%`).orWhereILike('b.description', `%${escapeLike(search)}%`);
       });
     }
     if (country) qb.andWhereILike('b.country', `%${country}%`);
@@ -570,6 +590,10 @@ export async function approve(id: string, adminId: string) {
 export async function reject(id: string, adminId: string, reason?: string) {
   const business = await db('businesses').where({ id }).first() as Record<string, unknown> | undefined;
   if (!business) throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
+  // Rejecting hard-deletes, so it must not be reachable on a live listing; use delete for a takedown.
+  if (business['status'] === 'APPROVED') {
+    throw new AppError(409, 'An approved business cannot be rejected; delete it instead', 'INVALID_STATE_TRANSITION');
+  }
 
   const message = `Your business "${business['name']}" has been rejected.${reason ? ` Reason: ${reason}` : ''}`;
   await notificationsService.create(business['user_id'] as string, 'BUSINESS_REJECTED', message);
@@ -604,6 +628,13 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
     if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own business', 'ONLY_UPDATE_OWN_BUSINESS');
   }
+
+  await assertOwnsUploads(
+    userId,
+    byAdmin,
+    [data.logo, ...(data.images ?? []), ...(data.menuImages ?? []), ...(data.cardImages ?? [])],
+    [business['logo'], ...((business['images'] as unknown[]) ?? []), ...((business['menu_images'] as unknown[]) ?? []), ...((business['card_images'] as unknown[]) ?? [])],
+  );
 
    const updateData: Record<string, unknown> = {};
    if (data.name !== undefined) updateData['name'] = data.name;
@@ -645,7 +676,10 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
   // own business re-enters the approval gate exactly like a brand-new one,
   // instead of silently staying REJECTED/NEEDS_INFO after the edit.
   let reenteredPending = false;
-  if (!byAdmin && (business['status'] === 'REJECTED' || business['status'] === 'NEEDS_INFO')) {
+  if (!byAdmin && (
+    business['status'] === 'REJECTED' || business['status'] === 'NEEDS_INFO'
+    || (business['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, business, BUSINESS_MODERATED_FIELDS))
+  )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
     const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';

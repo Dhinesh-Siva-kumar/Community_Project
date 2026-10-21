@@ -303,10 +303,19 @@
                 {{ 'admin.community.label.hubCommunity' | translate }}
               </span>
             }
-            <span class="cd-visibility-badge {{ getVisibilityInfo().cls }}">
-              <i class="bi {{ getVisibilityInfo().icon }}"></i>
-              {{ getVisibilityInfo().label | translate }}
-            </span>
+            @if (isReadOnlyCommunity()) {
+              @if (isAdmin()) {
+                <span class="cd-hub-badge">
+                  <i class="bi bi-patch-check-fill"></i>
+                  {{ 'shared.communityDetail.official' | translate }}
+                </span>
+              }
+            } @else {
+              <span class="cd-visibility-badge {{ getVisibilityInfo().cls }}">
+                <i class="bi {{ getVisibilityInfo().icon }}"></i>
+                {{ getVisibilityInfo().label | translate }}
+              </span>
+            }
             <!-- Share is always visible; Admin/owner compact icon actions
                  join it in the same right-aligned group so only one element
                  needs the auto-margin that pushes the group to the row's end. -->
@@ -321,9 +330,12 @@
                       <i class="bi bi-pencil-fill"></i>
                     </button>
                   }
-                  <button type="button" class="cd-icon-btn cd-icon-btn--delete" (click)="openDeleteModal()" [title]="'shared.communityDetail.deleteCommunity' | translate" [attr.aria-label]="'shared.communityDetail.deleteCommunity' | translate">
-                    <i class="bi bi-trash3-fill"></i>
-                  </button>
+                  <!-- The official read-only community (e.g. Tamilya) can never be deleted. -->
+                  @if (!isReadOnlyCommunity()) {
+                    <button type="button" class="cd-icon-btn cd-icon-btn--delete" (click)="openDeleteModal()" [title]="'shared.communityDetail.deleteCommunity' | translate" [attr.aria-label]="'shared.communityDetail.deleteCommunity' | translate">
+                      <i class="bi bi-trash3-fill"></i>
+                    </button>
+                  }
                 </div>
               }
             </div>
@@ -352,9 +364,11 @@
                   <i class="bi {{ categoryIcon(community()!.category_name) }}"></i>{{ community()!.category_name }}
                 </span>
               }
-              <span class="cd-chip cd-chip-country">
-                <i class="bi bi-globe2"></i>{{ community()!.country || 'Not Specified' }}
-              </span>
+              @if (!isReadOnlyCommunity()) {
+                <span class="cd-chip cd-chip-country">
+                  <i class="bi bi-globe2"></i>{{ community()!.country || 'Not Specified' }}
+                </span>
+              }
               @if (community()!.location) {
                 <span class="cd-chip cd-chip-location">
                   <i class="bi bi-geo-alt-fill"></i>{{ community()!.location }}
@@ -366,7 +380,7 @@
             </div>
 
             <!-- Join / Leave button — user view only, and never for the community's own owner -->
-            @if (!isAdmin() && !isOwnerOfCommunity()) {
+            @if (!isAdmin() && !isOwnerOfCommunity() && !isReadOnlyCommunity()) {
               @if (isMember()) {
                 <button type="button" class="cd-btn-leave" (click)="openLeaveModal()">
                   <i class="bi bi-box-arrow-right me-1"></i>Leave
@@ -485,6 +499,66 @@
        projected into either the inline sidebar slot or the mobile compose
        popup, never both at once (see mobileComposeOpen gating below).
   ══════════════════════════════════════════════════════════════ -->
+  <!-- Read-only community (e.g. Tamilya): regular users have no composer, so
+       the right-hand sidebar shows a compact About card instead. -->
+  <ng-template #aboutSidebarTpl>
+    <div class="cd-about-side cd-surface-card">
+      <div class="cd-about-side__header">
+        <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+        <span>{{ 'shared.communityDetail.about' | translate }}</span>
+      </div>
+
+      @if (displayCommunityDescription()) {
+        <p class="cd-about-side__desc">
+          {{ displayCommunityDescription() }}
+          @if (language.isTamil() && isTranslatingDescription()) {
+            <app-inline-spinner [label]="'common.translating' | translate" />
+          }
+        </p>
+      }
+
+      <div class="cd-about-side__stats">
+        <div class="cd-about-side__stat">
+          <i class="bi bi-people-fill" aria-hidden="true"></i>
+          <span class="cd-about-side__stat-value">{{ memberCount() }}</span>
+          <span class="cd-about-side__stat-label">{{ 'shared.communityDetail.members' | translate }}</span>
+        </div>
+        <div class="cd-about-side__stat">
+          <i class="bi bi-file-earmark-text-fill" aria-hidden="true"></i>
+          <span class="cd-about-side__stat-value">{{ postCount() }}</span>
+          <span class="cd-about-side__stat-label">{{ 'shared.communityDetail.posts' | translate }}</span>
+        </div>
+        <div class="cd-about-side__stat">
+          <i class="bi bi-clock-history" aria-hidden="true"></i>
+          <span class="cd-about-side__stat-value">{{ daysActive() }}</span>
+          <span class="cd-about-side__stat-label">{{ 'shared.communityDetail.daysActive' | translate }}</span>
+        </div>
+      </div>
+
+      <div class="cd-about-side__row">
+        <i class="bi bi-calendar3" aria-hidden="true"></i>
+        <span>{{ 'shared.communityDetail.created' | translate }}: {{ formatDate(community()!.created_at || community()!.createdAt) }}</span>
+      </div>
+
+      @if ((community()!.rules ?? []).length > 0) {
+        <div class="cd-about-side__rules">
+          <span class="cd-about-side__rules-title">
+            <i class="bi bi-shield-check" aria-hidden="true"></i>{{ 'shared.communityDetail.communityRules' | translate }}
+          </span>
+          <ol class="cd-rules-list">
+            @for (rule of community()!.rules; track $index) {
+              <li>{{ displayRule(rule, $index) }}</li>
+            }
+          </ol>
+        </div>
+      }
+
+      <button type="button" class="cd-about-side__more" (click)="setTab('about')">
+        {{ 'common.viewMore' | translate }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </ng-template>
+
   <ng-template #composeFormPostsTpl>
     @if (canPostInCommunity()) {
     <div class="cd-compose-card"
@@ -617,6 +691,8 @@
         </div>
       </form>
     </div>
+    } @else if (isReadOnlyCommunity() && community()?.status === 'APPROVED') {
+    <!-- Read-only community: users just see the feed, no composer and no notice -->
     } @else if (community()?.status === 'APPROVED') {
     <div class="cd-compose-locked cd-compose-locked--members">
       <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
@@ -717,6 +793,8 @@
         </div>
       </form>
     </div>
+    } @else if (isReadOnlyCommunity() && community()?.status === 'APPROVED') {
+    <!-- Read-only community: users just see the feed, no composer and no notice -->
     } @else if (community()?.status === 'APPROVED') {
     <div class="cd-compose-locked cd-compose-locked--members">
       <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
@@ -817,6 +895,8 @@
         </div>
       </form>
     </div>
+    } @else if (isReadOnlyCommunity() && community()?.status === 'APPROVED') {
+    <!-- Read-only community: users just see the feed, no composer and no notice -->
     } @else if (community()?.status === 'APPROVED') {
     <div class="cd-compose-locked cd-compose-locked--members">
       <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
@@ -917,6 +997,8 @@
         </div>
       </form>
     </div>
+    } @else if (isReadOnlyCommunity() && community()?.status === 'APPROVED') {
+    <!-- Read-only community: users just see the feed, no composer and no notice -->
     } @else if (community()?.status === 'APPROVED') {
     <div class="cd-compose-locked cd-compose-locked--members">
       <div class="cd-compose-locked__icon"><i class="bi bi-lock-fill"></i></div>
@@ -1046,6 +1128,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1088,7 +1175,7 @@
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like"
                       [class.text-primary]="post.isLiked" [class.fw-semibold]="post.isLiked"
                       [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked"
-                      [disabled]="!canInteract()" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)"
+                      [disabled]="!canEngage()" [attr.title]="canEngage() ? null : ((isReadOnlyCommunity() ? 'shared.communityDetail.toast.readOnly' : 'shared.communityDetail.joinToParticipate') | translate)"
                       (click)="toggleLike(post)">
                       <i class="bi me-1" [class.bi-heart-fill]="post.isLiked" [class.bi-heart]="!post.isLiked"></i>
                       {{ post._count?.likes ?? 0 }}
@@ -1167,7 +1254,7 @@
                             <p class="text-muted small text-center mb-0">{{ 'shared.communityDetail.noCommentsYetFirst' | translate }}</p>
                           }
                         </div>
-                        @if (canInteract()) {
+                        @if (canEngage()) {
                           <div class="d-flex gap-2 comment-compose-row">
                             <div class="comment-avatar flex-shrink-0">
                               @if (currentUser()?.avatar) {
@@ -1233,7 +1320,9 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (!mobileComposeOpen()) {
+                @if (showAboutSidebar()) {
+                  <ng-container [ngTemplateOutlet]="aboutSidebarTpl"></ng-container>
+                } @else if (!mobileComposeOpen()) {
                   <ng-container [ngTemplateOutlet]="composeFormPostsTpl"></ng-container>
                 }
               </div>
@@ -1319,6 +1408,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1354,7 +1448,7 @@
                   }
                   <hr class="post-divider" />
                   <div class="d-flex gap-1 post-actions-row">
-                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canInteract()" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)">
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canEngage()" [attr.title]="canEngage() ? null : ((isReadOnlyCommunity() ? 'shared.communityDetail.toast.readOnly' : 'shared.communityDetail.joinToParticipate') | translate)">
                       <i class="bi me-1" [class.bi-heart-fill]="post.isLiked" [class.bi-heart]="!post.isLiked"></i>{{ post._count?.likes ?? 0 }}
                     </button>
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--comment" (click)="toggleComments(post.id)">
@@ -1421,7 +1515,7 @@
                             </div>
                           }
                         </div>
-                        @if (canInteract()) {
+                        @if (canEngage()) {
                           <div class="d-flex gap-2 comment-compose-row">
                             <div class="comment-avatar flex-shrink-0">
                               @if (currentUser()?.avatar) {
@@ -1471,7 +1565,9 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (!mobileComposeOpen()) {
+                @if (showAboutSidebar()) {
+                  <ng-container [ngTemplateOutlet]="aboutSidebarTpl"></ng-container>
+                } @else if (!mobileComposeOpen()) {
                   <ng-container [ngTemplateOutlet]="composeFormHelpTpl"></ng-container>
                 }
               </div>
@@ -1557,6 +1653,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1592,7 +1693,7 @@
                   }
                   <hr class="post-divider" />
                   <div class="d-flex gap-1 post-actions-row">
-                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canInteract()" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)">
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canEngage()" [attr.title]="canEngage() ? null : ((isReadOnlyCommunity() ? 'shared.communityDetail.toast.readOnly' : 'shared.communityDetail.joinToParticipate') | translate)">
                       <i class="bi me-1" [class.bi-heart-fill]="post.isLiked" [class.bi-heart]="!post.isLiked"></i>{{ post._count?.likes ?? 0 }}
                     </button>
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--comment" (click)="toggleComments(post.id)">
@@ -1659,7 +1760,7 @@
                             </div>
                           }
                         </div>
-                        @if (canInteract()) {
+                        @if (canEngage()) {
                           <div class="d-flex gap-2 comment-compose-row">
                             <div class="comment-avatar flex-shrink-0">
                               @if (currentUser()?.avatar) {
@@ -1709,7 +1810,9 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (!mobileComposeOpen()) {
+                @if (showAboutSidebar()) {
+                  <ng-container [ngTemplateOutlet]="aboutSidebarTpl"></ng-container>
+                } @else if (!mobileComposeOpen()) {
                   <ng-container [ngTemplateOutlet]="composeFormEmergencyTpl"></ng-container>
                 }
               </div>
@@ -1795,6 +1898,11 @@
                               <button class="cd-post-menu-item" role="menuitem" (click)="reportUser(post.user?.id, $event)">
                                 <i class="bi bi-person-exclamation"></i>{{ 'shared.report.reportUser' | translate }}
                               </button>
+                              @if (currentUserId() && post.user?.id) {
+                                <button class="cd-post-menu-item cd-post-menu-item--danger" role="menuitem" (click)="blockAuthor(post, $event)">
+                                  <i class="bi bi-person-slash"></i>{{ 'shared.block.blockUser' | translate }}
+                                </button>
+                              }
                             }
                           </div>
                         }
@@ -1830,7 +1938,7 @@
                   }
                   <hr class="post-divider" />
                   <div class="d-flex gap-1 post-actions-row">
-                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canInteract()" [attr.title]="canInteract() ? null : ('shared.communityDetail.joinToParticipate' | translate)">
+                    <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--like" [class.text-primary]="post.isLiked" [class.heartbeat-active]="post.isLiked" [class.action-btn--liked]="post.isLiked" (click)="toggleLike(post)" [disabled]="!canEngage()" [attr.title]="canEngage() ? null : ((isReadOnlyCommunity() ? 'shared.communityDetail.toast.readOnly' : 'shared.communityDetail.joinToParticipate') | translate)">
                       <i class="bi me-1" [class.bi-heart-fill]="post.isLiked" [class.bi-heart]="!post.isLiked"></i>{{ post._count?.likes ?? 0 }}
                     </button>
                     <button class="btn btn-sm btn-light flex-grow-1 action-btn action-btn--comment" (click)="toggleComments(post.id)">
@@ -1897,7 +2005,7 @@
                             </div>
                           }
                         </div>
-                        @if (canInteract()) {
+                        @if (canEngage()) {
                           <div class="d-flex gap-2 comment-compose-row">
                             <div class="comment-avatar flex-shrink-0">
                               @if (currentUser()?.avatar) {
@@ -1959,7 +2067,9 @@
             <!-- ── Sidebar Column ──────────────────────────────── -->
             <div class="cd-sidebar-col">
               <div class="cd-sidebar-sticky">
-                @if (!mobileComposeOpen()) {
+                @if (showAboutSidebar()) {
+                  <ng-container [ngTemplateOutlet]="aboutSidebarTpl"></ng-container>
+                } @else if (!mobileComposeOpen()) {
                   <ng-container [ngTemplateOutlet]="composeFormEnquireTpl"></ng-container>
                 }
               </div>
@@ -2223,14 +2333,16 @@
                   </div>
                 }
 
-                <!-- Country -->
-                <div class="cd-info-row cd-info-row--country info-item-animate" style="animation-delay:50ms">
-                  <div class="cd-info-icon"><i class="bi bi-globe2"></i></div>
-                  <div class="cd-info-content">
-                    <span class="cd-info-label">{{ 'shared.communityDetail.country' | translate }}</span>
-                    <p class="cd-info-value">{{ community()!.country || 'Not Specified' }}</p>
+                <!-- Country (an official read-only community is worldwide — no country) -->
+                @if (!isReadOnlyCommunity()) {
+                  <div class="cd-info-row cd-info-row--country info-item-animate" style="animation-delay:50ms">
+                    <div class="cd-info-icon"><i class="bi bi-globe2"></i></div>
+                    <div class="cd-info-content">
+                      <span class="cd-info-label">{{ 'shared.communityDetail.country' | translate }}</span>
+                      <p class="cd-info-value">{{ community()!.country || 'Not Specified' }}</p>
+                    </div>
                   </div>
-                </div>
+                }
 
                 <!-- Status (only relevant once a community has been approved — pending/rejected communities show the Approval row instead) -->
                 @if (community()!.status === 'APPROVED') {
@@ -2273,17 +2385,19 @@
                   </div>
                 }
 
-                <!-- Visibility -->
-                <div class="cd-info-row cd-info-row--visibility info-item-animate" style="animation-delay:70ms">
-                  <div class="cd-info-icon"><i class="bi {{ getVisibilityInfo().icon }}"></i></div>
-                  <div class="cd-info-content">
-                    <span class="cd-info-label">{{ 'shared.communityDetail.visibility' | translate }}</span>
-                    <span class="cd-visibility-badge {{ getVisibilityInfo().cls }}">
-                      <i class="bi {{ getVisibilityInfo().icon }}"></i>
-                      {{ getVisibilityInfo().label | translate }}
-                    </span>
+                <!-- Visibility (not applicable to an official read-only community) -->
+                @if (!isReadOnlyCommunity()) {
+                  <div class="cd-info-row cd-info-row--visibility info-item-animate" style="animation-delay:70ms">
+                    <div class="cd-info-icon"><i class="bi {{ getVisibilityInfo().icon }}"></i></div>
+                    <div class="cd-info-content">
+                      <span class="cd-info-label">{{ 'shared.communityDetail.visibility' | translate }}</span>
+                      <span class="cd-visibility-badge {{ getVisibilityInfo().cls }}">
+                        <i class="bi {{ getVisibilityInfo().icon }}"></i>
+                        {{ getVisibilityInfo().label | translate }}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                }
 
                 <!-- Location -->
                 @if (community()!.location) {

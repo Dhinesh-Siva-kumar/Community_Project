@@ -49,8 +49,17 @@ function looksLikeCrawler(userAgent: string): boolean {
  * the Angular SPA at `redirectPath` — never left sitting on this page.
  */
 function renderSharePage(req: Request, res: Response, sharePathPrefix: string, shared: ShareData): void {
+  // The Host header is client-controlled: only trust it when it names one of
+  // our configured hosts, otherwise canonical/og URLs could be poisoned.
   const host = req.get('host');
-  const requestOrigin = host ? `${req.protocol}://${host}` : safeOrigin(env.APP_URL, 'http://localhost:3000');
+  const trustedHosts = new Set(
+    [env.APP_URL, env.FRONTEND_URL, ...env.CORS_ORIGIN].map((u) => {
+      try { return new URL(u).host; } catch { return ''; }
+    }),
+  );
+  const requestOrigin = host && trustedHosts.has(host)
+    ? `${req.protocol}://${host}`
+    : safeOrigin(env.APP_URL, 'http://localhost:3000');
   const frontendOrigin = safeOrigin(env.FRONTEND_URL, requestOrigin);
   const assetBaseOrigin = safeOrigin(env.APP_URL, requestOrigin);
   const sharePageUrl = `${requestOrigin}${sharePathPrefix}/${shared.id}`;
@@ -62,7 +71,7 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
   const redirectMetaTag = crawlerRequest ? '' : `<meta http-equiv="refresh" content="0;url=${escapeHtml(redirectUrl)}" />`;
   const redirectScript = crawlerRequest
     ? ''
-    : `<script>window.location.replace(${JSON.stringify(redirectUrl)});</script>`;
+    : `<script>window.location.replace(${JSON.stringify(redirectUrl).replace(/</g, '\\u003c')});</script>`;
 
   const html = `<!doctype html>
 <html lang="en">

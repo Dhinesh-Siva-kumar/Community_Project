@@ -1,6 +1,6 @@
 # Community Project
 
-A full-stack community platform built with **Express**, **Angular 19**, and **PostgreSQL**. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
+A full-stack community platform built with **Express**, **Angular 20**, and **PostgreSQL**, plus a **Flutter** mobile app (Android + iOS) that uses the same API. It supports communities, posts (with an admin approval/moderation workflow), comments, likes, businesses, events, jobs, notifications, and real-time WebSocket features.
 
 ---
 
@@ -8,13 +8,14 @@ A full-stack community platform built with **Express**, **Angular 19**, and **Po
 
 | Layer     | Technology                                      |
 |-----------|-------------------------------------------------|
-| Frontend  | Angular 19, Angular Material 19, Bootstrap 5.3  |
+| Frontend  | Angular 20, Angular Material 20, Bootstrap 5.3  |
 | Backend   | Express 5, TypeScript 5.7                       |
 | Database  | PostgreSQL 14+                                  |
 | DB access | Knex 3 query builder over the `pg` driver (no ORM) |
 | Auth      | JWT (access + refresh tokens) via `jsonwebtoken`|
 | Real-time | Socket.IO 4                                     |
 | Maps      | Google Maps API (@angular/google-maps)          |
+| Mobile    | Flutter 3.47 (Android + iOS) — see [`mobile-app/README.md`](mobile-app/README.md) |
 
 ---
 
@@ -22,7 +23,7 @@ A full-stack community platform built with **Express**, **Angular 19**, and **Po
 
 Make sure the following are installed before starting:
 
-- **Node.js** v18 or higher — https://nodejs.org
+- **Node.js** v20.19 or higher (or v22.12+ / v24+; required by Angular 20 and sharp) — https://nodejs.org
 - **npm** v9 or higher (comes with Node.js)
 - **PostgreSQL** v14 or higher — https://www.postgresql.org/download
 - **Angular CLI** (optional, for `ng` commands)
@@ -67,7 +68,7 @@ DB_PASSWORD=your-db-password
 
 # ── JWT (each secret must be at least 32 characters) ──────────────────
 JWT_SECRET=your-access-token-secret-min-32-chars
-JWT_ACCESS_EXPIRES_IN=7d
+JWT_ACCESS_EXPIRES_IN=2h
 JWT_REFRESH_SECRET=your-refresh-token-secret-min-32-chars
 JWT_REFRESH_EXPIRES_IN=30d
 
@@ -119,7 +120,7 @@ GOOGLE_CLIENT_ID=
 | `DB_USER`               | yes      | Database user                                               |
 | `DB_PASSWORD`           | yes      | Database password                                           |
 | `JWT_SECRET`            | yes      | Access-token signing secret (min 32 chars)                  |
-| `JWT_ACCESS_EXPIRES_IN` | no (7d)  | Access token expiry (e.g. `7d`, `1h`)                       |
+| `JWT_ACCESS_EXPIRES_IN` | no (2h)  | Access token expiry (e.g. `2h`, `15m`); clients refresh automatically |
 | `JWT_REFRESH_SECRET`    | yes      | Refresh-token signing secret (min 32 chars)                 |
 | `JWT_REFRESH_EXPIRES_IN`| no (30d) | Refresh token expiry                                        |
 | `OTP_TOKEN_SECRET`      | yes      | OTP token signing secret (min 32 chars)                     |
@@ -131,7 +132,10 @@ GOOGLE_CLIENT_ID=
 | `FRONTEND_URL`          | no       | Frontend URL used in links/redirects                        |
 | `UPLOADS_PATH`          | no       | Directory for uploaded files (default `uploads`)            |
 | `FRONTEND_DIST_PATH`    | no       | Path to the built Angular app (`ng build` output) for same-domain production deployment; skipped if it has no `index.html` |
-| `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account |
+| `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account (**development only** - in other environments email is not sent without SMTP) |
+| `DB_SSL_REJECT_UNAUTHORIZED` | no (true) | Production DB TLS certificate verification; set `false` only for a self-signed DB certificate |
+| `SEED_ADMIN_PASSWORD`   | prod seed | Password (min 12 chars) for the initial `admin` user created by `npm run seed`; in production the admin is **not** created without it. Remove it from `.env` after the first run |
+| `OTP_ECHO_ON_SCREEN`    | no (off) | **Temporary, insecure bridge:** `true` returns the OTP in the API response (shown on screen) when no Twilio sender is configured; always on in `development`. Remove once Twilio is set up |
 | `TWILIO_*`              | no       | WhatsApp OTP via Twilio; omit to disable                    |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | no | OpenAI integration; omit to disable                       |
 | `GOOGLE_CLIENT_ID`      | no       | Google OAuth client ID; omit to disable Google sign-in      |
@@ -244,6 +248,8 @@ The API will be available at: **http://localhost:3000/api**
 |----------------------------|----------------------------------------------|
 | `npm run dev`              | Development mode with hot reload (nodemon)   |
 | `npm run build`            | Compile TypeScript to `dist/`                |
+| `npm test`                 | Security unit tests (Node test runner, no DB needed) |
+| `npm run test:integration` | DB-backed security tests; runs only against a database whose name ends in `_test` (default `tamilya_security_test`, migrated first with `DB_NAME=tamilya_security_test npm run migrate`) |
 | `npm run start`            | Run the compiled server (`dist/src/server.js`) |
 | `npm run migrate`          | Apply pending Knex migrations                |
 | `npm run migrate:rollback` | Roll back the last migration batch           |
@@ -295,6 +301,12 @@ npm run dev
 cd frontend
 npm install
 npm start
+
+# 4. Mobile app (optional, new terminal) — full guide in mobile-app/README.md
+cd mobile-app
+cp env/dev.example.json env/dev.json   # set API_BASE_URL for your device
+flutter pub get && dart run build_runner build
+flutter run --dart-define-from-file=env/dev.json
 ```
 
 ---
@@ -345,7 +357,13 @@ Community_Project/
 │   │       └── upload/         # File upload handling
 │   └── .env                    # Environment variables (not committed)
 │
-└── frontend/                   # Angular 19 app (standalone components)
+├── mobile-app/                 # Flutter app (Android + iOS) — same API, see mobile-app/README.md
+│   ├── env/                    # dev.example.json, dev.json (not committed), prod.json
+│   └── lib/
+│       ├── core/               # config, network (Dio + auth/refresh), storage, router, theme
+│       └── features/           # greeting, auth (data/domain/presentation), home
+│
+└── frontend/                   # Angular 20 app (standalone components)
     └── src/
         ├── app/
         │   ├── core/           # services, models, guards, interceptors

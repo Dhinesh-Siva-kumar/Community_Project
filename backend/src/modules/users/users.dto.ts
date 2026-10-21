@@ -1,3 +1,4 @@
+import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 
 export const UpdateUserDto = z.object({
@@ -17,8 +18,8 @@ export const UpdateUserDto = z.object({
   avatar:               z.string().optional(),
   occupation:           z.string().max(100).optional(),
   company:              z.string().max(100).optional(),
-  website:              z.string().max(200).optional(),
-  linkedinUrl:          z.string().max(200).optional(),
+  website:              optionalHttpUrl(200),
+  linkedinUrl:          optionalHttpUrl(200),
   occupationType:       z.enum(['PROFESSIONAL', 'STUDENT']).optional(),
   institution:          z.string().max(150).optional(),
   course:               z.string().max(150).optional(),
@@ -102,6 +103,15 @@ export const BroadcastNotificationDto = z.object({
   userId:      z.string().uuid().optional(),
 });
 
+// Self-service account deletion — the client must send the literal word so a
+// stray request can't wipe an account.
+export const DeleteAccountDto = z.object({
+  confirm: z.literal('DELETE', { errorMap: () => ({ message: 'Type DELETE to confirm' }) }),
+});
+
+export const MemberIdParamDto = z.object({ userId: z.string().uuid() });
+
+export type DeleteAccountDtoType         = z.infer<typeof DeleteAccountDto>;
 export type UpdateUserDtoType            = z.infer<typeof UpdateUserDto>;
 export type ListUsersQueryDtoType        = z.infer<typeof ListUsersQueryDto>;
 export type SearchMembersQueryDtoType    = z.infer<typeof SearchMembersQueryDto>;

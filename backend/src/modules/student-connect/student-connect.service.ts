@@ -24,6 +24,7 @@ import type {
   AdminResolveReportDtoType,
 } from './student-connect.dto';
 import { GUIDANCE_AREA_GROUPS, type MatchLevel } from './student-connect.constants';
+import { escapeLike } from '../../common/like';
 
 // ============================================================
 // Dual-model toggle (STUDENT_CONNECT_SPEC.md §2) — every branch point in
@@ -509,12 +510,12 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
     if (guidanceArea) qb.whereRaw('? = ANY(sp.guidance_areas)', [guidanceArea]);
     if (q) {
       qb.where((b) => {
-        b.whereILike('sp.first_name', `%${q}%`)
-          .orWhereILike('sp.course', `%${q}%`)
-          .orWhereILike('univ.name', `%${q}%`)
-          .orWhereILike('sp.university_free_text', `%${q}%`)
-          .orWhereILike('sp.city_free_text', `%${q}%`)
-          .orWhereILike('ct.name', `%${q}%`);
+        b.whereILike('sp.first_name', `%${escapeLike(q)}%`)
+          .orWhereILike('sp.course', `%${escapeLike(q)}%`)
+          .orWhereILike('univ.name', `%${escapeLike(q)}%`)
+          .orWhereILike('sp.university_free_text', `%${escapeLike(q)}%`)
+          .orWhereILike('sp.city_free_text', `%${escapeLike(q)}%`)
+          .orWhereILike('ct.name', `%${escapeLike(q)}%`);
       });
     }
   }
@@ -613,6 +614,15 @@ export async function searchStudents(viewerId: string, query: SearchStudentsQuer
 // ============================================================
 // Public profile view — the privacy mechanism itself (plan §1 branch 2).
 // ============================================================
+/** True if either user has blocked the other. */
+async function eitherBlocked(a: string, b: string): Promise<boolean> {
+  const row = await db('student_blocks')
+    .where((q) => q.where({ blocker_user_id: a, blocked_user_id: b })
+      .orWhere({ blocker_user_id: b, blocked_user_id: a }))
+    .first();
+  return !!row;
+}
+
 export async function getPublicProfile(viewerId: string, targetUserId: string) {
   const row = await db('student_profiles as sp')
     .leftJoin('master_universities as univ', 'sp.university_id', 'univ.id')
@@ -622,6 +632,10 @@ export async function getPublicProfile(viewerId: string, targetUserId: string) {
     .select('sp.*', 'univ.name as university_name', 'c.name as country_name', 'ct.name as city_name')
     .first() as Record<string, unknown> | undefined;
   if (!row) throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+  // A blocked pair cannot see each other; same 404 as a missing profile.
+  if (viewerId !== targetUserId && await eitherBlocked(viewerId, targetUserId)) {
+    throw new AppError(404, 'Student profile not found', 'STUDENT_PROFILE_NOT_FOUND');
+  }
 
   const connected = await areConnected(viewerId, targetUserId);
   const isSavedRow = await db('student_saved_profiles').where({ user_id: viewerId, saved_user_id: targetUserId }).first();
@@ -729,12 +743,19 @@ export async function acceptConnectionRequest(userId: string, requestId: string)
   if (request['status'] !== 'pending') throw new AppError(409, 'Request already actioned', 'STUDENT_CONNECT_REQUEST_ALREADY_ACTIONED');
 
   const fromUserId = request['from_user_id'] as string;
+  if (await eitherBlocked(userId, fromUserId)) {
+    throw new AppError(403, 'Cannot accept a request from this user', 'STUDENT_CONNECT_BLOCKED');
+  }
   const [userA, userB] = [fromUserId, userId].sort();
 
   // Branch point 4 (plan §1): one extra insert when the chat model is on,
   // in the same transaction as the connection itself.
   const connection = await db.transaction(async (trx) => {
-    await trx('student_connection_requests').where({ id: requestId }).update({ status: 'accepted', responded_at: trx.fn.now() });
+    // Conditional on 'pending' so two concurrent accepts can't both succeed.
+    const flipped = await trx('student_connection_requests')
+      .where({ id: requestId, status: 'pending' })
+      .update({ status: 'accepted', responded_at: trx.fn.now() });
+    if (!flipped) throw new AppError(409, 'Request already actioned', 'STUDENT_CONNECT_REQUEST_ALREADY_ACTIONED');
     const [row] = await trx('student_connections').insert({ user_a_id: userA, user_b_id: userB }).returning('*');
     if (isChatModel()) {
       await trx('student_chat_threads').insert({ connection_id: row['id'] });
@@ -927,6 +948,9 @@ export async function sendChatMessage(userId: string, threadId: string, text: st
   assertChatModelEnabled();
   const thread = await assertThreadParticipant(userId, threadId);
   const recipientId = (thread['user_a_id'] === userId ? thread['user_b_id'] : thread['user_a_id']) as string;
+  if (await eitherBlocked(userId, recipientId)) {
+    throw new AppError(403, 'You cannot message this user', 'STUDENT_CONNECT_BLOCKED');
+  }
 
   const [row] = await db('student_chat_messages')
     .insert({ thread_id: threadId, sender_user_id: userId, body: text })
@@ -969,7 +993,7 @@ export async function listVerificationQueue(query: VerificationQueueQueryDtoType
     if (type === 'mentor') qb.where('sp.mentor_status', 'pending').where('sp.is_active', true);
     else qb.where('sp.verification_status', 'pending').whereNot('sp.graduate_status', 'prospective');
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       qb.andWhere((b) => {
         b.whereILike('sp.first_name', term)
           .orWhereILike('u.display_name', term)
@@ -1228,7 +1252,7 @@ export async function adminListStudents(query: AdminListStudentsQueryDtoType) {
 
   const applyFilters = (qb: Knex.QueryBuilder) => {
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       qb.where((b) => {
         b.whereILike('sp.first_name', term)
           .orWhereILike('u.display_name', term)
@@ -1359,7 +1383,7 @@ export async function adminListReports(query: AdminListReportsQueryDtoType) {
     if (status) qb.where('r.status', status);
     if (reason) qb.where('r.reason', reason);
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       qb.where((b) => {
         b.whereILike('ru.display_name', term)
           .orWhereILike('ru.user_name', term)

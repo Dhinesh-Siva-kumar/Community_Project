@@ -31,7 +31,9 @@ const config: { [key: string]: Knex.Config } = {
     pool: { min: 2, max: 10 },
     connection: {
       ...(base.connection as object),
-      ssl: { rejectUnauthorized: false },
+      // Certificate verification is on by default. Set
+      // DB_SSL_REJECT_UNAUTHORIZED=false only for a DB with a self-signed cert.
+      ssl: { rejectUnauthorized: process.env['DB_SSL_REJECT_UNAUTHORIZED'] !== 'false' },
     },
   },
 };

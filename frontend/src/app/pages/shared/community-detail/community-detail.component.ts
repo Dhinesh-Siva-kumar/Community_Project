@@ -7,6 +7,7 @@ import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -53,6 +54,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   authService = inject(AuthService);
   private toast = inject(ToastService);
   private reportService = inject(ReportService);
+  private userService = inject(UserService);
   protected shareSvc = inject(ShareService);
   private fb = inject(FormBuilder);
   private appRef = inject(ApplicationRef);
@@ -379,6 +381,14 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     if (this.community()?.is_joined) return true;
     return this.members().some((m) => m.user?.id === uid);
   });
+
+  // Official read-only community (e.g. Tamilya): every user is a permanent
+  // member, but only admins can post, like or comment.
+  isReadOnlyCommunity = computed(() => !!this.community()?.is_readonly);
+
+  // In a read-only community a regular user has no composer, so the right-hand
+  // sidebar shows a compact About card instead of sitting empty.
+  showAboutSidebar = computed(() => this.isReadOnlyCommunity() && !this.isAdmin());
 
   backRoute = computed(() => this.isAdmin() ? '/admin/community' : '/user/community');
 
@@ -867,7 +877,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   }
 
   toggleLike(post: Post): void {
-    if (!this.requireMembership()) return;
+    if (!this.requireEngagement()) return;
     if (this.likingPost() === post.id) return;
 
     this.likingPost.set(post.id);
@@ -974,7 +984,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   isLoadingComments(postId: string): boolean { return this.loadingComments().has(postId); }
 
   submitComment(postId: string): void {
-    if (!this.requireMembership()) return;
+    if (!this.requireEngagement()) return;
     const form = this.getCommentForm(postId);
     if (form.invalid) return;
 
@@ -1172,6 +1182,21 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.postMenuOpenId.set(null);
     this.reportTarget.set({ type: 'USER', id: userId });
     this.reportModalOpen.set(true);
+  }
+
+  /** Hides the author's posts and comments for this user (UGC store requirement). */
+  blockAuthor(post: Post, event: Event): void {
+    event.stopPropagation();
+    const authorId = post.user?.id;
+    this.postMenuOpenId.set(null);
+    if (!authorId || !confirm(this.translate.instant('shared.block.confirm'))) return;
+    this.userService.blockMember(authorId).subscribe({
+      next: () => {
+        this.posts.update((list) => list.filter((p) => p.user?.id !== authorId));
+        this.toast.success('shared.block.blocked');
+      },
+      error: () => this.toast.error('shared.block.failed'),
+    });
   }
 
   closeReportModal(): void {
@@ -1437,7 +1462,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   }
 
   canPostInCommunity(): boolean {
-    return this.community()?.status === 'APPROVED' && this.canInteract();
+    return this.community()?.status === 'APPROVED' && this.canEngage();
   }
 
   // Gates the mobile-only compose FAB. Keyed off `activeTab()` (the
@@ -1476,6 +1501,21 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private requireMembership(): boolean {
     if (this.canInteract()) return true;
     this.toast.info('shared.communityDetail.toast.joinToInteract');
+    return false;
+  }
+
+  // Posting, liking and commenting — on top of membership, a read-only
+  // community limits these to admins (backend: assertCommunityMember).
+  // Saving a post stays a plain membership check, since it changes nothing
+  // inside the community.
+  canEngage(): boolean {
+    return this.isAdmin() || (this.canInteract() && !this.isReadOnlyCommunity());
+  }
+
+  private requireEngagement(): boolean {
+    if (!this.requireMembership()) return false;
+    if (this.canEngage()) return true;
+    this.toast.info('shared.communityDetail.toast.readOnly');
     return false;
   }
 

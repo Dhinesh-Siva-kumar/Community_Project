@@ -295,6 +295,9 @@ export interface Community {
   is_private?: boolean;
   is_global?: boolean;
   is_default?: boolean;
+  // Added in migration 20240085 — official read-only community (e.g. Tamilya):
+  // admin-only posting/likes/comments, and members can't leave.
+  is_readonly?: boolean;
   // Joined field from interest_master (resolved via category JOIN in service)
   category_name?: string;
   // Added in migration 20240009, split into a multi-value array in
@@ -1100,4 +1103,13 @@ export interface Report {
   resolvedByName: string | null;
   adminNote: string | null;
   reporter: { id: string; displayName: string | null; userName: string | null };
+}
+
+/** GET /api/users/blocks — a member the signed-in user has blocked. */
+export interface BlockedMember {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatar: string | null;
+  blockedAt: string;
 }

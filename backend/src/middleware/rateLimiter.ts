@@ -79,3 +79,60 @@ export const translationLimiter = rateLimit({
   keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
   message: { statusCode: 429, message: 'Too many translation requests, please try again later.' },
 });
+
+// Credential guessing (login, admin login, OTP-based password reset). Counts
+// only FAILED attempts, per account identifier AND per IP, over 15 minutes, so
+// one attacker can't spray passwords at an account from many requests, and a
+// shared IP doesn't lock out unrelated users who log in successfully.
+export const credentialLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const id = String(body['identifier'] ?? body['phoneNumber'] ?? body['usernameOrEmail'] ?? '').toLowerCase().slice(0, 100);
+    return `${req.ip ?? 'unknown'}|${id}`;
+  },
+  message: { statusCode: 429, message: 'Too many failed attempts, please try again later.', code: 'TOO_MANY_ATTEMPTS' },
+});
+
+// User-generated reports are an abuse/spam vector (one write plus admin attention each).
+export const reportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
+  message: { statusCode: 429, message: 'Too many reports submitted, please try again later.' },
+});
+
+// Pre-login "does this account exist" helpers (forgot-password dial-code prefill,
+// registration username check) cannot require auth, so cap them per IP to make
+// bulk enumeration impractical while normal typing/debounced use still works.
+export const accountLookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { statusCode: 429, message: 'Too many lookups, please try again later.' },
+});
+
+export const usernameCheckLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 90,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { statusCode: 429, message: 'Too many requests, please try again later.' },
+});
+
+// Uploads are CPU-heavy (sharp) and write to disk; cap them per user (IP when unauthenticated).
+export const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => (req as unknown as { user?: { sub?: string } }).user?.sub ?? req.ip ?? 'unknown',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { statusCode: 429, message: 'Too many uploads, please try again later.' },
+});
