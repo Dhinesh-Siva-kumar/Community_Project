@@ -954,6 +954,26 @@ $lp-cat-colors: (
     .hj-members { padding-left: 6px; }
     .hj-label { white-space: normal; font-size: 12px; }
   }
+
+  // Below ~480px the "Tamils joined recently" cell (avatar stack + a label
+  // that wraps to 3 lines) no longer fits half the pill's width — its
+  // longest line overflowed the grid column and sat on top of the
+  // "Secure & Private" cell next to it. Give it the full row to itself
+  // (where it fits on one line) and pack the three trust cells into a
+  // single compact row underneath, instead of a tall 4-row stack.
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 0;
+    .hj-members { grid-column: 1 / -1; padding-left: 4px; }
+    .hj-trust {
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 2px;
+      text-align: center;
+    }
+    .hj-trust .bi { width: 30px; height: 30px; font-size: 13px; }
+    .hj-trust .hj-label { font-size: 10.5px; line-height: 1.2; white-space: normal; }
+  }
 }
 
 .trust-pills { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
