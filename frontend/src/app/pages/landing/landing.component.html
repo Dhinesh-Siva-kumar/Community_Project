@@ -19,40 +19,25 @@
     <li><a href="landing#contact" [class.active]="activeSection === 'contact'" (click)="setActive('contact')">{{ 'landing.nav_contact' | translate }}</a></li>
   </ul>
 
-  <div class="lp-nav-right">
-    <!-- Language toggle pill -->
-    <app-language-toggle></app-language-toggle>
-    <button class="lp-theme-btn" (click)="toggleTheme()" [attr.aria-label]="(currentTheme === 'dark' ? 'common.switchToLight' : 'common.switchToDark') | translate">
-      <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-    </button>
-    <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-sm nv-login">{{ 'landing.nav_login' | translate }}</a>
-    <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-sm">
-      <span class="nv-long">{{ 'landing.nav_get_started' | translate }}</span>
-      <span class="nv-short">{{ 'landing.nav_join_short' | translate }}</span>
-    </a>
-  </div>
+  <div class="lp-nav-actions">
+    <div class="lp-nav-right">
+      <!-- Language toggle pill -->
+      <app-language-toggle></app-language-toggle>
+      <button class="lp-theme-btn" (click)="toggleTheme()" [attr.aria-label]="(currentTheme === 'dark' ? 'common.switchToLight' : 'common.switchToDark') | translate">
+        <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
+      </button>
+      <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-sm">{{ 'landing.nav_login' | translate }}</a>
+      <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-sm">{{ 'landing.nav_get_started' | translate }}</a>
+    </div>
 
-  <button class="lp-burger" [class.open]="mobileOpen" (click)="toggleMobile()" [attr.aria-label]="'common.toggleMenu' | translate">
-    <span></span><span></span><span></span>
-  </button>
+    <button class="lp-burger" [class.open]="mobileOpen" (click)="toggleMobile()" [attr.aria-label]="'common.toggleMenu' | translate">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
 </nav>
 
-<!-- Quick-link rail shown only on narrow screens, since the desktop nav
-     links hide below lp-nav-links' breakpoint. Mirrors the active section
-     highlighting already driven by activeSection (see landing.component.ts). -->
-<div class="mnav">
-  <a href="landing#home" [class.active]="activeSection === 'home'" (click)="setActive('home')">{{ 'landing.nav_home' | translate }}</a>
-  <a href="landing#categories" [class.active]="activeSection === 'categories'" (click)="setActive('categories')">{{ 'landing.nav_categories' | translate }}</a>
-  <a href="landing#why" [class.active]="activeSection === 'why'" (click)="setActive('why')">{{ 'landing.why_pill' | translate }}</a>
-  <a href="landing#countries" [class.active]="activeSection === 'countries'" (click)="setActive('countries')">{{ 'landing.stats_countries' | translate }}</a>
-  <a href="landing#how-it-works" [class.active]="activeSection === 'how-it-works'" (click)="setActive('how-it-works')">{{ 'landing.nav_how_it_works' | translate }}</a>
-  <a href="landing#about" [class.active]="activeSection === 'about'" (click)="setActive('about')">{{ 'landing.nav_about' | translate }}</a>
-  <a href="landing#trust" [class.active]="activeSection === 'trust'" (click)="setActive('trust')">{{ 'landing.nav_safety' | translate }}</a>
-  <a href="landing#contact" [class.active]="activeSection === 'contact'" (click)="setActive('contact')">{{ 'landing.nav_contact' | translate }}</a>
-</div>
-
 <!-- Mobile Menu -->
-<div class="lp-mobile" [class.open]="mobileOpen">
+<div class="lp-mobile" [class.open]="mobileOpen" [appScrollLock]="mobileOpen">
   <a href="landing#home" (click)="closeMobile()"><i class="bi bi-house-fill"></i> {{ 'landing.nav_home' | translate }}</a>
   <a href="landing#categories" (click)="closeMobile()"><i class="bi bi-grid-3x3-gap-fill"></i> {{ 'landing.nav_categories' | translate }}</a>
   <a href="landing#how-it-works" (click)="closeMobile()"><i class="bi bi-compass-fill"></i> {{ 'landing.nav_how_it_works' | translate }}</a>
@@ -60,12 +45,6 @@
   <a href="landing#trust" (click)="closeMobile()"><i class="bi bi-shield-fill-check"></i> {{ 'landing.nav_safety' | translate }}</a>
   <a href="landing#contact" (click)="closeMobile()"><i class="bi bi-envelope-fill"></i> {{ 'landing.nav_contact' | translate }}</a>
   <div class="lp-mobile-actions">
-    <!-- Language toggle (mobile) -->
-    <app-language-toggle [block]="true"></app-language-toggle>
-    <button class="lp-theme-btn lp-theme-btn-wide" (click)="toggleTheme()">
-      <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-      <span>{{ currentTheme === 'dark' ? ('landing.mobile_light_mode' | translate) : ('landing.mobile_dark_mode' | translate) }}</span>
-    </button>
     <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-full" (click)="closeMobile()">{{ 'landing.nav_login' | translate }}</a>
     <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-full" (click)="closeMobile()">{{ 'landing.nav_get_started' | translate }}</a>
   </div>

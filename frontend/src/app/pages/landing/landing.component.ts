@@ -11,6 +11,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../shared/components/searchable-select/searchable-select.component';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
+import { ScrollLockDirective } from '../../shared/directives/scroll-lock.directive';
 import { ContactService } from '../../core/services/contact.service';
 import { PlatformStatsService } from '../../core/services/platform-stats.service';
 import { DiscoveryService } from '../../core/services/discovery.service';
@@ -106,7 +107,7 @@ const JOURNEY_STEP_ACCENT: ReadonlyArray<{ bg: string; color: string }> = [
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, SearchableSelectComponent, TranslatePipe, LanguageToggleComponent, ImageUrlPipe],
+  imports: [CommonModule, RouterLink, FormsModule, SearchableSelectComponent, TranslatePipe, LanguageToggleComponent, ImageUrlPipe, ScrollLockDirective],
   templateUrl: './landing.component.html',
   styleUrls: ['./landing.component.scss']
 })

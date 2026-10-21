@@ -9,40 +9,6 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
 // cascade order never has to be reasoned about between the two files.
 // ============================================================
 
-// ── NAV — mobile-only short label swap (full breakpoint rules in the
-// MOBILE OPTIMISATION block at the bottom of this file). `!important` on
-// the .nv-login/.nv-short toggles below: this partial's CSS is emitted
-// before landing.component.scss's own `.lp-btn { display: inline-flex }`
-// (Sass requires `@use` at the top of the file it's used from), so a
-// same-specificity `display` override here would otherwise lose. ──
-.nv-short { display: none; }
-
-// Quick-link rail shown only ≤1000px, since .lp-nav-links hides there.
-.mnav {
-  display: none;
-  gap: $spacing-sm;
-  padding: $spacing-sm $spacing-lg;
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: var(--lp-card-bg);
-  border-bottom: 1px solid var(--lp-border);
-  position: sticky;
-  top: 0;
-  z-index: $z-sticky;
-  &::-webkit-scrollbar { display: none; }
-  a {
-    flex-shrink: 0;
-    font-size: $font-size-xs;
-    font-weight: $font-weight-medium;
-    color: var(--lp-muted);
-    text-decoration: none;
-    padding: 6px 12px;
-    border-radius: $radius-full;
-    border: 1px solid var(--lp-border);
-    white-space: nowrap;
-    &.active { color: var(--lp-text); border-color: var(--lp-primary); background: var(--lp-bg-alt); }
-  }
-}
 
 // ============================================================
 // STATS PANEL
@@ -290,6 +256,12 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   align-items: start; width: 100%;
   @media (max-width: 860px) {
     display: flex; flex-direction: column;
+    // `align-items: start` above is for the grid (top-align cards of unequal
+    // height within their cell) — in a column flex container that same
+    // property controls the cross axis (width), so it must be overridden
+    // back to `stretch` here or every card shrinks to fit its own content
+    // width instead of filling the column.
+    align-items: stretch;
     .bento-col { display: contents; } // cards fall back to `order` → 1, 2, 3, 4, 5
   }
 }
@@ -707,6 +679,19 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   min-width: 0; display: flex; flex-direction: column; line-height: 1.15;
   b { font-size: 26px; font-weight: $font-weight-extrabold; color: var(--lp-text); }
   small { font-size: 12.5px; color: var(--lp-text2); }
+}
+// On very narrow phones the 5-avatar stack alone (44px + four 34px overlaps)
+// leaves too little room for .st-count's text, which got clipped by .bc's
+// overflow:hidden instead of wrapping — shrink the stack and type scale so
+// both pieces fit the card's content width down to a 320px viewport.
+@media (max-width: 400px) {
+  .st-proof { gap: 10px; padding: 12px; }
+  .st-stack { padding-left: 8px; }
+  .st-av { width: 34px; height: 34px; margin-left: -12px; font-size: 13px; border-width: 2px; }
+  .st-count {
+    b { font-size: 20px; }
+    small { font-size: 11px; }
+  }
 }
 .st-stats {
   list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;
@@ -1860,6 +1845,13 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 // ============================================================
 .lp-trust-section {
   position: relative;
+  // Clips .sf-ill-orbit/.sf-ill-blob/.sf-ill-ring, which are sized/positioned
+  // relative to .sf-ill and can extend past .sf-visual's edges — same
+  // convention as the other illustration sections (.whyband, .jr-band,
+  // .lp-about-section, .lp-appsoon-section) which all clip for this reason.
+  // Without it, the decorative orbit rings pushed the whole document a few
+  // px wider than the viewport on mobile, shifting the entire page right.
+  overflow: hidden;
   background: linear-gradient(180deg, var(--lp-bg), color-mix(in srgb, #10B981 7%, var(--lp-bg)), var(--lp-bg));
 }
 .sf-grid {
@@ -2502,35 +2494,10 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 // ============================================================
 // MOBILE OPTIMISATION (DESIGN-3.md §11)
-// Breakpoints: 1000 / 900 / 640 / 380.
+// Breakpoints: 900 / 640 / 380.
+// Nav is handled entirely by landing.component.scss's hamburger drawer
+// (media-lg, <=1024px) — no separate nav overrides needed here.
 // ============================================================
-@media (max-width: 1000px) {
-  .mnav { display: flex; }
-  // .lp-nav-right (lang pill + theme + login + get-started) is hidden by
-  // landing.component.scss's own `@include media-lg` (<=1024px) in favor of
-  // the hamburger drawer — override back to a compact always-visible bar
-  // per the mobile spec (short "Join" button stays reachable without
-  // opening the drawer; Log In moves into the drawer only).
-  .lp-nav-right {
-    display: flex !important;
-    gap: $spacing-sm;
-  }
-  .nv-login { display: none !important; }
-  .nv-long { display: none; }
-  .nv-short { display: inline; }
-  // The hamburger drawer duplicates what the compact bar + .mnav already
-  // cover (section links, language, theme, join) once the compact bar is
-  // showing — drop it rather than let it fight the bar for space.
-  .lp-burger { display: none !important; }
-  .lp-mobile { display: none !important; }
-}
-@media (min-width: 1001px) {
-  .mnav { display: none; }
-}
-@media (max-width: 380px) {
-  app-language-toggle { display: none; }
-}
-
 @media (max-width: 900px) {
   .ct-scroll { margin: 0 (-$spacing-lg); padding: 0 $spacing-lg; }
 
