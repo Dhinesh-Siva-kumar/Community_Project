@@ -1,7 +1,7 @@
 <!-- ── HEADER — same structure/alignment as the Business page's header:
      title/count on the left, tabs + Select + Add on the right. ─────── -->
 <div class="biz-head">
-  <div>
+  <div class="biz-head__title-text">
     <h1 class="biz-title">{{ 'user.events.events' | translate }}</h1>
     <p class="biz-subtitle">{{ 'user.events.subtitle' | translate: { count: totalItems() } }}</p>
   </div>
@@ -28,20 +28,13 @@
       </div>
     </div>
 
-    <!-- ── View toggle + search — grouped into one row on mobile only
-         (see .biz-view-search-row); search's own copy in .jb-filter-panel
-         below stays the one shown on desktop. ─────────────────────── -->
+    <!-- Desktop/tablet copy of the grid/list view toggle — hidden on
+         mobile, where .biz-mhead below shows its own copy instead (see
+         .biz-view-toggle--desktop-slot CSS). -->
     <div class="biz-view-search-row">
-      <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.events.switchViewMode' | translate">
-        <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [attr.aria-label]="'user.events.gridView' | translate" [title]="'user.events.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-        <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'list'" (click)="viewMode.set('list')" [attr.aria-label]="'user.events.listView' | translate" [title]="'user.events.listView' | translate"><i class="bi bi-list-ul"></i></button>
+      <div class="biz-view-toggle--desktop-slot">
+        <ng-container [ngTemplateOutlet]="evViewToggleTpl"></ng-container>
       </div>
-
-      @if (pageTab() === 'all') {
-        <div class="biz-view-search-row__search">
-          <ng-container [ngTemplateOutlet]="evSearchTpl"></ng-container>
-        </div>
-      }
     </div>
 
     <button
@@ -55,6 +48,65 @@
     </button>
   </div>
 </div>
+
+<!-- ==================== MOBILE-ONLY COMPACT HEADER ====================
+     Same compact design as the User Business page (business-header.md) —
+     title + view toggle, then search + filter, then All/Pending tabs —
+     replacing the desktop .biz-head title/tabs/toggle above on small
+     screens only; the Add Event button above stays visible (it's its own
+     floating FAB on mobile already). The Upcoming/Past/All quick-status
+     pills stay in .jb-filter-panel below (still de-chromed there, just
+     without its own search/Advanced-Filters siblings, which moved here) —
+     unlike Business/Jobs, Events has no duplicate of that control inside
+     the Advanced Filters drawer, so the panel can't be hidden wholesale
+     without losing it on mobile. Hidden on desktop/tablet — see
+     .biz-mhead CSS. ==================================================== -->
+<header class="biz-mhead">
+  <div class="biz-mhead__title-row">
+    <div class="biz-mhead__title-text">
+      <h1>{{ 'user.events.events' | translate }}</h1>
+      <p>{{ 'user.events.subtitle' | translate: { count: totalItems() } }}</p>
+    </div>
+    <ng-container [ngTemplateOutlet]="evViewToggleTpl"></ng-container>
+  </div>
+
+  @if (pageTab() === 'all') {
+    <div class="biz-mhead__search-row">
+      <ng-container [ngTemplateOutlet]="evSearchTpl"></ng-container>
+      <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()" [attr.aria-label]="'user.events.advancedFilters' | translate">
+        <i class="bi bi-sliders2"></i>
+        <span class="jb-advanced-toggle__label">Advanced Filters</span>
+        @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }
+      </button>
+    </div>
+  }
+
+  <div class="biz-mhead__tabs" role="tablist">
+    <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'all'"
+      [attr.aria-selected]="pageTab() === 'all'" (click)="setPageTab('all')">
+      <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> {{ 'common.all' | translate }}
+    </button>
+    @if (authService.isAuthenticated()) {
+      <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'pending'"
+        [attr.aria-selected]="pageTab() === 'pending'" (click)="setPageTab('pending')">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending Approval
+        @if (myPendingEventsCount()) {
+          <span class="biz-mhead__tab-count">{{ myPendingEventsCount() }}</span>
+        }
+      </button>
+    }
+  </div>
+</header>
+
+<!-- ── Grid/list view toggle — shared by the desktop .biz-head instance
+     above and the mobile .biz-mhead instance; CSS shows exactly one of
+     the two per viewport width. ─────────────────────────────────────── -->
+<ng-template #evViewToggleTpl>
+  <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.events.switchViewMode' | translate">
+    <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'grid'" (click)="viewMode.set('grid')" [attr.aria-label]="'user.events.gridView' | translate" [title]="'user.events.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
+    <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="viewMode() === 'list'" (click)="viewMode.set('list')" [attr.aria-label]="'user.events.listView' | translate" [title]="'user.events.listView' | translate"><i class="bi bi-list-ul"></i></button>
+  </div>
+</ng-template>
 
 <!-- ── Event search — shared by the mobile header-row instance above and
      the desktop .jb-filter-panel instance below; CSS shows exactly one
@@ -108,10 +160,14 @@
         </button>
       </div>
 
+      <!-- Desktop/tablet DOM order is unchanged (search, pills, Advanced
+           Filters); on mobile only, CSS `order` (see media-md-max in the
+           .scss) visually moves this group to sit right after search,
+           with the pills wrapping to their own line below. -->
       <div class="jb-filter-row">
         <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()">
           <i class="bi bi-sliders2"></i>
-          Advanced Filters
+          <span class="jb-advanced-toggle__label">Advanced Filters</span>
           @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }        </button>
         @if (activeFilterCount() > 0 || searchQuery()) {
           <button class="jb-clear-all-btn" (click)="clearAllFilters()"><i class="bi bi-x-circle"></i> {{ 'user.events.clearAll' | translate }}</button>

@@ -1021,6 +1021,17 @@ $_r: 16px; $_ri: 10px; $_t: 0.2s ease;
     display:flex; align-items:center; gap:4px;
     &:hover { color:$color-saffron; }
   }
+
+  // The 18px (1.125rem) side inset was sized for the feed's desktop card
+  // width; at full-bleed mobile width it reads as excess air around the
+  // content. Tighten it without touching .pact's own 44px touch target.
+  @media(max-width:480px) {
+    &__top    { padding: .875rem .875rem 0; }
+    &__divider { margin: .6rem .875rem; }
+    &__body   { padding: 0 .875rem; }
+    &__imgs   { padding: 0 .875rem; }
+    &__actions { padding: .7rem .875rem .875rem; }
+  }
 }
 
 // The post-type badge ("General"/"Help"/etc.) sitting inline with the

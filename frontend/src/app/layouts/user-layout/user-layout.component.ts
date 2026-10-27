@@ -6,6 +6,8 @@ import { filter } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 import { AuthPromptService } from '../../core/services/auth-prompt.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
@@ -51,6 +53,13 @@ export class UserLayoutComponent {
   private authPromptService = inject(AuthPromptService);
   private layoutService = inject(LayoutService);
   private router = inject(Router);
+  // Read directly here (same services the standalone app-theme-toggle /
+  // app-notification-panel header widgets use) so the mobile-only profile
+  // dropdown copies below (see the template) can show the same live theme
+  // state / unread count without duplicating those widgets' own open/close
+  // panel state inside this already-open menu.
+  themeService = inject(ThemeService);
+  notificationService = inject(NotificationService);
 
   /** The user's own manual collapse/expand choice via the toggle button. */
   private manualSidebarCollapsed = signal(false);
@@ -147,6 +156,13 @@ export class UserLayoutComponent {
 
   closeMobileSidebar(): void { this.mobileSidebarOpen.set(false); }
   toggleUserDropdown(): void { this.userDropdownOpen.update((v) => !v); }
+
+  /** Mobile-only profile-menu "Notifications" item — same destination as the
+   * notification bell's own "View All" (see notification-panel.component.ts). */
+  goToNotifications(): void {
+    this.userDropdownOpen.set(false);
+    this.router.navigate(['/user/notifications']);
+  }
 
   getUserInitials(): string {
     const user = this.authService.currentUser();

@@ -10,6 +10,14 @@
   gap: 0.5rem;
   max-width: 400px;
   width: 100%;
+
+  @include media-sm-max {
+    top: 0.5rem;
+    right: 0.5rem;
+    left: 0.5rem;
+    max-width: none;
+    gap: 0.375rem;
+  }
 }
 
 .toast-item {
@@ -23,6 +31,12 @@
   animation: slideIn 0.3s ease-out;
   min-width: 280px;
 
+  @include media-sm-max {
+    padding: 0.5rem 0.75rem;
+    min-width: 0;
+    border-radius: 0.375rem;
+  }
+
   .toast-body {
     display: flex;
     align-items: center;
@@ -32,6 +46,8 @@
     .bi {
       font-size: 1.125rem;
       flex-shrink: 0;
+
+      @include media-sm-max { font-size: 1rem; }
     }
 
     .toast-message {
@@ -51,6 +67,8 @@
     margin-left: 0.75rem;
     line-height: 1;
     flex-shrink: 0;
+
+    @include media-sm-max { margin-left: 0.5rem; }
 
     &:hover {
       opacity: 1;

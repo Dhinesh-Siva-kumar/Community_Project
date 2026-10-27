@@ -449,8 +449,8 @@ textarea.form-control { border-radius: $radius-sm; }
 }
 
 @include media-md-max {
-  .prf-layout { flex-direction: column; align-items: stretch; }
-  .prf-sidebar { position: static; width: 100%; margin-bottom: 0; }
+  .prf-layout { flex-direction: column; align-items: stretch; gap: $spacing-md; }
+  .prf-sidebar { position: static; width: 100%; margin-bottom: 0; gap: $spacing-md; }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -629,8 +629,9 @@ textarea.form-control { border-radius: $radius-sm; }
 }
 
 @include media-sm-max {
-  .prf-item { flex-wrap: wrap; }
+  .prf-item { flex-wrap: wrap; padding: $spacing-sm $spacing-md; gap: $spacing-sm; }
   .prf-item__desc { max-width: 100%; white-space: normal; }
+  .prf-section { padding: $spacing-md 0; }
 }
 
 // ═══════════════════════════════════════════════════════════════

@@ -311,6 +311,8 @@ $_t:  0.2s ease;
   &::placeholder { color: $color-stone-400; }
   &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
   &::-webkit-search-cancel-button { display: none; }
+
+  @include media-sm-max { height: 36px; padding: 0 32px; }
 }
 
 // Sizing wrapper for <app-searchable-select> — the component itself is
@@ -1368,8 +1370,11 @@ $_t:  0.2s ease;
   .jb-search-wrap  { min-width: 100%; }
   .jb-select-wrap  { width: auto; flex: 1 1 120px; }
 
-  .um-grid { grid-template-columns: 1fr; }
+  .um-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
   .um-grid-scroll { padding: $spacing-md; }
+  .um-g-body { padding: $spacing-sm $spacing-md $spacing-md; }
+  .um-g-header { margin-bottom: $spacing-sm; }
+  .um-g-badges { margin-bottom: $spacing-sm; }
 }
 
 // ─────────────────────────────────────────────────────────────
