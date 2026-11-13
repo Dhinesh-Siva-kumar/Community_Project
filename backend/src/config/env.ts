@@ -110,6 +110,10 @@ const envSchema = z.object({
   // process is the entire "hide manually if needed" mechanism — no rebuild,
   // no migration, the frontend reads it live via GET /api/student-connect/config.
   STUDENT_CONNECT_MODEL: z.enum(['CONTACT_SHARING', 'IN_APP_CHAT']).default('CONTACT_SHARING'),
+
+  // Mobile push (optional). Firebase service-account JSON, inline or base64;
+  // push is a silent no-op when unset.
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
 });
 
 let env: z.infer<typeof envSchema>;

@@ -44,6 +44,11 @@
           @if (item.badge) {
             <span class="nav-badge">{{ item.badge | translate }}</span>
           }
+          @if (item.count) {
+            <span class="nav-badge nav-badge--count" [attr.aria-label]="item.count + ' unread'">{{ item.count > 99 ? '99+' : item.count }}</span>
+          }
+        } @else if (item.count) {
+          <span class="nav-dot" aria-hidden="true"></span>
         }
       </a>
     }
@@ -143,6 +148,15 @@
              where the page's own search box takes typing over from here. ── -->
         <a class="header-search-icon-btn" routerLink="/user/search" [attr.aria-label]="'nav.search' | translate" [title]="'nav.search' | translate">
           <i class="bi bi-search" aria-hidden="true"></i>
+        </a>
+
+        <!-- Messages inbox -->
+        <a class="header-search-icon-btn header-chat-btn" routerLink="/user/messages"
+           [attr.aria-label]="'messages.title' | translate" [title]="'messages.title' | translate">
+          <i class="bi bi-chat-dots" aria-hidden="true"></i>
+          @if (chat.unreadCount() > 0) {
+            <span class="header-chat-badge">{{ chat.unreadCount() > 99 ? '99+' : chat.unreadCount() }}</span>
+          }
         </a>
 
         <!-- Notification bell -->
@@ -260,7 +274,7 @@
       >
         <span class="bottom-tab__icon-wrap">
           <i class="bi" [ngClass]="item.icon" aria-hidden="true"></i>
-          @if (item.badge) { <span class="bottom-tab__dot" aria-hidden="true"></span> }
+          @if (item.badge || item.count) { <span class="bottom-tab__dot" aria-hidden="true"></span> }
         </span>
         <span class="bottom-tab__label">{{ item.label | translate }}</span>
       </a>

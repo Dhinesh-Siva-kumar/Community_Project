@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tamilya/app.dart';
 import 'package:tamilya/features/auth/domain/entities/app_user.dart';
+import 'package:tamilya/features/chat/data/chat_repository.dart';
 import 'package:tamilya/features/student_connect/data/admin_students_repository.dart';
 import 'package:tamilya/features/student_connect/data/student_connect_repository.dart';
 
@@ -24,7 +25,7 @@ void main() {
       await api.signIn();
     });
 
-    test('config, register, mentor apply, chat', () async {
+    test('config, register, mentor apply', () async {
       final repo = StudentConnectRepositoryImpl(api.dio);
       api
         ..on('GET /student-connect/config', [
@@ -33,19 +34,6 @@ void main() {
         ])
         ..on('POST /student-connect/register', [(201, {'userId': 'u1', 'firstName': 'Jo', 'verificationStatus': 'pending'})])
         ..on('POST /student-connect/mentor/apply', [(201, {'userId': 'u1', 'firstName': 'Jo', 'mentorStatus': 'pending'})])
-        ..on('GET /student-connect/chat/threads', [
-          (200, [
-            {'id': 't1', 'otherUserId': 's2', 'firstName': 'Anbu', 'course': null, 'lastMessagePreview': 'Hi',
-              'lastMessageAt': '2026-10-07T10:00:00.000Z', 'unreadCount': 2},
-          ]),
-        ])
-        ..on('GET /student-connect/chat/threads/t1/messages', [
-          (200, [{'id': 'm1', 'threadId': 't1', 'senderUserId': 's2', 'text': 'Hi', 'createdAt': '2026-10-07T10:00:00.000Z', 'readAt': null}]),
-        ])
-        ..on('POST /student-connect/chat/threads/t1/messages', [
-          (201, {'id': 'm2', 'threadId': 't1', 'senderUserId': 'u1', 'text': 'Hello', 'createdAt': '2026-10-07T10:01:00.000Z'}),
-        ])
-        ..on('POST /student-connect/chat/threads/t1/read', [(200, {'message': 'Marked as read'})])
         ..on('POST /student-connect/verification-document', [(201, {'document': 'abc.png', 'name': 'id.png'})]);
 
       final cfg = await repo.config();
@@ -58,14 +46,52 @@ void main() {
 
       expect((await repo.applyMentor({'guidanceAreas': ['visa_preparation']})).mentorStatus, 'pending');
 
-      final t = (await repo.threads()).single;
-      expect(t.unread, 2);
-      expect((await repo.messages('t1')).single.senderId, 's2');
-      expect(api.requests.last.queryParameters, {'limit': 30});
-      expect((await repo.send('t1', ' Hello ')).text, 'Hello');
-      expect(ApiHarness.bodyOf(api.requests.last), {'text': 'Hello'});
-      await repo.markRead('t1');
       expect(await repo.uploadDocument('id.png', [1], 'image/png'), 'abc.png');
+    });
+
+    test('chat: conversations, history, send, read, devices', () async {
+      final repo = ChatRepositoryImpl(api.dio);
+      api
+        ..on('GET /chat/conversations', [
+          (200, [
+            {'id': 't1', 'contextType': 'student_connect', 'otherUser': {'id': 's2', 'displayName': 'Anbu', 'avatar': null},
+              'lastMessagePreview': 'Hi', 'lastMessageAt': '2026-10-07T10:00:00.000Z', 'unreadCount': 2},
+          ]),
+        ])
+        ..on('POST /chat/conversations', [
+          (200, {'id': 't1', 'otherUser': {'id': 's2', 'displayName': 'Anbu'}, 'unreadCount': 0}),
+        ])
+        ..on('GET /chat/conversations/t1/messages', [
+          (200, [{'id': 'm1', 'conversationId': 't1', 'senderId': 's2', 'text': 'Hi',
+            'createdAt': '2026-10-07T10:00:00.000Z', 'deliveredAt': '2026-10-07T10:00:01.000Z', 'readAt': null}]),
+        ])
+        ..on('POST /chat/conversations/t1/messages', [
+          (201, {'id': 'm2', 'conversationId': 't1', 'senderId': 'u1', 'text': 'Hello',
+            'createdAt': '2026-10-07T10:01:00.000Z', 'deliveredAt': null, 'readAt': null}),
+        ])
+        ..on('POST /chat/conversations/t1/read', [(200, {'message': 'Marked as read'})])
+        ..on('GET /chat/unread-count', [(200, {'count': 3})])
+        ..on('POST /chat/devices', [(200, {'message': 'Device registered'})])
+        ..on('DELETE /chat/devices', [(200, {'message': 'Device unregistered'})]);
+
+      final t = (await repo.conversations()).single;
+      expect((t.otherName, t.unread), ('Anbu', 2));
+      await repo.start('s2');
+      expect(ApiHarness.bodyOf(api.requests.last), {'otherUserId': 's2', 'contextType': 'direct'});
+
+      final m = (await repo.messages('t1')).single;
+      expect((m.senderId, m.status), ('s2', MessageStatus.delivered));
+      expect(api.requests.last.queryParameters, {'limit': 30});
+
+      final sent = await repo.send('t1', ' Hello ');
+      expect((sent.text, sent.status), ('Hello', MessageStatus.sent));
+      expect(ApiHarness.bodyOf(api.requests.last), {'text': 'Hello'});
+
+      await repo.markRead('t1');
+      expect(await repo.unreadCount(), 3);
+      await repo.registerDevice('tok-1234567890', 'android');
+      expect(ApiHarness.bodyOf(api.requests.last), {'token': 'tok-1234567890', 'platform': 'android'});
+      await repo.unregisterDevice('tok-1234567890');
     });
 
     test('admin students: stats, profiles, actions, reports', () async {
@@ -105,6 +131,7 @@ void main() {
       WidgetTester tester,
       AppUser user, {
       FakeStudentConnectRepository? sc,
+      FakeChatRepository? chat,
       FakeAdminStudentsRepository? admin,
     }) async {
       tester.view
@@ -114,7 +141,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
-          overrides: signedInOverrides(user, studentConnect: sc, adminStudents: admin),
+          overrides: signedInOverrides(user, studentConnect: sc, chat: chat, adminStudents: admin),
           child: const TamilyaApp(),
         ),
       );
@@ -159,7 +186,8 @@ void main() {
     testWidgets('verified student applies to mentor and chats', (tester) async {
       final sc = FakeStudentConnectRepository()
         ..mine = const StudentProfile(userId: 'u1', firstName: 'Jo', verified: true, mentorStatus: 'none');
-      await pumpApp(tester, testUser, sc: sc);
+      final chat = FakeChatRepository();
+      await pumpApp(tester, testUser, sc: sc, chat: chat);
       await openStudentConnect(tester);
 
       await tap(tester, find.text('Become a mentor'));
@@ -175,7 +203,7 @@ void main() {
       expect(find.text('Vanakkam! How can I help?'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Message'), 'I need help with my visa');
       await tap(tester, find.byTooltip('Send'));
-      expect(sc.sentMessages, ['I need help with my visa']);
+      expect(chat.sentMessages, ['I need help with my visa']);
       expect(find.text('I need help with my visa'), findsOneWidget);
     });
 

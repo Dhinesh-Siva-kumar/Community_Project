@@ -47,7 +47,7 @@ void main() {
     expect(r['jobs']!.single.subtitle, 'Acme · Paris, France');
     expect(r['businesses']!.single.subtitle, 'Grocery');
     expect(r['events'], isEmpty);
-    expect((r['members']!.single.title, r['members']!.single.avatar, r['members']!.single.route), ('Anbu', true, null));
+    expect((r['members']!.single.title, r['members']!.single.avatar, r['members']!.single.route), ('Anbu', true, '/members/u1'));
   });
 
   test('student discover sends advanced filters', () async {

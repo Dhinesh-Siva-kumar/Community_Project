@@ -14,6 +14,7 @@ class AppConfig {
     required this.environment,
     this.googleWebClientId = '',
     this.googleIosClientId = '',
+    this.pushEnabled = false,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -22,6 +23,7 @@ class AppConfig {
     return AppConfig(
       googleWebClientId: const String.fromEnvironment('GOOGLE_WEB_CLIENT_ID'),
       googleIosClientId: const String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
+      pushEnabled: const bool.fromEnvironment('PUSH_ENABLED'),
       apiBaseUrl: apiBaseUrl.endsWith('/')
           ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
           : apiBaseUrl,
@@ -33,6 +35,10 @@ class AppConfig {
   final String apiBaseUrl;
   final AppEnvironment environment;
 
+  /// Origin the Socket.IO server listens on: [apiBaseUrl] without its `/api` prefix.
+  String get socketBaseUrl =>
+      apiBaseUrl.endsWith('/api') ? apiBaseUrl.substring(0, apiBaseUrl.length - 4) : apiBaseUrl;
+
   /// The backend's `GOOGLE_CLIENT_ID` (the *web* OAuth client). Mobile asks
   /// Google for ID tokens issued to this client, so the backend's existing
   /// audience check accepts them. Empty → Google sign-in is hidden.
@@ -41,6 +47,12 @@ class AppConfig {
   /// iOS OAuth client ID (iOS builds only; also needs the reversed ID as a
   /// URL scheme in `ios/Runner/Info.plist`).
   final String googleIosClientId;
+
+  /// Turn on (`PUSH_ENABLED=true`) only in builds that ship the Firebase config
+  /// (`google-services.json` + the google-services Gradle plugin on Android,
+  /// `GoogleService-Info.plist` on iOS). Without it Firebase cannot start, and
+  /// on iOS starting it without the plist aborts the app.
+  final bool pushEnabled;
 
   /// Off on iOS: App Store guideline 4.8 requires Sign in with Apple whenever
   /// a third-party login is offered, so iOS uses email / phone login only.

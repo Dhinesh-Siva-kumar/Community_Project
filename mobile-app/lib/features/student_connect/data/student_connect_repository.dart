@@ -164,30 +164,6 @@ class StudentConnectConfig {
   final Map<String, List<String>> guidanceGroups;
 }
 
-class ChatThread {
-  const ChatThread({
-    required this.id,
-    required this.otherUserId,
-    required this.firstName,
-    this.course,
-    this.lastMessage,
-    this.lastMessageAt,
-    this.unread = 0,
-  });
-
-  final String id, otherUserId, firstName;
-  final String? course, lastMessage;
-  final DateTime? lastMessageAt;
-  final int unread;
-}
-
-class ChatMessage {
-  const ChatMessage({required this.id, required this.senderId, required this.text, this.createdAt, this.readAt});
-
-  final String id, senderId, text;
-  final DateTime? createdAt, readAt;
-}
-
 /// Student Connect (`/api/student-connect`). Every method throws `ApiException`.
 abstract interface class StudentConnectRepository {
   /// The user's own profile, or null when they haven't registered yet.
@@ -232,15 +208,6 @@ abstract interface class StudentConnectRepository {
   Future<StudentProfile> applyMentor(Map<String, Object?> body);
 
   Future<StudentProfile> updateMentor(Map<String, Object?> body);
-
-  Future<List<ChatThread>> threads();
-
-  /// Oldest first; [before] (ISO time) pages back.
-  Future<List<ChatMessage>> messages(String threadId, {String? before});
-
-  Future<ChatMessage> send(String threadId, String text);
-
-  Future<void> markRead(String threadId);
 
   /// [reason]: spam, harassment, misleading, fake_profile or other.
   Future<void> reportUser(String userId, String reason, {String? messageId});
@@ -377,54 +344,6 @@ class StudentConnectRepositoryImpl implements StudentConnectRepository {
   @override
   Future<StudentProfile> updateMentor(Map<String, Object?> body) =>
       guardApi(() => _profileCall(_dio.patch<Object?>('$_base/mentor/me', data: body)));
-
-  @override
-  Future<List<ChatThread>> threads() => guardApi(() async {
-        final res = await _dio.get<Object?>('$_base/chat/threads');
-        return parseList(
-          res.data,
-          (j) => ChatThread(
-            id: '${j['id']}',
-            otherUserId: '${j['otherUserId']}',
-            firstName: _s(j['firstName']) ?? 'Student',
-            course: _s(j['course']),
-            lastMessage: _s(j['lastMessagePreview']),
-            lastMessageAt: parseServerDate(_s(j['lastMessageAt'])),
-            unread: (j['unreadCount'] as num?)?.toInt() ?? 0,
-          ),
-        );
-      });
-
-  static ChatMessage _message(Map<String, dynamic> j) => ChatMessage(
-        id: '${j['id']}',
-        senderId: '${j['senderUserId']}',
-        text: _s(j['text']) ?? '',
-        createdAt: parseServerDate(_s(j['createdAt'])),
-        readAt: parseServerDate(_s(j['readAt'])),
-      );
-
-  @override
-  Future<List<ChatMessage>> messages(String threadId, {String? before}) => guardApi(() async {
-        final res = await _dio.get<Object?>(
-          '$_base/chat/threads/${Uri.encodeComponent(threadId)}/messages',
-          queryParameters: {'limit': 30, 'before': ?before},
-        );
-        return parseList(res.data, _message);
-      });
-
-  @override
-  Future<ChatMessage> send(String threadId, String text) => guardApi(() async {
-        final res = await _dio.post<Object?>(
-          '$_base/chat/threads/${Uri.encodeComponent(threadId)}/messages',
-          data: {'text': text.trim()},
-        );
-        return _message(jsonObject(res.data));
-      });
-
-  @override
-  Future<void> markRead(String threadId) => guardApi(() async {
-        await _dio.post<Object?>('$_base/chat/threads/${Uri.encodeComponent(threadId)}/read');
-      });
 
   @override
   Future<void> reportUser(String userId, String reason, {String? messageId}) => guardApi(() async {

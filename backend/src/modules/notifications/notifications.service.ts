@@ -52,7 +52,9 @@ export type NotificationType =
   | 'STUDENT_VERIFICATION_REJECTED'
   | 'STUDENT_CHAT_MESSAGE'
   | 'STUDENT_MENTOR_APPROVED'
-  | 'STUDENT_MENTOR_REJECTED';
+  | 'STUDENT_MENTOR_REJECTED'
+  // ── One-to-one chat (push only; mutable via preferences) ──
+  | 'CHAT_MESSAGE';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -70,6 +72,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
+  'CHAT_MESSAGE',
 ];
 
 // For high-frequency events (likes, comments) — instead of inserting a new

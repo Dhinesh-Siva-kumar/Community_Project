@@ -237,6 +237,10 @@ $_sb-active-text:    $color-primary-dark;
     flex: 1;
   }
 
+  .nav-item { position: relative; }
+  .nav-badge--count { margin-left: auto; min-width: 20px; text-align: center; font-size: 11px; }
+  .nav-dot { position: absolute; top: 8px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: $color-danger; border: 2px solid $color-bg-card; }
+
   .nav-badge {
     flex-shrink: 0;
     font-size: 9.5px;
@@ -1169,4 +1173,24 @@ $_sb-active-text:    $color-primary-dark;
   .user-dropdown-menu {
     animation: none;
   }
+}
+
+.header-chat-btn {
+  position: relative;
+}
+
+.header-chat-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc3545;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 600;
 }

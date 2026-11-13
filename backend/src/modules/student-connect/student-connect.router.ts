@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
-import { studentConnectionRequestLimiter, studentChatMessageLimiter } from '../../middleware/rateLimiter';
+import { studentConnectionRequestLimiter } from '../../middleware/rateLimiter';
 import { uploadVerificationDocument } from '../../config/multer';
 import * as ctrl from './student-connect.controller';
 
@@ -45,12 +45,6 @@ router.get('/saved', ctrl.listSaved);
 router.post('/reports', ctrl.createReport);
 router.post('/block/:userId', ctrl.blockUser);
 
-// Chat — Model B only; behaves as 404 under Contact Sharing
-// (see student-connect.service.ts's assertChatModelEnabled()).
-router.get('/chat/threads', ctrl.listChatThreads);
-router.get('/chat/threads/:id/messages', ctrl.listChatMessages);
-router.post('/chat/threads/:id/messages', studentChatMessageLimiter, ctrl.sendChatMessage);
-router.post('/chat/threads/:id/read', ctrl.markThreadRead);
 
 // Admin — same router, inline authorize('ADMIN', 'SUPER_ADMIN'), matching every other
 // module's convention (no separate /api/admin namespace in this repo).

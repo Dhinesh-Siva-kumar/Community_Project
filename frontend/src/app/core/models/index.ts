@@ -207,7 +207,9 @@ export type NotificationType =
   // Student Connect & Mentor
   | 'STUDENT_CONNECTION_REQUEST' | 'STUDENT_CONNECTION_ACCEPTED'
   | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE'
-  | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED';
+  | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED'
+  // One-to-one chat
+  | 'CHAT_MESSAGE';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -225,6 +227,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
+  'CHAT_MESSAGE',
 ];
 
 export interface NotificationPreferences {
@@ -792,6 +795,47 @@ export interface MemberPreview {
   city?: string | null;
   state?: string | null;
   country?: string | null;
+  online?: boolean;
+}
+
+/** Public profile from GET /users/members/:id (explicit allow-list: no email/phone/role). */
+export interface MemberProfile extends MemberPreview {
+  joinedAt?: string | null;
+  professionalCategory?: string | null;
+  bio?: string | null;
+  company?: string | null;
+  website?: string | null;
+  linkedinUrl?: string | null;
+  occupationType?: 'PROFESSIONAL' | 'STUDENT' | null;
+  institution?: string | null;
+  course?: string | null;
+  graduationYear?: number | null;
+  interests?: string[];
+  isTrusted?: boolean;
+  isSelf?: boolean;
+  isBlockedByMe?: boolean;
+  stats?: { posts: number; communities: number };
+}
+
+/** One community on a member's profile (GET /users/members/:id/communities). */
+export interface ProfileCommunity {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
+  isPrivate: boolean;
+  joinedAt: string;
+}
+
+/** One entry of a member's activity timeline (GET /users/members/:id/activity). */
+export interface ProfileActivity {
+  type: 'POST' | 'COMMENT' | 'JOINED';
+  id: string;
+  text: string;
+  postId: string | null;
+  communityId: string;
+  communityName: string;
+  createdAt: string;
 }
 
 export interface DiscoverySearchResult {
@@ -966,16 +1010,36 @@ export interface StudentReport {
   status: string;
 }
 
-export interface StudentChatThread {
+/** One-to-one chat (generic module, /api/chat). */
+export interface ChatConversation {
   id: string;
-  otherUserId: string;
-  firstName: string | null;
-  course: string | null;
+  contextType: string | null;
+  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null };
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  text: string;
+  createdAt: string;
+  deliveredAt: string | null;
+  readAt: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  attachment?: { url: string; type: 'image'; name: string | null } | null;
+}
+
+/** One row of GET /users/members/suggestions. */
+export interface MemberSuggestion extends Pick<MemberPreview, 'id' | 'displayName' | 'userName' | 'avatar' | 'occupation'> {
+  sharedCommunities: number;
+  online: boolean;
+}
+
+/** Admin moderation view of a Student Connect conversation. */
 export interface StudentChatMessage {
   id: string;
   threadId: string;
