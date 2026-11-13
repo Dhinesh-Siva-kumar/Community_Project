@@ -76,6 +76,16 @@ export async function searchMembers(req: Request, res: Response, next: NextFunct
   } catch (e) { next(e); }
 }
 
+export async function getMemberSuggestions(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { limit, offset } = z.object({
+      limit: z.coerce.number().int().min(1).max(30).default(8),
+      offset: z.coerce.number().int().min(0).max(500).default(0),
+    }).parse(req.query);
+    res.json(await usersService.getMemberSuggestions(req.user!.sub, limit, offset));
+  } catch (e) { next(e); }
+}
+
 export async function getMember(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     res.json(await usersService.getMember(z.string().uuid().parse(req.params['id']), viewer(req)));

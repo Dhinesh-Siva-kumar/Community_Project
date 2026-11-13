@@ -3,7 +3,10 @@ import * as chatService from './chat.service';
 import {
   StartConversationDto,
   SendMessageDto,
+  EditMessageDto,
+  MessageIdDto,
   ListMessagesQueryDto,
+  ListConversationsQueryDto,
   RegisterDeviceDto,
   UnregisterDeviceDto,
   ConversationIdDto,
@@ -13,7 +16,7 @@ const convId = (req: Request): string => ConversationIdDto.parse(req.params['id'
 
 export async function listConversations(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json(await chatService.listConversations(req.user!.sub));
+    res.json(await chatService.listConversations(req.user!.sub, ListConversationsQueryDto.parse(req.query)));
   } catch (err) { next(err); }
 }
 
@@ -40,7 +43,22 @@ export async function listMessages(req: Request, res: Response, next: NextFuncti
 export async function sendMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = SendMessageDto.parse(req.body);
-    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text));
+    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment));
+  } catch (err) { next(err); }
+}
+
+export async function editMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = EditMessageDto.parse(req.body);
+    const messageId = MessageIdDto.parse(req.params['messageId']);
+    res.json(await chatService.editMessage(req.user!.sub, convId(req), messageId, body.text));
+  } catch (err) { next(err); }
+}
+
+export async function deleteMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const messageId = MessageIdDto.parse(req.params['messageId']);
+    res.json(await chatService.deleteMessage(req.user!.sub, convId(req), messageId));
   } catch (err) { next(err); }
 }
 

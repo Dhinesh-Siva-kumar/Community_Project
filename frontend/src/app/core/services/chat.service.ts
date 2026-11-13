@@ -6,6 +6,8 @@ import { AuthService } from './auth.service';
 import { ChatConversation, ChatMessage } from '../models';
 import { environment } from '../../../environments/environment';
 
+const CONVERSATION_PAGE = 30;
+
 interface Ack<T> { ok: boolean; data?: T; error?: string; code?: string }
 
 /**
@@ -24,11 +26,18 @@ export class ChatService {
   conversations = signal<ChatConversation[]>([]);
   unreadCount = signal(0);
   connected = signal(false);
+  /** True while the server may hold older conversations than the ones loaded. */
+  hasMoreConversations = signal(false);
+  loadingMoreConversations = signal(false);
+  /** Users known to be online right now (seeded from conversations, kept live by `chat:presence`). */
+  onlineIds = signal<ReadonlySet<string>>(new Set());
 
   /** A message was sent or received (including from this user's other devices). */
   message$ = new Subject<ChatMessage>();
   /** `readerId` read everything in the conversation up to `readAt`. */
   read$ = new Subject<{ conversationId: string; readerId: string; readAt: string }>();
+  /** A message was edited or deleted (soft-deleted messages have `deletedAt`). */
+  updated$ = new Subject<ChatMessage>();
   delivered$ = new Subject<{ conversationId: string; deliveredAt: string }>();
   typing$ = new Subject<{ conversationId: string; userId: string; typing: boolean }>();
 
@@ -77,18 +86,37 @@ export class ChatService {
       if (!known) {
         this.refresh();
       } else {
+        // A new message makes its conversation the newest: move it to the front (O(n), no re-sort).
         this.conversations.update((list) => {
-          const updated = list.map((c) => c.id !== m.conversationId ? c : {
+          const i = list.findIndex((c) => c.id === m.conversationId);
+          if (i < 0) return list;
+          const c = list[i];
+          const moved: ChatConversation = {
             ...c,
-            lastMessagePreview: m.text.slice(0, 200),
+            lastMessagePreview: m.text ? m.text.slice(0, 200) : '📷 Photo',
             lastMessageAt: m.createdAt,
             unreadCount: !mine && this.activeConversationId !== m.conversationId ? c.unreadCount + 1 : c.unreadCount,
-          });
-          return updated.sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
+          };
+          return [moved, ...list.slice(0, i), ...list.slice(i + 1)];
         });
         if (!mine && this.activeConversationId !== m.conversationId) this.unreadCount.update((n) => n + 1);
       }
       this.message$.next(m);
+    });
+
+    this.socket.on('chat:updated', (m: ChatMessage) => {
+      // Patch the inbox preview in place when the edited/deleted message is the latest one; no refetch.
+      this.conversations.update((list) => list.map((c) => c.id === m.conversationId && c.lastMessageAt === m.createdAt
+        ? { ...c, lastMessagePreview: m.deletedAt ? 'Message deleted' : m.text.slice(0, 200) } : c));
+      this.updated$.next(m);
+    });
+
+    this.socket.on('chat:presence', (e: { userId: string; online: boolean; lastActiveAt: string | null }) => {
+      this.setOnline(e.userId, e.online);
+      if (!e.online) {
+        this.conversations.update((list) => list.map((c) => c.otherUser.id === e.userId
+          ? { ...c, otherUser: { ...c.otherUser, online: false, lastActiveAt: e.lastActiveAt } } : c));
+      }
     });
 
     this.socket.on('chat:read', (e: { conversationId: string; readerId: string; readAt: string }) => {
@@ -105,6 +133,18 @@ export class ChatService {
     this.connected.set(false);
   }
 
+  isOnline(userId: string | null | undefined): boolean {
+    return !!userId && this.onlineIds().has(userId);
+  }
+
+  private setOnline(userId: string, online: boolean): void {
+    this.onlineIds.update((set) => {
+      const next = new Set(set);
+      if (online) next.add(userId); else next.delete(userId);
+      return next;
+    });
+  }
+
   private clearUnread(conversationId: string): void {
     const conv = this.conversations().find((c) => c.id === conversationId);
     if (!conv || conv.unreadCount === 0) return;
@@ -113,8 +153,33 @@ export class ChatService {
   }
 
   // ── REST ──
+  /** First page of the inbox (replaces what is loaded). `loadMoreConversations` appends older pages. */
   listConversations(): Observable<ChatConversation[]> {
-    return this.api.get<ChatConversation[]>('/chat/conversations').pipe(tap((list) => this.conversations.set(list)));
+    return this.api.get<ChatConversation[]>('/chat/conversations', { limit: CONVERSATION_PAGE }).pipe(tap((list) => {
+      this.conversations.set(list);
+      this.hasMoreConversations.set(list.length >= CONVERSATION_PAGE);
+      // Replace (not merge) so a partner who went offline while we were away is cleared too.
+      this.onlineIds.set(new Set(list.filter((c) => c.otherUser.online).map((c) => c.otherUser.id)));
+    }));
+  }
+
+  loadMoreConversations(): void {
+    const last = this.conversations().at(-1);
+    if (!last?.lastMessageAt || this.loadingMoreConversations() || !this.hasMoreConversations()) return;
+    this.loadingMoreConversations.set(true);
+    this.api.get<ChatConversation[]>('/chat/conversations', { limit: CONVERSATION_PAGE, before: last.lastMessageAt }).subscribe({
+      next: (page) => {
+        this.conversations.update((list) => [...list, ...page.filter((p) => !list.some((c) => c.id === p.id))]);
+        this.hasMoreConversations.set(page.length >= CONVERSATION_PAGE);
+        this.onlineIds.update((set) => {
+          const next = new Set(set);
+          for (const c of page) if (c.otherUser.online) next.add(c.otherUser.id);
+          return next;
+        });
+        this.loadingMoreConversations.set(false);
+      },
+      error: () => this.loadingMoreConversations.set(false),
+    });
   }
 
   refreshUnread(): Observable<{ count: number }> {
@@ -134,18 +199,31 @@ export class ChatService {
   }
 
   // ── Realtime actions (REST fallback when the socket is down) ──
-  send(conversationId: string, text: string): Promise<ChatMessage> {
+  send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' }): Promise<ChatMessage> {
     if (!this.socket?.connected) {
       return new Promise((resolve, reject) =>
-        this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text })
+        this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment })
           .subscribe({ next: resolve, error: reject }));
     }
     return new Promise((resolve, reject) => {
-      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text }, (err: Error | null, res: Ack<ChatMessage>) => {
+      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text, attachment }, (err: Error | null, res: Ack<ChatMessage>) => {
         if (err || !res?.ok || !res.data) reject(err ?? new Error(res?.error ?? 'send failed'));
         else resolve(res.data);
       });
     });
+  }
+
+  editMessage(conversationId: string, messageId: string, text: string): Observable<ChatMessage> {
+    return this.api.patch<ChatMessage>(`/chat/conversations/${conversationId}/messages/${messageId}`, { text });
+  }
+
+  deleteMessage(conversationId: string, messageId: string): Observable<ChatMessage> {
+    return this.api.delete<ChatMessage>(`/chat/conversations/${conversationId}/messages/${messageId}`);
+  }
+
+  /** Uploads one image for a message; the returned path goes into `send(..., attachment)`. */
+  uploadAttachment(file: File): Observable<{ path: string; originalname: string }> {
+    return this.api.postWithFile<{ path: string; originalname: string }>('/upload', { folder: 'chat' }, [{ field: 'file', file }]);
   }
 
   markRead(conversationId: string): void {

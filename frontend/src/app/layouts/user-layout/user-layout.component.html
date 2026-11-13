@@ -44,6 +44,11 @@
           @if (item.badge) {
             <span class="nav-badge">{{ item.badge | translate }}</span>
           }
+          @if (item.count) {
+            <span class="nav-badge nav-badge--count" [attr.aria-label]="item.count + ' unread'">{{ item.count > 99 ? '99+' : item.count }}</span>
+          }
+        } @else if (item.count) {
+          <span class="nav-dot" aria-hidden="true"></span>
         }
       </a>
     }
@@ -269,7 +274,7 @@
       >
         <span class="bottom-tab__icon-wrap">
           <i class="bi" [ngClass]="item.icon" aria-hidden="true"></i>
-          @if (item.badge) { <span class="bottom-tab__dot" aria-hidden="true"></span> }
+          @if (item.badge || item.count) { <span class="bottom-tab__dot" aria-hidden="true"></span> }
         </span>
         <span class="bottom-tab__label">{{ item.label | translate }}</span>
       </a>

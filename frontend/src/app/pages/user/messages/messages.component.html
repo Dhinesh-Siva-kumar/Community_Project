@@ -1,4 +1,198 @@
-<div class="msg-page">
-  <h1 class="msg-title">{{ 'messages.title' | translate }}</h1>
-  <app-chat-panel [openConversationId]="conversationId()"></app-chat-panel>
+<div class="mh" [class.mh--open]="!!conversationId()" [class.mh--info]="infoOpen() && !!active()">
+  <!-- ── Left: conversations & people ── -->
+  <aside class="mh__list" [attr.aria-label]="'messages.title' | translate">
+    <div class="mh__list-head">
+      <h1>{{ 'messages.title' | translate }}</h1>
+      <button type="button" class="mh__new" (click)="newMessage(searchInput)">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ 'messages.newMessage' | translate }}
+      </button>
+    </div>
+
+    <div class="mh__search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input #searchInput type="search" [ngModel]="query()" (ngModelChange)="onQuery($event)"
+        [placeholder]="'messages.searchPlaceholder' | translate" [attr.aria-label]="'messages.searchPlaceholder' | translate" autocomplete="off" />
+      @if (query()) {
+        <button type="button" (click)="clearQuery()" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x-lg"></i></button>
+      }
+    </div>
+
+    <div class="mh__scroll" #listScroll (scroll)="onListScroll(listScroll)">
+      @if (searchMode()) {
+        <!-- Search results: people -->
+        <h2 class="mh__label">{{ 'messages.people' | translate }}</h2>
+        @if (searching()) {
+          @for (n of [1, 2, 3]; track n) { <div class="mh__skel"><span class="mh__skel-av"></span><span class="mh__skel-line"></span></div> }
+        } @else if (searchFailed()) {
+          <p class="mh__note">{{ 'messages.searchFailed' | translate }}</p>
+        } @else {
+          @for (u of searchResults(); track u.id) {
+            <div class="mh__person">
+              <a class="mh__av" [routerLink]="['/profile', u.id]">
+                @if (u.avatar) { <img [src]="u.avatar | imageUrl" alt="" loading="lazy" decoding="async" /> } @else { {{ initial(u.displayName) }} }
+                @if (u.online) { <i class="mh__dot"></i> }
+              </a>
+              <div class="mh__body">
+                <a class="mh__name" [routerLink]="['/profile', u.id]">{{ u.displayName }}</a>
+                <span class="mh__sub">{{ u.occupation || ('@' + u.userName) }}</span>
+              </div>
+              <button type="button" class="mh__msg" (click)="startWith(u.id)" [disabled]="startingWith() === u.id">
+                {{ 'messages.message' | translate }}
+              </button>
+            </div>
+          } @empty {
+            <div class="mh__empty">
+              <i class="bi bi-person-x" aria-hidden="true"></i>
+              <p>{{ 'messages.noPeopleFound' | translate }}</p>
+            </div>
+          }
+        }
+        @if (filtered().length) {
+          <h2 class="mh__label">{{ 'messages.title' | translate }}</h2>
+          @for (c of filtered(); track c.id) { <ng-container *ngTemplateOutlet="convRow; context: { $implicit: c }" /> }
+        }
+      } @else {
+        @if (onlineNow().length) {
+          <h2 class="mh__label">{{ 'messages.onlineNow' | translate }}</h2>
+          <div class="mh__online">
+            @for (c of onlineNow(); track c.id) {
+              <button type="button" (click)="openConversation(c.id)" [title]="c.otherUser.displayName">
+                <span class="mh__av">
+                  @if (c.otherUser.avatar) { <img [src]="c.otherUser.avatar | imageUrl" alt="" loading="lazy" decoding="async" /> } @else { {{ initial(c.otherUser.displayName) }} }
+                  <i class="mh__dot"></i>
+                </span>
+                <span>{{ (c.otherUser.displayName || '').split(' ')[0] }}</span>
+              </button>
+            }
+          </div>
+        }
+
+        <div class="mh__filters" role="tablist">
+          @for (f of ['all', 'unread', 'online']; track f) {
+            <button type="button" role="tab" [class.on]="filter() === f" [attr.aria-selected]="filter() === f" (click)="filter.set($any(f))">
+              {{ 'messages.filter.' + f | translate }}
+            </button>
+          }
+        </div>
+
+        @if (loadingList()) {
+          @for (n of [1, 2, 3, 4]; track n) { <div class="mh__skel"><span class="mh__skel-av"></span><span class="mh__skel-line"></span></div> }
+        } @else {
+          @for (c of filtered(); track c.id) { <ng-container *ngTemplateOutlet="convRow; context: { $implicit: c }" /> }
+          @if (chat.loadingMoreConversations()) {
+            <div class="mh__skel"><span class="mh__skel-av"></span><span class="mh__skel-line"></span></div>
+          }
+          @if (!filtered().length && !chat.loadingMoreConversations()) {
+            <div class="mh__empty">
+              <i class="bi bi-chat-dots" aria-hidden="true"></i>
+              <p>{{ (filter() === 'all' ? 'messages.noThreads' : filter() === 'unread' ? 'messages.noUnread' : 'messages.noOnline') | translate }}</p>
+            </div>
+          }
+        }
+
+        <!-- Suggested people -->
+        <div class="mh__label-row">
+          <h2 class="mh__label">{{ 'messages.suggested' | translate }}</h2>
+          <span>
+            <button type="button" (click)="refreshSuggestions()" [disabled]="suggestionsLoading()" [title]="'messages.refreshSuggestions' | translate" [attr.aria-label]="'messages.refreshSuggestions' | translate">
+              <i class="bi bi-arrow-clockwise" [class.mh__spin]="suggestionsLoading()"></i>
+            </button>
+            @if (suggestions().length >= 6 || suggestionsExpanded()) {
+              <button type="button" class="mh__link" (click)="toggleSuggestions()">
+                {{ (suggestionsExpanded() ? 'messages.showLess' : 'messages.seeAll') | translate }}
+              </button>
+            }
+          </span>
+        </div>
+        @if (suggestionsLoading() && !suggestions().length) {
+          @for (n of [1, 2]; track n) { <div class="mh__skel"><span class="mh__skel-av"></span><span class="mh__skel-line"></span></div> }
+        } @else {
+          @for (s of shownSuggestions(); track s.id) {
+            <div class="mh__person">
+              <a class="mh__av" [routerLink]="['/profile', s.id]">
+                @if (s.avatar) { <img [src]="s.avatar | imageUrl" alt="" loading="lazy" decoding="async" /> } @else { {{ initial(s.displayName) }} }
+                @if (s.online) { <i class="mh__dot"></i> }
+              </a>
+              <div class="mh__body">
+                <a class="mh__name" [routerLink]="['/profile', s.id]">{{ s.displayName }}</a>
+                <span class="mh__sub">
+                  @if (s.occupation) { {{ s.occupation }} }
+                  @else if (s.sharedCommunities > 0) { {{ s.sharedCommunities }} {{ 'messages.sharedCommunities' | translate }} }
+                  @else { {{ '@' + s.userName }} }
+                </span>
+              </div>
+              <button type="button" class="mh__msg" (click)="startWith(s.id)" [disabled]="startingWith() === s.id">
+                {{ 'messages.message' | translate }}
+              </button>
+            </div>
+          } @empty {
+            <p class="mh__note">{{ 'messages.noSuggestions' | translate }}</p>
+          }
+        }
+      }
+    </div>
+  </aside>
+
+  <!-- ── Centre: open conversation ── -->
+  <main class="mh__chat">
+    @if (active(); as conv) {
+      <app-chat-thread [conversation]="conv" [showBack]="true" [showInfoToggle]="true"
+        (back)="closeConversation()" (toggleInfo)="infoOpen.set(!infoOpen())" (mediaChange)="media.set($event)" />
+    } @else {
+      <div class="mh__placeholder">
+        <i class="bi bi-chat-heart" aria-hidden="true"></i>
+        <h2>{{ 'messages.selectThread' | translate }}</h2>
+        <p>{{ 'messages.selectHint' | translate }}</p>
+      </div>
+    }
+  </main>
+
+  <!-- ── Right: details ── -->
+  @if (active(); as conv) {
+    <aside class="mh__info" [attr.aria-label]="'messages.details' | translate">
+      <button type="button" class="mh__info-close" (click)="infoOpen.set(false)" [attr.aria-label]="'common.close' | translate"><i class="bi bi-x-lg"></i></button>
+      <span class="mh__av mh__av--xl">
+        @if (conv.otherUser.avatar) { <img [src]="conv.otherUser.avatar | imageUrl" alt="" loading="lazy" decoding="async" /> } @else { {{ initial(conv.otherUser.displayName) }} }
+        @if (chat.isOnline(conv.otherUser.id)) { <i class="mh__dot"></i> }
+      </span>
+      <h3>{{ conv.otherUser.displayName }}</h3>
+      @if (profile(); as p) {
+        <p class="mh__handle">{{ '@' + p.userName }}</p>
+        @if (p.occupation || p.company) { <p class="mh__occ">{{ p.occupation }}@if (p.occupation && p.company) { · }{{ p.company }}</p> }
+        @if (p.bio) { <p class="mh__bio">{{ p.bio }}</p> }
+        @if (placeOf(p); as place) { <p class="mh__loc"><i class="bi bi-geo-alt"></i> {{ place }}</p> }
+      }
+      <a class="mh__view" [routerLink]="['/profile', conv.otherUser.id]">{{ 'messages.viewProfile' | translate }}</a>
+
+      <h4>{{ 'messages.sharedMedia' | translate }} @if (media().length) { <span>{{ media().length }}</span> }</h4>
+      @if (media().length) {
+        <div class="mh__media">
+          @for (m of media(); track m.id) {
+            <a [href]="m.attachment!.url | imageUrl" target="_blank" rel="noopener"><img [src]="m.attachment!.url | imageUrl" alt="" loading="lazy" /></a>
+          }
+        </div>
+      } @else {
+        <p class="mh__note">{{ 'messages.noMedia' | translate }}</p>
+      }
+    </aside>
+  }
 </div>
+
+<ng-template #convRow let-c>
+  <button type="button" class="mh__conv" [class.on]="c.id === conversationId()" (click)="openConversation(c.id)">
+    <span class="mh__av">
+      @if (c.otherUser.avatar) { <img [src]="c.otherUser.avatar | imageUrl" alt="" loading="lazy" decoding="async" /> } @else { {{ initial(c.otherUser.displayName) }} }
+      @if (chat.isOnline(c.otherUser.id)) { <i class="mh__dot"></i> }
+    </span>
+    <span class="mh__body">
+      <span class="mh__row">
+        <span class="mh__name" [class.mh__name--unread]="c.unreadCount > 0">{{ c.otherUser.displayName }}</span>
+        <span class="mh__time">{{ stamp(c.lastMessageAt) }}</span>
+      </span>
+      <span class="mh__row">
+        <span class="mh__preview" [class.mh__preview--unread]="c.unreadCount > 0">{{ c.lastMessagePreview || ('messages.noMessagesYet' | translate) }}</span>
+        @if (c.unreadCount > 0) { <span class="mh__badge">{{ c.unreadCount > 99 ? '99+' : c.unreadCount }}</span> }
+      </span>
+    </span>
+  </button>
+</ng-template>

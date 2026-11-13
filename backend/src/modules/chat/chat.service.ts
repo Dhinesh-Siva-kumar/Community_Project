@@ -2,10 +2,13 @@ import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
-import { emitToUser, isUserOnline } from './chat.gateway';
+import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
+import { assertOwnsUploads } from '../../services/upload-ownership.service';
 import { isChatModel } from '../student-connect/student-connect.service';
 import type {
   ListMessagesQueryDtoType,
+  ListConversationsQueryDtoType,
+  SendMessageDtoType,
   RegisterDeviceDtoType,
 } from './chat.dto';
 
@@ -16,8 +19,13 @@ function mapMessage(row: Row) {
     id: row['id'],
     conversationId: row['conversation_id'],
     senderId: row['sender_id'],
-    text: row['body'],
+    text: row['deleted_at'] ? '' : row['body'],
     createdAt: row['created_at'],
+    attachment: row['attachment_url'] && !row['deleted_at']
+      ? { url: row['attachment_url'], type: row['attachment_type'] ?? 'image', name: row['attachment_name'] ?? null }
+      : null,
+    editedAt: row['edited_at'] ?? null,
+    deletedAt: row['deleted_at'] ?? null,
     deliveredAt: row['delivered_at'] ?? null,
     readAt: row['read_at'] ?? null,
   };
@@ -103,37 +111,61 @@ export async function getOrCreateConversation(userId: string, otherUserId: strin
   return summarise(conv, userId);
 }
 
-async function summarise(conv: Row, userId: string) {
-  const otherId = otherParticipant(conv, userId);
-  const [other, unread] = await Promise.all([
-    db('users').where({ id: otherId }).select('id', 'display_name', 'user_name', 'avatar').first() as Promise<Row | undefined>,
+/**
+ * Builds the list rows for many conversations with two queries total (partners + unread counts),
+ * instead of two queries per conversation.
+ */
+async function summariseMany(convs: Row[], userId: string) {
+  if (convs.length === 0) return [];
+  const otherIds = convs.map((c) => otherParticipant(c, userId));
+  const convIds = convs.map((c) => c['id'] as string);
+  const [others, unread] = await Promise.all([
+    db('users').whereIn('id', otherIds).select('id', 'display_name', 'user_name', 'avatar', 'last_active_at') as Promise<Row[]>,
     db('chat_messages')
-      .where({ conversation_id: conv['id'], read_at: null })
+      .whereIn('conversation_id', convIds)
+      .whereNull('read_at')
       .whereNot('sender_id', userId)
-      .count({ total: '*' })
-      .first() as Promise<{ total: string | number } | undefined>,
+      .groupBy('conversation_id')
+      .select('conversation_id')
+      .count({ total: '*' }) as unknown as Promise<Array<{ conversation_id: string; total: string | number }>>,
   ]);
-  return {
-    id: conv['id'],
-    contextType: conv['context_type'] ?? null,
-    otherUser: {
-      id: otherId,
-      displayName: (other?.['display_name'] as string | null) ?? (other?.['user_name'] as string | null) ?? null,
-      avatar: (other?.['avatar'] as string | null) ?? null,
-    },
-    lastMessagePreview: conv['last_message_preview'] ?? null,
-    lastMessageAt: conv['last_message_at'] ?? null,
-    unreadCount: Number(unread?.total ?? 0),
-  };
+  const byId = new Map(others.map((o) => [o['id'] as string, o]));
+  const unreadBy = new Map(unread.map((u) => [u.conversation_id, Number(u.total)]));
+  const online = getOnlineUserIds();
+
+  return convs.map((conv) => {
+    const otherId = otherParticipant(conv, userId);
+    const other = byId.get(otherId);
+    return {
+      id: conv['id'],
+      contextType: conv['context_type'] ?? null,
+      otherUser: {
+        id: otherId,
+        displayName: (other?.['display_name'] as string | null) ?? (other?.['user_name'] as string | null) ?? null,
+        avatar: (other?.['avatar'] as string | null) ?? null,
+        online: online.has(otherId),
+        lastActiveAt: (other?.['last_active_at'] as string | null) ?? null,
+      },
+      lastMessagePreview: conv['last_message_preview'] ?? null,
+      lastMessageAt: conv['last_message_at'] ?? null,
+      unreadCount: unreadBy.get(conv['id'] as string) ?? 0,
+    };
+  });
 }
 
-export async function listConversations(userId: string) {
-  const rows = await db('chat_conversations')
+async function summarise(conv: Row, userId: string) {
+  return (await summariseMany([conv], userId))[0];
+}
+
+/** One page of the inbox, newest first. Pass the last row's `lastMessageAt` as `before` for the next page. */
+export async function listConversations(userId: string, query: ListConversationsQueryDtoType) {
+  const qb = db('chat_conversations')
     .where((b) => b.where('user_a_id', userId).orWhere('user_b_id', userId))
     .whereNotNull('last_message_at')
     .orderBy('last_message_at', 'desc')
-    .limit(200) as Row[];
-  return Promise.all(rows.map((c) => summarise(c, userId)));
+    .limit(query.limit);
+  if (query.before) qb.andWhere('last_message_at', '<', query.before);
+  return summariseMany(await qb as Row[], userId);
 }
 
 export async function getConversation(userId: string, conversationId: string) {
@@ -161,33 +193,106 @@ export async function listMessages(userId: string, conversationId: string, query
   return rows.reverse().map(mapMessage);
 }
 
-export async function sendMessage(userId: string, conversationId: string, text: string) {
+export async function sendMessage(
+  userId: string,
+  conversationId: string,
+  text: string,
+  attachment?: SendMessageDtoType['attachment'],
+) {
+  if (!text && !attachment) throw new AppError(400, 'Message is empty', 'CHAT_EMPTY_MESSAGE');
   const conv = await assertParticipant(userId, conversationId);
+  // Admins are never chat participants' uploaders of record here: ownership always applies.
+  if (attachment) await assertOwnsUploads(userId, false, attachment.url);
   const recipientId = otherParticipant(conv, userId);
   if (await eitherBlocked(userId, recipientId)) {
     throw new AppError(403, 'You cannot message this user', 'CHAT_BLOCKED');
   }
 
-  const online = await isUserOnline(recipientId);
+  const online = isUserOnline(recipientId);
   const [row] = await db('chat_messages')
     .insert({
       conversation_id: conversationId,
       sender_id: userId,
       body: text,
+      attachment_url: attachment?.url ?? null,
+      attachment_type: attachment ? attachment.type : null,
+      attachment_name: attachment?.name ?? null,
       delivered_at: online ? db.fn.now() : null,
     })
     .returning('*') as Row[];
   await db('chat_conversations')
     .where({ id: conversationId })
-    .update({ last_message_at: row['created_at'], last_message_preview: text.slice(0, 200) });
+    .update({ last_message_at: row['created_at'], last_message_preview: text ? text.slice(0, 200) : '📷 Photo' });
 
   const message = mapMessage(row);
   // Recipient gets the message; the sender's other devices stay in sync.
   emitToUser(recipientId, 'chat:message', message);
   emitToUser(userId, 'chat:message', message);
 
-  if (!online) void pushIncoming(userId, recipientId, conversationId, text);
+  if (!online) void pushIncoming(userId, recipientId, conversationId, text || '📷 Photo');
   void logAudit(userId, 'CHAT_MESSAGE_SENT', {}, 'chat_messages', row['id'] as string);
+  return message;
+}
+
+/** Tells everyone who has a conversation with `userId` that they came online / went offline. */
+export async function broadcastPresence(userId: string, online: boolean): Promise<void> {
+  const rows = await db('chat_conversations')
+    .where((b) => b.where('user_a_id', userId).orWhere('user_b_id', userId))
+    .select('user_a_id', 'user_b_id') as Array<{ user_a_id: string; user_b_id: string }>;
+  const payload = { userId, online, lastActiveAt: online ? null : new Date().toISOString() };
+  for (const r of rows) emitToUser(r.user_a_id === userId ? r.user_b_id : r.user_a_id, 'chat:presence', payload);
+}
+
+/** Keeps the inbox preview in step when the conversation's latest message changes. */
+async function refreshLastPreview(conversationId: string, messageId: string, preview: string): Promise<void> {
+  const last = await db('chat_messages')
+    .where({ conversation_id: conversationId })
+    .orderBy('created_at', 'desc')
+    .select('id')
+    .first() as { id: string } | undefined;
+  if (last?.id === messageId) {
+    await db('chat_conversations').where({ id: conversationId }).update({ last_message_preview: preview });
+  }
+}
+
+async function loadOwnMessage(userId: string, conversationId: string, messageId: string) {
+  const conv = await assertParticipant(userId, conversationId);
+  const row = await db('chat_messages').where({ id: messageId, conversation_id: conversationId }).first() as Row | undefined;
+  // Same answer for "missing" and "someone else's" so ids can't be probed.
+  if (!row || row['sender_id'] !== userId || row['deleted_at']) {
+    throw new AppError(404, 'Message not found', 'CHAT_MESSAGE_NOT_FOUND');
+  }
+  return { conv, row };
+}
+
+function broadcastUpdate(conv: Row, userId: string, message: ReturnType<typeof mapMessage>): void {
+  emitToUser(otherParticipant(conv, userId), 'chat:updated', message);
+  emitToUser(userId, 'chat:updated', message);
+}
+
+export async function editMessage(userId: string, conversationId: string, messageId: string, text: string) {
+  const { conv } = await loadOwnMessage(userId, conversationId, messageId);
+  const [row] = await db('chat_messages')
+    .where({ id: messageId })
+    .update({ body: text, edited_at: db.fn.now() })
+    .returning('*') as Row[];
+  await refreshLastPreview(conversationId, messageId, text.slice(0, 200));
+  const message = mapMessage(row);
+  broadcastUpdate(conv, userId, message);
+  void logAudit(userId, 'CHAT_MESSAGE_EDITED', {}, 'chat_messages', messageId);
+  return message;
+}
+
+export async function deleteMessage(userId: string, conversationId: string, messageId: string) {
+  const { conv } = await loadOwnMessage(userId, conversationId, messageId);
+  const [row] = await db('chat_messages')
+    .where({ id: messageId })
+    .update({ body: '', deleted_at: db.fn.now() })
+    .returning('*') as Row[];
+  await refreshLastPreview(conversationId, messageId, 'Message deleted');
+  const message = mapMessage(row);
+  broadcastUpdate(conv, userId, message);
+  void logAudit(userId, 'CHAT_MESSAGE_DELETED', {}, 'chat_messages', messageId);
   return message;
 }
 

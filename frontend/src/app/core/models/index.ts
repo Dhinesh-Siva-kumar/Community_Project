@@ -795,6 +795,7 @@ export interface MemberPreview {
   city?: string | null;
   state?: string | null;
   country?: string | null;
+  online?: boolean;
 }
 
 /** Public profile from GET /users/members/:id (explicit allow-list: no email/phone/role). */
@@ -1013,7 +1014,7 @@ export interface StudentReport {
 export interface ChatConversation {
   id: string;
   contextType: string | null;
-  otherUser: { id: string; displayName: string | null; avatar: string | null };
+  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null };
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
@@ -1027,6 +1028,15 @@ export interface ChatMessage {
   createdAt: string;
   deliveredAt: string | null;
   readAt: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  attachment?: { url: string; type: 'image'; name: string | null } | null;
+}
+
+/** One row of GET /users/members/suggestions. */
+export interface MemberSuggestion extends Pick<MemberPreview, 'id' | 'displayName' | 'userName' | 'avatar' | 'occupation'> {
+  sharedCommunities: number;
+  online: boolean;
 }
 
 /** Admin moderation view of a Student Connect conversation. */

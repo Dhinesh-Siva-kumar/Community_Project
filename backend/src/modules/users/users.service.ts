@@ -1,6 +1,7 @@
 import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
+import { getOnlineUserIds } from '../chat/chat.gateway';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import fs from 'fs';
@@ -337,9 +338,17 @@ export interface SearchMembersOptions {
   excludeUserId?: string;
 }
 
+/** Subquery matching users who are in a block with `viewerId` in either direction. */
+function blockedWith(viewerId: string) {
+  return db('user_blocks as ub')
+    .whereRaw('((ub.blocker_id = u.id AND ub.blocked_id = ?) OR (ub.blocked_id = u.id AND ub.blocker_id = ?))', [viewerId, viewerId])
+    .select(db.raw('1'));
+}
+
 function applyMemberFilters(q: ReturnType<typeof db>, options: SearchMembersOptions): void {
   const { search, countryId, stateId, cityId, excludeUserId } = options;
-  q.where('u.is_active', true);
+  q.where('u.is_active', true).andWhere('u.is_blocked', false).andWhere('u.role', 'USER');
+  if (excludeUserId) q.whereNotExists(blockedWith(excludeUserId));
   if (search) {
     q.andWhere(function () {
       this.whereILike('u.display_name', `%${escapeLike(search)}%`).orWhereILike('u.user_name', `%${escapeLike(search)}%`);
@@ -373,6 +382,7 @@ export async function searchMembers(options: SearchMembersOptions) {
     countQuery,
   ]);
 
+  const online = getOnlineUserIds();
   const data = (rows as Array<Record<string, unknown>>).map((r) => ({
     id: r['id'],
     displayName: r['display_name'],
@@ -382,6 +392,7 @@ export async function searchMembers(options: SearchMembersOptions) {
     city: r['city_name'] ?? null,
     state: r['state_name'] ?? null,
     country: r['country_name'] ?? null,
+    online: online.has(r['id'] as string),
   }));
 
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
@@ -1009,4 +1020,69 @@ export async function getChartData(from?: string, to?: string) {
     jobActive:       Number(jobActive),
     jobTotal:        Number(jobTotal),
   };
+}
+type Suggestion = {
+  id: unknown; displayName: unknown; userName: unknown; avatar: unknown; occupation: unknown; sharedCommunities: number;
+};
+// Suggestions barely change minute to minute but cost a scan of the user table, so keep each page briefly.
+const SUGGESTION_TTL_MS = 60_000;
+const SUGGESTION_CACHE_MAX = 500;
+const suggestionCache = new Map<string, { at: number; rows: Suggestion[] }>();
+
+/**
+ * People the viewer may want to message: active, non-admin members they have no conversation with,
+ * not blocked either way, ranked by communities in common and then by recent activity.
+ */
+export async function getMemberSuggestions(viewerId: string, limit: number, offset: number) {
+  const key = `${viewerId}:${limit}:${offset}`;
+  const hit = suggestionCache.get(key);
+  let rows = hit && Date.now() - hit.at < SUGGESTION_TTL_MS ? hit.rows : null;
+
+  if (!rows) {
+    // Resolve the (small) exclusion list up front so the main query is a plain NOT IN, not a correlated lookup per user.
+    const [chats, blocks] = await Promise.all([
+      db('chat_conversations')
+        .whereNotNull('last_message_at')
+        .where((b) => b.where('user_a_id', viewerId).orWhere('user_b_id', viewerId))
+        .select('user_a_id', 'user_b_id') as Promise<Array<{ user_a_id: string; user_b_id: string }>>,
+      db('user_blocks')
+        .where((b) => b.where('blocker_id', viewerId).orWhere('blocked_id', viewerId))
+        .select('blocker_id', 'blocked_id') as Promise<Array<{ blocker_id: string; blocked_id: string }>>,
+    ]);
+    const excluded = new Set<string>([viewerId]);
+    for (const c of chats) { excluded.add(c.user_a_id); excluded.add(c.user_b_id); }
+    for (const b of blocks) { excluded.add(b.blocker_id); excluded.add(b.blocked_id); }
+
+    const raw = await db('users as u')
+      .leftJoin('community_members as cm', function () {
+        this.on('cm.user_id', 'u.id').andOn(
+          db.raw('cm.community_id IN (SELECT community_id FROM community_members WHERE user_id = ?)', [viewerId]),
+        );
+      })
+      .where('u.is_active', true)
+      .andWhere('u.is_blocked', false)
+      .andWhere('u.role', 'USER')
+      .whereNotIn('u.id', [...excluded])
+      .groupBy('u.id')
+      .select('u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category')
+      .count({ shared: 'cm.id' })
+      .orderBy([{ column: 'shared', order: 'desc' }, { column: 'u.last_active_at', order: 'desc', nulls: 'last' }, { column: 'u.display_name' }])
+      .limit(limit)
+      .offset(offset) as unknown as Array<Record<string, unknown>>;
+
+    rows = raw.map((r) => ({
+      id: r['id'],
+      displayName: r['display_name'],
+      userName: r['user_name'],
+      avatar: r['avatar'],
+      occupation: r['occupation'] ?? r['professional_category'] ?? null,
+      sharedCommunities: Number(r['shared'] ?? 0),
+    }));
+    if (suggestionCache.size >= SUGGESTION_CACHE_MAX) suggestionCache.delete(suggestionCache.keys().next().value as string);
+    suggestionCache.set(key, { at: Date.now(), rows });
+  }
+
+  // Presence is live, so it is added after the cache.
+  const online = getOnlineUserIds();
+  return rows.map((r) => ({ ...r, online: online.has(r.id as string) }));
 }

@@ -324,16 +324,15 @@ export const routes: Routes = [
             (m) => m.UserJobsComponent
           ),
       },
+      // One route for `messages` and `messages/:conversationId`, so switching conversation reuses the
+      // page (two separate routes would destroy and rebuild it, reloading the inbox each time).
       {
-        path: 'messages',
-        canActivate: [userGuard],
-        loadComponent: () =>
-          import('./pages/user/messages/messages.component').then(
-            (m) => m.MessagesComponent
-          ),
-      },
-      {
-        path: 'messages/:conversationId',
+        matcher: (segments) => {
+          if (segments[0]?.path !== 'messages' || segments.length > 2) return null;
+          return segments[1]
+            ? { consumed: segments, posParams: { conversationId: segments[1] } }
+            : { consumed: segments };
+        },
         canActivate: [userGuard],
         loadComponent: () =>
           import('./pages/user/messages/messages.component').then(
@@ -367,6 +366,10 @@ export const routes: Routes = [
       },
     ],
   },
+
+  // Short alias for the messaging hub.
+  { path: 'messages', redirectTo: '/user/messages', pathMatch: 'full' },
+  { path: 'messages/:conversationId', redirectTo: '/user/messages/:conversationId' },
 
   // Public profile of any member (and your own): /profile/:userId — same shell as the user pages.
   {

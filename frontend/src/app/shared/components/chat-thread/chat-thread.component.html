@@ -1,0 +1,162 @@
+<section class="ct">
+  <header class="ct__head">
+    @if (showBack()) {
+      <button type="button" class="ct__icon-btn ct__back" (click)="back.emit()" [attr.aria-label]="'common.back' | translate">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </button>
+    }
+    <a class="ct__avatar-wrap" [routerLink]="['/profile', conversation().otherUser.id]">
+      <span class="ct__avatar">
+        @if (conversation().otherUser.avatar) {
+          <img [src]="conversation().otherUser.avatar | imageUrl" alt="" />
+        } @else {
+          {{ (conversation().otherUser.displayName || '?').charAt(0).toUpperCase() }}
+        }
+      </span>
+      @if (online()) { <span class="ct__dot" aria-hidden="true"></span> }
+    </a>
+    <div class="ct__who">
+      <a class="ct__name" [routerLink]="['/profile', conversation().otherUser.id]">{{ conversation().otherUser.displayName }}</a>
+      <span class="ct__status" [class.ct__status--on]="online() || otherTyping()">
+        @if (otherTyping()) { {{ 'messages.typing' | translate }} }
+        @else if (online()) { {{ 'messages.online' | translate }} }
+        @else if (conversation().otherUser.lastActiveAt) { {{ 'messages.lastSeen' | translate }} {{ conversation().otherUser.lastActiveAt | date:'MMM d, h:mm a' }} }
+        @else { {{ 'messages.offline' | translate }} }
+      </span>
+    </div>
+    @if (showInfoToggle()) {
+      <button type="button" class="ct__icon-btn ct__info-btn" (click)="toggleInfo.emit()" [title]="'messages.details' | translate" [attr.aria-label]="'messages.details' | translate">
+        <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i>
+      </button>
+    }
+  </header>
+
+  <div class="ct__scroll" #scroller (scroll)="onScroll()">
+    @if (loading()) {
+      <div class="ct__skeleton" aria-hidden="true">
+        <span class="sk sk--in"></span><span class="sk sk--out"></span><span class="sk sk--in sk--short"></span><span class="sk sk--out sk--short"></span>
+      </div>
+    } @else {
+      @if (hasMore()) {
+        <button type="button" class="ct__earlier" (click)="loadEarlier()" [disabled]="loadingMore()">
+          {{ (loadingMore() ? 'common.loading' : 'messages.loadEarlier') | translate }}
+        </button>
+      }
+      @for (row of rows(); track row.m.id) {
+        @if (row.dateLabel) {
+          <div class="ct__date"><span>{{ row.dateLabel | date:'EEE, MMM d, y' }}</span></div>
+        }
+        <div class="ct__row" [class.ct__row--me]="row.m.senderId === myId">
+          <div class="ct__col">
+            @if (editingId() === row.m.id) {
+              <div class="ct__inline">
+                <input appAutofocus type="text" [ngModel]="editText()" (ngModelChange)="editText.set($event)"
+                  (keydown.enter)="saveEdit(row.m)" (keydown.escape)="cancelEdit()" />
+                <button type="button" class="ct__btn ct__btn--primary" (click)="saveEdit(row.m)" [disabled]="!editText().trim()">{{ 'messages.save' | translate }}</button>
+                <button type="button" class="ct__btn" (click)="cancelEdit()">{{ 'messages.cancel' | translate }}</button>
+              </div>
+            } @else if (confirmDeleteId() === row.m.id) {
+              <div class="ct__inline">
+                <span class="ct__q">{{ 'messages.confirmDelete' | translate }}</span>
+                <button type="button" class="ct__btn ct__btn--danger" (click)="confirmDelete(row.m)">{{ 'messages.delete' | translate }}</button>
+                <button type="button" class="ct__btn" (click)="confirmDeleteId.set(null)">{{ 'messages.cancel' | translate }}</button>
+              </div>
+            } @else {
+              <div class="ct__bwrap">
+                <div class="ct__bubble" [class.ct__bubble--me]="row.m.senderId === myId" [class.ct__bubble--deleted]="row.m.deletedAt">
+                  @if (row.m.deletedAt) {
+                    <i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'messages.deleted' | translate }}
+                  } @else {
+                    @if (row.m.attachment) {
+                      <a class="ct__img" [href]="row.m.attachment.url | imageUrl" target="_blank" rel="noopener">
+                        <img [src]="row.m.attachment.url | imageUrl" [alt]="row.m.attachment.name || ''" loading="lazy" />
+                      </a>
+                    }
+                    @if (row.m.text) { <span class="ct__text">{{ displayText(row.m) }}</span> }
+                  }
+                </div>
+                @if (row.m.senderId === myId && !row.m.deletedAt) {
+                  <button type="button" class="ct__more" [class.ct__more--open]="menuId() === row.m.id"
+                    (click)="toggleMenu(row.m.id, $event)" [attr.aria-label]="'messages.options' | translate"
+                    aria-haspopup="menu" [attr.aria-expanded]="menuId() === row.m.id">
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                  @if (menuId() === row.m.id) {
+                    <div class="ct__menu" role="menu">
+                      @if (row.m.text) {
+                        <button type="button" role="menuitem" (click)="startEdit(row.m)"><i class="bi bi-pencil"></i> {{ 'messages.edit' | translate }}</button>
+                      }
+                      <button type="button" role="menuitem" class="ct__menu-danger" (click)="askDelete(row.m)"><i class="bi bi-trash"></i> {{ 'messages.delete' | translate }}</button>
+                    </div>
+                  }
+                }
+              </div>
+            }
+            <div class="ct__meta" [class.ct__meta--me]="row.m.senderId === myId">
+              <span [title]="row.m.createdAt | date:'medium'">{{ row.m.createdAt | date:'shortTime' }}</span>
+              @if (row.m.editedAt && !row.m.deletedAt) { <span>· {{ 'messages.edited' | translate }}</span> }
+              @if (row.m.senderId === myId && !row.m.deletedAt) {
+                <i class="bi ct__tick" [class.ct__tick--read]="statusOf(row.m) === 'read'"
+                  [class.bi-check]="statusOf(row.m) === 'sent'" [class.bi-check-all]="statusOf(row.m) !== 'sent'"
+                  [title]="('messages.status' + (statusOf(row.m) === 'read' ? 'Read' : statusOf(row.m) === 'delivered' ? 'Delivered' : 'Sent')) | translate"></i>
+              }
+            </div>
+          </div>
+          @if (reportable() && row.m.senderId !== myId && !row.m.deletedAt) {
+            <button type="button" class="ct__report" (click)="report.emit(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+              <i class="bi bi-flag"></i>
+            </button>
+          }
+        </div>
+      } @empty {
+        <div class="ct__empty">
+          <i class="bi bi-chat-heart" aria-hidden="true"></i>
+          <p>{{ 'messages.sayHello' | translate }}</p>
+        </div>
+      }
+      @if (otherTyping()) {
+        <div class="ct__typing" aria-live="polite"><span></span><span></span><span></span></div>
+      }
+      @if (language.isTamil() && isTranslating()) {
+        <div class="ct__loading"><app-inline-spinner [label]="'common.translating' | translate" /></div>
+      }
+    }
+  </div>
+
+  <footer class="ct__composer">
+    @if (preparingImage()) {
+      <div class="ct__prep"><span class="spinner-border spinner-border-sm"></span> {{ 'messages.optimizing' | translate }}</div>
+    }
+    @if (pendingImage(); as img) {
+      <div class="ct__preview">
+        <img [src]="img.preview" alt="" />
+        <button type="button" (click)="clearImage()" [attr.aria-label]="'messages.removeImage' | translate"><i class="bi bi-x"></i></button>
+        @if (img.file.size < img.originalBytes) {
+          <span class="ct__saved">{{ sizeLabel(img.originalBytes) }} → {{ sizeLabel(img.file.size) }}</span>
+        }
+      </div>
+    }
+    @if (emojiOpen()) {
+      <div class="ct__emoji" role="listbox">
+        @for (e of emojis; track e) {
+          <button type="button" (click)="addEmoji(e)">{{ e }}</button>
+        }
+      </div>
+    }
+    <div class="ct__bar">
+      <label class="ct__icon-btn" [title]="'messages.attachImage' | translate" [attr.aria-label]="'messages.attachImage' | translate">
+        <i class="bi bi-paperclip" aria-hidden="true"></i>
+        <input type="file" accept="image/*" hidden (change)="onFilePicked($event)" />
+      </label>
+      <button type="button" class="ct__icon-btn" (click)="emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
+        [title]="'messages.emoji' | translate" [attr.aria-label]="'messages.emoji' | translate">
+        <i class="bi bi-emoji-smile" aria-hidden="true"></i>
+      </button>
+      <textarea #composer rows="1" class="ct__input" [ngModel]="text()" (ngModelChange)="onInput($event)"
+        (keydown)="onComposerKey($event)" [placeholder]="'messages.typeMessage' | translate" maxlength="2000"></textarea>
+      <button type="button" class="ct__send" (click)="send()" [disabled]="!canSend()" [attr.aria-label]="'messages.send' | translate">
+        <i class="bi" [class.bi-send-fill]="!sending()" [class.bi-hourglass-split]="sending()" aria-hidden="true"></i>
+      </button>
+    </div>
+  </footer>
+</section>

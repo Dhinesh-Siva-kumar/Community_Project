@@ -1,11 +1,130 @@
-.msg-page {
-  max-width: 1100px;
+@use '../../../../assets/styles/index' as *;
+
+:host { display: block; }
+
+// Three columns on desktop; the details column only exists while open.
+.mh {
+  position: relative;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  height: calc(100dvh - #{$header-height} - 32px);
+  min-height: 460px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 16px;
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-2;
+  overflow: hidden;
+
+  &--info { grid-template-columns: 340px minmax(0, 1fr) 300px; }
 }
 
-.msg-title {
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin-bottom: 16px;
+// ── Left panel ──
+.mh__list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid $color-border; background: $color-bg-card; }
+.mh__list-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px;
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: $color-text-primary; }
+}
+.mh__new { border: 0; background: $color-primary-lighter; color: $color-primary-darker; border-radius: $radius-full; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; &:hover { background: $color-primary-light; } }
+
+.mh__search input[type="search"]::-webkit-search-cancel-button { display: none; }
+.mh__search { position: relative; margin: 4px 16px 10px; display: flex; align-items: center;
+  > i { position: absolute; left: 12px; color: $color-text-muted; font-size: 13px; pointer-events: none; }
+  input { width: 100%; border: 1px solid $color-border; background: $color-bg-page; color: $color-text-primary; border-radius: $radius-full; padding: 8px 34px 8px 34px; font-size: 13px; outline: none;
+    &:focus { border-color: $color-primary-dark; box-shadow: 0 0 0 3px rgba(251, 191, 36, .18); } }
+  button { position: absolute; right: 8px; border: 0; background: none; color: $color-text-muted; cursor: pointer; padding: 4px; }
+}
+
+.mh__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+.mh__label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: $color-text-muted; margin: 14px 8px 6px; }
+.mh__label-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-right: 4px;
+  .mh__label { margin-right: 0; }
+  button { border: 0; background: none; color: $color-text-muted; cursor: pointer; padding: 4px 6px; font-size: 13px; border-radius: $radius-md; &:hover { color: $color-text-primary; background: $color-bg-hover; } }
+}
+.mh__link { font-size: 12px !important; font-weight: 600; color: $color-primary-darker !important; }
+.mh__spin { display: inline-block; animation: mh-spin 0.9s linear infinite; }
+@keyframes mh-spin { to { transform: rotate(360deg); } }
+.mh__note { font-size: 12.5px; color: $color-text-muted; padding: 6px 10px; margin: 0; }
+
+.mh__online { display: flex; gap: 12px; overflow-x: auto; padding: 2px 8px 6px;
+  button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font-size: 11px; color: $color-text-body; flex-shrink: 0; width: 52px; span:last-child { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+}
+
+.mh__filters { display: flex; gap: 6px; padding: 8px 8px 6px;
+  button { border: 1px solid $color-border; background: transparent; color: $color-text-muted; border-radius: $radius-full; padding: 4px 14px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s;
+    &:hover { color: $color-text-primary; }
+    &.on { background: $color-text-primary; color: $color-bg-card; border-color: $color-text-primary; } }
+}
+
+// Avatars (shared by every row)
+.mh__av { position: relative; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  font-family: $font-family-header; font-weight: 700; font-size: 16px; color: $color-on-primary; background: $gradient-primary;
+  img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  &--xl { width: 84px; height: 84px; font-size: 30px; }
+}
+.mh__dot { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: $color-success; border: 2px solid $color-bg-card; }
+
+.mh__conv, .mh__person { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; background: none; border-radius: $radius-md; text-align: left; transition: background .15s; }
+.mh__conv { cursor: pointer; &:hover { background: $color-bg-hover; } &.on { background: $color-primary-lighter; } }
+.mh__person:hover { background: $color-bg-hover; }
+.mh__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mh__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.mh__name { font-size: 13.5px; font-weight: 600; color: $color-text-primary; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; &--unread { font-weight: 800; } }
+.mh__time { font-size: 11px; color: $color-text-muted; flex-shrink: 0; }
+.mh__preview { font-size: 12.5px; color: $color-text-muted; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &--unread { color: $color-text-primary; font-weight: 600; } }
+.mh__sub { font-size: 12px; color: $color-text-muted; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh__badge { flex-shrink: 0; min-width: 20px; height: 20px; padding: 0 6px; border-radius: $radius-full; background: $gradient-primary; color: $color-on-primary; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.mh__msg { flex-shrink: 0; border: 1px solid $color-border; background: $color-bg-card; color: $color-text-body; border-radius: $radius-full; padding: 5px 14px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s;
+  &:hover:not(:disabled) { background: $gradient-primary; color: $color-on-primary; border-color: transparent; } &:disabled { opacity: .5; cursor: default; } }
+
+.mh__empty { text-align: center; padding: 28px 16px; color: $color-text-muted; font-size: 13px; i { font-size: 28px; display: block; margin-bottom: 6px; color: $color-primary-dark; } p { margin: 0; } }
+
+.mh__skel { display: flex; align-items: center; gap: 12px; padding: 10px 8px; }
+.mh__skel-av { width: 44px; height: 44px; border-radius: 50%; background: $gradient-shimmer; background-size: 200% 100%; animation: mh-shimmer 1.4s infinite linear; }
+.mh__skel-line { flex: 1; height: 28px; border-radius: 8px; background: $gradient-shimmer; background-size: 200% 100%; animation: mh-shimmer 1.4s infinite linear; }
+@keyframes mh-shimmer { to { background-position: -200% 0; } }
+
+// ── Centre ──
+.mh__chat { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mh__placeholder { margin: auto; text-align: center; color: $color-text-muted; padding: 24px; max-width: 320px;
+  i { font-size: 48px; color: $color-primary-dark; }
+  h2 { font-size: 1.05rem; color: $color-text-primary; margin: 10px 0 4px; }
+  p { font-size: 13px; margin: 0; }
+}
+
+// ── Right ──
+.mh__info { display: none; position: relative; flex-direction: column; align-items: center; text-align: center; padding: 28px 20px; gap: 4px; overflow-y: auto; border-left: 1px solid $color-border; background: $color-bg-card;
+  h3 { font-size: 1.05rem; font-weight: 700; margin: 10px 0 0; color: $color-text-primary; }
+  h4 { align-self: stretch; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: $color-text-muted; margin: 22px 0 8px; span { margin-left: 6px; background: $color-bg-light; border-radius: $radius-full; padding: 0 7px; } }
+  p { margin: 0; }
+}
+.mh__handle { font-size: 12.5px; color: $color-text-muted; }
+.mh__occ { font-size: 13px; color: $color-text-body; }
+.mh__bio { font-size: 12.5px; color: $color-text-muted; margin-top: 6px !important; line-height: 1.5; }
+.mh__loc { font-size: 12px; color: $color-text-muted; margin-top: 4px !important; }
+.mh__view { margin-top: 14px; border: 1px solid $color-border; border-radius: $radius-full; padding: 7px 20px; font-size: 12.5px; font-weight: 600; color: $color-text-primary; text-decoration: none; &:hover { background: $color-bg-hover; } }
+.mh__media { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  a { aspect-ratio: 1; display: block; } img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; } }
+.mh__info-close { position: absolute; top: 10px; right: 10px; border: 0; background: none; color: $color-text-muted; cursor: pointer; padding: 6px; border-radius: 50%; &:hover { background: $color-bg-hover; } }
+
+// Details are a column on wide screens, a slide-over on tablets, hidden on phones.
+.mh--info .mh__info { display: flex; }
+.mh__info-close { @media (min-width: 1200px) { display: none; } }
+@media (max-width: 1199px) {
+  .mh--info { grid-template-columns: 320px minmax(0, 1fr); }
+  .mh--info .mh__info { position: absolute; top: 0; right: 0; bottom: 0; width: 300px; z-index: 5; box-shadow: $shadow-5; }
+}
+
+// ── Phones: the list and the open conversation are separate full screens ──
+@media (max-width: 760px) {
+  .mh { display: block; height: auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    &--info { display: block; } }
+  .mh__list { border-right: 0; border: 1px solid $color-border; border-radius: $radius-lg; min-height: 70vh; }
+  .mh__chat { display: none; }
+  .mh__info { display: none !important; }
+  .mh--open {
+    .mh__list { display: none; }
+    // Anchored as its own overlay so it is immune to the page chrome above it (see chat-panel for the same pattern).
+    .mh__chat { display: flex; position: fixed; top: $header-height; left: 0; right: 0; bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px)); z-index: $z-sidebar + 2; background: $color-bg-card; }
+  }
 }

@@ -15,6 +15,11 @@
       } @empty {
         <div class="sc-empty-note">{{ 'messages.noThreads' | translate }}</div>
       }
+      @if (chat.hasMoreConversations()) {
+        <button type="button" class="sc-chat-more" (click)="chat.loadMoreConversations()" [disabled]="chat.loadingMoreConversations()">
+          {{ (chat.loadingMoreConversations() ? 'common.loading' : 'messages.loadMore') | translate }}
+        </button>
+      }
     }
   </div>
 
@@ -25,50 +30,9 @@
         <p>{{ 'messages.selectThread' | translate }}</p>
       </div>
     } @else {
-      <div class="sc-chat-pane__head">
-        <button type="button" class="sc-chat-pane__back" (click)="closeThread()" [attr.aria-label]="'common.back' | translate">
-          <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        </button>
-        <div class="sc-avatar" [appProfileLink]="activeThread.otherUser.id">{{ (activeThread.otherUser.displayName || '?').charAt(0).toUpperCase() }}</div>
-        <div><b [appProfileLink]="activeThread.otherUser.id">{{ activeThread.otherUser.displayName }}</b>
-          @if (otherTyping()) { <span class="sc-chat-typing">{{ 'messages.typing' | translate }}</span> }
-        </div>
-      </div>
-      <div class="sc-chat-messages">
-        @if (loadingMessages()) {
-          <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
-        } @else {
-          @for (msg of messages(); track msg.id) {
-            <div class="sc-chat-bubble-row" [class.sc-chat-bubble-row--me]="msg.senderId === myId">
-              <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderId === myId">{{ displayMessageText(msg) }}
-                @if (msg.senderId === myId) {
-                  <span class="sc-chat-status" [class.sc-chat-status--read]="statusOf(msg) === 'read'"
-                    [title]="('messages.status' + (statusOf(msg) === 'read' ? 'Read' : statusOf(msg) === 'delivered' ? 'Delivered' : 'Sent')) | translate">
-                    <i class="bi" [class.bi-check]="statusOf(msg) === 'sent'" [class.bi-check-all]="statusOf(msg) !== 'sent'" aria-hidden="true"></i>
-                  </span>
-                }
-              </div>
-              @if (msg.senderId !== myId && activeThread.contextType === 'student_connect') {
-                <button type="button" class="sc-chat-bubble__report" (click)="reportMessage(msg)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
-                  <i class="bi bi-flag"></i>
-                </button>
-              }
-            </div>
-          } @empty {
-            <div class="sc-empty-note">{{ 'messages.sayHello' | translate }}</div>
-          }
-          @if (language.isTamil() && isTranslatingMessages()) {
-            <div class="sc-loading"><app-inline-spinner [label]="'common.translating' | translate" /></div>
-          }
-        }
-      </div>
-      <div class="sc-chat-input-row">
-        <input type="text" [ngModel]="messageText()" (ngModelChange)="onInput($event)"
-          [placeholder]="'messages.typeMessage' | translate" (keydown.enter)="send()" />
-        <button type="button" class="sc-btn sc-btn--primary" (click)="send()" [disabled]="sending() || !messageText().trim()">
-          {{ 'messages.send' | translate }}
-        </button>
-      </div>
+      <app-chat-thread [conversation]="activeThread" [showBack]="true"
+        [reportable]="activeThread.contextType === 'student_connect'"
+        (back)="closeThread()" (report)="reportMessage($event)" />
     }
   </div>
 </div>
