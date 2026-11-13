@@ -530,6 +530,39 @@ export async function seed(knex: Knex): Promise<void> {
   }
 
   // ------------------------------------------------------------------
+  // Super admin user — seed-only, no API can create/promote/demote this role.
+  // ------------------------------------------------------------------
+  console.log('Seeding super admin user...');
+  const seedSuperAdminPassword = process.env['SEED_SUPER_ADMIN_PASSWORD'] ?? (isProd ? '' : 'SuperAdmin@123');
+  if (isProd && seedSuperAdminPassword.length < 12) {
+    console.warn('Skipping super admin seed: set SEED_SUPER_ADMIN_PASSWORD (min 12 chars) to create the initial super admin in production.');
+  }
+
+  if (!isProd || seedSuperAdminPassword.length >= 12) {
+    const superAdminPassword = await bcrypt.hash(seedSuperAdminPassword, 12);
+    const indiaRowForSuperAdmin = await knex('master_countries')
+      .where({ name: 'India' })
+      .first();
+    const indiaIdForSuperAdmin: number | null = indiaRowForSuperAdmin ? (indiaRowForSuperAdmin as { id: number }).id : null;
+
+    await knex('users')
+      .insert({
+        user_name: 'superadmin',
+        display_name: 'Super Administrator',
+        email: 'superadmin@tamilconnect.com',
+        password: superAdminPassword,
+        role: 'SUPER_ADMIN',
+        role_level: 200,
+        country_id: indiaIdForSuperAdmin,
+        is_active: true,
+      })
+      .onConflict('user_name')
+      .ignore();
+
+    console.log('Super admin user seeded (username=superadmin).');
+  }
+
+  // ------------------------------------------------------------------
   // Business Categories
   // ------------------------------------------------------------------
   console.log('Seeding business_categories...');

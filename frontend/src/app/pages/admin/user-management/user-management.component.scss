@@ -840,6 +840,7 @@ $_t:  0.2s ease;
   font-weight: $font-semibold;
   white-space: nowrap;
 
+  &--super-admin { background: #fff7ed; color: #c2410c; }
   &--admin    { background: var(--cd-f5f3ff, #f5f3ff); color: var(--cd-5b21b6, #5b21b6); }
   &--user     { background: $color-primary-light; color: $color-primary-dark; }
   &--active   { background: var(--cd-ecfdf3, #ecfdf3); color: var(--cd-166534, #166534); }
@@ -921,6 +922,12 @@ $_t:  0.2s ease;
   &:hover[data-tip]::after {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
   }
 
   // ── View ─────────────────────────────────────────────────

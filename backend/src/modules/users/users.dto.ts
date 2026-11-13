@@ -40,7 +40,7 @@ export const ListUsersQueryDto = z.object({
   page:    z.coerce.number().int().min(1).default(1),
   limit:   z.coerce.number().int().min(1).max(100).default(20),
   search:  z.string().optional(),
-  role:    z.enum(['ADMIN', 'USER']).optional(),
+  role:    z.enum(['ADMIN', 'USER', 'SUPER_ADMIN']).optional(),
   status:  z.enum(['active', 'blocked', 'trusted']).optional(),
   joined:  z.enum(['today', '7d', '30d', '90d']).optional(),
   country: z.string().optional(),
@@ -64,6 +64,9 @@ export const AdminCreateUserDto = z.object({
   phoneNo:     z.string().optional(),
   password:    z.string().min(8),
   countryId:   z.number().int().positive().optional(),
+  // SUPER_ADMIN deliberately excluded — that role is seed-only. The service
+  // layer also enforces that only a SUPER_ADMIN caller may set 'ADMIN' here.
+  role:        z.enum(['USER', 'ADMIN']).optional(),
 });
 
 export const AdminResetPasswordDto = z.object({
@@ -99,7 +102,7 @@ export const BroadcastNotificationDto = z.object({
   ]),
   message:     z.string().min(1).max(500),
   recipient:   z.enum(['all', 'role', 'user']),
-  role:        z.enum(['ADMIN', 'USER']).optional(),
+  role:        z.enum(['ADMIN', 'USER', 'SUPER_ADMIN']).optional(),
   userId:      z.string().uuid().optional(),
 });
 

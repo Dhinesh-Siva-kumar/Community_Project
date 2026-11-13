@@ -85,8 +85,9 @@ export const ENUM_LABELS: Record<EnumGroup, Record<string, string>> = {
     'false':    P + 'activeStatus.inactive',
   },
   role: {
-    'ADMIN': P + 'role.admin',
-    'USER':  P + 'role.user',
+    'ADMIN':       P + 'role.admin',
+    'USER':        P + 'role.user',
+    'SUPER_ADMIN': P + 'role.superAdmin',
   },
 };
 

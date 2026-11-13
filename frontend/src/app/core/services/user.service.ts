@@ -15,13 +15,15 @@ export interface AdminCreateUserPayload {
   phoneNo?:    string;
   password:    string;
   countryId?:  number;
+  // Only honored by the backend when the caller is SUPER_ADMIN; omit/undefined -> USER.
+  role?:       'USER' | 'ADMIN';
 }
 
 export interface UserFilterParams {
   page?:    number;
   limit?:   number;
   search?:  string;
-  role?:    'ADMIN' | 'USER' | '';
+  role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN' | '';
   status?:  'active' | 'blocked' | 'trusted' | '';
   joined?:  'today' | '7d' | '30d' | '90d' | '';
   country?: string;

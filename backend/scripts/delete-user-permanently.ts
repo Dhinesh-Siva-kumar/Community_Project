@@ -39,7 +39,7 @@ async function main(): Promise<void> {
 
   const user = await db('users').where({ id: userId }).first();
   if (!user) throw new Error(`User ${userId} not found`);
-  if (user.role === 'ADMIN') throw new Error('Refusing to delete an admin account');
+  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new Error('Refusing to delete an admin account');
 
   console.log('User:', {
     id: user.id, email: user.email, userName: user.user_name,

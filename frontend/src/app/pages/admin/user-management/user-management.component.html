@@ -312,6 +312,7 @@
                 <!-- Role -->
                 <td class="um-td">
                   <span class="um-badge"
+                    [class.um-badge--super-admin]="user.role === 'SUPER_ADMIN'"
                     [class.um-badge--admin]="user.role === 'ADMIN'"
                     [class.um-badge--user]="user.role === 'USER'">
                     {{ user.role | enumLabel:'role' }}
@@ -354,7 +355,8 @@
                       <button class="um-iab"
                         [class.um-iab--block]="!user.isBlocked"
                         [class.um-iab--unblock]="user.isBlocked"
-                        [attr.data-tip]="user.isBlocked ? 'Unblock User' : 'Block User'"
+                        [disabled]="!user.isBlocked && !canActOnUser(user)"
+                        [attr.data-tip]="!user.isBlocked && !canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi"
                           [class.bi-lock-fill]="!user.isBlocked"
@@ -370,7 +372,8 @@
                       </button>
 
                       <button class="um-iab um-iab--delete"
-                        data-tip="Delete User"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
@@ -410,6 +413,7 @@
 
                 <div class="um-g-badges">
                   <span class="um-badge"
+                    [class.um-badge--super-admin]="user.role === 'SUPER_ADMIN'"
                     [class.um-badge--admin]="user.role === 'ADMIN'"
                     [class.um-badge--user]="user.role === 'USER'">
                     {{ user.role | enumLabel:'role' }}
@@ -453,7 +457,8 @@
                       <button class="um-iab"
                         [class.um-iab--block]="!user.isBlocked"
                         [class.um-iab--unblock]="user.isBlocked"
-                        [attr.data-tip]="user.isBlocked ? 'Unblock User' : 'Block User'"
+                        [disabled]="!user.isBlocked && !canActOnUser(user)"
+                        [attr.data-tip]="!user.isBlocked && !canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi" [class.bi-lock-fill]="!user.isBlocked" [class.bi-unlock-fill]="user.isBlocked"></i>
                       </button>
@@ -462,7 +467,10 @@
                         (click)="requestTrustToggle(user)">
                         <i class="bi" [class.bi-star-fill]="user.isTrusted" [class.bi-star]="!user.isTrusted"></i>
                       </button>
-                      <button class="um-iab um-iab--delete" data-tip="Delete User" (click)="requestDelete(user)">
+                      <button class="um-iab um-iab--delete"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
                     </div>
