@@ -22,7 +22,7 @@ class SearchHit {
   final String id, title;
   final String? subtitle, image;
 
-  /// Where tapping goes (null = no detail page, e.g. members).
+  /// Where tapping goes (null = no detail page).
   final String? route;
 
   /// Show a round avatar (members) instead of a square image.
@@ -118,6 +118,7 @@ class SearchRepository {
                 title: s(m['displayName']) ?? s(m['userName']) ?? '',
                 subtitle: ['@${m['userName']}', s(m['occupation']), place(m)].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
                 image: s(m['avatar']),
+                route: AppRoutes.memberProfile('${m['id']}'),
                 avatar: true,
               ),
           ],

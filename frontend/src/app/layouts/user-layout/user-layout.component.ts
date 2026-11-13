@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AuthPromptService } from '../../core/services/auth-prompt.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ChatService } from '../../core/services/chat.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
@@ -53,6 +54,7 @@ export class UserLayoutComponent {
   private authPromptService = inject(AuthPromptService);
   private layoutService = inject(LayoutService);
   private router = inject(Router);
+  chat = inject(ChatService);
   // Read directly here (same services the standalone app-theme-toggle /
   // app-notification-panel header widgets use) so the mobile-only profile
   // dropdown copies below (see the template) can show the same live theme

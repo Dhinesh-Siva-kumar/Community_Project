@@ -163,7 +163,7 @@ function excludeBlockedAuthors(qb: Knex.QueryBuilder, authorColumn: string, view
 }
 
 export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolean; currentUserId?: string }) {
-  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId } = params;
+  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId, userId, hasMedia } = params;
   const offset = (page - 1) * limit;
 
   const query = db('posts as p')
@@ -182,6 +182,23 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
   }
   if (communityId) { query.andWhere('p.community_id', communityId); countQuery.andWhere('p.community_id', communityId); }
   if (type) { query.andWhere('p.type', type); countQuery.andWhere('p.type', type); }
+
+  // Author filter (public profile). Visibility/moderation rules below still apply, and a member
+  // who has blocked the viewer shows no posts to them (mirrors the profile's own block check).
+  if (userId) {
+    query.andWhere('p.user_id', userId);
+    countQuery.andWhere('p.user_id', userId);
+    if (!isAdmin && currentUserId && currentUserId !== userId) {
+      const blockedMe = db('user_blocks').select('blocker_id').where('blocked_id', currentUserId);
+      query.whereNotIn('p.user_id', blockedMe);
+      countQuery.whereNotIn('p.user_id', blockedMe);
+    }
+  }
+  if (hasMedia === 'true') {
+    const media = 'COALESCE(cardinality(p.images), 0) > 0 OR p.video IS NOT NULL';
+    query.andWhereRaw(`(${media})`);
+    countQuery.andWhereRaw(`(${media})`);
+  }
 
   if (search) {
     query.andWhere(function () {

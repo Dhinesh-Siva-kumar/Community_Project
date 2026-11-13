@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import { authenticate } from '../../middleware/authenticate';
+import { chatMessageLimiter, chatStartLimiter } from '../../middleware/rateLimiter';
+import * as ctrl from './chat.controller';
+
+const router = Router();
+
+router.use(authenticate);
+
+router.get('/conversations', ctrl.listConversations);
+router.post('/conversations', chatStartLimiter, ctrl.startConversation);
+router.get('/conversations/:id', ctrl.getConversation);
+router.get('/conversations/:id/messages', ctrl.listMessages);
+router.post('/conversations/:id/messages', chatMessageLimiter, ctrl.sendMessage);
+router.post('/conversations/:id/read', ctrl.markRead);
+router.get('/unread-count', ctrl.getUnreadCount);
+
+router.post('/devices', ctrl.registerDevice);
+router.delete('/devices', ctrl.unregisterDevice);
+
+export default router;

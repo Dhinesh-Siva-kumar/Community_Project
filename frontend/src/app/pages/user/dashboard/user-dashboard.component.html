@@ -410,7 +410,7 @@
         @for (post of filteredPosts(); track post.id; let i = $index) {
           <article class="post post--stagger" [style.animation-delay]="(i * 60) + 'ms'">
             <div class="post__top">
-              <div class="post__av">
+              <div class="post__av" [appProfileLink]="post.userId">
                 @if (post.user?.avatar) {
                   <img [src]="post.user!.avatar | imageUrl" alt="" />
                 } @else {
@@ -418,7 +418,7 @@
                 }
               </div>
               <div class="post__who">
-                <strong>{{ post.user?.displayName || post.user?.userName }}</strong>
+                <strong [appProfileLink]="post.userId">{{ post.user?.displayName || post.user?.userName }}</strong>
                 <span>{{ 'user.dashboard.shared' | translate }} <b class="post__comm">{{ post.community?.name }}</b> · {{ getTimeAgo(post.createdAt) }}</span>
               </div>
               <span class="post__badge" [ngClass]="getPostTypeBadge(post.type).class">
@@ -492,7 +492,7 @@
                   <div class="comment-list-scroll">
                     @for (comment of getComments(post.id); track comment.id; let ci = $index) {
                       <div class="comment" [style.animation-delay]="(ci * 50) + 'ms'">
-                        <div class="comment__av">
+                        <div class="comment__av" [appProfileLink]="comment.userId">
                           @if (comment.user?.avatar) {
                             <img [src]="comment.user!.avatar | imageUrl" alt="" />
                           } @else {
@@ -501,7 +501,7 @@
                         </div>
                         <div class="comment__bubble">
                           <div class="comment__meta">
-                            <strong>{{ comment.user?.displayName || comment.user?.userName }}</strong>
+                            <strong [appProfileLink]="comment.userId">{{ comment.user?.displayName || comment.user?.userName }}</strong>
                             @if (isCommentByPostAuthor(post, comment)) {
                               <span class="comment__author-tag">{{ 'user.dashboard.author' | translate }}</span>
                             }

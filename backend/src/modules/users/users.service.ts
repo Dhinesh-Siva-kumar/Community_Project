@@ -18,6 +18,7 @@ import type {
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
+import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
 // ---------------------------------------------------------------------------
@@ -384,6 +385,157 @@ export async function searchMembers(options: SearchMembersOptions) {
   }));
 
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+export interface ProfileViewer { id: string; role: string }
+
+const notFound = () => new AppError(404, 'Member not found', 'MEMBER_NOT_FOUND');
+
+/**
+ * Public profile gate: a block in either direction makes the profile look missing.
+ * Viewing yourself is always allowed. (Inactive / admin-blocked accounts are rejected by getMember.)
+ */
+async function assertProfileVisible(viewer: ProfileViewer, targetId: string): Promise<void> {
+  if (viewer.id === targetId) return;
+  const blocked = await db('user_blocks')
+    .where(function () { this.where({ blocker_id: viewer.id, blocked_id: targetId }).orWhere({ blocker_id: targetId, blocked_id: viewer.id }); })
+    .first('blocker_id');
+  if (blocked) throw notFound();
+}
+
+/** Communities of `targetId` the viewer may see (private ones the viewer can't access never leak). */
+function visibleMemberCommunities(viewer: ProfileViewer, targetId: string, viewerCountry: string | null) {
+  const q = db('community_members as cm')
+    .join('communities as c', 'cm.community_id', 'c.id')
+    .where('cm.user_id', targetId);
+  if (viewer.role !== 'ADMIN') applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, viewerCountry);
+  return q;
+}
+
+/**
+ * One member's public profile. Explicit allow-list (never toClientUser): email, phone, WhatsApp, pincode,
+ * role, last-active and profile-completion are never returned. Inactive / admin-blocked accounts and
+ * block pairs look missing.
+ */
+export async function getMember(id: string, viewer: ProfileViewer) {
+  const r = await db('users as u')
+    .leftJoin('master_countries as mc', 'u.country_id', 'mc.id')
+    .leftJoin('master_states as ms', 'u.state_id', 'ms.id')
+    .leftJoin('master_cities as mci', 'u.city_id', 'mci.id')
+    .where({ 'u.id': id, 'u.is_active': true, 'u.is_blocked': false })
+    .select(
+      'u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category', 'u.created_at',
+      'u.bio', 'u.company', 'u.website', 'u.linkedin_url', 'u.occupation_type', 'u.institution', 'u.course',
+      'u.graduation_year', 'u.interests', 'u.is_trusted',
+      'mc.name as country_name', 'ms.name as state_name', 'mci.name as city_name',
+    )
+    .first() as Record<string, unknown> | undefined;
+  if (!r) throw notFound();
+  await assertProfileVisible(viewer, id);
+
+  const isSelf = viewer.id === id;
+  const viewerCountry = viewer.role === 'ADMIN' ? null : await getUserCountry(viewer.id);
+  const postsQuery = db('posts as p').join('communities as c', 'p.community_id', 'c.id').where('p.user_id', id).count({ total: '*' });
+  if (viewer.role !== 'ADMIN') {
+    postsQuery.where('p.status', 'APPROVED');
+    applyNonAdminVisibilityRestriction(postsQuery, 'c.', viewer.id, viewerCountry);
+  }
+  const [[{ total: postCount }], communityRows, blockRow] = await Promise.all([
+    postsQuery,
+    visibleMemberCommunities(viewer, id, viewerCountry).select('c.id'),
+    isSelf ? Promise.resolve(undefined) : db('user_blocks').where({ blocker_id: viewer.id, blocked_id: id }).first('blocker_id'),
+  ]);
+
+  return {
+    id: r['id'],
+    displayName: r['display_name'],
+    userName: r['user_name'],
+    avatar: r['avatar'],
+    occupation: r['occupation'] ?? r['professional_category'] ?? null,
+    professionalCategory: r['professional_category'] ?? null,
+    bio: r['bio'] ?? null,
+    company: r['company'] ?? null,
+    website: r['website'] ?? null,
+    linkedinUrl: r['linkedin_url'] ?? null,
+    occupationType: r['occupation_type'] ?? null,
+    institution: r['institution'] ?? null,
+    course: r['course'] ?? null,
+    graduationYear: r['graduation_year'] ?? null,
+    interests: (r['interests'] as string[] | null) ?? [],
+    isTrusted: !!r['is_trusted'],
+    city: r['city_name'] ?? null,
+    state: r['state_name'] ?? null,
+    country: r['country_name'] ?? null,
+    joinedAt: r['created_at'],
+    isSelf,
+    isBlockedByMe: !!blockRow,
+    stats: { posts: Number(postCount), communities: communityRows.length },
+  };
+}
+
+/** Communities a member belongs to, limited to those the viewer may see. */
+export async function getMemberCommunities(id: string, viewer: ProfileViewer, page: number, limit: number) {
+  await assertMemberExists(id);
+  await assertProfileVisible(viewer, id);
+  const country = viewer.role === 'ADMIN' ? null : await getUserCountry(viewer.id);
+  const base = () => visibleMemberCommunities(viewer, id, country);
+  const [rows, [{ total }]] = await Promise.all([
+    base()
+      .select('c.id', 'c.name', 'c.description', 'c.image', 'c.is_private', 'cm.joined_at')
+      .orderBy('cm.joined_at', 'desc').limit(limit).offset((page - 1) * limit),
+    base().count({ total: '*' }),
+  ]);
+  const data = (rows as Array<Record<string, unknown>>).map((c) => ({
+    id: c['id'], name: c['name'], description: c['description'] ?? null, image: c['image'] ?? null,
+    isPrivate: !!c['is_private'], joinedAt: c['joined_at'],
+  }));
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+async function assertMemberExists(id: string): Promise<void> {
+  const u = await db('users').where({ id, is_active: true, is_blocked: false }).first('id');
+  if (!u) throw notFound();
+}
+
+/**
+ * Newest-first timeline of a member's public activity: approved posts, comments on visible posts and
+ * community joins. Three bounded queries merged in memory (page*limit rows each), no per-row lookups.
+ */
+export async function getMemberActivity(id: string, viewer: ProfileViewer, page: number, limit: number) {
+  await assertMemberExists(id);
+  await assertProfileVisible(viewer, id);
+  const take = page * limit;
+  const isAdmin = viewer.role === 'ADMIN';
+  const country = isAdmin ? null : await getUserCountry(viewer.id);
+  const blockedByViewer = db('user_blocks').select('blocked_id').where('blocker_id', viewer.id);
+
+  const posts = db('posts as p').join('communities as c', 'p.community_id', 'c.id')
+    .where('p.user_id', id).select('p.id', 'p.content', 'p.created_at', 'c.id as community_id', 'c.name as community_name')
+    .orderBy('p.created_at', 'desc').limit(take);
+  const comments = db('comments as cm').join('posts as p', 'cm.post_id', 'p.id').join('communities as c', 'p.community_id', 'c.id')
+    .where('cm.user_id', id).whereNotIn('p.user_id', blockedByViewer)
+    .select('cm.id', 'cm.content', 'cm.created_at', 'p.id as post_id', 'c.id as community_id', 'c.name as community_name')
+    .orderBy('cm.created_at', 'desc').limit(take);
+  const joins = db('community_members as cm').join('communities as c', 'cm.community_id', 'c.id')
+    .where('cm.user_id', id).select('c.id as community_id', 'c.name as community_name', 'cm.joined_at as created_at')
+    .orderBy('cm.joined_at', 'desc').limit(take);
+
+  if (!isAdmin) {
+    posts.where('p.status', 'APPROVED');
+    comments.where('p.status', 'APPROVED');
+    for (const q of [posts, comments, joins]) applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, country);
+  }
+
+  const [p, c, j] = await Promise.all([posts, comments, joins]) as Array<Array<Record<string, unknown>>>;
+  const snippet = (s: unknown) => String(s ?? '').slice(0, 200);
+  const items = [
+    ...p.map((r) => ({ type: 'POST' as const, id: r['id'], text: snippet(r['content']), postId: r['id'], communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+    ...c.map((r) => ({ type: 'COMMENT' as const, id: r['id'], text: snippet(r['content']), postId: r['post_id'], communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+    ...j.map((r) => ({ type: 'JOINED' as const, id: `${r['community_id']}`, text: '', postId: null, communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+  ].sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+
+  const data = items.slice((page - 1) * limit, page * limit);
+  return { data, page, limit, hasMore: items.length > page * limit };
 }
 
 // ---------------------------------------------------------------------------

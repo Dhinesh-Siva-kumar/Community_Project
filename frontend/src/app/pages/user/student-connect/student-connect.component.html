@@ -113,7 +113,7 @@
       }
       @case ('chat') {
         @if (chatEnabled()) {
-          <app-student-chat [openThreadForUserId]="openThreadForUserId()"></app-student-chat>
+          <app-chat-panel [openThreadForUserId]="openThreadForUserId()" [openConversationId]="openConversationId()"></app-chat-panel>
         }
       }
       @case ('connections') {

@@ -1170,3 +1170,23 @@ $_sb-active-text:    $color-primary-dark;
     animation: none;
   }
 }
+
+.header-chat-btn {
+  position: relative;
+}
+
+.header-chat-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc3545;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 600;
+}

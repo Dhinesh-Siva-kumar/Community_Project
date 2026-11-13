@@ -49,6 +49,8 @@ export const ListPostsQueryDto = z.object({
   communityId: z.string().uuid().optional(),
   type: z.enum(['GENERAL', 'HELP', 'EMERGENCY', 'ENQUIRY']).optional(),
   joined: z.coerce.boolean().optional(), // true = only posts from communities the caller has joined
+  userId: z.string().uuid().optional(), // only this author's posts (public profile page)
+  hasMedia: z.enum(['true', 'false']).optional(), // 'true' = only posts with an image or a video (profile Media tab)
   // Posts have no location of their own — countryId/stateId/cityId filter
   // via the post's community's location (see posts.service.ts findAll).
   search: z.string().optional(),

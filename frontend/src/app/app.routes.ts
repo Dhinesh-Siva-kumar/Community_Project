@@ -325,6 +325,24 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'messages',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/messages/messages.component').then(
+            (m) => m.MessagesComponent
+          ),
+      },
+      {
+        path: 'messages/:conversationId',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/messages/messages.component').then(
+            (m) => m.MessagesComponent
+          ),
+      },
+      // The old member card now lives on the full profile page.
+      { path: 'members/:id', redirectTo: '/profile/:id' },
+      {
         path: 'student-connect',
         loadComponent: () =>
           import('./pages/user/student-connect/student-connect.component').then(
@@ -345,6 +363,26 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/shared/notifications/notifications.component').then(
             (m) => m.NotificationsComponent
+          ),
+      },
+    ],
+  },
+
+  // Public profile of any member (and your own): /profile/:userId — same shell as the user pages.
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./layouts/user-layout/user-layout.component').then(
+        (m) => m.UserLayoutComponent
+      ),
+    canActivate: [noAdminGuard],
+    children: [
+      {
+        path: ':userId',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/public-profile/public-profile.component').then(
+            (m) => m.PublicProfileComponent
           ),
       },
     ],

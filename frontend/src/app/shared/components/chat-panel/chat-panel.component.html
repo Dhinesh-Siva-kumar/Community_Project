@@ -5,15 +5,15 @@
     } @else {
       @for (thread of threads(); track thread.id) {
         <button type="button" class="sc-chat-thread-row" [class.sc-chat-thread-row--active]="thread.id === activeThreadId()" (click)="openThread(thread.id)">
-          <div class="sc-avatar">{{ (thread.firstName || '?').charAt(0).toUpperCase() }}</div>
+          <div class="sc-avatar">{{ (thread.otherUser.displayName || '?').charAt(0).toUpperCase() }}</div>
           <div class="sc-chat-thread-row__body">
-            <div class="sc-chat-thread-row__name">{{ thread.firstName }}</div>
-            <div class="sc-chat-thread-row__preview">{{ displayThreadPreview(thread) || ('user.studentConnect.chat.noMessagesYet' | translate) }}</div>
+            <div class="sc-chat-thread-row__name">{{ thread.otherUser.displayName }}</div>
+            <div class="sc-chat-thread-row__preview">{{ displayThreadPreview(thread) || ('messages.noMessagesYet' | translate) }}</div>
           </div>
           @if (thread.unreadCount > 0) { <span class="sc-chat-unread">{{ thread.unreadCount }}</span> }
         </button>
       } @empty {
-        <div class="sc-empty-note">{{ 'user.studentConnect.chat.noThreads' | translate }}</div>
+        <div class="sc-empty-note">{{ 'messages.noThreads' | translate }}</div>
       }
     }
   </div>
@@ -22,31 +22,40 @@
     @if (!activeThread) {
       <div class="sc-chat-empty">
         <i class="bi bi-chat-left-text"></i>
-        <p>{{ 'user.studentConnect.chat.selectThread' | translate }}</p>
+        <p>{{ 'messages.selectThread' | translate }}</p>
       </div>
     } @else {
       <div class="sc-chat-pane__head">
         <button type="button" class="sc-chat-pane__back" (click)="closeThread()" [attr.aria-label]="'common.back' | translate">
           <i class="bi bi-arrow-left" aria-hidden="true"></i>
         </button>
-        <div class="sc-avatar">{{ (activeThread.firstName || '?').charAt(0).toUpperCase() }}</div>
-        <div><b>{{ activeThread.firstName }}</b><span>{{ activeThread.course }}</span></div>
+        <div class="sc-avatar" [appProfileLink]="activeThread.otherUser.id">{{ (activeThread.otherUser.displayName || '?').charAt(0).toUpperCase() }}</div>
+        <div><b [appProfileLink]="activeThread.otherUser.id">{{ activeThread.otherUser.displayName }}</b>
+          @if (otherTyping()) { <span class="sc-chat-typing">{{ 'messages.typing' | translate }}</span> }
+        </div>
       </div>
       <div class="sc-chat-messages">
         @if (loadingMessages()) {
           <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
         } @else {
           @for (msg of messages(); track msg.id) {
-            <div class="sc-chat-bubble-row" [class.sc-chat-bubble-row--me]="msg.senderUserId !== activeThread.otherUserId">
-              <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderUserId !== activeThread.otherUserId">{{ displayMessageText(msg) }}</div>
-              @if (msg.senderUserId === activeThread.otherUserId) {
+            <div class="sc-chat-bubble-row" [class.sc-chat-bubble-row--me]="msg.senderId === myId">
+              <div class="sc-chat-bubble" [class.sc-chat-bubble--me]="msg.senderId === myId">{{ displayMessageText(msg) }}
+                @if (msg.senderId === myId) {
+                  <span class="sc-chat-status" [class.sc-chat-status--read]="statusOf(msg) === 'read'"
+                    [title]="('messages.status' + (statusOf(msg) === 'read' ? 'Read' : statusOf(msg) === 'delivered' ? 'Delivered' : 'Sent')) | translate">
+                    <i class="bi" [class.bi-check]="statusOf(msg) === 'sent'" [class.bi-check-all]="statusOf(msg) !== 'sent'" aria-hidden="true"></i>
+                  </span>
+                }
+              </div>
+              @if (msg.senderId !== myId && activeThread.contextType === 'student_connect') {
                 <button type="button" class="sc-chat-bubble__report" (click)="reportMessage(msg)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
                   <i class="bi bi-flag"></i>
                 </button>
               }
             </div>
           } @empty {
-            <div class="sc-empty-note">{{ 'user.studentConnect.chat.sayHello' | translate }}</div>
+            <div class="sc-empty-note">{{ 'messages.sayHello' | translate }}</div>
           }
           @if (language.isTamil() && isTranslatingMessages()) {
             <div class="sc-loading"><app-inline-spinner [label]="'common.translating' | translate" /></div>
@@ -54,10 +63,10 @@
         }
       </div>
       <div class="sc-chat-input-row">
-        <input type="text" [ngModel]="messageText()" (ngModelChange)="messageText.set($event)"
-          [placeholder]="'user.studentConnect.chat.typeMessage' | translate" (keydown.enter)="send()" />
+        <input type="text" [ngModel]="messageText()" (ngModelChange)="onInput($event)"
+          [placeholder]="'messages.typeMessage' | translate" (keydown.enter)="send()" />
         <button type="button" class="sc-btn sc-btn--primary" (click)="send()" [disabled]="sending() || !messageText().trim()">
-          {{ 'user.studentConnect.chat.send' | translate }}
+          {{ 'messages.send' | translate }}
         </button>
       </div>
     }
