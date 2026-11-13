@@ -2,9 +2,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:tamilya/core/config/app_config.dart';
 import 'package:tamilya/core/network/api_exception.dart';
 import 'package:tamilya/core/network/json_utils.dart';
 import 'package:tamilya/core/reference/reference_data.dart';
+import 'package:tamilya/core/storage/token_storage.dart';
 import 'package:tamilya/features/admin_dashboard/data/repositories/admin_dashboard_repository_impl.dart';
 import 'package:tamilya/features/admin_dashboard/domain/entities/admin_entities.dart';
 import 'package:tamilya/features/admin_dashboard/domain/repositories/admin_dashboard_repository.dart';
@@ -14,6 +16,8 @@ import 'package:tamilya/features/approval/domain/approval_repository.dart';
 import 'package:tamilya/features/auth/domain/entities/app_user.dart';
 import 'package:tamilya/features/auth/domain/entities/auth_entities.dart';
 import 'package:tamilya/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:tamilya/features/chat/data/chat_repository.dart';
+import 'package:tamilya/features/chat/data/chat_socket.dart';
 import 'package:tamilya/features/community/data/repositories/community_repository_impl.dart';
 import 'package:tamilya/features/community/domain/entities/community.dart';
 import 'package:tamilya/features/community/domain/repositories/community_repository.dart';
@@ -905,10 +909,6 @@ class FakeStudentConnectRepository implements StudentConnectRepository {
   );
   final registered = <Map<String, Object?>>[];
   final mentorBodies = <Map<String, Object?>>[];
-  final sentMessages = <String>[];
-  var chat = <ChatMessage>[
-    const ChatMessage(id: 'm1', senderId: 's2', text: 'Vanakkam! How can I help?'),
-  ];
 
   @override
   Future<StudentConnectConfig> config() async => cfg;
@@ -939,25 +939,6 @@ class FakeStudentConnectRepository implements StudentConnectRepository {
     mentorBodies.add(body);
     return mine!;
   }
-
-  @override
-  Future<List<ChatThread>> threads() async => [
-        ChatThread(id: 't1', otherUserId: 's2', firstName: 'Anbu', lastMessage: chat.last.text, unread: 1),
-      ];
-
-  @override
-  Future<List<ChatMessage>> messages(String threadId, {String? before}) async => List.of(chat);
-
-  @override
-  Future<ChatMessage> send(String threadId, String text) async {
-    sentMessages.add(text);
-    final m = ChatMessage(id: 'm${chat.length + 1}', senderId: 'u1', text: text);
-    chat = [...chat, m];
-    return m;
-  }
-
-  @override
-  Future<void> markRead(String threadId) async {}
 
   final reportedUsers = <(String, String)>[];
   final blocked = <String>[];
@@ -1085,10 +1066,12 @@ List<Override> signedInOverrides(
   FakeProfileRepository? profile,
   FakeAdminToolsRepository? adminTools,
   FakeStudentConnectRepository? studentConnect,
+  FakeChatRepository? chat,
   FakeReferenceRepository? reference,
   FakeAdminStudentsRepository? adminStudents,
-}) =>
-    [
+}) {
+  final chatRepo = chat ?? FakeChatRepository();
+  return [
       authControllerProvider.overrideWith(() => FakeAuthController(user)),
       feedRepositoryProvider.overrideWithValue(feed ?? FakeFeedRepository()),
       homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
@@ -1100,9 +1083,64 @@ List<Override> signedInOverrides(
       profileRepositoryProvider.overrideWithValue(profile ?? FakeProfileRepository(user)),
       adminToolsRepositoryProvider.overrideWithValue(adminTools ?? FakeAdminToolsRepository()),
       studentConnectRepositoryProvider.overrideWithValue(studentConnect ?? FakeStudentConnectRepository()),
+      chatRepositoryProvider.overrideWithValue(chatRepo),
+      chatSocketProvider.overrideWithValue(FakeChatSocket(chatRepo)),
       referenceRepositoryProvider.overrideWithValue(reference ?? FakeReferenceRepository()),
       adminStudentsRepositoryProvider.overrideWithValue(adminStudents ?? FakeAdminStudentsRepository()),
       countriesProvider.overrideWith((ref) async => const [
             Country(id: 99, name: 'India', iso2: 'IN', dialCode: '+91', flagEmoji: ''),
           ]),
     ];
+}
+
+
+class FakeChatRepository implements ChatRepository {
+  final sentMessages = <String>[];
+  var chat = <ChatMessage>[
+    const ChatMessage(id: 'm1', conversationId: 't1', senderId: 's2', text: 'Vanakkam! How can I help?'),
+  ];
+
+  @override
+  Future<List<ChatConversation>> conversations() async => [
+        ChatConversation(id: 't1', otherUserId: 's2', otherName: 'Anbu', lastMessage: chat.last.text, unread: 1),
+      ];
+
+  @override
+  Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'}) async =>
+      ChatConversation(id: 't1', otherUserId: otherUserId, otherName: 'Anbu');
+
+  @override
+  Future<List<ChatMessage>> messages(String conversationId, {String? before}) async => List.of(chat);
+
+  @override
+  Future<ChatMessage> send(String conversationId, String text) async {
+    sentMessages.add(text);
+    final m = ChatMessage(id: 'm${chat.length + 1}', conversationId: conversationId, senderId: 'u1', text: text);
+    chat = [...chat, m];
+    return m;
+  }
+
+  @override
+  Future<void> markRead(String conversationId) async {}
+
+  @override
+  Future<int> unreadCount() async => 1;
+
+  @override
+  Future<void> registerDevice(String token, String platform) async {}
+
+  @override
+  Future<void> unregisterDevice(String token) async {}
+}
+
+/// Offline socket: never connects, so sends go through the repository (REST) path.
+class FakeChatSocket extends ChatSocket {
+  FakeChatSocket(ChatRepository repo)
+      : super(const AppConfig(apiBaseUrl: 'http://localhost/api', environment: AppEnvironment.dev), TokenStorage(), repo);
+
+  @override
+  void connect() {}
+
+  @override
+  void disconnect() {}
+}

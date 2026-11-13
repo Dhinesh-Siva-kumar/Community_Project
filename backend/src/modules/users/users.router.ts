@@ -24,6 +24,10 @@ router.delete('/blocks/:userId',  usersController.unblockMember);
 // location; deliberately NOT authorize('ADMIN') and NOT the same projection
 // as GET '/' below (see usersService.searchMembers). ───────────────────────
 router.get('/members', usersController.searchMembers);
+router.get('/members/suggestions', usersController.getMemberSuggestions);
+router.get('/members/:id', usersController.getMember);
+router.get('/members/:id/communities', usersController.getMemberCommunities);
+router.get('/members/:id/activity', usersController.getMemberActivity);
 
 // ── Admin — listing & audit ───────────────────────────────────────────────────
 router.get('/charts',       authorize('ADMIN'), usersController.getCharts);

@@ -49,12 +49,27 @@ export const studentConnectionRequestLimiter = rateLimit({
   message: { statusCode: 429, message: 'Too many connection requests, please try again later.' },
 });
 
-export const studentChatMessageLimiter = rateLimit({
+
+// Generic one-to-one chat REST sends (socket sends go through the same service
+// but not this limiter). Keyed per user, falling back to IP.
+export const chatMessageLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
   message: { statusCode: 429, message: 'Too many messages, please slow down.' },
+});
+
+// Opening a new conversation is the cold-message spam vector (anyone can message
+// anyone); get-or-create of an existing one counts too, which is fine at this cap.
+export const chatStartLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
+  message: { statusCode: 429, message: 'Too many new conversations, please try again later.' },
 });
 
 // Public contact form — no auth friction, so a tight per-IP cap is the main

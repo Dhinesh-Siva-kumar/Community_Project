@@ -134,14 +134,7 @@ export const CreateStudentReportDto = z.object({
   messageId: z.string().uuid().optional(),
 });
 
-export const SendChatMessageDto = z.object({
-  text: z.string().trim().min(1).max(2000),
-});
 
-export const ListChatMessagesQueryDto = z.object({
-  before: z.string().datetime({ offset: true }).optional(),
-  limit: optionalInt.pipe(z.number().int().min(1).max(100)).default(30),
-});
 
 // ─────────────────────────────────────────────────────────────
 // Admin — verification queue (Approval page "Student Verification" tab).
@@ -212,8 +205,6 @@ export type SearchStudentsQueryDtoType = z.infer<typeof SearchStudentsQueryDto>;
 export type CreateConnectionRequestDtoType = z.infer<typeof CreateConnectionRequestDto>;
 export type RejectVerificationDtoType = z.infer<typeof RejectVerificationDto>;
 export type CreateStudentReportDtoType = z.infer<typeof CreateStudentReportDto>;
-export type SendChatMessageDtoType = z.infer<typeof SendChatMessageDto>;
-export type ListChatMessagesQueryDtoType = z.infer<typeof ListChatMessagesQueryDto>;
 export type VerificationQueueQueryDtoType = z.infer<typeof VerificationQueueQueryDto>;
 export type AdminListStudentsQueryDtoType = z.infer<typeof AdminListStudentsQueryDto>;
 export type AdminListReportsQueryDtoType = z.infer<typeof AdminListReportsQueryDto>;

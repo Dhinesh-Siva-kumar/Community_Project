@@ -6,6 +6,8 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/chat/data/chat_socket.dart';
+import 'features/chat/data/push_service.dart';
 
 class TamilyaApp extends ConsumerWidget {
   const TamilyaApp({super.key});
@@ -13,6 +15,9 @@ class TamilyaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(languageProvider);
+    // Live chat socket + push registration follow the signed-in session.
+    ref.watch(chatSocketProvider);
+    ref.watch(pushServiceProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,

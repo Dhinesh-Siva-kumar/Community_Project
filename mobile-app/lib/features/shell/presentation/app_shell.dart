@@ -41,6 +41,7 @@ class AppShell extends ConsumerWidget {
               icon: const Icon(Icons.search),
               onPressed: () => context.push(AppRoutes.search),
             ),
+          if (!config.isAdmin) const MessagesButton(),
           const NotificationBell(),
           ProfileMenuButton(config: config),
           const SizedBox(width: 4),

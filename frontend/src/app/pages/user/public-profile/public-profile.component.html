@@ -1,0 +1,406 @@
+<div class="pp">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="pp-skel" aria-busy="true" [attr.aria-label]="'profile.public.loading' | translate">
+        <div class="pp-skel__cover pp-shimmer"></div>
+        <div class="pp-skel__head">
+          <div class="pp-skel__avatar pp-shimmer"></div>
+          <div class="pp-skel__lines">
+            <div class="pp-shimmer" style="height: 22px; width: 220px"></div>
+            <div class="pp-shimmer" style="height: 14px; width: 150px"></div>
+            <div class="pp-shimmer" style="height: 14px; width: 260px"></div>
+          </div>
+        </div>
+        <div class="pp-skel__tabs pp-shimmer"></div>
+        <div class="pp-skel__grid">
+          <div class="pp-shimmer pp-skel__card"></div>
+          <div class="pp-shimmer pp-skel__card"></div>
+        </div>
+      </div>
+    }
+
+    @case ('notfound') {
+      <div class="pp-state">
+        <div class="pp-state__icon"><i class="bi bi-person-slash"></i></div>
+        <h1>{{ 'profile.public.notFoundTitle' | translate }}</h1>
+        <p>{{ 'profile.public.notFoundText' | translate }}</p>
+        <button type="button" class="pp-btn pp-btn--primary" (click)="router.navigateByUrl('/user/search')">
+          <i class="bi bi-search"></i> {{ 'profile.public.findMembers' | translate }}
+        </button>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="pp-state">
+        <div class="pp-state__icon"><i class="bi bi-wifi-off"></i></div>
+        <h1>{{ 'profile.public.errorTitle' | translate }}</h1>
+        <p>{{ 'profile.public.errorText' | translate }}</p>
+        <button type="button" class="pp-btn pp-btn--primary" (click)="retry()">
+          <i class="bi bi-arrow-clockwise"></i> {{ 'profile.public.retry' | translate }}
+        </button>
+      </div>
+    }
+
+    @case ('ready') {
+      @if (profile(); as p) {
+        <!-- ── Header ─────────────────────────────────────────────── -->
+        <header class="pp-header">
+          <div class="pp-cover" aria-hidden="true"></div>
+          <div class="pp-header__body">
+            <div class="pp-avatar" [class.pp-avatar--trusted]="p.isTrusted">
+              @if (p.avatar) {
+                <img [src]="p.avatar | imageUrl" [alt]="p.displayName" appImageError />
+              } @else {
+                <span>{{ initial() }}</span>
+              }
+            </div>
+
+            <div class="pp-identity">
+              <h1 class="pp-name">
+                {{ p.displayName }}
+                @if (p.isTrusted) {
+                  <i class="bi bi-patch-check-fill pp-trusted" [title]="'profile.public.trusted' | translate"></i>
+                }
+              </h1>
+              <div class="pp-username">&#64;{{ p.userName }}</div>
+              @if (headline()) { <div class="pp-headline">{{ headline() }}</div> }
+              <ul class="pp-meta">
+                @if (location()) { <li><i class="bi bi-geo-alt"></i>{{ location() }}</li> }
+                @if (p.joinedAt) {
+                  <li><i class="bi bi-calendar3"></i>{{ 'profile.public.memberSince' | translate: { date: (p.joinedAt | date: 'MMM y') } }}</li>
+                }
+              </ul>
+              @if (completion() !== null) {
+                <div class="pp-completion" [title]="'profile.public.completion' | translate">
+                  <div class="pp-completion__bar"><span [style.width.%]="completion()"></span></div>
+                  <small>{{ 'profile.public.completionLabel' | translate: { percent: completion() } }}</small>
+                </div>
+              }
+            </div>
+
+            <div class="pp-actions">
+              @if (isSelf()) {
+                <a class="pp-btn pp-btn--primary" routerLink="/user/profile">
+                  <i class="bi bi-pencil-square"></i> {{ 'profile.public.edit' | translate }}
+                </a>
+              } @else {
+                <button type="button" class="pp-btn pp-btn--primary" [disabled]="starting()" (click)="message()">
+                  <i class="bi bi-chat-dots"></i> {{ 'messages.message' | translate }}
+                </button>
+              }
+              <button type="button" class="pp-btn" (click)="shareProfile()">
+                <i class="bi bi-share"></i> <span class="pp-btn__label">{{ 'profile.public.share' | translate }}</span>
+              </button>
+              @if (!isSelf()) {
+                <div class="pp-menu">
+                  <button type="button" class="pp-btn pp-btn--icon" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu"
+                          [attr.aria-label]="'profile.public.moreOptions' | translate" (click)="menuOpen.set(!menuOpen())">
+                    <i class="bi bi-three-dots"></i>
+                  </button>
+                  @if (menuOpen()) {
+                    <div class="pp-menu__backdrop" (click)="menuOpen.set(false)"></div>
+                    <div class="pp-menu__panel" role="menu">
+                      <button type="button" role="menuitem" (click)="shareProfile()"><i class="bi bi-link-45deg"></i>{{ 'profile.public.copyLink' | translate }}</button>
+                      <button type="button" role="menuitem" class="danger" [disabled]="blockBusy()" (click)="toggleBlock()">
+                        <i class="bi" [class.bi-slash-circle]="!p.isBlockedByMe" [class.bi-unlock]="p.isBlockedByMe"></i>
+                        {{ (p.isBlockedByMe ? 'profile.public.unblock' : 'profile.public.block') | translate }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- ── Tabs ─────────────────────────────────────────────── -->
+          <nav class="pp-tabs" role="tablist" [attr.aria-label]="'profile.public.sections' | translate">
+            @for (t of tabIds; track t; let i = $index) {
+              <button type="button" role="tab" class="pp-tab" [id]="'pp-tab-' + t"
+                      [class.is-active]="tab() === t" [attr.aria-selected]="tab() === t"
+                      [attr.tabindex]="tab() === t ? 0 : -1"
+                      (click)="selectTab(t)" (keydown)="onTabKey($event, i)">
+                <i class="bi" [ngClass]="tabIcons[t]"></i>
+                <span>{{ 'profile.public.tabs.' + t | translate }}</span>
+                @if (t === 'posts' && p.stats) { <em>{{ p.stats.posts }}</em> }
+                @if (t === 'communities' && p.stats) { <em>{{ p.stats.communities }}</em> }
+              </button>
+            }
+          </nav>
+        </header>
+
+        <!-- ── Panels ───────────────────────────────────────────────── -->
+        <main class="pp-panel" role="tabpanel" [attr.aria-labelledby]="'pp-tab-' + tab()">
+          @switch (tab()) {
+
+            <!-- Overview -->
+            @case ('overview') {
+              <div class="pp-grid">
+                <div class="pp-col">
+                  <section class="pp-card">
+                    <h2><i class="bi bi-person-vcard"></i>{{ 'profile.public.intro' | translate }}</h2>
+                    @if (p.bio) { <p class="pp-bio">{{ p.bio }}</p> }
+                    @else { <p class="pp-muted">{{ 'profile.public.noBio' | translate }}</p> }
+                    @if (p.interests?.length) {
+                      <div class="pp-chips">
+                        @for (i of p.interests; track i) { <span class="pp-chip">{{ i }}</span> }
+                      </div>
+                    }
+                  </section>
+
+                  <section class="pp-card">
+                    <div class="pp-card__head">
+                      <h2><i class="bi bi-journal-text"></i>{{ 'profile.public.recentPosts' | translate }}</h2>
+                      @if (recentPosts().length) { <button type="button" class="pp-link" (click)="selectTab('posts')">{{ 'profile.public.viewAll' | translate }}</button> }
+                    </div>
+                    @if (postList().loading && !postList().loaded) {
+                      <div class="pp-shimmer pp-line"></div><div class="pp-shimmer pp-line"></div>
+                    } @else if (!recentPosts().length) {
+                      <p class="pp-muted">{{ 'profile.public.noPosts' | translate }}</p>
+                    } @else {
+                      @for (post of recentPosts(); track post.id) {
+                        <article class="pp-mini">
+                          <div class="pp-mini__text">
+                            <p>{{ post.content }}</p>
+                            <small>{{ post.community?.name }} · {{ timeAgo(post.createdAt) }}</small>
+                          </div>
+                          @if (postThumb(post); as thumb) { <img [src]="thumb | imageUrl" alt="" appImageError loading="lazy" /> }
+                        </article>
+                      }
+                    }
+                  </section>
+                </div>
+
+                <aside class="pp-col">
+                  <section class="pp-card">
+                    <h2><i class="bi bi-bar-chart"></i>{{ 'profile.public.stats' | translate }}</h2>
+                    <div class="pp-stats">
+                      <button type="button" (click)="selectTab('posts')"><strong>{{ p.stats?.posts ?? 0 }}</strong><span>{{ 'profile.public.tabs.posts' | translate }}</span></button>
+                      <button type="button" (click)="selectTab('communities')"><strong>{{ p.stats?.communities ?? 0 }}</strong><span>{{ 'profile.public.tabs.communities' | translate }}</span></button>
+                    </div>
+                  </section>
+
+                  <section class="pp-card">
+                    <h2><i class="bi bi-info-circle"></i>{{ 'profile.public.basics' | translate }}</h2>
+                    <dl class="pp-dl">
+                      @if (p.occupation) { <div><dt>{{ 'profile.public.occupation' | translate }}</dt><dd>{{ p.occupation }}</dd></div> }
+                      @if (p.company) { <div><dt>{{ 'profile.public.company' | translate }}</dt><dd>{{ p.company }}</dd></div> }
+                      @if (location()) { <div><dt>{{ 'profile.public.location' | translate }}</dt><dd>{{ location() }}</dd></div> }
+                      @if (p.joinedAt) { <div><dt>{{ 'profile.public.joined' | translate }}</dt><dd>{{ p.joinedAt | date: 'mediumDate' }}</dd></div> }
+                    </dl>
+                  </section>
+
+                  <section class="pp-card">
+                    <div class="pp-card__head">
+                      <h2><i class="bi bi-activity"></i>{{ 'profile.public.recentActivity' | translate }}</h2>
+                      @if (recentActivity().length) { <button type="button" class="pp-link" (click)="selectTab('activity')">{{ 'profile.public.viewAll' | translate }}</button> }
+                    </div>
+                    @if (activityList().loading && !activityList().loaded) {
+                      <div class="pp-shimmer pp-line"></div><div class="pp-shimmer pp-line"></div>
+                    } @else if (!recentActivity().length) {
+                      <p class="pp-muted">{{ 'profile.public.noActivity' | translate }}</p>
+                    } @else {
+                      <ul class="pp-feed pp-feed--compact">
+                        @for (a of recentActivity(); track a.type + a.id) {
+                          <li>
+                            <i class="bi" [class.bi-journal-plus]="a.type === 'POST'" [class.bi-chat-left-text]="a.type === 'COMMENT'" [class.bi-people]="a.type === 'JOINED'"></i>
+                            <div>
+                              <span>{{ 'profile.public.activity.' + a.type | translate }} <a [routerLink]="['/user/community', a.communityId]">{{ a.communityName }}</a></span>
+                              <small>{{ timeAgo(a.createdAt) }}</small>
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </section>
+                </aside>
+              </div>
+            }
+
+            <!-- About -->
+            @case ('about') {
+              <div class="pp-grid pp-grid--about">
+                <section class="pp-card">
+                  <h2><i class="bi bi-person"></i>{{ 'profile.public.personal' | translate }}</h2>
+                  <dl class="pp-dl">
+                    <div><dt>{{ 'profile.public.fullName' | translate }}</dt><dd>{{ p.displayName }}</dd></div>
+                    <div><dt>{{ 'profile.public.username' | translate }}</dt><dd>&#64;{{ p.userName }}</dd></div>
+                    @if (location()) { <div><dt>{{ 'profile.public.location' | translate }}</dt><dd>{{ location() }}</dd></div> }
+                    @if (p.joinedAt) { <div><dt>{{ 'profile.public.joined' | translate }}</dt><dd>{{ p.joinedAt | date: 'mediumDate' }}</dd></div> }
+                  </dl>
+                  <p class="pp-note"><i class="bi bi-shield-lock"></i>{{ 'profile.public.privacyNote' | translate }}</p>
+                </section>
+
+                <section class="pp-card">
+                  <h2><i class="bi bi-briefcase"></i>{{ 'profile.public.professional' | translate }}</h2>
+                  @if (p.occupation || p.company || p.professionalCategory || p.bio) {
+                    <dl class="pp-dl">
+                      @if (p.occupation) { <div><dt>{{ 'profile.public.occupation' | translate }}</dt><dd>{{ p.occupation }}</dd></div> }
+                      @if (p.company) { <div><dt>{{ 'profile.public.company' | translate }}</dt><dd>{{ p.company }}</dd></div> }
+                      @if (p.professionalCategory) { <div><dt>{{ 'profile.public.industry' | translate }}</dt><dd>{{ p.professionalCategory }}</dd></div> }
+                    </dl>
+                    @if (p.bio) { <p class="pp-bio">{{ p.bio }}</p> }
+                  } @else { <p class="pp-muted">{{ 'profile.public.nothingShared' | translate }}</p> }
+                </section>
+
+                @if (hasEducation()) {
+                  <section class="pp-card">
+                    <h2><i class="bi bi-mortarboard"></i>{{ 'profile.public.education' | translate }}</h2>
+                    <dl class="pp-dl">
+                      @if (p.institution) { <div><dt>{{ 'profile.public.institution' | translate }}</dt><dd>{{ p.institution }}</dd></div> }
+                      @if (p.course) { <div><dt>{{ 'profile.public.course' | translate }}</dt><dd>{{ p.course }}</dd></div> }
+                      @if (p.graduationYear) { <div><dt>{{ 'profile.public.graduation' | translate }}</dt><dd>{{ p.graduationYear }}</dd></div> }
+                    </dl>
+                  </section>
+                }
+
+                @if (p.interests?.length) {
+                  <section class="pp-card">
+                    <h2><i class="bi bi-stars"></i>{{ 'profile.public.interests' | translate }}</h2>
+                    <div class="pp-chips">@for (i of p.interests; track i) { <span class="pp-chip">{{ i }}</span> }</div>
+                  </section>
+                }
+
+                @if (hasLinks()) {
+                  <section class="pp-card">
+                    <h2><i class="bi bi-link-45deg"></i>{{ 'profile.public.links' | translate }}</h2>
+                    <ul class="pp-links">
+                      @if (p.website) { <li><a [href]="websiteHref(p.website)" target="_blank" rel="noopener noreferrer nofollow"><i class="bi bi-globe2"></i>{{ websiteLabel(p.website) }}</a></li> }
+                      @if (p.linkedinUrl) { <li><a [href]="websiteHref(p.linkedinUrl)" target="_blank" rel="noopener noreferrer nofollow"><i class="bi bi-linkedin"></i>LinkedIn</a></li> }
+                    </ul>
+                  </section>
+                }
+              </div>
+            }
+
+            <!-- Posts -->
+            @case ('posts') {
+              <div class="pp-stack">
+                @for (post of postList().items; track post.id) {
+                  <article class="pp-post">
+                    <header>
+                      <div class="pp-post__who">
+                        <strong>{{ p.displayName }}</strong>
+                        <small>
+                          <a [routerLink]="['/user/community', post.communityId]">{{ post.community?.name }}</a>
+                          · {{ post.createdAt | date: 'medium' }}
+                        </small>
+                      </div>
+                    </header>
+                    @if (post.content) { <p class="pp-post__text">{{ post.content }}</p> }
+                    @if (post.images.length) {
+                      <div class="pp-post__images" [class.is-single]="post.images!.length === 1">
+                        @for (img of post.images!.slice(0, 4); track img; let i = $index) {
+                          <button type="button" (click)="openViewer(post.images!, i)" [attr.aria-label]="'profile.public.openImage' | translate">
+                            <img [src]="img | imageUrl" alt="" appImageError loading="lazy" />
+                            @if (i === 3 && post.images!.length > 4) { <span class="more">+{{ post.images!.length - 4 }}</span> }
+                          </button>
+                        }
+                      </div>
+                    }
+                    @if (post.video) { <app-post-video [src]="post.video" /> }
+                    <footer>
+                      <button type="button" class="pp-react" [class.is-on]="post.isLiked" (click)="toggleLike(post)" [attr.aria-pressed]="!!post.isLiked">
+                        <i class="bi" [class.bi-heart]="!post.isLiked" [class.bi-heart-fill]="post.isLiked"></i>{{ post._count?.likes ?? 0 }}
+                      </button>
+                      <a class="pp-react" [routerLink]="['/user/community', post.communityId]" [queryParams]="{ post: post.id }">
+                        <i class="bi bi-chat"></i>{{ post._count?.comments ?? 0 }}
+                      </a>
+                    </footer>
+                  </article>
+                }
+                @if (postList().loading) { <div class="pp-shimmer pp-post-skel"></div> }
+                @if (postList().loaded && !postList().items.length) {
+                  <div class="pp-empty"><i class="bi bi-journal-x"></i><p>{{ 'profile.public.noPosts' | translate }}</p></div>
+                }
+                @if (postList().hasMore && postList().loaded && !postList().loading) {
+                  <button type="button" class="pp-btn pp-more" (click)="loadMorePosts()">{{ 'profile.public.loadMore' | translate }}</button>
+                }
+              </div>
+            }
+
+            <!-- Activity -->
+            @case ('activity') {
+              @if (activityList().items.length) {
+                <ul class="pp-feed">
+                  @for (a of activityList().items; track a.type + a.id) {
+                    <li>
+                      <span class="pp-feed__dot"><i class="bi" [class.bi-journal-plus]="a.type === 'POST'" [class.bi-chat-left-text]="a.type === 'COMMENT'" [class.bi-people]="a.type === 'JOINED'"></i></span>
+                      <div class="pp-feed__body">
+                        <div>{{ 'profile.public.activity.' + a.type | translate }} <a [routerLink]="['/user/community', a.communityId]">{{ a.communityName }}</a></div>
+                        @if (a.text) { <blockquote>{{ a.text }}</blockquote> }
+                        <small>{{ a.createdAt | date: 'medium' }}</small>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              } @else if (activityList().loading) {
+                <div class="pp-shimmer pp-post-skel"></div>
+              } @else if (activityList().loaded) {
+                <div class="pp-empty"><i class="bi bi-activity"></i><p>{{ 'profile.public.noActivity' | translate }}</p></div>
+              }
+              @if (activityList().hasMore && activityList().loaded && !activityList().loading) {
+                <button type="button" class="pp-btn pp-more" (click)="loadMoreActivity()">{{ 'profile.public.loadMore' | translate }}</button>
+              }
+            }
+
+            <!-- Communities -->
+            @case ('communities') {
+              @if (communityList().items.length) {
+                <div class="pp-cgrid">
+                  @for (c of communityList().items; track c.id) {
+                    <a class="pp-community" [routerLink]="['/user/community', c.id]">
+                      <div class="pp-community__img">
+                        @if (c.image) { <img [src]="c.image | imageUrl" alt="" appImageError loading="lazy" /> }
+                        @else { <span>{{ c.name.charAt(0).toUpperCase() }}</span> }
+                      </div>
+                      <div class="pp-community__body">
+                        <strong>{{ c.name }}</strong>
+                        @if (c.description) { <p>{{ c.description }}</p> }
+                        <small>{{ 'profile.public.joinedOn' | translate: { date: (c.joinedAt | date: 'mediumDate') } }}</small>
+                      </div>
+                    </a>
+                  }
+                </div>
+              } @else if (communityList().loading) {
+                <div class="pp-shimmer pp-post-skel"></div>
+              } @else if (communityList().loaded) {
+                <div class="pp-empty"><i class="bi bi-people"></i><p>{{ 'profile.public.noCommunities' | translate }}</p></div>
+              }
+              @if (communityList().hasMore && communityList().loaded && !communityList().loading) {
+                <button type="button" class="pp-btn pp-more" (click)="loadMoreCommunities()">{{ 'profile.public.loadMore' | translate }}</button>
+              }
+            }
+
+            <!-- Media -->
+            @case ('media') {
+              @if (mediaList().items.length) {
+                <div class="pp-media">
+                  @for (post of mediaList().items; track post.id) {
+                    @if (post.images.length) {
+                      @for (img of post.images!; track img; let i = $index) {
+                        <button type="button" class="pp-media__tile" (click)="openViewer(post.images!, i)" [attr.aria-label]="'profile.public.openImage' | translate">
+                          <img [src]="img | imageUrl" alt="" appImageError loading="lazy" />
+                        </button>
+                      }
+                    } @else if (post.video) {
+                      <div class="pp-media__tile pp-media__tile--video"><app-post-video [src]="post.video" /></div>
+                    }
+                  }
+                </div>
+              } @else if (mediaList().loading) {
+                <div class="pp-shimmer pp-post-skel"></div>
+              } @else if (mediaList().loaded) {
+                <div class="pp-empty"><i class="bi bi-images"></i><p>{{ 'profile.public.noMedia' | translate }}</p></div>
+              }
+              @if (mediaList().hasMore && mediaList().loaded && !mediaList().loading) {
+                <button type="button" class="pp-btn pp-more" (click)="loadMoreMedia()">{{ 'profile.public.loadMore' | translate }}</button>
+              }
+            }
+          }
+        </main>
+
+        <app-image-viewer [images]="viewerImages()" [isOpen]="viewerOpen()" [initialIndex]="viewerIndex()" (close)="viewerOpen.set(false)" />
+      }
+    }
+  }
+</div>

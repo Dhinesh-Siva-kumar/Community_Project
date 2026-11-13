@@ -5,6 +5,7 @@ import { ApiService } from './api.service';
 import {
   User, UserDetail, UserListResponse, AuditLog, AuditLogResponse,
   NotificationType, PaginatedResponse, DashboardStats, ChartData, BlockedMember,
+  MemberPreview, MemberSuggestion, MemberProfile, ProfileCommunity, ProfileActivity,
 } from '../models';
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
@@ -88,6 +89,30 @@ export class UserService {
   /** Permanently deletes the signed-in user's own account (Play / App Store requirement). */
   deleteOwnAccount(): Observable<{ success: boolean; message: string }> {
     return this.api.delete<{ success: boolean; message: string }>('/users/me', { confirm: 'DELETE' });
+  }
+
+  /** Active members matching `search` (name or username); excludes you, admins and blocked pairs. */
+  searchMembers(search: string, page = 1, limit = 12): Observable<PaginatedResponse<MemberPreview>> {
+    return this.api.get<PaginatedResponse<MemberPreview>>('/users/members', { search, page, limit });
+  }
+
+  /** People you share communities with and have not messaged yet. `offset` pages through them. */
+  getMemberSuggestions(limit = 8, offset = 0): Observable<MemberSuggestion[]> {
+    return this.api.get<MemberSuggestion[]>('/users/members/suggestions', { limit, offset });
+  }
+
+  /** Public profile of any member (404 when missing, inactive or blocked in either direction). */
+  getMemberProfile(userId: string): Observable<MemberProfile> {
+    return this.api.get<MemberProfile>(`/users/members/${userId}`);
+  }
+
+  getMemberCommunities(userId: string, page = 1, limit = 12): Observable<PaginatedResponse<ProfileCommunity>> {
+    return this.api.get<PaginatedResponse<ProfileCommunity>>(`/users/members/${userId}/communities`, { page, limit });
+  }
+
+  getMemberActivity(userId: string, page = 1, limit = 15): Observable<{ data: ProfileActivity[]; page: number; limit: number; hasMore: boolean }> {
+    return this.api.get<{ data: ProfileActivity[]; page: number; limit: number; hasMore: boolean }>(
+      `/users/members/${userId}/activity`, { page, limit });
   }
 
   getBlockedMembers(): Observable<BlockedMember[]> {

@@ -9,8 +9,6 @@ import {
   CreateConnectionRequestDto,
   RejectVerificationDto,
   CreateStudentReportDto,
-  SendChatMessageDto,
-  ListChatMessagesQueryDto,
   VerificationQueueQueryDto,
   AdminListStudentsQueryDto,
   AdminSetStudentActiveDto,
@@ -124,36 +122,6 @@ export async function createReport(req: Request, res: Response, next: NextFuncti
 export async function blockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await studentConnectService.blockUser(req.user!.sub, req.params['userId'] as string);
-    res.json(result);
-  } catch (err) { next(err); }
-}
-
-export async function listChatThreads(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const result = await studentConnectService.listChatThreads(req.user!.sub);
-    res.json(result);
-  } catch (err) { next(err); }
-}
-
-export async function listChatMessages(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const query = ListChatMessagesQueryDto.parse(req.query);
-    const result = await studentConnectService.listChatMessages(req.user!.sub, req.params['id'] as string, query);
-    res.json(result);
-  } catch (err) { next(err); }
-}
-
-export async function sendChatMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const body = SendChatMessageDto.parse(req.body);
-    const result = await studentConnectService.sendChatMessage(req.user!.sub, req.params['id'] as string, body.text);
-    res.status(201).json(result);
-  } catch (err) { next(err); }
-}
-
-export async function markThreadRead(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const result = await studentConnectService.markThreadRead(req.user!.sub, req.params['id'] as string);
     res.json(result);
   } catch (err) { next(err); }
 }

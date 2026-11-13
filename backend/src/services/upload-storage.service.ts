@@ -33,7 +33,7 @@ export const UPLOAD_SUBDIRS = [
 // Folder names a client may request via the generic /api/upload endpoint's
 // `folder` field. Anything else is rejected — prevents path traversal /
 // writing outside the uploads root via an arbitrary folder value.
-export const ALLOWED_UPLOAD_FOLDERS = ['communities', 'student-connect'] as const;
+export const ALLOWED_UPLOAD_FOLDERS = ['communities', 'student-connect', 'chat'] as const;
 export type AllowedUploadFolder = (typeof ALLOWED_UPLOAD_FOLDERS)[number];
 
 export function isAllowedUploadFolder(value: unknown): value is AllowedUploadFolder {
@@ -92,7 +92,14 @@ const jpegAttempt = (quality: number): EncodeAttempt => ({
  * file); one with an alpha channel has to stay PNG, and degrades through
  * palette quantisation instead.
  */
-function encodeAttempts(format: string, hasAlpha: boolean): EncodeAttempt[] {
+function encodeAttempts(format: string, hasAlpha: boolean, preferWebp = false): EncodeAttempt[] {
+  // Opaque photos (JPEG, or PNG without transparency) go to WebP; animated/alpha images keep their own path.
+  if (preferWebp && (format === 'jpeg' || (format === 'png' && !hasAlpha))) {
+    return [80, 72, 64, 56].map((quality) => ({
+      format: 'webp',
+      apply: (p: Sharp) => p.webp({ quality, effort: 5 }),
+    }));
+  }
   switch (format) {
     case 'png':
       return [
@@ -114,6 +121,28 @@ function encodeAttempts(format: string, hasAlpha: boolean): EncodeAttempt[] {
   }
 }
 
+/** How hard an upload folder's images are squeezed. */
+interface ImageProfile {
+  maxDimension: number;
+  targetBytes: number;
+  /** Re-encode opaque JPEG/PNG photos as WebP (about a third smaller at the same visual quality). */
+  preferWebp: boolean;
+  /** Re-encode even when already small enough, to strip EXIF/GPS from the stored copy. */
+  alwaysReencode: boolean;
+}
+
+const DEFAULT_PROFILE = (): ImageProfile => ({
+  maxDimension: env.IMAGE_MAX_DIMENSION,
+  targetBytes: env.IMAGE_TARGET_BYTES,
+  preferWebp: false,
+  alwaysReencode: false,
+});
+
+/** Chat photos: sized for a phone screen, like WhatsApp / Messenger (1600px long edge, WebP, ~350KB). */
+const CHAT_PROFILE: ImageProfile = { maxDimension: 1600, targetBytes: 350 * 1024, preferWebp: true, alwaysReencode: true };
+
+const profileForFolder = (folder?: string): ImageProfile => (folder === 'chat' ? CHAT_PROFILE : DEFAULT_PROFILE());
+
 interface CompressedImage {
   buffer: Buffer;
   /** Set only when the re-encode changed format, e.g. an opaque PNG to JPEG. */
@@ -133,20 +162,20 @@ interface CompressedImage {
  * Never throws: callers have already validated the image, so a compression
  * failure must degrade to storing the original rather than losing an upload.
  */
-async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
+async function compressImageBuffer(buffer: Buffer, profile: ImageProfile = DEFAULT_PROFILE()): Promise<CompressedImage> {
   try {
     const metadata = await sharp(buffer, { failOn: 'none' }).metadata();
     const format = metadata.format;
     if (!format || !COMPRESSIBLE_FORMATS.has(format)) return { buffer };
 
     const longEdge = Math.max(metadata.width ?? 0, metadata.height ?? 0);
-    const overWeight = buffer.byteLength > env.IMAGE_TARGET_BYTES;
-    const overSized = longEdge > env.IMAGE_MAX_DIMENSION;
-    if (!overWeight && !overSized) return { buffer };
+    const overWeight = buffer.byteLength > profile.targetBytes;
+    const overSized = longEdge > profile.maxDimension;
+    if (!overWeight && !overSized && !profile.alwaysReencode) return { buffer };
 
     let best: CompressedImage | null = null;
 
-    for (const attempt of encodeAttempts(format, Boolean(metadata.hasAlpha))) {
+    for (const attempt of encodeAttempts(format, Boolean(metadata.hasAlpha), profile.preferWebp)) {
       // A fresh pipeline per attempt — output options accumulate on a Sharp
       // instance, so reusing one across attempts would blend them.
       const pipeline = sharp(buffer, { failOn: 'none' })
@@ -154,8 +183,8 @@ async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
         // land sideways otherwise) and drops EXIF/XMP/IPTC with it.
         .rotate()
         .resize({
-          width: env.IMAGE_MAX_DIMENSION,
-          height: env.IMAGE_MAX_DIMENSION,
+          width: profile.maxDimension,
+          height: profile.maxDimension,
           fit: 'inside',
           withoutEnlargement: true,
         });
@@ -167,11 +196,14 @@ async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
           ...(attempt.format === format ? {} : { extension: EXTENSION_FOR_FORMAT[attempt.format] }),
         };
       }
-      if (candidate.byteLength <= env.IMAGE_TARGET_BYTES) break;
+      if (candidate.byteLength <= profile.targetBytes) break;
     }
 
-    // Re-encoding can enlarge an already well-optimised file; keep the smaller.
-    return best && best.buffer.byteLength < buffer.byteLength ? best : { buffer };
+    // Re-encoding can enlarge an already well-optimised file; keep the smaller, unless the original still
+    // carries metadata (EXIF/GPS) that the re-encoded copy has stripped.
+    if (!best) return { buffer };
+    const keepOriginal = best.buffer.byteLength >= buffer.byteLength && !(profile.alwaysReencode && metadata.exif);
+    return keepOriginal ? { buffer } : best;
   } catch {
     return { buffer };
   }
@@ -235,7 +267,7 @@ export async function saveBufferToFile(buffer: Buffer, originalName: string, fol
     fs.mkdirSync(targetDir, { recursive: true });
   }
 
-  const compressed = await compressImageBuffer(buffer);
+  const compressed = await compressImageBuffer(buffer, profileForFolder(folder));
   // The extension comes from the bytes, never the client's filename: a
   // `.html`/`.svg` name on a valid image would otherwise be served back as a
   // script-capable document from our origin.

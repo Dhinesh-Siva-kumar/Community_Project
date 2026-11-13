@@ -10,8 +10,28 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../chat/presentation/chat_providers.dart';
 import '../../../notifications/presentation/notifications_providers.dart';
 import '../nav_config.dart';
+
+/// App-bar Messages shortcut with the unread chat count (hidden on error / zero).
+class MessagesButton extends ConsumerWidget {
+  const MessagesButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(chatUnreadProvider).value ?? 0;
+    return IconButton(
+      tooltip: count > 0 ? tr('Messages ($count unread)') : tr('Messages'),
+      onPressed: () => context.push(AppRoutes.messages),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: const Icon(Icons.chat_bubble_outline),
+      ),
+    );
+  }
+}
 
 /// App-bar bell with the unread count (hidden on error / zero).
 class NotificationBell extends ConsumerWidget {

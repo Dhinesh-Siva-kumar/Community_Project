@@ -15,6 +15,7 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/chat/presentation/chat_screens.dart';
 import '../../features/community/domain/entities/community.dart';
 import '../../features/community/presentation/screens/community_detail_screen.dart';
 import '../../features/community/presentation/screens/community_form_screen.dart';
@@ -33,6 +34,7 @@ import '../../features/listings/presentation/forms/event_form_screen.dart';
 import '../../features/listings/presentation/forms/job_form_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listings_screen.dart';
+import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
@@ -46,7 +48,6 @@ import '../../features/student_connect/data/student_connect_repository.dart';
 import '../../features/student_connect/presentation/admin_student_detail.dart';
 import '../../features/student_connect/presentation/admin_students_screen.dart';
 import '../../features/student_connect/presentation/catalogue_screens.dart';
-import '../../features/student_connect/presentation/chat_screens.dart';
 import '../../features/student_connect/presentation/student_connect_screens.dart';
 import '../../features/student_connect/presentation/student_forms.dart';
 import '../widgets/coming_soon_screen.dart';
@@ -91,6 +92,7 @@ abstract final class AppRoutes {
   static String adminUserDetail(String id) => '/admin/users/${Uri.encodeComponent(id)}';
   static const adminNewUser = '/admin/users/new';
   static const myPosts = '/my-posts';
+  static const messages = '/messages';
   static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
   static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
   static String adminUniversity(int id) => '/admin/students/university/$id';
@@ -100,6 +102,8 @@ abstract final class AppRoutes {
       '${communityDetail(communityId)}/posts/${Uri.encodeComponent(postId)}/edit';
   static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
+  static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
+  static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
 
   /// `/jobs/:id`, `/business/:id` or `/events/:id`.
   static String newListing(ListingKind kind) => '/${kind.api}/new';
@@ -222,6 +226,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: AppRoutes.events, builder: (_, _) => _more(NavConfig.user, const EventsScreen())),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      GoRoute(
+        path: AppRoutes.messages,
+        builder: (_, _) => const MessagesScreen(),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/members/:userId',
+        builder: (_, state) => MemberProfileScreen(userId: state.pathParameters['userId']!),
+      ),
       GoRoute(path: AppRoutes.myPosts, builder: (_, _) => _more(NavConfig.user, const AllMyPostsScreen())),
       GoRoute(
         path: AppRoutes.studentConnect,
@@ -234,11 +253,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'mentor',
             builder: (_, state) => MentorFormScreen(profile: state.extra! as StudentProfile),
-          ),
-          GoRoute(
-            path: 'chat/:threadId',
-            builder: (_, state) =>
-                ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
           ),
           GoRoute(
             path: ':userId',

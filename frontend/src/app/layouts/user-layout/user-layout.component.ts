@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AuthPromptService } from '../../core/services/auth-prompt.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ChatService } from '../../core/services/chat.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
@@ -24,6 +25,8 @@ interface NavItem {
    * recently-launched module. No existing precedent to copy; added for
    * Student Connect (STUDENT_CONNECT_SPEC.md §3). */
   badge?: string;
+  /** Live unread count shown as a pill (Messages). */
+  count?: number;
 }
 
 // Catalog keys, not display text — the template pipes them through
@@ -35,6 +38,7 @@ const ROUTE_TITLES: Record<string, string> = {
   business:  'nav.business',
   events:    'nav.events',
   jobs:      'nav.jobs',
+  messages:  'nav.messages',
   profile:   'nav.profile',
   notifications: 'nav.notifications',
   'student-connect': 'nav.studentConnect',
@@ -53,6 +57,7 @@ export class UserLayoutComponent {
   private authPromptService = inject(AuthPromptService);
   private layoutService = inject(LayoutService);
   private router = inject(Router);
+  chat = inject(ChatService);
   // Read directly here (same services the standalone app-theme-toggle /
   // app-notification-panel header widgets use) so the mobile-only profile
   // dropdown copies below (see the template) can show the same live theme
@@ -90,6 +95,9 @@ export class UserLayoutComponent {
   // since /user/profile is a guarded route a guest can't reach anyway.
   navItems = computed<NavItem[]>(() => [
     { label: 'nav.home',      icon: 'bi-house-door',     route: '/home',           sectionLabel: 'nav.section.main'    },
+    ...(this.authService.isAuthenticated()
+      ? [{ label: 'nav.messages', icon: 'bi-chat-dots', route: '/user/messages', count: this.chat.unreadCount() } as NavItem]
+      : []),
     { label: 'nav.community', icon: 'bi-people',         route: '/user/community', sectionLabel: 'nav.section.explore' },
     { label: 'nav.business',  icon: 'bi-shop',           route: '/user/business'                                       },
     { label: 'nav.jobs',      icon: 'bi-briefcase',      route: '/user/jobs'                                           },
@@ -129,7 +137,8 @@ export class UserLayoutComponent {
   private updatePageTitle(url: string): void {
     const path = url.split('?')[0].split('#')[0];
     const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
-    const segment = segments[segments.length - 1] ?? '';
+    // `/user/messages/<conversationId>`: the last segment is an id, the page is still Messages.
+    const segment = segments[1] === 'messages' ? 'messages' : (segments[segments.length - 1] ?? '');
     this.isHomeRoute.set(segment === 'home' || segment === 'dashboard');
     if (segment === 'home' && !this.authService.isAuthenticated()) {
       this.pageTitle.set('nav.guestPortal');

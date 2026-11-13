@@ -378,3 +378,226 @@ test('a community that kept the official name but lost its flags is reused, not 
   assert.equal(result.matchedBy, 'name');
   assert.equal((await db('communities').where({ name: 'Tamilya' }).count({ n: '*' }).first())?.n, '1');
 });
+
+// ── one-to-one chat ──────────────────────────────────────────────────────
+async function mkConnectedPair(label: string) {
+  const { env } = await import('../src/config/env');
+  (env as { STUDENT_CONNECT_MODEL: string }).STUDENT_CONNECT_MODEL = 'IN_APP_CHAT';
+  const a = await mkUser(`${label}a`);
+  const b = await mkUser(`${label}b`);
+  const [x, y] = [a.id, b.id].sort();
+  await db('student_connections').insert({ user_a_id: x, user_b_id: y });
+  return { a, b };
+}
+
+test('chat: only connected users can start a conversation, get-or-create is idempotent', async () => {
+  const { a, b } = await mkConnectedPair('chs');
+  const stranger = await mkUser('chstranger');
+
+  const denied = await api('POST', '/chat/conversations', stranger.token, { otherUserId: a.id, contextType: 'student_connect' });
+  assert.equal(denied.status, 403);
+
+  const first = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const second = await api('POST', '/chat/conversations', b.token, { otherUserId: a.id, contextType: 'student_connect' });
+  assert.equal(first.status, 200);
+  assert.equal(first.json['id'], second.json['id']);
+});
+
+test('chat: outsiders cannot read, send to or mark-read a conversation', async () => {
+  const { a, b } = await mkConnectedPair('chx');
+  const outsider = await mkUser('chxout');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const id = conv.json['id'] as string;
+
+  assert.equal((await api('GET', `/chat/conversations/${id}/messages`, outsider.token)).status, 404);
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, outsider.token, { text: 'hi' })).status, 404);
+  assert.equal((await api('POST', `/chat/conversations/${id}/read`, outsider.token)).status, 404);
+});
+
+test('chat: send creates an unread message, reading flips read_at, blocks stop sending', async () => {
+  const { a, b } = await mkConnectedPair('chr');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const id = conv.json['id'] as string;
+
+  const sent = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'hello' });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.json['readAt'], null);
+  assert.equal((await api('GET', '/chat/unread-count', b.token)).json['count'], 1);
+  assert.equal((await api('GET', '/chat/unread-count', a.token)).json['count'], 0);
+
+  assert.equal((await api('POST', `/chat/conversations/${id}/read`, b.token)).status, 200);
+  assert.equal((await api('GET', '/chat/unread-count', b.token)).json['count'], 0);
+  const msgs = await api('GET', `/chat/conversations/${id}/messages`, a.token);
+  assert.ok((msgs.json as unknown as Array<{ readAt: string | null }>)[0]?.readAt);
+
+  await db('student_blocks').insert({ blocker_user_id: b.id, blocked_user_id: a.id });
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'again' })).status, 403);
+});
+
+test('chat sockets: message and read receipt arrive live, outsiders receive nothing', async () => {
+  const { io: connect } = await import('socket.io-client');
+  const { createSocketIOServer } = await import('../src/services/notifications.gateway');
+  const { initChatGateway } = await import('../src/modules/chat/chat.gateway');
+  const http = await import('http');
+
+  const { a, b } = await mkConnectedPair('chws');
+  const outsider = await mkUser('chwsout');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const convId = conv.json['id'] as string;
+
+  const httpServer = http.createServer();
+  initChatGateway(createSocketIOServer(httpServer));
+  await new Promise<void>((r) => httpServer.listen(0, r));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/chat`;
+
+  const open = (token: string) => new Promise<ReturnType<typeof connect>>((resolve, reject) => {
+    const s = connect(url, { auth: { token }, transports: ['websocket'] });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+  const sockA = await open(a.token);
+  const sockB = await open(b.token);
+  const sockOut = await open(outsider.token);
+  const outsiderEvents: string[] = [];
+  sockOut.onAny((e) => outsiderEvents.push(e));
+
+  try {
+    const gotMessage = new Promise<{ text: string; deliveredAt: string | null }>((r) => sockB.once('chat:message', r));
+    const sentAck = await sockA.emitWithAck('chat:send', { conversationId: convId, text: 'live hello' });
+    assert.equal(sentAck.ok, true);
+    const received = await gotMessage;
+    assert.equal(received.text, 'live hello');
+    assert.ok(received.deliveredAt, 'recipient was online, so the message is delivered');
+
+    const gotRead = new Promise<{ readerId: string }>((r) => sockA.once('chat:read', r));
+    assert.equal((await sockB.emitWithAck('chat:read', { conversationId: convId })).ok, true);
+    assert.equal((await gotRead).readerId, b.id);
+
+    const denied = await sockOut.emitWithAck('chat:send', { conversationId: convId, text: 'intrude' });
+    assert.equal(denied.ok, false);
+    assert.deepEqual(outsiderEvents, []);
+
+    // Offline recipient: the message stays undelivered until they reconnect, then the sender is told.
+    sockB.close();
+    await new Promise((r) => setTimeout(r, 300));
+    const offlineAck = await sockA.emitWithAck('chat:send', { conversationId: convId, text: 'while you were away' });
+    assert.equal(offlineAck.ok, true);
+    assert.equal((offlineAck.data as { deliveredAt: string | null }).deliveredAt, null);
+    const gotDelivered = new Promise<{ conversationId: string }>((r) => sockA.once('chat:delivered', r));
+    const sockB2 = await open(b.token);
+    try {
+      assert.equal((await gotDelivered).conversationId, convId);
+    } finally {
+      sockB2.close();
+    }
+  } finally {
+    sockA.close(); sockB.close(); sockOut.close();
+    await new Promise((r) => httpServer.close(r));
+  }
+});
+
+test('chat: any two active members can chat directly; self, inactive and blocked targets are refused', async () => {
+  const a = await mkUser('chda');
+  const b = await mkUser('chdb');
+  const inactive = await mkUser('chdi', { is_active: false });
+
+  const started = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id });
+  assert.equal(started.status, 200);
+  assert.equal((started.json['otherUser'] as { id: string }).id, b.id);
+  const again = await api('POST', '/chat/conversations', b.token, { otherUserId: a.id, contextType: 'direct' });
+  assert.equal(again.json['id'], started.json['id'], 'one conversation per pair');
+
+  const id = started.json['id'] as string;
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'hi there' })).status, 201);
+  assert.equal((await api('GET', '/chat/conversations', b.token)).json instanceof Array, true);
+
+  assert.equal((await api('POST', '/chat/conversations', a.token, { otherUserId: a.id })).status, 400);
+  assert.equal((await api('POST', '/chat/conversations', a.token, { otherUserId: inactive.id })).status, 404);
+
+  assert.ok((await api('POST', `/users/blocks/${b.id}`, a.token)).status < 300);
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, b.token, { text: 'still there?' })).status, 403);
+  const c = await mkUser('chdc');
+  await api('POST', `/users/blocks/${c.id}`, a.token);
+  assert.equal((await api('POST', '/chat/conversations', c.token, { otherUserId: a.id })).status, 403);
+});
+
+test('member lookup returns only public fields and hides inactive members', async () => {
+  const viewer = await mkUser('mlv');
+  const member = await mkUser('mlm');
+  const hidden = await mkUser('mlh', { is_active: false });
+
+  const ok = await api('GET', `/users/members/${member.id}`, viewer.token);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json['id'], member.id);
+  for (const k of ['email', 'password', 'phoneNumber', 'role']) assert.equal(k in ok.json, false, `${k} must not leak`);
+
+  assert.equal((await api('GET', `/users/members/${hidden.id}`, viewer.token)).status, 404);
+  assert.equal((await api('GET', '/users/members/not-a-uuid', viewer.token)).status, 400);
+});
+
+test('public profile: rich allow-list, self view, block pairs look missing', async () => {
+  const viewer = await mkUser('ppv');
+  const member = await mkUser('ppm', { bio: 'Hello world', company: 'Acme', interests: ['music'], phone_no: '+15550000001' });
+
+  const ok = await api('GET', `/users/members/${member.id}`, viewer.token);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json['bio'], 'Hello world');
+  assert.equal(ok.json['company'], 'Acme');
+  assert.deepEqual(ok.json['interests'], ['music']);
+  assert.equal(ok.json['isSelf'], false);
+  assert.equal(ok.json['isBlockedByMe'], false);
+  assert.deepEqual(ok.json['stats'], { posts: 0, communities: 0 });
+  for (const k of ['email', 'password', 'phoneNo', 'phone_no', 'whatsappNo', 'pincode', 'role', 'lastActiveAt', 'profileCompletion']) {
+    assert.equal(k in ok.json, false, `${k} must not leak`);
+  }
+  assert.doesNotMatch(JSON.stringify(ok.json), /15550000001/);
+
+  assert.equal((await api('GET', `/users/members/${viewer.id}`, viewer.token)).json['isSelf'], true);
+
+  // A block in either direction hides the profile (and its sub-resources) from both sides.
+  assert.ok((await api('POST', `/users/blocks/${member.id}`, viewer.token)).status < 300);
+  assert.equal((await api('GET', `/users/members/${member.id}`, viewer.token)).status, 404);
+  assert.equal((await api('GET', `/users/members/${viewer.id}`, member.token)).status, 404);
+  assert.equal((await api('GET', `/users/members/${member.id}/activity`, viewer.token)).status, 404);
+  assert.equal((await api('GET', `/users/members/${member.id}/communities`, viewer.token)).status, 404);
+});
+
+test('public profile: posts filter, communities and activity respect visibility', async () => {
+  const author = await mkUser('ppa');
+  const viewer = await mkUser('ppb');
+  const pub = await mkCommunity(author.id, { status: 'APPROVED', is_active: true, is_global: true, is_private: false });
+  const priv = await mkCommunity(author.id, { status: 'APPROVED', is_active: true, is_global: false, is_private: true, country: 'Nowhereland' });
+  await db('community_members').insert([{ community_id: pub, user_id: author.id }, { community_id: priv, user_id: author.id }]);
+
+  const [shown] = await db('posts').insert({ content: 'with media', community_id: pub, user_id: author.id, status: 'APPROVED', images: ['/uploads/x.png'] }).returning(['id']);
+  await db('posts').insert({ content: 'plain text', community_id: pub, user_id: author.id, status: 'APPROVED' });
+  await db('posts').insert({ content: 'still pending', community_id: pub, user_id: author.id, status: 'PENDING' });
+  await db('posts').insert({ content: 'secret private post', community_id: priv, user_id: author.id, status: 'APPROVED' });
+  await db('comments').insert({ post_id: shown.id, user_id: author.id, content: 'my comment' });
+
+  const posts = await api('GET', `/posts?userId=${author.id}`, viewer.token);
+  assert.equal(posts.status, 200);
+  const text = JSON.stringify(posts.json);
+  assert.match(text, /with media/);
+  assert.match(text, /plain text/);
+  assert.doesNotMatch(text, /still pending/);
+  assert.doesNotMatch(text, /secret private post/);
+
+  const media = await api('GET', `/posts?userId=${author.id}&hasMedia=true`, viewer.token);
+  assert.deepEqual((media.json['data'] as Array<{ content: string }>).map((p) => p.content), ['with media']);
+
+  const comms = await api('GET', `/users/members/${author.id}/communities`, viewer.token);
+  assert.equal(comms.status, 200);
+  const commIds = (comms.json['data'] as Array<{ id: string }>).map((c) => c.id);
+  assert.ok(commIds.includes(pub));
+  assert.equal(commIds.includes(priv), false, 'private community must not leak');
+
+  const activity = await api('GET', `/users/members/${author.id}/activity`, viewer.token);
+  assert.equal(activity.status, 200);
+  const types = (activity.json['data'] as Array<{ type: string }>).map((a) => a.type);
+  assert.ok(types.includes('POST') && types.includes('COMMENT') && types.includes('JOINED'));
+  assert.doesNotMatch(JSON.stringify(activity.json), /secret private post|still pending/);
+
+  const profile = await api('GET', `/users/members/${author.id}`, viewer.token);
+  assert.deepEqual(profile.json['stats'], { posts: 2, communities: 1 });
+});
