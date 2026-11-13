@@ -96,7 +96,7 @@ export interface User {
   phoneNo?: string;
   whatsappNo?: string;
   avatar?: string;
-  role: 'ADMIN' | 'USER';
+  role: 'ADMIN' | 'USER' | 'SUPER_ADMIN';
   countryId?: number;
   country: string;
   stateId?: number;

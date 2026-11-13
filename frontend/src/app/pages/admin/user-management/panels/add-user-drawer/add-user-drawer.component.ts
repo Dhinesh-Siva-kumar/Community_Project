@@ -39,6 +39,10 @@ export class AddUserDrawerComponent implements OnInit {
     this.countries().map((c) => ({ value: c.id, label: c.name }))
   );
 
+  // Only a super admin may grant the ADMIN role when creating a user —
+  // mirrors the backend check in users.service.ts::adminCreateUser.
+  isSuperAdmin = computed(() => this.authService.currentUser()?.role === 'SUPER_ADMIN');
+
   ngOnInit(): void {
     this.form = this.fb.group({
       displayName: ['', [Validators.required, Validators.minLength(2)]],
@@ -48,6 +52,7 @@ export class AddUserDrawerComponent implements OnInit {
       password:    ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
       countryId:   [null],
+      role:        ['USER'],
     }, { validators: this.passwordsMatch });
 
     // Debounced username check
@@ -108,6 +113,7 @@ export class AddUserDrawerComponent implements OnInit {
       email:       v.email || undefined,
       phoneNo:     v.phoneNo || undefined,
       countryId:   v.countryId || undefined,
+      role:        this.isSuperAdmin() ? v.role : undefined,
     };
 
     this.userService.adminCreateUser(payload).subscribe({

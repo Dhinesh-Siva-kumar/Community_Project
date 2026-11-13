@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs/operators';
 import { UserService } from '../../../../../core/services/user.service';
+import { AuthService } from '../../../../../core/services/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { UserDetail, User, AuditLog, AuditLogResponse } from '../../../../../core/models';
 import { toProfileCompletionView, ProfileCompletionView } from '../../../../../shared/utils/profile-completion';
@@ -50,6 +51,7 @@ export class UserDetailDrawerComponent implements OnInit {
   @Output() userDeleted = new EventEmitter<void>();
 
   private userService = inject(UserService);
+  private authService = inject(AuthService);
   private toast       = inject(ToastService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
@@ -88,8 +90,20 @@ export class UserDetailDrawerComponent implements OnInit {
   activeTab = signal<DrawerTab>('overview');
   working   = signal<string | null>(null);
 
-  /** Admin accounts can't be blocked or deactivated (the API rejects it too). */
-  isAdminAccount = computed(() => this.user()?.role === 'ADMIN');
+  /** Admin and super admin accounts can't be blocked or deactivated (the API rejects it too). */
+  isAdminAccount = computed(() => this.user()?.role === 'ADMIN' || this.user()?.role === 'SUPER_ADMIN');
+
+  /**
+   * Mirrors the backend's role-tier rules in users.service.ts: nobody acts on
+   * a super admin via this UI; an admin target can only be acted on by a
+   * super admin; a plain user target is always fair game.
+   */
+  canActOnTarget = computed(() => {
+    const targetRole = this.user()?.role;
+    if (targetRole === 'SUPER_ADMIN') return false;
+    if (targetRole === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
+    return true;
+  });
 
   /** Posts / comments / communities — returned by the API, shown as a stat strip. */
   stats = computed(() => {

@@ -184,6 +184,20 @@
           </app-searchable-select>
         </div>
 
+        <!-- Role — only a super admin can grant ADMIN; everyone else always creates a USER. -->
+        @if (isSuperAdmin()) {
+          <div class="au-field">
+            <label class="au-label">{{ 'admin.addUser.role' | translate }}</label>
+            <div class="au-input-wrap">
+              <i class="bi bi-shield-lock au-icon"></i>
+              <select class="au-input" formControlName="role">
+                <option value="USER">{{ 'admin.addUser.roleUser' | translate }}</option>
+                <option value="ADMIN">{{ 'admin.addUser.roleAdmin' | translate }}</option>
+              </select>
+            </div>
+          </div>
+        }
+
       </div>
     </div>
   </div>

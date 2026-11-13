@@ -61,7 +61,10 @@ export async function loadAccountState(userId: string): Promise<AccountState | n
 
   const state: AccountState = {
     role: row.role,
-    roleLevel: row.role === 'ADMIN' ? Math.max(row.role_level ?? 1, 100) : row.role_level ?? 1,
+    roleLevel:
+      row.role === 'SUPER_ADMIN' ? Math.max(row.role_level ?? 1, 200)
+      : row.role === 'ADMIN'     ? Math.max(row.role_level ?? 1, 100)
+      : row.role_level ?? 1,
     isBlocked: !!row.is_blocked,
     isActive: row.is_active !== false,
     checkedAt: Date.now(),

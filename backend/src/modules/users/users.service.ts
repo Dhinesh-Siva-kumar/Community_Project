@@ -240,7 +240,7 @@ export interface GetUsersOptions {
   page:     number;
   limit:    number;
   search?:  string;
-  role?:    'ADMIN' | 'USER';
+  role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN';
   status?:  'active' | 'blocked' | 'trusted';
   joined?:  'today' | '7d' | '30d' | '90d';
   country?: string;
@@ -302,7 +302,7 @@ export async function getUsers(options: GetUsersOptions) {
     db('users').count({ active: '*' }).where({ is_blocked: false, is_active: true }),
     db('users').count({ blocked: '*' }).where({ is_blocked: true }),
     db('users').count({ trusted: '*' }).where({ is_trusted: true }),
-    db('users').count({ adminCount: '*' }).where({ role: 'ADMIN' }),
+    db('users').count({ adminCount: '*' }).whereIn('role', ['ADMIN', 'SUPER_ADMIN']),
   ]);
 
   return {
@@ -577,7 +577,15 @@ export async function getUserById(userId: string) {
 // ---------------------------------------------------------------------------
 // Admin — create user
 // ---------------------------------------------------------------------------
-export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoType) {
+export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoType, callerRole: string) {
+  // SUPER_ADMIN is seed-only and deliberately excluded from AdminCreateUserDto's
+  // role enum — the DTO itself rejects any attempt to request it before this
+  // code ever runs. Only a super admin may create an 'ADMIN' account.
+  const requestedRole = data.role ?? 'USER';
+  if (requestedRole !== 'USER' && callerRole !== 'SUPER_ADMIN') {
+    throw new AppError(403, 'Only a super admin can create admin accounts', 'FORBIDDEN_CREATE_ADMIN');
+  }
+
   const existing = await db('users').where({ user_name: data.userName }).first();
   if (existing) throw new AppError(409, 'Username is already taken', 'USERNAME_ALREADY_TAKEN_2');
 
@@ -600,8 +608,8 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
     email:        data.email ?? null,
     phone_no:     data.phoneNo ?? null,
     password:     hashedPassword,
-    role:         'USER',
-    role_level:   1,
+    role:         requestedRole,
+    role_level:   requestedRole === 'ADMIN' ? 100 : 1,
     country_id:   data.countryId ?? null,
     country:      countryName,
     is_active:    true,
@@ -609,7 +617,7 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
   await db('users').where({ id: (user as UserRow).id })
     .update({ profile_completion: calculateProfileCompletion(user as UserRow) });
 
-  await logAudit(adminId, 'USER_CREATED', { createdUser: data.userName, role: 'USER' }, 'users', (user as UserRow).id);
+  await logAudit(adminId, 'USER_CREATED', { createdUser: data.userName, role: requestedRole }, 'users', (user as UserRow).id);
 
   return toClientUser(user as UserRow);
 }
@@ -617,10 +625,11 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
 // ---------------------------------------------------------------------------
 // Admin — soft delete
 // ---------------------------------------------------------------------------
-export async function softDeleteUser(adminId: string, userId: string) {
+export async function softDeleteUser(adminId: string, userId: string, callerRole: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete a super admin account', 'DELETE_SUPER_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   await db('users').where({ id: userId }).update({ is_active: false, is_blocked: true, refresh_token: null });
   invalidateAccountState(userId);
@@ -654,7 +663,7 @@ export async function blockMember(userId: string, targetId: string) {
   if (userId === targetId) throw new AppError(400, 'You cannot block yourself', 'BLOCK_SELF');
   const target = await db('users').where({ id: targetId }).first('role') as Pick<UserRow, 'role'> | undefined;
   if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (target.role === 'ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
+  if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
 
   await db('user_blocks').insert({ blocker_id: userId, blocked_id: targetId }).onConflict(['blocker_id', 'blocked_id']).ignore();
   return { success: true, message: 'User blocked' };
@@ -690,7 +699,7 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   const user = await db('users').where({ id: userId }).first('id', 'role', 'avatar') as
     Pick<UserRow, 'id' | 'role' | 'avatar'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
   const files = [toLocalUploadPath(user.avatar), toLocalUploadPath(student?.photo_url)]
@@ -713,7 +722,7 @@ export async function deleteOwnAccount(userId: string) {
   const user = await db('users').where({ id: userId }).first('user_name', 'role') as
     Pick<UserRow, 'user_name' | 'role'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
 
   await deleteUserPermanently(userId);
   await logAudit(userId, 'ACCOUNT_SELF_DELETED', { deletedUser: user.user_name }, 'users', userId);
@@ -723,12 +732,16 @@ export async function deleteOwnAccount(userId: string) {
 // ---------------------------------------------------------------------------
 // Admin — reset password
 // ---------------------------------------------------------------------------
-export async function adminResetPassword(adminId: string, userId: string, data: AdminResetPasswordDtoType) {
+export async function adminResetPassword(adminId: string, userId: string, data: AdminResetPasswordDtoType, callerRole: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  // One admin must not be able to take over another admin's account.
-  if (user.role === 'ADMIN' && userId !== adminId) {
+  // Nobody — not even a super admin — resets another super admin's password.
+  if (user.role === 'SUPER_ADMIN' && userId !== adminId) {
+    throw new AppError(403, 'Cannot reset the password of a super admin', 'RESET_SUPER_ADMIN_PASSWORD');
+  }
+  // One admin must not be able to take over another admin's account; only a super admin can.
+  if (user.role === 'ADMIN' && userId !== adminId && callerRole !== 'SUPER_ADMIN') {
     throw new AppError(403, 'Cannot reset the password of another admin', 'RESET_ADMIN_PASSWORD');
   }
 
@@ -787,11 +800,12 @@ export async function broadcastNotification(adminId: string, data: BroadcastNoti
 // ---------------------------------------------------------------------------
 // Block / Unblock / Trust / Untrust  (unchanged except logAudit additions)
 // ---------------------------------------------------------------------------
-export async function blockUser(userId: string, adminId?: string) {
+export async function blockUser(userId: string, adminId?: string, callerRole?: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot block an admin account', 'BLOCK_ADMIN_ACCOUNT');
+  if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot block a super admin account', 'BLOCK_SUPER_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot block an admin account', 'BLOCK_ADMIN_ACCOUNT');
 
   const [updated] = await db('users').where({ id: userId }).update({ is_blocked: true, refresh_token: null })
     .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked']);
@@ -848,7 +862,7 @@ export async function untrustUser(userId: string, adminId?: string) {
 // Dashboard stats
 // ---------------------------------------------------------------------------
 export async function getDashboardStats(userId: string, role: string) {
-  if (role === 'ADMIN') {
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
     const [
       [{ total: totalUsers }], [{ total: totalCommunities }], [{ total: totalPosts }],
       [{ total: pendingPosts }], [{ total: totalBusinesses }], [{ total: totalEvents }],

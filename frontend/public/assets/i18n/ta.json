@@ -4325,6 +4325,7 @@
       },
       "label": {
         "allRoles": "அனைத்துப் பங்குகளும்",
+        "superAdmin": "சூப்பர் நிர்வாகி",
         "admin": "நிர்வாகி",
         "user": "பயனர்",
         "allStatus": "அனைத்து நிலைகளும்",
@@ -4460,6 +4461,9 @@
       "passwordsDoNotMatch": "கடவுச்சொற்கள் பொருந்தவில்லை",
       "accountSetup": "கணக்கு அமைப்பு",
       "country": "நாடு",
+      "role": "பங்கு",
+      "roleUser": "பயனர்",
+      "roleAdmin": "நிர்வாகி",
       "label": {
         "tooShort": "மிகக் குறுகியது",
         "weak": "பலவீனம்",
@@ -4510,11 +4514,14 @@
     "permissions": {
       "rolePermissions": "பங்கு அனுமதிகள்",
       "whatEachRoleCanDo": "தளத்தில் ஒவ்வொரு பங்கும் என்ன செய்ய முடியும்",
+      "superAdmin": "சூப்பர் நிர்வாகி",
       "admin": "நிர்வாகி",
       "user": "பயனர்",
       "permission": "அனுமதி",
       "rolePermissionsDefinedByPlatform": "பங்கு அனுமதிகள் தளத்தால் வரையறுக்கப்படுகின்றன. அவற்றை மாற்ற உருவாக்குநரைத் தொடர்பு கொள்ளவும்.",
       "label": {
+        "manageAdmins": "நிர்வாகிகளை நிர்வகி",
+        "createManageAdminAccounts": "நிர்வாகிக் கணக்குகளை உருவாக்கவும் நிர்வகிக்கவும்",
         "manageUsers": "பயனர்களை நிர்வகி",
         "viewCreateEditDelete": "பயனர் கணக்குகளைக் காணவும், உருவாக்கவும், திருத்தவும், நீக்கவும்",
         "managePosts": "இடுகைகளை நிர்வகி",
@@ -5744,7 +5751,8 @@
     },
     "role": {
       "admin": "நிர்வாகி",
-      "user": "பயனர்"
+      "user": "பயனர்",
+      "superAdmin": "சூப்பர் நிர்வாகி"
     }
   },
   "filters": {

@@ -90,7 +90,7 @@ router.get('/interests', async (_req: Request, res: Response, next: NextFunction
 
 // Admin — Universities & Courses CRUD (Student Module ▸ Master Data).
 // Per-route auth since every other route in this file is public.
-const admin = [authenticate, authorize('ADMIN')];
+const admin = [authenticate, authorize('ADMIN', 'SUPER_ADMIN')];
 router.get('/admin/universities', ...admin, ctrl.adminListUniversities);
 router.post('/admin/universities', ...admin, ctrl.adminCreateUniversity);
 router.patch('/admin/universities/:id', ...admin, ctrl.adminUpdateUniversity);

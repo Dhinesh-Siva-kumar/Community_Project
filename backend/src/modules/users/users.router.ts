@@ -30,19 +30,19 @@ router.get('/members/:id/communities', usersController.getMemberCommunities);
 router.get('/members/:id/activity', usersController.getMemberActivity);
 
 // ── Admin — listing & audit ───────────────────────────────────────────────────
-router.get('/charts',       authorize('ADMIN'), usersController.getCharts);
-router.get('/',             authorize('ADMIN'), usersController.getUsers);
-router.get('/audit-logs',   authorize('ADMIN'), usersController.getAuditLogs);
-router.post('/broadcast',   authorize('ADMIN'), usersController.broadcastNotification);
+router.get('/charts',       authorize('ADMIN', 'SUPER_ADMIN'), usersController.getCharts);
+router.get('/',             authorize('ADMIN', 'SUPER_ADMIN'), usersController.getUsers);
+router.get('/audit-logs',   authorize('ADMIN', 'SUPER_ADMIN'), usersController.getAuditLogs);
+router.post('/broadcast',   authorize('ADMIN', 'SUPER_ADMIN'), usersController.broadcastNotification);
 
 // ── Admin — per-user CRUD (must come after named routes) ─────────────────────
-router.get('/:id',                    authorize('ADMIN'), usersController.getUserById);
-router.post('/',                      authorize('ADMIN'), usersController.adminCreateUser);
-router.delete('/:id',                 authorize('ADMIN'), usersController.softDeleteUser);
-router.post('/:id/reset-password',    authorize('ADMIN'), usersController.adminResetPassword);
-router.put('/:id/block',              authorize('ADMIN'), usersController.blockUser);
-router.put('/:id/unblock',            authorize('ADMIN'), usersController.unblockUser);
-router.put('/:id/trust',              authorize('ADMIN'), usersController.trustUser);
-router.put('/:id/untrust',            authorize('ADMIN'), usersController.untrustUser);
+router.get('/:id',                    authorize('ADMIN', 'SUPER_ADMIN'), usersController.getUserById);
+router.post('/',                      authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminCreateUser);
+router.delete('/:id',                 authorize('ADMIN', 'SUPER_ADMIN'), usersController.softDeleteUser);
+router.post('/:id/reset-password',    authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminResetPassword);
+router.put('/:id/block',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.blockUser);
+router.put('/:id/unblock',            authorize('ADMIN', 'SUPER_ADMIN'), usersController.unblockUser);
+router.put('/:id/trust',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.trustUser);
+router.put('/:id/untrust',            authorize('ADMIN', 'SUPER_ADMIN'), usersController.untrustUser);
 
 export default router;

@@ -15,7 +15,7 @@ export const adminGuard: CanActivateFn = (route, state) => {
 
   const user = authService.currentUser();
 
-  if (user?.role === 'ADMIN') {
+  if (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
     return true;
   }
 

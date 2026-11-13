@@ -12,9 +12,10 @@ import type { CreateBusinessDtoType, UpdateBusinessDtoType, CreateBusinessCatego
 import { escapeLike } from '../../common/like';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 import { contentChanged } from '../../common/moderation';
+import { isAdminRole } from '../../common/roles';
 
 async function notifyAdminsOfPendingBusiness(businessId: string, name: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
   const message = `New business "${name}" pending approval.`;
   await Promise.all(
@@ -114,7 +115,7 @@ export async function create(data: CreateBusinessDtoType, userId: string) {
   if (!category) throw new AppError(404, 'Business category not found', 'BUSINESS_CATEGORY_FOUND');
 
   const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-  const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+  const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   await assertOwnsUploads(userId, isAutoApproved, [data.logo, ...(data.images ?? []), ...(data.menuImages ?? []), ...(data.cardImages ?? [])]);
@@ -401,7 +402,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
   // Unapproved or deactivated listings are visible only to their owner and admins;
   // everyone else gets the same 404 as a missing record.
   if (b['status'] !== 'APPROVED' || b['is_active'] === false) {
-    if (viewerRole !== 'ADMIN' && (!viewerId || b['user_id'] !== viewerId)) {
+    if (!isAdminRole(viewerRole) && (!viewerId || b['user_id'] !== viewerId)) {
       throw new AppError(404, 'Business not found', 'BUSINESS_FOUND');
     }
   }
@@ -442,7 +443,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
     // (a separate field, from the users table) is guest-hidden.
     user: {
       id: b['uid'], userName: b['user_name'], displayName: b['display_name'],
-      email: viewerRole === 'ADMIN' || (viewerId && viewerId === b['user_id']) ? b['user_email'] : undefined,
+      email: isAdminRole(viewerRole) || (viewerId && viewerId === b['user_id']) ? b['user_email'] : undefined,
       avatar: b['avatar'],
     },
     category: { id: b['cat_id'], name: b['cat_name'], icon: b['cat_icon'] },
@@ -626,7 +627,7 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
   const byAdmin = business['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own business', 'ONLY_UPDATE_OWN_BUSINESS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only update your own business', 'ONLY_UPDATE_OWN_BUSINESS');
   }
 
   await assertOwnsUploads(
@@ -681,7 +682,7 @@ export async function update(id: string, data: UpdateBusinessDtoType, userId: st
     || (business['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, business, BUSINESS_MODERATED_FIELDS))
   )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-    const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+    const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateData['rejection_reason'] = null;
     reenteredPending = !isAutoApproved;
@@ -757,7 +758,7 @@ export async function deleteBusiness(id: string, userId: string) {
   const byAdmin = business['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own business', 'ONLY_DELETE_OWN_BUSINESS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own business', 'ONLY_DELETE_OWN_BUSINESS');
   }
 
   await db('businesses').where({ id }).delete();

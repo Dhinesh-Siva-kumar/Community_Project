@@ -225,6 +225,7 @@
 
   i { font-size: 0.62rem; }
 
+  &--super-admin { background: #fff7ed; color: #c2410c; }
   &--admin    { background: var(--cd-f5f3ff, #f5f3ff); color: var(--cd-6d28d9, #6d28d9); }
   &--user     { background: $jbf-soft-bg;         color: $jbf-soft-text; }
   &--active   { background: $color-success-light; color: $color-success-text; }

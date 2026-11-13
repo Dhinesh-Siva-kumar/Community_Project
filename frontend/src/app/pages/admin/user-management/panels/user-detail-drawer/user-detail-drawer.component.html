@@ -69,8 +69,8 @@
             &#64;{{ u.userName }} <i class="bi bi-copy" aria-hidden="true"></i>
           </button>
           <div class="ud-identity__badges">
-            <span class="ud-pill" [class.ud-pill--admin]="u.role === 'ADMIN'" [class.ud-pill--user]="u.role === 'USER'">
-              <i class="bi" [class.bi-shield-fill-check]="u.role === 'ADMIN'" [class.bi-person-fill]="u.role === 'USER'" aria-hidden="true"></i>
+            <span class="ud-pill" [class.ud-pill--super-admin]="u.role === 'SUPER_ADMIN'" [class.ud-pill--admin]="u.role === 'ADMIN'" [class.ud-pill--user]="u.role === 'USER'">
+              <i class="bi" [class.bi-shield-fill]="u.role === 'SUPER_ADMIN'" [class.bi-shield-fill-check]="u.role === 'ADMIN'" [class.bi-person-fill]="u.role === 'USER'" aria-hidden="true"></i>
               {{ u.role | enumLabel:'role' }}
             </span>
             <span class="ud-pill"
@@ -409,7 +409,7 @@
             </div>
 
             @if (!showResetPw()) {
-              <button class="ud-btn ud-btn--ghost" (click)="openResetPassword()">
+              <button class="ud-btn ud-btn--ghost" [disabled]="!canActOnTarget()" (click)="openResetPassword()">
                 <i class="bi bi-key" aria-hidden="true"></i> {{ 'common.reset' | translate }}
               </button>
             } @else {
@@ -469,7 +469,7 @@
             </div>
             @if (confirming() !== 'block') {
               <button class="ud-btn" [class.ud-btn--success]="u.isBlocked" [class.ud-btn--danger]="!u.isBlocked"
-                [disabled]="working() === 'block' || (isAdminAccount() && !u.isBlocked)" (click)="requestBlockToggle()">
+                [disabled]="working() === 'block' || (!canActOnTarget() && !u.isBlocked)" (click)="requestBlockToggle()">
                 @if (working() === 'block') {
                   <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                 } @else {
@@ -500,7 +500,7 @@
               </div>
             </div>
             @if (confirming() !== 'deactivate') {
-              <button class="ud-btn ud-btn--danger-outline" [disabled]="working() === 'delete' || isAdminAccount()"
+              <button class="ud-btn ud-btn--danger-outline" [disabled]="working() === 'delete' || !canActOnTarget()"
                 (click)="confirming.set('deactivate')">
                 @if (working() === 'delete') {
                   <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>

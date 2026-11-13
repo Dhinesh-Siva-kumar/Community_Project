@@ -13,7 +13,8 @@ export const noAdminGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (authService.isLoggedIn() && authService.currentUser()?.role === 'ADMIN') {
+  const role = authService.currentUser()?.role;
+  if (authService.isLoggedIn() && (role === 'ADMIN' || role === 'SUPER_ADMIN')) {
     router.navigate(['/admin/dashboard']);
     return false;
   }

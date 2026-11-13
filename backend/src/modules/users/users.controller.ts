@@ -123,18 +123,18 @@ export async function getUserById(req: Request, res: Response, next: NextFunctio
 export async function adminCreateUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminCreateUserDto.parse(req.body);
-    res.status(201).json(await usersService.adminCreateUser(req.user!.sub, dto));
+    res.status(201).json(await usersService.adminCreateUser(req.user!.sub, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
 export async function softDeleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.softDeleteUser(req.user!.sub, req.params['id'] as string)); } catch (e) { next(e); }
+  try { res.json(await usersService.softDeleteUser(req.user!.sub, req.params['id'] as string, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function adminResetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminResetPasswordDto.parse(req.body);
-    res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto));
+    res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
@@ -153,7 +153,7 @@ export async function broadcastNotification(req: Request, res: Response, next: N
 }
 
 export async function blockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub)); } catch (e) { next(e); }
+  try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function unblockUser(req: Request, res: Response, next: NextFunction): Promise<void> {

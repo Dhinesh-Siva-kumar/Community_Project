@@ -9,6 +9,7 @@ import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { UPLOADS_BASE } from '../../services/upload-storage.service';
 import { FileValidationService } from '../../services/file-validation.service';
+import { isAdminRole } from '../../common/roles';
 import type {
   RegisterStudentProfileDtoType,
   UpdateStudentProfileDtoType,
@@ -1433,7 +1434,7 @@ async function resolveVerificationDocument(userId: string, filename: string): Pr
 /** Owner or ADMIN only; everyone else gets a 404 (not 403) so the endpoint
  * doesn't reveal whether another student attached a document. */
 export async function getVerificationDocumentFile(requester: { sub: string; role: string }, targetUserId: string) {
-  if (requester.sub !== targetUserId && requester.role !== 'ADMIN') {
+  if (requester.sub !== targetUserId && !isAdminRole(requester.role)) {
     throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
   }
 

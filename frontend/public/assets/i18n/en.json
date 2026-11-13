@@ -4974,6 +4974,7 @@
       },
       "label": {
         "allRoles": "All Roles",
+        "superAdmin": "Super Admin",
         "admin": "Admin",
         "user": "User",
         "allStatus": "All Status",
@@ -5562,6 +5563,9 @@
       "passwordsDoNotMatch": "Passwords do not match",
       "accountSetup": "Account Setup",
       "country": "Country",
+      "role": "Role",
+      "roleUser": "User",
+      "roleAdmin": "Admin",
       "label": {
         "tooShort": "Too short",
         "weak": "Weak",
@@ -5612,11 +5616,14 @@
     "permissions": {
       "rolePermissions": "Role Permissions",
       "whatEachRoleCanDo": "What each role can do on the platform",
+      "superAdmin": "Super Admin",
       "admin": "Admin",
       "user": "User",
       "permission": "Permission",
       "rolePermissionsDefinedByPlatform": "Role permissions are defined by the platform. Contact the developer to modify them.",
       "label": {
+        "manageAdmins": "Manage Admins",
+        "createManageAdminAccounts": "Create and manage admin accounts",
         "manageUsers": "Manage Users",
         "viewCreateEditDelete": "View, create, edit and delete user accounts",
         "managePosts": "Manage Posts",
@@ -5744,7 +5751,8 @@
     },
     "role": {
       "admin": "Admin",
-      "user": "User"
+      "user": "User",
+      "superAdmin": "Super Admin"
     }
   },
   "filters": {
