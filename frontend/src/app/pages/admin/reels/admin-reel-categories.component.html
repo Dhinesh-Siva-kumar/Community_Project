@@ -1,0 +1,123 @@
+<div class="cat">
+  <!-- ── Summary ────────────────────────────────────────────────────────── -->
+  <div class="adr-minis">
+    <div class="adr-mini">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-tags"></i></span>
+      <span class="adr-mini__body"><strong>{{ categories().length }}</strong><small>{{ 'admin.reels.categories.statTotal' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--green">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-eye"></i></span>
+      <span class="adr-mini__body"><strong>{{ activeCount() }}</strong><small>{{ 'admin.reels.categories.statVisible' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--blue">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-camera-reels"></i></span>
+      <span class="adr-mini__body"><strong>{{ reelTotal() }}</strong><small>{{ 'admin.reels.categories.statReels' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--violet">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-trophy"></i></span>
+      <span class="adr-mini__body"><strong [attr.title]="topCategory()?.name ?? null">{{ topCategory()?.name ?? '—' }}</strong><small>{{ 'admin.reels.categories.statTop' | translate }}</small></span>
+    </div>
+  </div>
+
+  <div class="cat__layout">
+    <!-- ── Ordered list ───────────────────────────────────────────────── -->
+    <section class="adr-card cat__main" aria-labelledby="cat-list-title">
+      <header class="adr-card__head cat__head">
+        <h3 id="cat-list-title"><i class="bi bi-list-ol" aria-hidden="true"></i> {{ 'admin.reels.categories.listTitle' | translate }}</h3>
+        @if (reordering()) {
+          <span class="cat__saving" role="status"><span class="adr__spinner adr__spinner--sm" aria-hidden="true"></span> {{ 'admin.reels.categories.saving' | translate }}</span>
+        } @else if (categories().length > 1) {
+          <span class="cat__tip"><i class="bi bi-arrows-move" aria-hidden="true"></i> {{ 'admin.reels.categories.dragHint' | translate }}</span>
+        }
+      </header>
+
+      @if (loading()) {
+        <ul class="cat-list" aria-hidden="true">
+          @for (n of skeletons; track n) {
+            <li class="cat-row cat-row--sk"><span class="adr__sk adr__sk--line" style="width: 40%"></span></li>
+          }
+        </ul>
+      } @else if (loadFailed()) {
+        <div class="adr__state">
+          <span class="adr__state-icon adr__state-icon--error" aria-hidden="true"><i class="bi bi-wifi-off"></i></span>
+          <p>{{ 'admin.reels.toast.failed' | translate }}</p>
+          <button type="button" class="adr__btn adr__btn--primary adr__btn--sm" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ 'common.retry' | translate }}</button>
+        </div>
+      } @else if (!categories().length) {
+        <div class="adr__state">
+          <span class="adr__state-icon" aria-hidden="true"><i class="bi bi-tags"></i></span>
+          <p>{{ 'admin.reels.categories.empty' | translate }}</p>
+        </div>
+      } @else {
+        <ul class="cat-list" cdkDropList [cdkDropListData]="categories()" [cdkDropListDisabled]="reordering() || renaming() !== null" (cdkDropListDropped)="drop($event)">
+          @for (category of categories(); track category.id; let i = $index; let first = $first; let last = $last) {
+            <li class="cat-row" cdkDrag cdkDragLockAxis="y" [class.is-off]="!category.isActive">
+              <div class="cat-row__placeholder" *cdkDragPlaceholder></div>
+              <span class="cat-row__handle" cdkDragHandle [attr.title]="'admin.reels.categories.dragHandle' | translate" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+              <span class="cat-row__order" aria-hidden="true">{{ i + 1 }}</span>
+
+              @if (renaming()?.id === category.id) {
+                <input class="adr__input cat-row__input" type="text" maxlength="80" [ngModel]="renaming()!.name" (ngModelChange)="onRenameInput($event)" (keydown.enter)="saveRename()" (keydown.escape)="renaming.set(null)" [attr.aria-label]="'admin.reels.categories.name' | translate" />
+                <span class="cat-row__actions">
+                  <button type="button" class="adr__mini adr__mini--primary adr__mini--icon" (click)="saveRename()" [attr.aria-label]="'common.save' | translate"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                  <button type="button" class="adr__mini adr__mini--icon" (click)="renaming.set(null)" [attr.aria-label]="'common.cancel' | translate"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </span>
+              } @else {
+                <span class="cat-row__name">
+                  <span class="cat-row__title">
+                    <strong>{{ category.name }}</strong>
+                    @if (!category.isActive) { <span class="cat-row__hidden">{{ 'admin.reels.categories.hidden' | translate }}</span> }
+                  </span>
+                  <span class="cat-row__usage">
+                    <span class="cat-row__bar" aria-hidden="true"><span [style.width.%]="share(category)"></span></span>
+                    <small>{{ 'admin.reels.categories.reelCount' | translate: { count: category.reelCount ?? 0 } }}</small>
+                  </span>
+                </span>
+                <span class="cat-row__actions">
+                  <span class="cat-row__move">
+                    <button type="button" class="adr__mini adr__mini--icon" (click)="move(i, -1)" [disabled]="first || reordering()" [attr.aria-label]="('admin.reels.categories.moveUp' | translate) + ': ' + category.name"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+                    <button type="button" class="adr__mini adr__mini--icon" (click)="move(i, 1)" [disabled]="last || reordering()" [attr.aria-label]="('admin.reels.categories.moveDown' | translate) + ': ' + category.name"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                  </span>
+                  <button type="button" class="adr__mini adr__mini--icon" (click)="startRename(category)" [attr.aria-label]="('common.edit' | translate) + ': ' + category.name" [attr.title]="'common.edit' | translate"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                  <button type="button" class="adr__switch" role="switch" [attr.aria-checked]="category.isActive" [disabled]="busy() === category.id" (click)="toggle(category)"
+                    [attr.aria-label]="('admin.reels.categories.visible' | translate) + ': ' + category.name" [attr.title]="'admin.reels.categories.visible' | translate">
+                    <span class="adr__switch-knob" aria-hidden="true"></span>
+                  </button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- ── Side: add + member preview ─────────────────────────────────── -->
+    <aside class="cat__side">
+      <section class="adr-card cat-addcard" aria-labelledby="cat-add-title">
+        <h3 id="cat-add-title" class="cat__side-title"><i class="bi bi-plus-circle" aria-hidden="true"></i> {{ 'admin.reels.categories.addTitle' | translate }}</h3>
+        <p class="cat__side-hint">{{ 'admin.reels.categories.addHint' | translate }}</p>
+        <form class="cat-add" (ngSubmit)="add()">
+          <input class="adr__input" type="text" name="newCategory" maxlength="80" [placeholder]="'admin.reels.categories.addPlaceholder' | translate" [ngModel]="newName()" (ngModelChange)="newName.set($event)" [attr.aria-label]="'admin.reels.categories.addPlaceholder' | translate" />
+          <button type="submit" class="adr__btn adr__btn--primary" [disabled]="!newName().trim() || saving()">
+            @if (saving()) { <span class="adr__spinner adr__spinner--sm" aria-hidden="true"></span> } @else { <i class="bi bi-plus-lg" aria-hidden="true"></i> }
+            {{ 'admin.reels.categories.add' | translate }}
+          </button>
+        </form>
+      </section>
+
+      <section class="adr-card cat-preview" aria-labelledby="cat-preview-title">
+        <h3 id="cat-preview-title" class="cat__side-title"><i class="bi bi-phone" aria-hidden="true"></i> {{ 'admin.reels.categories.previewTitle' | translate }}</h3>
+        <p class="cat__side-hint">{{ 'admin.reels.categories.previewHint' | translate }}</p>
+        @if (memberView().length) {
+          <div class="cat-preview__chips">
+            @for (category of memberView(); track category.id) {
+              <span class="cat-preview__chip">{{ category.name }}</span>
+            }
+          </div>
+        } @else if (!loading()) {
+          <p class="cat-preview__empty"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ 'admin.reels.categories.previewEmpty' | translate }}</p>
+        }
+      </section>
+    </aside>
+  </div>
+</div>

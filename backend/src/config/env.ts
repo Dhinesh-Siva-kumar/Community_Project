@@ -114,6 +114,30 @@ const envSchema = z.object({
   // Mobile push (optional). Firebase service-account JSON, inline or base64;
   // push is a silent no-op when unset.
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+
+  // Reels (short vertical videos). REELS_ENABLED is the feature flag: while it
+  // is not 'true' every /api/reels route answers 404 and the clients hide the
+  // section (they read GET /api/reels/config). REELS_PUBLISHING_ENABLED is the
+  // softer rollback switch: set it to 'false' to stop NEW uploads/publishing
+  // while already-published reels stay watchable.
+  REELS_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  REELS_PUBLISHING_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  // Largest source file accepted, and the longest reel after trimming.
+  REEL_MAX_UPLOAD_BYTES: z.coerce.number().default(100 * 1024 * 1024),
+  REEL_MAX_DURATION_SEC: z.coerce.number().default(90),
+  // Uploads one member may start per rolling 24h (admins are exempt).
+  REEL_DAILY_UPLOAD_LIMIT: z.coerce.number().default(10),
+  // Reels are transcoded with ffmpeg, which must be installed on the server.
+  // Leave these as bare command names when ffmpeg is on PATH; otherwise give
+  // absolute paths. Without a working ffmpeg, uploads answer 503.
+  FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
+  FFPROBE_PATH: z.string().min(1).default('ffprobe'),
 });
 
 let env: z.infer<typeof envSchema>;

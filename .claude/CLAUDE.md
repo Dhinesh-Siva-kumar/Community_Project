@@ -228,6 +228,29 @@ test      npm test           # ng test (Karma + Jasmine)
   `device_tokens` when the recipient has no live `/chat` socket. The mobile app only starts Firebase when built with
   `--dart-define=PUSH_ENABLED=true` AND `google-services.json` + the google-services Gradle plugin (Android) /
   `GoogleService-Info.plist` + Push capability (iOS) are added; starting it on iOS without the plist aborts the app.
+- **Reels (`modules/reels`, flag `REELS_ENABLED`, default off):** short vertical videos (<= 90 s). Upload (`POST /api/reels/uploads`,
+  multipart, trim/mute/cover choices ride along) -> `reel_processing_jobs` table polled by an in-process worker
+  (`reels.processing.ts`, started from `server.ts`, needs **ffmpeg + ffprobe on the server**; without them uploads 503) ->
+  H.264/AAC MP4 `DRAFT` -> owner publishes (rights checkbox) -> public reels wait for admin approval (PENDING -> APPROVED), private
+  ones go live for the owner only. Files are stored by name; **only APPROVED+PUBLIC reels sit under `/uploads/reels/`** -
+  every other state lives in `private-uploads/reels/` and is streamed by `GET /api/reels/:id/media|cover?token=` with a short-lived
+  signed token (`reel-storage.service.ts`). `syncMediaLocation()` moves the files whenever status/visibility changes - call it after
+  any change to those. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).
+  Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. Web: `/user/reels[/create|/explore|/:id]`,
+  profile "Reels" tab, `/admin/reels`; the user layout has an `immersive` mode (`LayoutService.immersive`) for full-bleed pages.
+  **Music:** admin-curated licensed library only (`reel_tracks`, `reels.tracks.ts`, files in public `/uploads/reel-tracks/`; members cannot upload audio -
+  copyright). The upload carries `trackId`, `trackStartMs`, `originalVolume`, `musicVolume`; the worker mixes it in with ffmpeg
+  (`amix ... normalize=0`, needs ffmpeg >= 4.4; track looped if shorter than the clip) so the published MP4 already contains the music. Title/artist
+  are copied onto the reel (`track_title/artist`); soft-deleting a track never changes published reels. Editing a reel's music later means re-uploading.
+  Tests: `npm run test:reels` (real ffmpeg; set `FFMPEG_PATH`/`FFPROBE_PATH` if not on PATH). Flutter app (`mobile-app/lib/features/reels`, `video_player`):
+  Reels bottom tab (immersive: the shell hides its app bar), For you/Trending/Latest, like/save/comment/share/report, explore + search,
+  Profile > My reels / Saved, `/reels/:id` from notifications; creating at `/reels/create` (record/pick -> trim/music/cover -> multipart upload with
+  progress, streamed from disk on phones -> poll -> details -> save draft/publish) and `/reels/:id/edit` (drafts, failed = retry, rejected, owner menu).
+  The phone only sends edit decisions; ffmpeg still does the cut/mix. On Flutter web the `<video>` platform view swallows pointer events -
+  `pointer_interceptor` wraps the player's gesture layer. Not built yet: mobile admin moderation, crop/rotate/text/filters, HLS/CDN.
+- **Angular production build + CSP:** `ng build` inlines critical CSS and loads the main stylesheet via an inline `onload` handler; helmet's default CSP
+  (`script-src-attr 'none'`) blocks it when the Express app serves the build, leaving the stylesheet at `media="print"` (icons/styles missing). Pre-existing; check
+  how production serves it (nginx headers) before assuming a Reels bug.
 - **One refresh token per user:** `users.refresh_token` is a single column, so a login on mobile
   invalidates the web session's refresh token and vice versa.
 

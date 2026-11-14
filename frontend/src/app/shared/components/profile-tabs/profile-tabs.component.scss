@@ -155,11 +155,16 @@
     $full-tab-padding: 8px;
     $full-tab-gap: 6px;
 
+    // Padding and gap are custom properties so very narrow phones can tighten
+    // them (see the media query below) and the indicator maths follows.
+    --ptp: #{$full-tab-padding};
+    --ptg: #{$full-tab-gap};
+
     display: flex;
     width: 100%;
-    gap: $full-tab-gap;
+    gap: var(--ptg);
     overflow: visible;
-    padding: $full-tab-padding;
+    padding: var(--ptp);
     border-radius: $radius-lg;
     background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
     border-color: rgba(148, 163, 184, 0.2);
@@ -172,14 +177,14 @@
     // left over after the container padding and the inter-tab gaps; the slide
     // therefore moves one tab width *plus one gap* per step.
     .tab-indicator {
-      top: $full-tab-padding;
-      bottom: $full-tab-padding;
-      left: $full-tab-padding;
+      top: var(--ptp);
+      bottom: var(--ptp);
+      left: var(--ptp);
       width: calc(
-        (100% - #{$full-tab-padding * 2} - (var(--tab-count, 1) - 1) * #{$full-tab-gap})
+        (100% - var(--ptp) * 2 - (var(--tab-count, 1) - 1) * var(--ptg))
         / var(--tab-count, 1)
       );
-      transform: translateX(calc(var(--active-index, 0) * (100% + #{$full-tab-gap})));
+      transform: translateX(calc(var(--active-index, 0) * (100% + var(--ptg))));
       border-radius: $full-tab-radius;
     }
 
@@ -217,6 +222,19 @@
           box-shadow: 0 0 0 3px color-mix(in srgb, var(--tab-color, #{$color-primary}) 35%, transparent);
         }
       }
+    }
+  }
+}
+
+// Nine icon tabs (profile, communities, … reels, settings) do not fit a 320px
+// phone at the normal spacing, so the row tightens up instead of spilling out.
+@media (max-width: 380px) {
+  .profile-tabs--full {
+    --ptp: 4px;
+    --ptg: 0px;
+
+    .profile-tab {
+      padding-inline: 0;
     }
   }
 }

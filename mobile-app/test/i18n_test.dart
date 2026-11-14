@@ -41,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(NavigationDestination, 'முகப்பு'), findsOneWidget);
-    expect(find.widgetWithText(NavigationDestination, 'வேலைகள்'), findsOneWidget);
+    expect(find.widgetWithText(NavigationDestination, 'ரீல்கள்'), findsOneWidget); // Reels (Jobs is under More)
     expect(find.text('சமூக ஓட்டம்'), findsOneWidget); // Community Stream
     expect(timeAgo(DateTime.now().subtract(const Duration(hours: 3))), '3 மணி முன்');
     expect(dayGroupLabel(DateTime.now()), 'இன்று');

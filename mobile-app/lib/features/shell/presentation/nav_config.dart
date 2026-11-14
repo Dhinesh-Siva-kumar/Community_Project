@@ -34,10 +34,12 @@ class NavConfig {
     tabs: [
       ShellTab('Home', Icons.home_outlined, Icons.home, AppRoutes.home),
       ShellTab('Community', Icons.groups_outlined, Icons.groups, AppRoutes.community),
+      // Reels sits third, like the web's mobile tab bar; Jobs moved to More.
+      ShellTab('Reels', Icons.slow_motion_video_outlined, Icons.slow_motion_video, AppRoutes.reels),
       ShellTab('Business', Icons.storefront_outlined, Icons.storefront, AppRoutes.business),
-      ShellTab('Jobs', Icons.work_outline, Icons.work, AppRoutes.jobs),
     ],
     more: [
+      MoreItem('Jobs', Icons.work_rounded, AppRoutes.jobs),
       MoreItem('Events', Icons.event_rounded, AppRoutes.events),
       MoreItem('My posts', Icons.article_rounded, AppRoutes.myPosts),
       MoreItem('Student Connect', Icons.school_rounded, AppRoutes.studentConnect),

@@ -250,6 +250,7 @@ The API will be available at: **http://localhost:3000/api**
 | `npm run build`            | Compile TypeScript to `dist/`                |
 | `npm test`                 | Security unit tests (Node test runner, no DB needed) |
 | `npm run test:integration` | DB-backed security tests; runs only against a database whose name ends in `_test` (default `tamilya_security_test`, migrated first with `DB_NAME=tamilya_security_test npm run migrate`) |
+| `npm run test:reels` | Reels end-to-end tests (real video through ffmpeg); same `_test` database rule; needs ffmpeg/ffprobe (set `FFMPEG_PATH` / `FFPROBE_PATH` if not on PATH) |
 | `npm run start`            | Run the compiled server (`dist/src/server.js`) |
 | `npm run migrate`          | Apply pending Knex migrations                |
 | `npm run migrate:rollback` | Roll back the last migration batch           |

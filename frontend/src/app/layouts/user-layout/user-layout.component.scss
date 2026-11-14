@@ -1194,3 +1194,28 @@ $_sb-active-text:    $color-primary-dark;
   text-align: center;
   font-weight: 600;
 }
+
+// ============================================================
+// IMMERSIVE MODE — full-bleed pages (Reels feed)
+// The page owns the whole content area: no padding, and on phones the top
+// header steps aside so the video can run from the top of the screen down to
+// the bottom tab bar. Toggled by LayoutService.immersive.
+// ============================================================
+
+.main-wrapper--immersive {
+  .main-content {
+    padding: 0;
+    background: #000;
+  }
+
+  @include media-lg-max {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      min-height: 100dvh;
+      padding-bottom: 0;
+    }
+  }
+}

@@ -13,11 +13,21 @@ const TARGET_TABLE: Record<CreateReportDtoType['targetType'], string> = {
   JOB: 'jobs',
   COMMUNITY: 'communities',
   EVENT: 'events',
+  REEL: 'reels',
+  REEL_COMMENT: 'reel_comments',
 };
+
+// Reels and their comments are soft-deleted, so "exists" has to mean "not deleted".
+const SOFT_DELETED_TARGETS = new Set<string>(['REEL', 'REEL_COMMENT']);
 
 export async function createReport(reporterId: string, dto: CreateReportDtoType) {
   const table = TARGET_TABLE[dto.targetType];
-  const target = await db(table).where({ id: dto.targetId }).first();
+  const target = await db(table)
+    .where({ id: dto.targetId })
+    .modify((qb) => {
+      if (SOFT_DELETED_TARGETS.has(dto.targetType)) qb.whereNull('deleted_at');
+    })
+    .first();
   if (!target) throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
 
   const existing = await db('reports')
@@ -64,6 +74,17 @@ async function resolveTargetLabel(targetType: string, targetId: string): Promise
     case 'EVENT': {
       const row = await db(TARGET_TABLE[targetType as keyof typeof TARGET_TABLE]).where({ id: targetId }).first('title');
       return row ? (row.title ?? null) : null;
+    }
+    case 'REEL': {
+      const row = await db('reels as r').join('users as u', 'r.user_id', 'u.id').where('r.id', targetId)
+        .first('r.caption', 'u.display_name', 'u.user_name');
+      if (!row) return null;
+      const caption = String(row.caption ?? '').slice(0, 80);
+      return caption || `Reel by ${row.display_name ?? row.user_name ?? 'a member'}`;
+    }
+    case 'REEL_COMMENT': {
+      const row = await db('reel_comments').where({ id: targetId }).first('content');
+      return row ? String(row.content ?? '').slice(0, 80) : null;
     }
     default:
       return null;

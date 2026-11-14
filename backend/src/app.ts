@@ -33,6 +33,7 @@ import analyticsRouter from './modules/analytics/analytics.router';
 import studentConnectRouter from './modules/student-connect/student-connect.router';
 import translationRouter from './modules/translation/translation.router';
 import chatRouter from './modules/chat/chat.router';
+import reelsRouter from './modules/reels/reels.router';
 
 const app = express();
 
@@ -47,6 +48,10 @@ app.use(helmet({
       // frame-src falls back to default-src 'self' and would silently
       // block it.
       'frame-src': ["'self'", 'https://www.google.com', 'https://maps.google.com'],
+      // The video pickers (reels create flow, post video upload) preview the
+      // chosen file through an object URL (blob:) and read its duration from
+      // it; without this the default `default-src 'self'` blocks the preview.
+      'media-src': ["'self'", 'blob:'],
     },
   },
 }));
@@ -124,6 +129,7 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api/student-connect', studentConnectRouter);
 app.use('/api/translation', translationRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/reels', reelsRouter);
 // OTP standalone endpoints were at /api/send-otp and /api/verify-otp in NestJS
 app.use('/api', otpRouter);
 app.use('/share', shareRouter);

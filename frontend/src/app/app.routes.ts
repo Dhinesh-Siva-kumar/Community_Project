@@ -127,6 +127,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'reels',
+        loadComponent: () =>
+          import('./pages/admin/reels/admin-reels.component').then(
+            (m) => m.AdminReelsComponent
+          ),
+      },
+      {
         path: 'reports',
         loadComponent: () =>
           import('./pages/admin/reports/reports.component').then(
@@ -341,6 +348,37 @@ export const routes: Routes = [
       },
       // The old member card now lives on the full profile page.
       { path: 'members/:id', redirectTo: '/profile/:id' },
+      // Reels. Fixed paths first — ':id' would otherwise swallow them.
+      {
+        path: 'reels',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
+        path: 'reels/create',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/reels/reel-create/reel-create.component').then(
+            (m) => m.ReelCreateComponent
+          ),
+      },
+      {
+        path: 'reels/explore',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-explore/reels-explore.component').then(
+            (m) => m.ReelsExploreComponent
+          ),
+      },
+      // A single reel (share links land here) opens in the feed, pinned first.
+      {
+        path: 'reels/:id',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
       {
         path: 'student-connect',
         loadComponent: () =>

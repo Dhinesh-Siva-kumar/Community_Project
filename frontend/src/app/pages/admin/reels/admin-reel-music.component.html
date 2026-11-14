@@ -1,0 +1,233 @@
+<div class="mus">
+  <!-- ── Summary ────────────────────────────────────────────────────────── -->
+  <div class="adr-minis">
+    <div class="adr-mini">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-music-note-list"></i></span>
+      <span class="adr-mini__body"><strong>{{ tracks().length }}</strong><small>{{ 'admin.reels.music.statTracks' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--green">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+      <span class="adr-mini__body"><strong>{{ activeCount() }}</strong><small>{{ 'admin.reels.music.statActive' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--blue">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+      <span class="adr-mini__body"><strong>{{ length(totalMs()) }}</strong><small>{{ 'admin.reels.music.statLength' | translate }}</small></span>
+    </div>
+    <div class="adr-mini adr-mini--violet">
+      <span class="adr-mini__icon" aria-hidden="true"><i class="bi bi-palette"></i></span>
+      <span class="adr-mini__body"><strong>{{ moods().length }}</strong><small>{{ 'admin.reels.music.statMoods' | translate }}</small></span>
+    </div>
+  </div>
+
+  <div class="mus__layout">
+    <!-- ── Track list ─────────────────────────────────────────────────── -->
+    <section class="adr-card mus__main" aria-labelledby="mus-tracks-title">
+      <header class="adr-card__head mus__head">
+        <h3 id="mus-tracks-title"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ 'admin.reels.music.tracksTitle' | translate }}</h3>
+        <span class="adr__count">{{ 'admin.reels.music.count' | translate: { active: activeCount(), total: tracks().length } }}</span>
+      </header>
+
+      <div class="mus__tools">
+        <div class="adr__search mus__search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="'admin.reels.music.search' | translate" [attr.aria-label]="'admin.reels.music.search' | translate" />
+        </div>
+        <div class="adr__seg" role="group" [attr.aria-label]="'admin.reels.music.filterLabel' | translate">
+          <button type="button" [class.is-active]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">{{ 'admin.reels.filter.all' | translate }} <small>{{ tracks().length }}</small></button>
+          <button type="button" [class.is-active]="filter() === 'active'" [attr.aria-pressed]="filter() === 'active'" (click)="filter.set('active')">{{ 'admin.reels.music.active' | translate }} <small>{{ activeCount() }}</small></button>
+          <button type="button" [class.is-active]="filter() === 'inactive'" [attr.aria-pressed]="filter() === 'inactive'" (click)="filter.set('inactive')">{{ 'admin.reels.music.inactive' | translate }} <small>{{ inactiveCount() }}</small></button>
+        </div>
+        <div class="adr__select-wrap mus__sort">
+          <i class="bi bi-sort-down" aria-hidden="true"></i>
+          <select class="adr__select" [ngModel]="sort()" (ngModelChange)="sort.set($event)" [attr.aria-label]="'admin.reels.music.sortLabel' | translate">
+            <option value="title">{{ 'admin.reels.music.sort.title' | translate }}</option>
+            <option value="newest">{{ 'admin.reels.music.sort.newest' | translate }}</option>
+            <option value="length">{{ 'admin.reels.music.sort.length' | translate }}</option>
+          </select>
+        </div>
+      </div>
+
+      @if (moods().length) {
+        <div class="mus__moods" role="group" [attr.aria-label]="'admin.reels.music.mood' | translate">
+          <button type="button" class="mus__mood" [class.is-active]="!mood()" [attr.aria-pressed]="!mood()" (click)="mood.set(null)">{{ 'admin.reels.music.allMoods' | translate }}</button>
+          @for (m of moods(); track m.name) {
+            <button type="button" class="mus__mood" [class.is-active]="mood() === m.name" [attr.aria-pressed]="mood() === m.name" (click)="toggleMood(m.name)">
+              {{ m.name }} <small>{{ m.count }}</small>
+            </button>
+          }
+        </div>
+      }
+
+      @if (loading()) {
+        <ul class="mus__list" aria-hidden="true">
+          @for (n of skeletons; track n) {
+            <li class="mus-row mus-row--sk"><span class="adr__sk mus-sk-disc"></span><span class="adr__sk adr__sk--line" style="width: 45%"></span></li>
+          }
+        </ul>
+      } @else if (loadFailed()) {
+        <div class="adr__state">
+          <span class="adr__state-icon adr__state-icon--error" aria-hidden="true"><i class="bi bi-wifi-off"></i></span>
+          <p>{{ 'admin.reels.toast.failed' | translate }}</p>
+          <button type="button" class="adr__btn adr__btn--primary adr__btn--sm" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ 'common.retry' | translate }}</button>
+        </div>
+      } @else if (!tracks().length) {
+        <div class="adr__state">
+          <span class="adr__state-icon" aria-hidden="true"><i class="bi bi-music-note-list"></i></span>
+          <p>{{ 'admin.reels.music.empty' | translate }}</p>
+        </div>
+      } @else if (!visible().length) {
+        <div class="adr__state">
+          <span class="adr__state-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+          <p>{{ 'admin.reels.music.noMatch' | translate }}</p>
+          <button type="button" class="adr__btn adr__btn--ghost adr__btn--sm" (click)="clearFilters()">{{ 'admin.reels.music.clearFilters' | translate }}</button>
+        </div>
+      } @else {
+        <ul class="mus__list">
+          @for (track of visible(); track track.id) {
+            <li class="mus-row" [class.is-off]="!track.isActive" [class.is-playing]="previewId() === track.id">
+              @if (editing()?.id === track.id) {
+                <form class="mus-edit" (ngSubmit)="saveEdit()">
+                  <label class="mus-field">
+                    <span>{{ 'admin.reels.music.songTitle' | translate }}</span>
+                    <input class="adr__input" name="editTitle" maxlength="120" [ngModel]="editing()!.title" (ngModelChange)="editField('title', $event)" />
+                  </label>
+                  <label class="mus-field">
+                    <span>{{ 'admin.reels.music.artist' | translate }}</span>
+                    <input class="adr__input" name="editArtist" maxlength="120" [ngModel]="editing()!.artist" (ngModelChange)="editField('artist', $event)" />
+                  </label>
+                  <label class="mus-field">
+                    <span>{{ 'admin.reels.music.mood' | translate }}</span>
+                    <input class="adr__input" name="editMood" maxlength="40" [ngModel]="editing()!.mood" (ngModelChange)="editField('mood', $event)" />
+                  </label>
+                  <label class="mus-field mus-field--wide">
+                    <span>{{ 'admin.reels.music.credit' | translate }}</span>
+                    <input class="adr__input" name="editCredit" maxlength="400" [ngModel]="editing()!.credit" (ngModelChange)="editField('credit', $event)" />
+                  </label>
+                  <div class="mus-edit__foot">
+                    <button type="button" class="adr__btn adr__btn--ghost adr__btn--sm" (click)="editing.set(null)">{{ 'common.cancel' | translate }}</button>
+                    <button type="submit" class="adr__btn adr__btn--primary adr__btn--sm" [disabled]="!editing()!.title.trim() || !editing()!.artist.trim() || busy() === track.id">{{ 'common.save' | translate }}</button>
+                  </div>
+                </form>
+              } @else {
+                <div class="mus-row__main">
+                  <button type="button" class="mus-play" [class.is-on]="isPlaying(track.id)" (click)="togglePreview(track)"
+                    [attr.aria-label]="((isPlaying(track.id) ? 'admin.reels.music.pause' : 'admin.reels.music.play') | translate) + ': ' + track.title">
+                    <i class="bi" [class.bi-pause-fill]="isPlaying(track.id)" [class.bi-play-fill]="!isPlaying(track.id)" aria-hidden="true"></i>
+                    @if (isPlaying(track.id)) { <span class="mus-play__eq" aria-hidden="true"><i></i><i></i><i></i></span> }
+                  </button>
+                  <span class="mus-row__meta">
+                    <strong>{{ track.title }}</strong>
+                    <small>{{ track.artist }}</small>
+                  </span>
+                  @if (track.mood) { <span class="mus-row__mood">{{ track.mood }}</span> }
+                  <span class="mus-row__time">{{ clock(track.durationMs) }}</span>
+                  <button type="button" class="adr__switch" role="switch" [attr.aria-checked]="!!track.isActive" [disabled]="busy() === track.id" (click)="toggleActive(track)"
+                    [attr.aria-label]="('admin.reels.music.availableTo' | translate) + ': ' + track.title" [attr.title]="'admin.reels.music.availableTo' | translate">
+                    <span class="adr__switch-knob" aria-hidden="true"></span>
+                  </button>
+                  <span class="mus-row__actions">
+                    <button type="button" class="adr__mini adr__mini--icon" (click)="startEdit(track)" [attr.aria-label]="('common.edit' | translate) + ': ' + track.title" [attr.title]="'common.edit' | translate"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    <button type="button" class="adr__mini adr__mini--danger" (click)="askRemove(track)" [attr.aria-label]="('admin.reels.music.remove' | translate) + ': ' + track.title" [attr.title]="'admin.reels.music.remove' | translate"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                  </span>
+                </div>
+
+                @if (previewId() === track.id) {
+                  <div class="mus-progress">
+                    <span>{{ clock(previewTime() * 1000) }}</span>
+                    <input type="range" min="0" [max]="previewDuration() || track.durationMs / 1000" step="0.1" [value]="previewTime()" (input)="seek($any($event.target).value)"
+                      [style.--p]="progress(track) + '%'" [attr.aria-label]="'admin.reels.music.seek' | translate" />
+                    <span>{{ clock((previewDuration() || track.durationMs / 1000) * 1000) }}</span>
+                  </div>
+                }
+
+                @if (track.credit) {
+                  <p class="mus-row__credit" [attr.title]="track.credit"><i class="bi bi-c-circle" aria-hidden="true"></i> {{ track.credit }}</p>
+                }
+
+                @if (confirmRemove() === track.id) {
+                  <div class="mus-confirm" role="alert">
+                    <span><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ 'admin.reels.music.removeConfirm' | translate }}</span>
+                    <span class="mus-confirm__btns">
+                      <button type="button" class="adr__btn adr__btn--ghost adr__btn--sm" (click)="confirmRemove.set(null)">{{ 'common.cancel' | translate }}</button>
+                      <button type="button" class="adr__btn adr__btn--danger adr__btn--sm" [disabled]="busy() === track.id" (click)="remove(track)">{{ 'admin.reels.music.remove' | translate }}</button>
+                    </span>
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+        @if (hasFilters()) {
+          <p class="mus__shown">{{ 'admin.reels.music.shown' | translate: { shown: visible().length, total: tracks().length } }}
+            <button type="button" class="mus__link" (click)="clearFilters()">{{ 'admin.reels.music.clearFilters' | translate }}</button>
+          </p>
+        }
+      }
+    </section>
+
+    <!-- ── Side: add + checklist ──────────────────────────────────────── -->
+    <aside class="mus__side">
+      <section class="adr-card mus-add" [class.is-open]="formOpen()">
+        <button type="button" class="mus-add__toggle" (click)="formOpen.set(!formOpen())" [attr.aria-expanded]="formOpen()" aria-controls="mus-add-form">
+          <span class="mus-add__toggle-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>
+          <span class="mus-add__toggle-text">
+            <strong>{{ 'admin.reels.music.newTrack' | translate }}</strong>
+            <small>{{ 'admin.reels.music.chooseFile' | translate }}</small>
+          </span>
+          <i class="bi bi-chevron-down mus-add__chev" aria-hidden="true"></i>
+        </button>
+
+        @if (formOpen()) {
+          <form id="mus-add-form" class="mus-add__form" (ngSubmit)="add()">
+            <label class="mus-drop" [class.has-file]="file()">
+              <i class="bi" [class.bi-file-earmark-music-fill]="file()" [class.bi-cloud-arrow-up]="!file()" aria-hidden="true"></i>
+              <span class="mus-drop__text">
+                <strong>{{ file()?.name ?? ('admin.reels.music.pickFile' | translate) }}</strong>
+                <small>{{ file() ? ('admin.reels.music.replaceFile' | translate) : ('admin.reels.music.fileLimits' | translate) }}</small>
+              </span>
+              <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,.mp3,.m4a,.aac,.wav,.ogg" (change)="onFile($event)" class="adr__sr" />
+            </label>
+            <label class="mus-field">
+              <span>{{ 'admin.reels.music.songTitle' | translate }} *</span>
+              <input class="adr__input" type="text" name="title" maxlength="120" [ngModel]="title()" (ngModelChange)="title.set($event)" />
+            </label>
+            <label class="mus-field">
+              <span>{{ 'admin.reels.music.artist' | translate }} *</span>
+              <input class="adr__input" type="text" name="artist" maxlength="120" [ngModel]="artist()" (ngModelChange)="artist.set($event)" />
+            </label>
+            <label class="mus-field">
+              <span>{{ 'admin.reels.music.mood' | translate }}</span>
+              <input class="adr__input" type="text" name="mood" maxlength="40" list="mus-mood-options" [placeholder]="'admin.reels.music.moodExample' | translate" [ngModel]="moodInput()" (ngModelChange)="moodInput.set($event)" />
+              <datalist id="mus-mood-options">
+                @for (m of moods(); track m.name) { <option [value]="m.name"></option> }
+              </datalist>
+            </label>
+            <label class="mus-field">
+              <span>{{ 'admin.reels.music.credit' | translate }}</span>
+              <textarea class="adr__input mus-field__area" name="credit" rows="3" maxlength="400" [placeholder]="'admin.reels.music.creditExample' | translate" [ngModel]="credit()" (ngModelChange)="credit.set($event)"></textarea>
+            </label>
+            <div class="mus-add__foot">
+              @if (file() || title() || artist()) {
+                <button type="button" class="adr__btn adr__btn--ghost adr__btn--sm" (click)="resetForm()">{{ 'admin.reels.music.clear' | translate }}</button>
+              }
+              <button type="submit" class="adr__btn adr__btn--primary adr__btn--sm mus-add__submit" [disabled]="!file() || !title().trim() || !artist().trim() || saving()">
+                @if (saving()) { <span class="adr__spinner adr__spinner--sm" aria-hidden="true"></span> } @else { <i class="bi bi-plus-lg" aria-hidden="true"></i> }
+                {{ (saving() ? 'admin.reels.music.uploading' : 'admin.reels.music.add') | translate }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+
+      <section class="adr-card mus-tips" aria-labelledby="mus-tips-title">
+        <h3 id="mus-tips-title"><i class="bi bi-shield-check" aria-hidden="true"></i> {{ 'admin.reels.music.tipsTitle' | translate }}</h3>
+        <ul>
+          <li><i class="bi bi-patch-check" aria-hidden="true"></i> {{ 'admin.reels.music.tips.licence' | translate }}</li>
+          <li><i class="bi bi-c-circle" aria-hidden="true"></i> {{ 'admin.reels.music.tips.credit' | translate }}</li>
+          <li><i class="bi bi-toggle-off" aria-hidden="true"></i> {{ 'admin.reels.music.tips.inactive' | translate }}</li>
+          <li><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ 'admin.reels.music.tips.remove' | translate }}</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>

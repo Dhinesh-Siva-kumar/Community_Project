@@ -38,6 +38,8 @@ import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/reels/presentation/reel_create_screen.dart';
+import '../../features/reels/presentation/reels_screens.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/nav_config.dart';
@@ -64,6 +66,7 @@ abstract final class AppRoutes {
   static const community = '/community';
   static const business = '/business';
   static const jobs = '/jobs';
+  static const reels = '/reels';
   static const events = '/events';
   static const studentConnect = '/student-connect';
   static const profile = '/profile';
@@ -104,6 +107,14 @@ abstract final class AppRoutes {
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
   static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
   static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
+  static String reelDetail(String id) => '/reels/${Uri.encodeComponent(id)}';
+  static const myReels = '/profile/reels';
+  static const reelCreate = '/reels/create';
+  static String reelEdit(String id) => '/reels/${Uri.encodeComponent(id)}/edit';
+
+  /// Reels explore / search, optionally opened on a `#hashtag`.
+  static String reelsExplore({String? hashtag}) =>
+      hashtag == null ? '/reels/explore' : '/reels/explore?tag=${Uri.encodeQueryComponent(hashtag)}';
 
   /// `/jobs/:id`, `/business/:id` or `/events/:id`.
   static String newListing(ListingKind kind) => '/${kind.api}/new';
@@ -170,8 +181,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       _shell(NavConfig.user, {
         AppRoutes.home: (_) => const UserHomeScreen(),
         AppRoutes.community: (_) => const CommunityListScreen(),
+        AppRoutes.reels: (_) => const ReelsScreen(),
         AppRoutes.business: (_) => const ListingsScreen(kind: ListingKind.business),
-        AppRoutes.jobs: (_) => const ListingsScreen(kind: ListingKind.jobs),
       }),
       _shell(NavConfig.admin, {
         AppRoutes.adminDashboard: (_) => const AdminDashboardScreen(),
@@ -225,6 +236,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PostDetailScreen(postId: state.pathParameters['id']!),
       ),
       GoRoute(path: AppRoutes.events, builder: (_, _) => _more(NavConfig.user, const EventsScreen())),
+      GoRoute(
+        path: AppRoutes.jobs,
+        builder: (_, _) => _more(NavConfig.user, const ListingsScreen(kind: ListingKind.jobs)),
+      ),
+      // Reels: explore/search and the full-screen viewer (`extra` = the list
+      // opened from a grid; without it the reel is loaded by id).
+      GoRoute(
+        path: '/reels/explore',
+        builder: (_, state) => ReelsExploreScreen(initialHashtag: state.uri.queryParameters['tag']),
+      ),
+      GoRoute(path: AppRoutes.reelCreate, builder: (_, _) => const ReelCreateScreen()),
+      GoRoute(
+        path: '/reels/:id',
+        builder: (_, state) =>
+            ReelViewerScreen(reelId: state.pathParameters['id']!, args: state.extra as ReelViewerArgs?),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => ReelCreateScreen(editReelId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
       GoRoute(
         path: AppRoutes.messages,
@@ -268,6 +301,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           routes: [
             GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
             GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
+            GoRoute(path: 'reels', builder: (_, _) => const MyReelsScreen()),
             GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
             GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
           ],
@@ -345,6 +379,7 @@ Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
 /// "More" destinations that have real screens (registered above).
 const _built = {
   AppRoutes.events,
+  AppRoutes.jobs,
   AppRoutes.myPosts,
   AppRoutes.studentConnect,
   AppRoutes.profile,

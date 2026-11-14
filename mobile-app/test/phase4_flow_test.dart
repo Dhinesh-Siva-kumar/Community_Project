@@ -32,7 +32,9 @@ void main() {
 
   testWidgets('jobs: filter, save, Saved scope, detail with interest', (tester) async {
     final listings = await pumpApp(tester);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Jobs'));
+    // Jobs moved from the tab bar to More when Reels took its tab.
+    await tap(tester, find.widgetWithText(NavigationDestination, 'More'));
+    await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.text('Jobs')));
 
     expect(find.text('Delivery Driver'), findsOneWidget);
     expect(find.text('Tamil Teacher'), findsOneWidget);
@@ -115,7 +117,9 @@ void main() {
     addTearDown(tester.view.platformDispatcher.clearAllTestValues);
 
     await pumpApp(tester);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Jobs'));
+    // Jobs moved from the tab bar to More when Reels took its tab.
+    await tap(tester, find.widgetWithText(NavigationDestination, 'More'));
+    await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.text('Jobs')));
     await tap(tester, find.text('Delivery Driver'));
     await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
     await tester.pumpAndSettle();

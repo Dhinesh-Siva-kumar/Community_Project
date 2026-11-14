@@ -884,7 +884,7 @@ export type MatchLevel = 'course' | 'university' | 'city' | 'country' | 'other';
 export type StudyLevel = "Bachelor's" | "Master's" | 'PhD' | 'Diploma';
 export type MentoringType = 'free_chat' | 'paid_chat' | 'paid_call';
 export type VerificationStatus = 'pending' | 'verified';
-export type ReportReason = 'SPAM' | 'FAKE_SCAM' | 'INAPPROPRIATE_CONTENT' | 'HARASSMENT' | 'OTHER';
+export type ReportReason = 'SPAM' | 'FAKE_SCAM' | 'INAPPROPRIATE_CONTENT' | 'HARASSMENT' | 'COPYRIGHT' | 'OTHER';
 export type StudentReportReason = ReportReason;
 
 export interface StudentProfile {
@@ -1151,7 +1151,7 @@ export interface AdminCourse {
   studentCount: number;
 }
 
-export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT';
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT';
 export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
 
 export interface Report {
@@ -1176,4 +1176,154 @@ export interface BlockedMember {
   displayName: string;
   avatar: string | null;
   blockedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Reels — short vertical videos (backend: /api/reels)
+// ---------------------------------------------------------------------------
+
+/**
+ * PROCESSING → being transcoded · FAILED → could not be processed ·
+ * DRAFT → ready, not published · PENDING → waiting for admin approval ·
+ * APPROVED → live · REJECTED → admin said no · HIDDEN → taken down by an admin.
+ */
+export type ReelStatus = 'PROCESSING' | 'FAILED' | 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
+export type ReelVisibility = 'PUBLIC' | 'PRIVATE';
+export type ReelFeedTab = 'forYou' | 'trending' | 'latest';
+
+export interface ReelCategory {
+  id: number;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  sortOrder: number;
+  reelCount?: number;
+}
+
+export interface ReelUser {
+  id: string;
+  userName: string;
+  displayName: string | null;
+  avatar: string | null;
+  isTrusted: boolean;
+}
+
+export interface Reel {
+  id: string;
+  caption: string;
+  hashtags: string[];
+  category: { id: number; name: string; slug: string } | null;
+  location: string | null;
+  visibility: ReelVisibility;
+  status: ReelStatus;
+  rejectionReason: string | null;
+  /** Machine code for a FAILED reel, e.g. REEL_TOO_LONG (owner/admin only). */
+  processingError: string | null;
+  publishWhenReady: boolean;
+  /** Null until processed, and for viewers who may not watch it. */
+  videoUrl: string | null;
+  coverUrl: string | null;
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  isMuted: boolean;
+  /** Background music mixed into the video (credit only; the audio is baked in). */
+  music: { id: string | null; title: string; artist: string; credit: string | null } | null;
+  isFeatured: boolean;
+  counts: { likes: number; comments: number; saves: number; views: number; shares: number };
+  isLiked: boolean;
+  isSaved: boolean;
+  isOwner: boolean;
+  user: ReelUser;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  /** Admin list only. */
+  pendingReports?: number;
+}
+
+/** Cursor-paginated list (feeds, search, comments). */
+export interface CursorPage<T> {
+  data: T[];
+  nextCursor: string | null;
+}
+
+export interface ReelComment {
+  id: string;
+  content: string;
+  reelId: string;
+  parentId: string | null;
+  createdAt: string;
+  user: ReelUser;
+  canDelete: boolean;
+}
+
+export interface ReelConfig {
+  enabled: boolean;
+  uploadsEnabled: boolean;
+  maxDurationSec: number;
+  maxUploadBytes: number;
+  captionMaxLength: number;
+  commentMaxLength: number;
+  maxHashtags: number;
+  acceptedMimeTypes: string[];
+  viewMinWatchMs: number;
+}
+
+export interface ReelExplore {
+  categories: ReelCategory[];
+  trending: Reel[];
+  featured: Reel[];
+  hashtags: { tag: string; reelCount: number }[];
+}
+
+export interface MyReelsResponse extends PaginatedResponse<Reel> {
+  statusCounts: Partial<Record<ReelStatus, number>>;
+  totals: { views: number; likes: number; comments: number; saves: number; shares: number };
+}
+
+export interface ReelAdminStats {
+  byStatus: Partial<Record<ReelStatus, number>>;
+  totals: { views: number; likes: number; comments: number; shares: number };
+  uploadsLast7Days: number;
+  pendingReports: number;
+  processingFailuresLast7Days: number;
+  processingQueue: number;
+  ffmpegAvailable: boolean;
+}
+
+/** Edit decisions sent with the source file; the server does the actual cut. */
+export interface ReelUploadOptions {
+  trimStartMs: number;
+  trimEndMs: number;
+  muted: boolean;
+  coverTimeMs: number;
+  trackId?: string | null;
+  trackStartMs?: number;
+  /** 0–100 */
+  originalVolume?: number;
+  /** 0–100 */
+  musicVolume?: number;
+}
+
+/** A licensed track in the admin-curated music library. */
+export interface ReelTrack {
+  id: string;
+  title: string;
+  artist: string;
+  mood: string | null;
+  credit?: string | null;
+  durationMs: number;
+  url: string;
+  isActive?: boolean;
+  createdAt?: string;
+}
+
+export interface ReelUpdate {
+  caption?: string;
+  hashtags?: string[];
+  categoryId?: number | null;
+  location?: string | null;
+  visibility?: ReelVisibility;
 }

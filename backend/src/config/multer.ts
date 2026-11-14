@@ -3,6 +3,7 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { Request } from 'express';
 import { UPLOADS_BASE, ensureUploadDirs } from '../services/upload-storage.service';
+import { REELS_SOURCE_DIR, REEL_TRACKS_DIR, ensureReelDirs } from '../services/reel-storage.service';
 import { env } from './env';
 import { AppError } from '../middleware/errorHandler';
 
@@ -193,6 +194,65 @@ export const uploadImages = multer({
     'application/pdf',
   ]),
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 11 },
+});
+
+/**
+ * Reel source video. Streams straight to the PRIVATE reels source directory —
+ * never under /uploads — where the processing worker picks it up, transcodes
+ * it with ffmpeg and deletes it. QuickTime (.mov) is accepted here, unlike on
+ * posts, precisely because everything is re-encoded to H.264/AAC MP4. The
+ * MIME type below is only the first gate; ffprobe inspects the real content.
+ */
+export const REEL_SOURCE_MIMETYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+/** Admin-uploaded background music. Extension comes from the MIME type, never the filename. */
+const TRACK_EXTENSIONS: Record<string, string> = {
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/aac': '.aac',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/ogg': '.ogg',
+};
+
+export const uploadReelTrack = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      ensureReelDirs();
+      cb(null, REEL_TRACKS_DIR);
+    },
+    filename: (_req, file, cb) => {
+      const ext = TRACK_EXTENSIONS[file.mimetype];
+      if (!ext) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + ext);
+    },
+  }),
+  fileFilter: mimeFilter(Object.keys(TRACK_EXTENSIONS)),
+  limits: { fields: 10, fieldSize: 64 * 1024, fileSize: 25 * MB, files: 1 },
+});
+
+export const uploadReelSource = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      ensureReelDirs();
+      cb(null, REELS_SOURCE_DIR);
+    },
+    filename: (_req, file, cb) => {
+      const ext = EXTENSION_FOR_MIME[file.mimetype];
+      if (!ext) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + ext);
+    },
+  }),
+  fileFilter: mimeFilter(REEL_SOURCE_MIMETYPES),
+  limits: { fields: 20, fieldSize: 1 * MB, fileSize: env.REEL_MAX_UPLOAD_BYTES, files: 1 },
 });
 
 /**
