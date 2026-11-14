@@ -113,6 +113,14 @@ class ProfileScreen extends ConsumerWidget {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('$basePath/saved'),
                         ),
+                      if (!p.isAdmin)
+                        ListTile(
+                          leading: const Icon(Icons.slow_motion_video_outlined),
+                          title: Text(tr('My reels')),
+                          subtitle: Text(tr('Your reels and the ones you saved')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('$basePath/reels'),
+                        ),
                       ListTile(
                         leading: const Icon(Icons.translate),
                         title: Text(tr('Language')),

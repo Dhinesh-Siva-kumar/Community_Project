@@ -29,6 +29,10 @@ abstract final class NotificationDisplay {
     }
     if (relatedId == null || relatedId.isEmpty) return null;
     if (_postTypes.contains(type)) return AppRoutes.postDetail(relatedId);
+    // Reels: a published reel opens in the player; a processed draft, a
+    // failure or a rejection opens the editor to publish / retry / fix it.
+    if (!isAdmin && type == 'REEL_APPROVED') return AppRoutes.reelDetail(relatedId);
+    if (!isAdmin && const {'REEL_READY', 'REEL_FAILED', 'REEL_REJECTED'}.contains(type)) return AppRoutes.reelEdit(relatedId);
     // A rejected community is gone from the user's view; nothing to open.
     if (type.startsWith('COMMUNITY_') && type != 'COMMUNITY_REJECTED' && type != 'COMMUNITY_REMOVED') {
       return isAdmin ? AppRoutes.adminCommunityDetail(relatedId) : AppRoutes.communityDetail(relatedId);
@@ -37,6 +41,7 @@ abstract final class NotificationDisplay {
   }
 
   static IconData icon(String type) {
+    if (type == 'REEL_READY' || type == 'REEL_FAILED') return Icons.slow_motion_video;
     if (type == 'NEW_LIKE' || type == 'JOB_INTEREST') return Icons.favorite;
     if (type == 'NEW_COMMENT') return Icons.chat_bubble;
     if (type == 'COMMUNITY_MEMBER_JOINED') return Icons.group_add;

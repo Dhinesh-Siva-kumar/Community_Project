@@ -51,7 +51,7 @@ void main() {
     phone(tester);
     final listings = FakeListingsRepository();
     await pump(tester, testUser, listings: listings);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Jobs'));
+    await openMore(tester, 'Jobs');
 
     final tiles = find.byType(ListingGridTile);
     expect(tiles, findsNWidgets(2));

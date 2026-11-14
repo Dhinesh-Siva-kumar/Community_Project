@@ -68,6 +68,7 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
 
   const imageUrl = resolveAssetUrl(shared.image, assetBaseOrigin);
   const secureImageUrl = imageUrl && imageUrl.startsWith('https://') ? imageUrl : null;
+  const videoUrl = resolveAssetUrl(shared.video?.path ?? null, assetBaseOrigin);
   const redirectMetaTag = crawlerRequest ? '' : `<meta http-equiv="refresh" content="0;url=${escapeHtml(redirectUrl)}" />`;
   const redirectScript = crawlerRequest
     ? ''
@@ -91,6 +92,11 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
   ${imageUrl ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />` : ''}
   ${secureImageUrl ? `<meta property="og:image:secure_url" content="${escapeHtml(secureImageUrl)}" />` : ''}
   ${imageUrl ? `<meta property="og:image:alt" content="${escapeHtml(shared.title)}" />` : ''}
+  ${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}" />` : ''}
+  ${videoUrl && videoUrl.startsWith('https://') ? `<meta property="og:video:secure_url" content="${escapeHtml(videoUrl)}" />` : ''}
+  ${videoUrl ? '<meta property="og:video:type" content="video/mp4" />' : ''}
+  ${videoUrl && shared.video?.width ? `<meta property="og:video:width" content="${Number(shared.video.width)}" />` : ''}
+  ${videoUrl && shared.video?.height ? `<meta property="og:video:height" content="${Number(shared.video.height)}" />` : ''}
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(shared.title)}" />
@@ -144,5 +150,12 @@ export async function eventSharePage(req: Request, res: Response, next: NextFunc
   try {
     const shared = await shareService.getEventShareData(req.params['id'] as string);
     renderSharePage(req, res, '/share/event', shared);
+  } catch (err) { next(err); }
+}
+
+export async function reelSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getReelShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/reel', shared);
   } catch (err) { next(err); }
 }

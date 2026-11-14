@@ -14,5 +14,6 @@ export const REPORT_REASON_OPTIONS: ReportReasonOption[] = [
   { value: 'FAKE_SCAM', labelKey: 'shared.report.reasons.fakeScam', icon: 'bi-shield-exclamation' },
   { value: 'INAPPROPRIATE_CONTENT', labelKey: 'shared.report.reasons.inappropriateContent', icon: 'bi-eye-slash' },
   { value: 'HARASSMENT', labelKey: 'shared.report.reasons.harassment', icon: 'bi-exclamation-octagon' },
+  { value: 'COPYRIGHT', labelKey: 'shared.report.reasons.copyright', icon: 'bi-c-circle' },
   { value: 'OTHER', labelKey: 'shared.report.reasons.other', icon: 'bi-three-dots' },
 ];

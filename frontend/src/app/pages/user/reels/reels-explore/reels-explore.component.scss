@@ -1,0 +1,254 @@
+@use '../../../../../assets/styles/index' as *;
+
+$_border: var(--color-border, #e7e5e4);
+$_card: var(--color-bg-card, #fff);
+
+:host {
+  display: block;
+}
+
+.rx {
+  max-width: 1100px;
+  margin: 0 auto;
+  color: $color-text-primary;
+}
+
+.rx__header {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.rx__back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid $_border;
+  border-radius: 50%;
+  background: $_card;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rx__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.rx__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 6px 0 16px;
+  border: 1px solid $_border;
+  border-radius: 999px;
+  background: $_card;
+
+  &:focus-within {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
+
+  i {
+    color: $color-text-muted;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    outline: none;
+  }
+}
+
+.rx__search-btn,
+.rx__btn {
+  min-height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: $color-primary;
+  color: #1c1917;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $color-primary-dark;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+// Horizontal scroller on phones; never pushes the page sideways.
+.rx__chips {
+  display: flex;
+  gap: 8px;
+  margin: $spacing-md 0;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &--wrap {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-top: 0;
+  }
+}
+
+.rx__chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid $_border;
+  border-radius: 999px;
+  background: $_card;
+  color: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  small {
+    margin-left: 4px;
+    color: $color-text-muted;
+    font-weight: 500;
+  }
+
+  &.is-active {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: #1c1917;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rx__active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: $spacing-md;
+}
+
+.rx__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba($color-primary, 0.2);
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-right: -6px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+
+.rx__clear {
+  border: 0;
+  background: none;
+  color: $color-text-muted;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rx__section {
+  margin-bottom: $spacing-xl;
+
+  h2 {
+    margin: 0 0 $spacing-sm;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+}
+
+.rx__star {
+  color: $color-primary-dark;
+}
+
+.rx__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: $spacing-sm;
+
+  // Three across on a phone, like every short-video grid.
+  @include media-sm-max {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+}
+
+.rx__skeleton {
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  background: linear-gradient(110deg, var(--color-bg-hover, #f5f5f4) 30%, $_border 50%, var(--color-bg-hover, #f5f5f4) 70%);
+  background-size: 200% 100%;
+  animation: rx-shimmer 1.4s linear infinite;
+}
+
+.rx__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-2xl $spacing-md;
+  color: $color-text-muted;
+  text-align: center;
+
+  i {
+    font-size: 2rem;
+    opacity: 0.6;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.rx__more {
+  display: flex;
+  justify-content: center;
+  margin: $spacing-lg 0;
+}
+
+@keyframes rx-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rx__skeleton {
+    animation: none;
+  }
+}

@@ -48,7 +48,7 @@ void main() {
       // Unread notifications badge.
       expect(find.text('3'), findsWidgets);
       // User tabs, no admin tabs.
-      for (final label in ['Home', 'Community', 'Business', 'Jobs', 'More']) {
+      for (final label in ['Home', 'Community', 'Reels', 'Business', 'More']) {
         expect(find.widgetWithText(NavigationDestination, label), findsOneWidget);
       }
       expect(find.text('Approval'), findsNothing);

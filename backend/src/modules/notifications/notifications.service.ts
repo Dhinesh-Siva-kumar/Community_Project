@@ -54,7 +54,16 @@ export type NotificationType =
   | 'STUDENT_MENTOR_APPROVED'
   | 'STUDENT_MENTOR_REJECTED'
   // ── One-to-one chat (push only; mutable via preferences) ──
-  | 'CHAT_MESSAGE';
+  | 'CHAT_MESSAGE'
+  // ── Reels ──
+  | 'REEL_READY'
+  | 'REEL_FAILED'
+  | 'REEL_PENDING'
+  | 'REEL_APPROVED'
+  | 'REEL_REJECTED'
+  | 'REEL_REMOVED'
+  | 'NEW_REEL_LIKE'
+  | 'NEW_REEL_COMMENT';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -73,6 +82,8 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
   'CHAT_MESSAGE',
+  'REEL_READY', 'REEL_FAILED', 'REEL_PENDING', 'REEL_APPROVED', 'REEL_REJECTED', 'REEL_REMOVED',
+  'NEW_REEL_LIKE', 'NEW_REEL_COMMENT',
 ];
 
 // For high-frequency events (likes, comments) — instead of inserting a new
