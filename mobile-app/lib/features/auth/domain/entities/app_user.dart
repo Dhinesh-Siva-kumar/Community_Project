@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:tamilya/core/utils/roles.dart';
 
 part 'app_user.freezed.dart';
 
@@ -19,5 +20,8 @@ abstract class AppUser with _$AppUser {
 
   const AppUser._();
 
-  bool get isAdmin => role == 'ADMIN';
+  /// ADMIN or SUPER_ADMIN.
+  bool get isAdmin => isAdminRole(role);
+
+  bool get isSuperAdmin => role == 'SUPER_ADMIN';
 }

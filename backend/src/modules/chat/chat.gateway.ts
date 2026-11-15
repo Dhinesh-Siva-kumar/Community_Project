@@ -67,7 +67,7 @@ export function initChatGateway(io: SocketIOServer): void {
     socket.on('chat:send', (payload: unknown, ack?: Ack) => {
       void respond(ack, async () => {
         const p = z.object({ conversationId: ConversationIdDto }).merge(SendMessageDto).parse(payload);
-        return chatService.sendMessage(userId, p.conversationId, p.text, p.attachment);
+        return chatService.sendMessage(userId, p.conversationId, p.text, p.attachment, p.reelId);
       });
     });
 

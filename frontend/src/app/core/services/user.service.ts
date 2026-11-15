@@ -17,7 +17,7 @@ export interface AdminCreateUserPayload {
   password:    string;
   countryId?:  number;
   // Only honored by the backend when the caller is SUPER_ADMIN; omit/undefined -> USER.
-  role?:       'USER' | 'ADMIN';
+  role?:       'USER' | 'ADMIN' | 'SUPER_ADMIN';
 }
 
 export interface UserFilterParams {
@@ -36,7 +36,7 @@ export interface BroadcastPayload {
   type:      NotificationType;
   message:   string;
   recipient: 'all' | 'role' | 'user';
-  role?:     'ADMIN' | 'USER';
+  role?:     'ADMIN' | 'USER' | 'SUPER_ADMIN';
   userId?:   string;
 }
 

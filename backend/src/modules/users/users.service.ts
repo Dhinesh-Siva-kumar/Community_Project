@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import path from 'path';
 import fs from 'fs';
 import { AppError } from '../../middleware/errorHandler';
+import { isAdminRole } from '../../common/roles';
 import { env } from '../../config/env';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
 import { UPLOADS_BASE } from '../../services/upload-storage.service';
@@ -419,7 +420,7 @@ function visibleMemberCommunities(viewer: ProfileViewer, targetId: string, viewe
   const q = db('community_members as cm')
     .join('communities as c', 'cm.community_id', 'c.id')
     .where('cm.user_id', targetId);
-  if (viewer.role !== 'ADMIN') applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, viewerCountry);
+  if (!isAdminRole(viewer.role)) applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, viewerCountry);
   return q;
 }
 
@@ -445,9 +446,9 @@ export async function getMember(id: string, viewer: ProfileViewer) {
   await assertProfileVisible(viewer, id);
 
   const isSelf = viewer.id === id;
-  const viewerCountry = viewer.role === 'ADMIN' ? null : await getUserCountry(viewer.id);
+  const viewerCountry = isAdminRole(viewer.role) ? null : await getUserCountry(viewer.id);
   const postsQuery = db('posts as p').join('communities as c', 'p.community_id', 'c.id').where('p.user_id', id).count({ total: '*' });
-  if (viewer.role !== 'ADMIN') {
+  if (!isAdminRole(viewer.role)) {
     postsQuery.where('p.status', 'APPROVED');
     applyNonAdminVisibilityRestriction(postsQuery, 'c.', viewer.id, viewerCountry);
   }
@@ -488,7 +489,7 @@ export async function getMember(id: string, viewer: ProfileViewer) {
 export async function getMemberCommunities(id: string, viewer: ProfileViewer, page: number, limit: number) {
   await assertMemberExists(id);
   await assertProfileVisible(viewer, id);
-  const country = viewer.role === 'ADMIN' ? null : await getUserCountry(viewer.id);
+  const country = isAdminRole(viewer.role) ? null : await getUserCountry(viewer.id);
   const base = () => visibleMemberCommunities(viewer, id, country);
   const [rows, [{ total }]] = await Promise.all([
     base()
@@ -516,7 +517,7 @@ export async function getMemberActivity(id: string, viewer: ProfileViewer, page:
   await assertMemberExists(id);
   await assertProfileVisible(viewer, id);
   const take = page * limit;
-  const isAdmin = viewer.role === 'ADMIN';
+  const isAdmin = isAdminRole(viewer.role);
   const country = isAdmin ? null : await getUserCountry(viewer.id);
   const blockedByViewer = db('user_blocks').select('blocked_id').where('blocker_id', viewer.id);
 

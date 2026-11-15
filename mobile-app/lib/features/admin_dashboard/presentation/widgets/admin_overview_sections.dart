@@ -30,7 +30,7 @@ class AdminHero extends ConsumerWidget {
     return DashboardHero(
       name: user == null ? 'Admin' : firstName(user.displayName, user.userName),
       subtitle: tr("Here's how the community is doing today."),
-      badge: tr('Administrator'),
+      badge: (user?.isSuperAdmin ?? false) ? tr('Super Admin') : tr('Administrator'),
       children: [
         if (stats != null) ...[
           const SizedBox(height: 12),

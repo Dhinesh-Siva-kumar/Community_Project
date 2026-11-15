@@ -1,6 +1,7 @@
 import { Directive, ElementRef, HostListener, Renderer2, inject, input, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { isAdminRole } from '../../shared/utils/roles';
 
 /**
  * Makes a user's name / avatar open that user's profile page (`/profile/:userId`).
@@ -23,7 +24,7 @@ export class ProfileLinkDirective {
 
   /** Admins use the admin console and cannot open member profiles, so links stay inert for them. */
   private get target(): string | null {
-    return this.auth.currentUser()?.role === 'ADMIN' ? null : this.appProfileLink() ?? null;
+    return isAdminRole(this.auth.currentUser()?.role) ? null : this.appProfileLink() ?? null;
   }
 
   constructor() {

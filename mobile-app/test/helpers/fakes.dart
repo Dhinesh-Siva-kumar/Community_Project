@@ -10,6 +10,7 @@ import 'package:tamilya/core/storage/token_storage.dart';
 import 'package:tamilya/features/admin_dashboard/data/repositories/admin_dashboard_repository_impl.dart';
 import 'package:tamilya/features/admin_dashboard/domain/entities/admin_entities.dart';
 import 'package:tamilya/features/admin_dashboard/domain/repositories/admin_dashboard_repository.dart';
+import 'package:tamilya/features/admin_tools/data/admin_reports_repository.dart';
 import 'package:tamilya/features/admin_tools/data/admin_tools_repository.dart';
 import 'package:tamilya/features/approval/data/approval_repository_impl.dart';
 import 'package:tamilya/features/approval/domain/approval_repository.dart';
@@ -34,8 +35,13 @@ import 'package:tamilya/features/notifications/data/notifications_repository_imp
 import 'package:tamilya/features/notifications/domain/notifications_repository.dart';
 import 'package:tamilya/features/profile/data/profile_repository_impl.dart';
 import 'package:tamilya/features/profile/domain/profile.dart';
+import 'package:tamilya/features/reels/data/admin_reels_repository.dart';
 import 'package:tamilya/features/student_connect/data/admin_students_repository.dart';
 import 'package:tamilya/features/student_connect/data/student_connect_repository.dart';
+
+import 'admin_fakes.dart';
+
+export 'admin_fakes.dart';
 
 const testUser = AppUser(
   id: 'u1',
@@ -731,6 +737,18 @@ class FakeAdminToolsRepository implements AdminToolsRepository {
   @override
   Future<void> setTrusted(String userId, bool trusted) async => calls.add('trust:$userId:$trusted');
 
+  @override
+  Future<({List<int> bytes, int count})> exportUsersCsv() async {
+    calls.add('export');
+    return (bytes: 'ID,Name'.codeUnits, count: people.length);
+  }
+
+  @override
+  Future<int> broadcast({required String type, required String message, String? role, String? userId}) async {
+    calls.add('broadcast:$type:${userId ?? role ?? 'all'}:$message');
+    return userId != null ? 1 : 3;
+  }
+
   final queries = <Map<String, Object>>[];
 
   @override
@@ -1069,6 +1087,8 @@ List<Override> signedInOverrides(
   FakeChatRepository? chat,
   FakeReferenceRepository? reference,
   FakeAdminStudentsRepository? adminStudents,
+  FakeAdminReelsRepository? adminReels,
+  FakeAdminReportsRepository? adminReports,
 }) {
   final chatRepo = chat ?? FakeChatRepository();
   return [
@@ -1087,6 +1107,8 @@ List<Override> signedInOverrides(
       chatSocketProvider.overrideWithValue(FakeChatSocket(chatRepo)),
       referenceRepositoryProvider.overrideWithValue(reference ?? FakeReferenceRepository()),
       adminStudentsRepositoryProvider.overrideWithValue(adminStudents ?? FakeAdminStudentsRepository()),
+      adminReelsRepositoryProvider.overrideWithValue(adminReels ?? FakeAdminReelsRepository()),
+      adminReportsRepositoryProvider.overrideWithValue(adminReports ?? FakeAdminReportsRepository()),
       countriesProvider.overrideWith((ref) async => const [
             Country(id: 99, name: 'India', iso2: 'IN', dialCode: '+91', flagEmoji: ''),
           ]),
@@ -1096,6 +1118,7 @@ List<Override> signedInOverrides(
 
 class FakeChatRepository implements ChatRepository {
   final sentMessages = <String>[];
+  final sentReels = <String>[];
   var chat = <ChatMessage>[
     const ChatMessage(id: 'm1', conversationId: 't1', senderId: 's2', text: 'Vanakkam! How can I help?'),
   ];
@@ -1113,9 +1136,50 @@ class FakeChatRepository implements ChatRepository {
   Future<List<ChatMessage>> messages(String conversationId, {String? before}) async => List.of(chat);
 
   @override
-  Future<ChatMessage> send(String conversationId, String text) async {
+  Future<ChatConversation> conversation(String id) async =>
+      ChatConversation(id: id, otherUserId: 's2', otherName: 'Anbu', online: true);
+
+  @override
+  Future<ChatMessage> edit(String conversationId, String messageId, String text) async {
+    final m = ChatMessage(id: messageId, conversationId: conversationId, senderId: 'u1', text: text, editedAt: DateTime.now());
+    chat = [for (final x in chat) x.id == messageId ? m : x];
+    return m;
+  }
+
+  @override
+  Future<ChatMessage> delete(String conversationId, String messageId) async {
+    final m = ChatMessage(id: messageId, conversationId: conversationId, senderId: 'u1', text: '', deletedAt: DateTime.now());
+    chat = [for (final x in chat) x.id == messageId ? m : x];
+    return m;
+  }
+
+  final uploadedPhotos = <String>[];
+
+  @override
+  Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'}) async {
+    uploadedPhotos.add(filename);
+    return '/uploads/chat/$filename';
+  }
+
+  @override
+  Future<List<ChatContact>> searchMembers(String query) async =>
+      [const ChatContact(id: 's3', name: 'Kavya Raman', subtitle: 'Designer')];
+
+  @override
+  Future<List<ChatContact>> suggestions() async =>
+      [const ChatContact(id: 's4', name: 'Meena', sharedCommunities: 2, online: true)];
+
+  @override
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
     sentMessages.add(text);
-    final m = ChatMessage(id: 'm${chat.length + 1}', conversationId: conversationId, senderId: 'u1', text: text);
+    if (reelId != null) sentReels.add(reelId);
+    final m = ChatMessage(
+      id: 'm${chat.length + 1}',
+      conversationId: conversationId,
+      senderId: 'u1',
+      text: text,
+      attachment: attachment,
+    );
     chat = [...chat, m];
     return m;
   }

@@ -17,6 +17,7 @@ import '../../domain/reel.dart';
 import '../reel_create_screen.dart' show ReelEditorResult;
 import '../reels_providers.dart';
 import 'reel_page.dart';
+import 'reel_share_sheet.dart';
 
 /// Wires a reel's buttons to the list ([controller]) that holds it.
 ReelPageActions reelActionsFor(BuildContext context, WidgetRef ref, ReelListController controller, Reel reel) {
@@ -40,15 +41,21 @@ ReelPageActions reelActionsFor(BuildContext context, WidgetRef ref, ReelListCont
       reel,
       onCountChanged: (delta) => controller.replace(reel.id, (r) => r.copyWith(comments: math.max(0, r.comments + delta))),
     ),
-    onShare: () async {
-      await shareItem(context, ShareType.reel, reel.id, title: reel.caption.trim().isEmpty ? null : reel.caption.trim());
-      try {
-        final count = await ref.read(reelsRepositoryProvider).recordShare(reel.id);
-        controller.replace(reel.id, (r) => r.copyWith(shares: count));
-      } on ApiException {
-        // The share itself worked; only the counter missed.
-      }
-    },
+    onShare: () => showReelShareSheet(
+      context,
+      reel,
+      onShareExternally: () async {
+        await shareItem(context, ShareType.reel, reel.id, title: reel.caption.trim().isEmpty ? null : reel.caption.trim());
+        try {
+          final count = await ref.read(reelsRepositoryProvider).recordShare(reel.id);
+          controller.replace(reel.id, (r) => r.copyWith(shares: count));
+        } on ApiException {
+          // The share itself worked; only the counter missed.
+        }
+      },
+      // The server counts a reel sent in a chat as a share.
+      onSentInChat: () => controller.replace(reel.id, (r) => r.copyWith(shares: r.shares + 1)),
+    ),
     onMore: () => showReelReport(context, ref, reel),
     onOwnerMenu: () => _ownerMenu(context, ref, controller, reel),
     onAuthor: () => context.push(AppRoutes.memberProfile(reel.user.id)),

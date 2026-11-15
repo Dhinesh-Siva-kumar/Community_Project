@@ -310,6 +310,7 @@
     "select": "Select..."
   },
   "messages": {
+    "reel": { "open": "Open reel", "unavailable": "This reel is no longer available" },
     "title": "Messages",
     "noThreads": "No conversations yet. Open a member's profile and tap Message to start one.",
     "noMessagesYet": "No messages yet",
@@ -2296,6 +2297,14 @@
       "otherApps": "Other apps",
       "linkCopied": "Link copied.",
       "failedCopyLink": "Failed to copy link.",
+      "sendInMessage": "Send in a message",
+      "searchPeople": "Search people",
+      "noChats": "No chats yet. Search for someone to send it to.",
+      "noPeople": "No one found.",
+      "send": "Send",
+      "sendTo": "Send to {{name}}",
+      "sent": "Sent",
+      "sendFailed": "Couldn't send. Please try again.",
       "close": "Close"
     },
     "report": {
@@ -5279,7 +5288,7 @@
         "enable": "Enable",
         "name": "Category Name",
         "nameRequired": "Category name is required (min 2 characters)",
-        "icon": "Icon (Bootstrap Icons class)",
+        "iconLabel": "Icon (Bootstrap Icons class)",
         "description": "Description",
         "disableHint": "Disabling hides this category from the Add/Edit Event picker for new events, but events that already use it keep displaying it correctly.",
         "cancel": "Cancel",

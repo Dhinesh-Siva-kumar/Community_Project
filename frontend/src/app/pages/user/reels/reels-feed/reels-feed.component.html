@@ -234,6 +234,8 @@
   [previewText]="shareFor() ? shareText(shareFor()!) : null"
   [previewImage]="shareFor()?.coverUrl ?? null"
   [shareText]="shareFor() ? shareText(shareFor()!) : null"
+  [chatReelId]="shareFor()?.id ?? null"
+  (shared)="onShared($event)"
   (closed)="shareFor.set(null)"
 />
 
