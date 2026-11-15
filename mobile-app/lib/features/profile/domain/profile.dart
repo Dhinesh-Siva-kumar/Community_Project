@@ -1,3 +1,5 @@
+import 'package:tamilya/core/utils/roles.dart';
+
 import '../../../core/network/json_utils.dart';
 import '../../community/domain/entities/community.dart';
 import '../../feed/domain/entities/post.dart';
@@ -41,7 +43,7 @@ class UserProfile {
   final int communityCount;
   final DateTime? createdAt;
 
-  bool get isAdmin => role == 'ADMIN';
+  bool get isAdmin => isAdminRole(role);
 }
 
 /// Editable profile fields. Null = leave unchanged; '' = clear.

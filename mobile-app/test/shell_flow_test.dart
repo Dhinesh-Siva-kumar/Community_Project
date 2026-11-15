@@ -177,7 +177,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Analytics'), findsOneWidget);
       expect(find.text('Audit Log'), findsOneWidget);
+      await tester.ensureVisible(find.text('Logout'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Logout'));
+      await tester.pumpAndSettle();
+      // The More menu asks first.
+      expect(find.text('Log out?'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Log out')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(OutlinedButton, 'Create account'), findsOneWidget);
     });

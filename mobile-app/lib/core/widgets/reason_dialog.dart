@@ -76,7 +76,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
               maxLength: widget.maxLength,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: widget.required ? 'Reason' : 'Reason (optional)',
+                labelText: widget.required ? tr('Reason') : tr('Reason (optional)'),
                 alignLabelWithHint: true,
               ),
             ),

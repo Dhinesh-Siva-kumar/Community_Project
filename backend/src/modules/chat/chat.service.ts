@@ -5,6 +5,7 @@ import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 import { isChatModel } from '../student-connect/student-connect.service';
+import { shareInChat, sharedReelCards, type SharedReelCard } from '../reels/reels.service';
 import type {
   ListMessagesQueryDtoType,
   ListConversationsQueryDtoType,
@@ -14,7 +15,8 @@ import type {
 
 type Row = Record<string, unknown>;
 
-function mapMessage(row: Row) {
+function mapMessage(row: Row, reels?: Map<string, SharedReelCard>) {
+  const reelId = row['deleted_at'] ? null : (row['shared_reel_id'] as string | null) ?? null;
   return {
     id: row['id'],
     conversationId: row['conversation_id'],
@@ -24,6 +26,7 @@ function mapMessage(row: Row) {
     attachment: row['attachment_url'] && !row['deleted_at']
       ? { url: row['attachment_url'], type: row['attachment_type'] ?? 'image', name: row['attachment_name'] ?? null }
       : null,
+    sharedReel: reelId ? (reels?.get(reelId) ?? { id: reelId, available: false }) : null,
     editedAt: row['edited_at'] ?? null,
     deletedAt: row['deleted_at'] ?? null,
     deliveredAt: row['delivered_at'] ?? null,
@@ -190,7 +193,14 @@ export async function listMessages(userId: string, conversationId: string, query
   const qb = db('chat_messages').where({ conversation_id: conversationId }).orderBy('created_at', 'desc').limit(query.limit);
   if (query.before) qb.andWhere('created_at', '<', query.before);
   const rows = await qb as Row[];
-  return rows.reverse().map(mapMessage);
+  return mapMessages(rows.reverse());
+}
+
+/** Maps messages, filling in the cards of any shared reels in one query. */
+async function mapMessages(rows: Row[]) {
+  const reelIds = rows.map((r) => r['shared_reel_id'] as string | null).filter((id): id is string => !!id);
+  const reels = reelIds.length ? await sharedReelCards(reelIds) : undefined;
+  return rows.map((r) => mapMessage(r, reels));
 }
 
 export async function sendMessage(
@@ -198,8 +208,9 @@ export async function sendMessage(
   conversationId: string,
   text: string,
   attachment?: SendMessageDtoType['attachment'],
+  reelId?: string,
 ) {
-  if (!text && !attachment) throw new AppError(400, 'Message is empty', 'CHAT_EMPTY_MESSAGE');
+  if (!text && !attachment && !reelId) throw new AppError(400, 'Message is empty', 'CHAT_EMPTY_MESSAGE');
   const conv = await assertParticipant(userId, conversationId);
   // Admins are never chat participants' uploaders of record here: ownership always applies.
   if (attachment) await assertOwnsUploads(userId, false, attachment.url);
@@ -207,7 +218,10 @@ export async function sendMessage(
   if (await eitherBlocked(userId, recipientId)) {
     throw new AppError(403, 'You cannot message this user', 'CHAT_BLOCKED');
   }
+  // Only published public reels the sender can see; sending one counts as a share.
+  if (reelId) await shareInChat(reelId, userId);
 
+  const fallbackPreview = reelId ? '🎬 Reel' : '📷 Photo';
   const online = isUserOnline(recipientId);
   const [row] = await db('chat_messages')
     .insert({
@@ -217,19 +231,20 @@ export async function sendMessage(
       attachment_url: attachment?.url ?? null,
       attachment_type: attachment ? attachment.type : null,
       attachment_name: attachment?.name ?? null,
+      shared_reel_id: reelId ?? null,
       delivered_at: online ? db.fn.now() : null,
     })
     .returning('*') as Row[];
   await db('chat_conversations')
     .where({ id: conversationId })
-    .update({ last_message_at: row['created_at'], last_message_preview: text ? text.slice(0, 200) : '📷 Photo' });
+    .update({ last_message_at: row['created_at'], last_message_preview: text ? text.slice(0, 200) : fallbackPreview });
 
-  const message = mapMessage(row);
+  const [message] = await mapMessages([row]);
   // Recipient gets the message; the sender's other devices stay in sync.
   emitToUser(recipientId, 'chat:message', message);
   emitToUser(userId, 'chat:message', message);
 
-  if (!online) void pushIncoming(userId, recipientId, conversationId, text || '📷 Photo');
+  if (!online) void pushIncoming(userId, recipientId, conversationId, text || fallbackPreview);
   void logAudit(userId, 'CHAT_MESSAGE_SENT', {}, 'chat_messages', row['id'] as string);
   return message;
 }
@@ -277,7 +292,7 @@ export async function editMessage(userId: string, conversationId: string, messag
     .update({ body: text, edited_at: db.fn.now() })
     .returning('*') as Row[];
   await refreshLastPreview(conversationId, messageId, text.slice(0, 200));
-  const message = mapMessage(row);
+  const [message] = await mapMessages([row]);
   broadcastUpdate(conv, userId, message);
   void logAudit(userId, 'CHAT_MESSAGE_EDITED', {}, 'chat_messages', messageId);
   return message;

@@ -22,6 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
 import { getCategoryIcon } from '../../utils/category-icons';
 import { noCategoryOption, normalizeCategorySelection, toCategoryPayload, fromStoredCategories } from '../../utils/community-category';
+import { isAdminRole } from '../../../shared/utils/roles';
 
 /** Fails when the trimmed value is empty (catches whitespace-only strings). */
 function noWhitespace(control: AbstractControl): ValidationErrors | null {
@@ -88,7 +89,7 @@ export class CommunityFormModalComponent implements OnChanges {
   /** Suppresses the communityType side effects (see initForm) while programmatically loading form data (create reset / edit load). */
   private suppressTypeSideEffects = false;
 
-  isAdminUser = computed(() => this.authService.currentUser()?.role === 'ADMIN');
+  isAdminUser = computed(() => isAdminRole(this.authService.currentUser()?.role));
   isGuest = computed(() => !this.authService.isAuthenticated());
   isEditing = computed(() => !!this.editingCommunity());
   /** Editing an official read-only community (e.g. Tamilya) — its Settings are locked. */

@@ -1553,3 +1553,55 @@ export async function sweepExpiredFiles(failedSourceHours: number, deletedMediaD
     await db('reels').where({ id: reel['id'] }).update({ video_file: null, cover_file: null, is_public_media: false });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Reels shared into chat
+// ---------------------------------------------------------------------------
+
+/** What a chat bubble shows for a shared reel. `available: false` once it is no longer public. */
+export interface SharedReelCard {
+  id: string;
+  available: boolean;
+  caption?: string | null;
+  coverUrl?: string | null;
+  durationMs?: number | null;
+  user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
+}
+
+/**
+ * Cards for reels shared in chat messages. Only reels that are publicly
+ * visible right now get details; anything else (hidden, deleted, made
+ * private, author blocked) comes back as `{ id, available: false }`.
+ */
+export async function sharedReelCards(reelIds: string[]): Promise<Map<string, SharedReelCard>> {
+  const ids = [...new Set(reelIds.filter((id) => UUID.test(id)))];
+  const cards = new Map<string, SharedReelCard>();
+  for (const id of ids) cards.set(id, { id, available: false });
+  if (!ids.length || !env.REELS_ENABLED) return cards;
+
+  const qb = reelQuery().whereIn('r.id', ids);
+  wherePubliclyVisible(qb);
+  for (const row of (await qb) as Row[]) {
+    const id = row['id'] as string;
+    cards.set(id, {
+      id,
+      available: true,
+      caption: (row['caption'] as string | null) ?? null,
+      coverUrl: row['is_public_media'] && isSafeReelFile(row['cover_file']) ? publicMediaUrl(row['cover_file']) : null,
+      durationMs: (row['duration_ms'] as number | null) ?? null,
+      user: {
+        id: row['user_id'] as string,
+        userName: (row['user_name'] as string | null) ?? null,
+        displayName: (row['display_name'] as string | null) ?? null,
+        avatar: (row['avatar'] as string | null) ?? null,
+      },
+    });
+  }
+  return cards;
+}
+
+/** Checks a reel can be sent in a chat (published, public, visible to the sender) and counts the share. */
+export async function shareInChat(reelId: string, senderId: string): Promise<void> {
+  if (!env.REELS_ENABLED) throw NOT_FOUND();
+  await recordShare(reelId, { id: senderId, isAdmin: false });
+}

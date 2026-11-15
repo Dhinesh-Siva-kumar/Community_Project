@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { isAdminRole } from '../../shared/utils/roles';
 
 export const guestGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
@@ -12,7 +13,7 @@ export const guestGuard: CanActivateFn = () => {
 
   const user = authService.currentUser();
 
-  if (user?.role === 'ADMIN') {
+  if (isAdminRole(user?.role)) {
     router.navigate(['/admin/dashboard']);
   } else {
     router.navigate(['/home']);

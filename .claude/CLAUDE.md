@@ -220,7 +220,7 @@ test      npm test           # ng test (Karma + Jasmine)
   `canStartConversation` per `contextType`: `direct` (default; any active member can message any other, blocked pairs
   refused, 30 new conversations/hour) and `student_connect` (accepted connection + `STUDENT_CONNECT_MODEL=IN_APP_CHAT`).
   One conversation per user pair regardless of context. Clients: web `/user/messages[/:id]` + `/user/members/:id`
-  (`GET /api/users/members/:id` public card), mobile `/messages[/:id]` + `/members/:userId`; both open chats via the
+  (`GET /api/users/members/:id` public card), mobile `/messages[/:id]` + `/members/:userId`; the mobile chat (`features/chat`, screen in `chat_thread_screen.dart`) matches the web: photos (`/upload` folder `chat`), edit/delete own messages (long-press), older pages on scroll, day labels, online/last-seen via `chat:presence`, live `chat:updated`, inbox search and a New message screen (`/users/members` search + suggestions); both open chats via the
   shared inbox, and the Student Connect Chat tab reuses the same component (`shared/components/chat-panel`, `ChatInboxList`). Student Connect's old `/chat/threads` endpoints are gone; its `student_chat_*` tables are no longer written
   (history was copied into the chat tables by migration 20240088 with ids preserved) and can be dropped later.
 - **Public profile page:** web `/profile/:userId` (`pages/user/public-profile`, inside `UserLayoutComponent`, `userGuard` + `noAdminGuard`; `/user/members/:id` redirects to it). Tabs Overview/About/Posts/Activity/Communities/Media, URL-synced via `?tab=`. Any name/avatar becomes a link with the `[appProfileLink]="userId"` directive (`shared/directives/profile-link.directive.ts`; inert for admins). Backend: `GET /api/users/members/:id` is an explicit allow-list (bio, occupation, company, website, LinkedIn, institution/course, interests, trusted flag, stats; **never** email/phone/WhatsApp/pincode/role/last-active/profile-completion), 404 for inactive/admin-blocked users and for a `user_blocks` pair in either direction; `GET /users/members/:id/communities` and `/activity` apply `applyNonAdminVisibilityRestriction` so private communities never leak; posts/media tabs reuse `GET /posts?userId=&hasMedia=true`. There are no per-user privacy toggles, cover images, education history or general connections yet: add a migration + DTO fields before exposing anything beyond the allow-list.
@@ -236,7 +236,7 @@ test      npm test           # ng test (Karma + Jasmine)
   every other state lives in `private-uploads/reels/` and is streamed by `GET /api/reels/:id/media|cover?token=` with a short-lived
   signed token (`reel-storage.service.ts`). `syncMediaLocation()` moves the files whenever status/visibility changes - call it after
   any change to those. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).
-  Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. Web: `/user/reels[/create|/explore|/:id]`,
+  Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. **Sharing in Messages:** `chat:send` / `POST /chat/.../messages` take an optional `reelId` (published public reels only; counts as a share); `chat_messages.shared_reel_id` stores just the id and every read rebuilds the card via `sharedReelCards()`, so a reel hidden or deleted later shows as unavailable. Web: "Send in a message" in the reel share popup (`shared/components/send-in-chat`); mobile: `reel_share_sheet.dart` (recent chats only). Web: `/user/reels[/create|/explore|/:id]`,
   profile "Reels" tab, `/admin/reels`; the user layout has an `immersive` mode (`LayoutService.immersive`) for full-bleed pages.
   **Music:** admin-curated licensed library only (`reel_tracks`, `reels.tracks.ts`, files in public `/uploads/reel-tracks/`; members cannot upload audio -
   copyright). The upload carries `trackId`, `trackStartMs`, `originalVolume`, `musicVolume`; the worker mixes it in with ffmpeg
@@ -251,6 +251,12 @@ test      npm test           # ng test (Karma + Jasmine)
 - **Angular production build + CSP:** `ng build` inlines critical CSS and loads the main stylesheet via an inline `onload` handler; helmet's default CSP
   (`script-src-attr 'none'`) blocks it when the Express app serves the build, leaving the stylesheet at `media="print"` (icons/styles missing). Pre-existing; check
   how production serves it (nginx headers) before assuming a Reels bug.
+- **Roles:** `SUPER_ADMIN` is an admin everywhere. Never compare a role to `'ADMIN'`: use `isAdminRole()` (backend `common/roles.ts`, web
+  `shared/utils/roles.ts`, mobile `core/utils/roles.dart`). Only a Super Admin may create admins and block/delete/reset admins; Super Admins
+  can't be blocked, deleted or reset by anyone (mobile `canManageAccount()` mirrors this).
+- **Mobile admin parity:** the Flutter admin More menu has Reels (`/admin/reels`: review queue with approve/reject/hide/feature/remove,
+  music library incl. upload via `file_picker`, categories), Reports (`/admin/reports`) and Send notification (Users tab, `/users/broadcast`).
+  Admins can't open member routes (`/reels/:id`), so admin reel previews have their own player screen.
 - **One refresh token per user:** `users.refresh_token` is a single column, so a login on mobile
   invalidates the web session's refresh token and vice versa.
 

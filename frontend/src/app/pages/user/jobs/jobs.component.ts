@@ -38,6 +38,7 @@ import { ReportService } from '../../../core/services/report.service';
 import { ReportReason } from '../../../core/models';
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
 import { mailtoHref, telHref } from '../../../shared/utils/contact-links';
+import { isAdminRole } from '../../../shared/utils/roles';
 
 // ─── Active filter chip model ────────────────────────────────
 export interface FilterChip {
@@ -270,7 +271,7 @@ export class UserJobsComponent implements OnInit, OnDestroy, CanComponentDeactiv
 
   // ─── Computed: current user helpers ─────────────────────────
   currentUserId  = computed(() => this.authService.currentUser()?.id ?? '');
-  isAdmin        = computed(() => this.authService.currentUser()?.role === 'ADMIN');
+  isAdmin        = computed(() => isAdminRole(this.authService.currentUser()?.role));
 
   /** Returns true if the logged-in user can edit/delete this job */
   canEditJob(job: Job): boolean {

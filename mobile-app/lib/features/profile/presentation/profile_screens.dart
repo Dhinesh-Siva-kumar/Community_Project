@@ -87,7 +87,7 @@ class ProfileScreen extends ConsumerWidget {
                         ],
                       ),
                       Text(
-                        tr('@${p.userName}${p.isAdmin ? ' · Administrator' : ''}'),
+                        '@${p.userName}${p.isAdmin ? ' · ${p.role == 'SUPER_ADMIN' ? tr('Super Admin') : tr('Administrator')}' : ''}',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
