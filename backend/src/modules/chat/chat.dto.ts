@@ -16,6 +16,8 @@ export const SendMessageDto = z.object({
     name: z.string().trim().max(200).optional(),
     type: z.enum(['image']).default('image'),
   }).optional(),
+  // A reel sent from its Share menu. The card is built from the reel itself on read.
+  reelId: z.string().uuid().optional(),
 });
 
 export const EditMessageDto = z.object({

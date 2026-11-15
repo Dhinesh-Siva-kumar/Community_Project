@@ -33,6 +33,7 @@ import { EventDateBadgeComponent } from '../../../shared/components/event-date-b
 import { CanComponentDeactivate } from '../../../core/guards/unsaved-changes.guard';
 import { formatEventAddress as formatEventAddressUtil, eventLocationSummary as eventLocationSummaryUtil, eventModeCategorySummary as eventModeCategorySummaryUtil } from '../../../shared/utils/event-location';
 import { formatEventTimeRange as formatEventTimeRangeUtil, eventCardDateTimeLabel as eventCardDateTimeLabelUtil } from '../../../shared/utils/event-date-format';
+import { isAdminRole } from '../../../shared/utils/roles';
 
 type ModeFilter = 'all' | 'Offline' | 'Online' | 'Hybrid';
 /** '' = All Events. Drives the quick filter in the search card — defaults to 'upcoming'. */
@@ -277,7 +278,7 @@ export class UserEventsComponent implements OnInit, OnDestroy, CanComponentDeact
   currentUser   = computed(() => this.authService.currentUser());
   currentUserId = computed(() => this.currentUser()?.id ?? null);
   userPincode   = computed(() => this.currentUser()?.pincode ?? '');
-  isAdmin       = computed(() => this.currentUser()?.role === 'ADMIN');
+  isAdmin       = computed(() => isAdminRole(this.currentUser()?.role));
 
   // ── add / edit modal (form owned by app-event-form-modal) ──
   showAddModal = signal(false);

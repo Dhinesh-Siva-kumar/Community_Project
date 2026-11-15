@@ -473,7 +473,20 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   openShare(reel: Reel, event?: Event): void {
     event?.stopPropagation();
     this.shareFor.set(reel);
-    this.reelService.recordShare(reel.id);
+    this.sharedOutside = false;
+  }
+
+  /** Copy link / WhatsApp / other apps count once per popup; each chat send was already counted by the server. */
+  private sharedOutside = false;
+
+  onShared(channel: 'copy' | 'whatsapp' | 'other' | 'chat'): void {
+    const reel = this.shareFor();
+    if (!reel) return;
+    if (channel !== 'chat') {
+      if (this.sharedOutside) return;
+      this.sharedOutside = true;
+      this.reelService.recordShare(reel.id);
+    }
     this.patch(reel.id, (r) => ({ ...r, counts: { ...r.counts, shares: r.counts.shares + 1 } }));
   }
 

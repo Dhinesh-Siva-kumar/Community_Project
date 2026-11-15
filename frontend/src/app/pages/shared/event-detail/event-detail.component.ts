@@ -24,6 +24,7 @@ import { finalize } from 'rxjs/operators';
 import { formatEventAddress as formatEventAddressUtil, eventLocationSummary as eventLocationSummaryUtil } from '../../../shared/utils/event-location';
 import { formatEventTimeRange as formatEventTimeRangeUtil } from '../../../shared/utils/event-date-format';
 import { isHttpUrl } from '../../../shared/validators/url.validator';
+import { isAdminRole } from '../../../shared/utils/roles';
 
 /**
  * Dedicated, routed Event Details page (`/admin/events/:id`, `/user/events/:id`)
@@ -97,7 +98,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
     return this.translatedEventFields().get('description') ?? evt.description ?? undefined;
   }
 
-  isAdmin   = computed(() => this.authService.currentUser()?.role === 'ADMIN');
+  isAdmin   = computed(() => isAdminRole(this.authService.currentUser()?.role));
   /** Where the back link and related-event clicks go, depending on which console this page was reached from. */
   basePath  = computed(() => this.isAdmin() ? '/admin/events' : '/user/events');
 

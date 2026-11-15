@@ -67,6 +67,23 @@
                   @if (row.m.deletedAt) {
                     <i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'messages.deleted' | translate }}
                   } @else {
+                    @if (row.m.sharedReel; as reel) {
+                      @if (reel.available) {
+                        <a class="ct__reel" [routerLink]="['/user/reels', reel.id]" [attr.aria-label]="'messages.reel.open' | translate">
+                          <span class="ct__reel-cover">
+                            @if (reel.coverUrl) { <img [src]="reel.coverUrl | imageUrl" alt="" loading="lazy" /> }
+                            <i class="bi bi-play-fill ct__reel-play" aria-hidden="true"></i>
+                            @if (reel.durationMs) { <span class="ct__reel-time">{{ reelTime(reel.durationMs) }}</span> }
+                          </span>
+                          <span class="ct__reel-meta">
+                            <span class="ct__reel-by"><i class="bi bi-film" aria-hidden="true"></i> {{ reel.user?.displayName || reel.user?.userName }}</span>
+                            @if (reel.caption) { <span class="ct__reel-caption">{{ reel.caption }}</span> }
+                          </span>
+                        </a>
+                      } @else {
+                        <span class="ct__reel ct__reel--gone"><i class="bi bi-film" aria-hidden="true"></i> {{ 'messages.reel.unavailable' | translate }}</span>
+                      }
+                    }
                     @if (row.m.attachment) {
                       <a class="ct__img" [href]="row.m.attachment.url | imageUrl" target="_blank" rel="noopener">
                         <img [src]="row.m.attachment.url | imageUrl" [alt]="row.m.attachment.name || ''" loading="lazy" />

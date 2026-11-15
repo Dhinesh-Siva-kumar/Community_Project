@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { ShareService } from '../../../core/services/share.service';
+import { SendInChatComponent } from '../send-in-chat/send-in-chat.component';
 
 /**
  * The one Share popup — Copy Link, WhatsApp, "Other apps" (native OS share
@@ -25,7 +26,7 @@ import { ShareService } from '../../../core/services/share.service';
 @Component({
   selector: 'app-share-modal',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, ScrollLockDirective, ImageUrlPipe],
+  imports: [CommonModule, TranslatePipe, ScrollLockDirective, ImageUrlPipe, SendInChatComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-modal.component.html',
   styleUrls: ['./share-modal.component.scss'],
@@ -42,8 +43,16 @@ export class ShareModalComponent {
   readonly previewImage = input<string | null>(null);
   /** Passed to WhatsApp/native share as the message text alongside the link. */
   readonly shareText = input<string | null>(null);
+  /** When set, the popup also offers "Send in a message" (recent chats + member search). */
+  readonly chatReelId = input<string | null>(null);
 
   readonly closed = output<void>();
+  /**
+   * Fires when the link actually goes somewhere: copied, WhatsApp, the OS share
+   * sheet, or a chat message. Callers count shares from this, not from opening
+   * the popup.
+   */
+  readonly shared = output<'copy' | 'whatsapp' | 'other' | 'chat'>();
 
   private shareSvc = inject(ShareService);
 
@@ -55,10 +64,12 @@ export class ShareModalComponent {
 
   copyLink(): void {
     this.shareSvc.copyLink(this.url());
+    this.shared.emit('copy');
   }
 
   whatsapp(): void {
     this.shareSvc.shareWhatsapp(this.url(), this.shareText() ?? undefined);
+    this.shared.emit('whatsapp');
   }
 
   async other(): Promise<void> {
@@ -68,8 +79,9 @@ export class ShareModalComponent {
       // cancelling the OS sheet (AbortError) — either way there's nothing
       // more to do. It only returns false when native share genuinely
       // isn't usable, which is when the copy fallback below kicks in.
-      if (shared) return;
+      if (shared) { this.shared.emit('other'); return; }
     }
     this.shareSvc.copyLink(this.url());
+    this.shared.emit('copy');
   }
 }

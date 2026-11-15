@@ -12,6 +12,8 @@ void _refreshOnChatEvents(Ref ref) {
   final subs = <StreamSubscription<Object?>>[
     socket.messages.listen((_) => ref.invalidateSelf()),
     socket.reads.listen((_) => ref.invalidateSelf()),
+    socket.updates.listen((_) => ref.invalidateSelf()),
+    socket.presence.listen((_) => ref.invalidateSelf()),
     socket.connections.listen((_) => ref.invalidateSelf()),
   ];
   ref.onDispose(() {

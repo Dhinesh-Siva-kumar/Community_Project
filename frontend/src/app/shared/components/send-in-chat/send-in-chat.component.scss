@@ -1,0 +1,54 @@
+@use '../../../../assets/styles/index' as *;
+
+.sic { margin-top: 4px; padding-top: 16px; border-top: 1px solid $color-border; }
+
+.sic__title {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  font-size: $font-size-sm; font-weight: $font-weight-bold; color: $color-text-primary;
+  i { color: $color-primary-darker; }
+}
+
+.sic__search {
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px;
+  border: 1px solid $color-border; border-radius: $radius-md; background: $color-bg-card;
+  i { color: $color-text-muted; font-size: 13px; }
+  input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    font-size: $font-size-sm; color: $color-text-primary;
+  }
+  &:focus-within { border-color: $color-primary-darker; box-shadow: 0 0 0 3px rgba($color-primary, 0.18); }
+}
+
+.sic__note { display: flex; align-items: center; gap: 8px; margin: 12px 2px 0; font-size: 12.5px; color: $color-text-muted; }
+
+.sic__list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 236px; overflow-y: auto; }
+.sic__row { display: flex; align-items: center; gap: 10px; padding: 7px 2px; }
+
+.sic__avatar {
+  width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  &--initial {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba($color-primary, 0.18); color: $color-primary-darker;
+    font-weight: $font-weight-bold; font-size: 14px;
+  }
+}
+
+.sic__name {
+  flex: 1; min-width: 0; font-size: $font-size-sm; font-weight: 600; color: $color-text-primary;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.sic__send {
+  min-width: 68px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: $color-primary; color: #1C1917; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.15s ease;
+  &:hover:not(:disabled) { background: $color-primary-dark; }
+  &:focus-visible { outline: 2px solid $color-primary-darker; outline-offset: 2px; }
+  &:disabled { opacity: 0.7; cursor: default; }
+}
+
+.sic__sent {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 68px;
+  font-size: 12.5px; font-weight: 600; color: $color-text-muted;
+}
