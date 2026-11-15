@@ -238,6 +238,12 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
+  /** 0:46 style length for a shared reel's card. */
+  reelTime(ms: number): string {
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
   displayText(m: ChatMessage): string {
     return this.translated().get(m.id) ?? m.text;
   }

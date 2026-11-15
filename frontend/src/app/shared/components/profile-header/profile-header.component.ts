@@ -8,6 +8,7 @@ import { LocalizedDatePipe } from '../../pipes/localized-date.pipe';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.component';
+import { isAdminRole } from '../../../shared/utils/roles';
 
 @Component({
   selector: 'app-profile-header',
@@ -42,7 +43,7 @@ export class ProfileHeaderComponent implements OnChanges {
   }
 
   get isAdmin(): boolean {
-    return this.user?.role === 'ADMIN';
+    return isAdminRole(this.user?.role);
   }
 
   displayBio(): string | undefined {

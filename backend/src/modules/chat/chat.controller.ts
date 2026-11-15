@@ -43,7 +43,7 @@ export async function listMessages(req: Request, res: Response, next: NextFuncti
 export async function sendMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = SendMessageDto.parse(req.body);
-    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment));
+    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment, body.reelId));
   } catch (err) { next(err); }
 }
 

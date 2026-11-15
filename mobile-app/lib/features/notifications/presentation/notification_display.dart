@@ -24,6 +24,7 @@ abstract final class NotificationDisplay {
         'BUSINESS_PENDING' => AppRoutes.adminApprovalTab('business'),
         'JOB_PENDING' => AppRoutes.adminApprovalTab('jobs'),
         'EVENT_PENDING' => AppRoutes.adminApprovalTab('events'),
+        'REEL_PENDING' => AppRoutes.adminReels,
         _ => AppRoutes.adminApproval,
       };
     }

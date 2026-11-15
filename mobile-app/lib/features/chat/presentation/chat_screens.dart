@@ -3,77 +3,114 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
-import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
-import '../../auth/presentation/controllers/auth_controller.dart';
 import '../data/chat_repository.dart';
-import '../data/chat_socket.dart';
 import 'chat_providers.dart';
+import 'chat_thread_screen.dart';
 
-/// The Messages page: every conversation, newest first.
-class MessagesScreen extends StatelessWidget {
+export 'chat_thread_screen.dart';
+
+/// The Messages page: every conversation, newest first, plus "New message".
+class MessagesScreen extends ConsumerWidget {
   const MessagesScreen({super.key});
 
+  Future<void> _newMessage(BuildContext context) async {
+    final conv = await Navigator.of(context).push<ChatConversation>(
+      MaterialPageRoute(builder: (_) => const NewMessageScreen()),
+    );
+    if (conv != null && context.mounted) {
+      await context.push(AppRoutes.messageThread(conv.id), extra: conv.otherName);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(title: Text(tr('Messages'))),
         body: const SafeArea(child: ChatInboxList()),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _newMessage(context),
+          icon: const Icon(Icons.edit_square),
+          label: Text(tr('New message')),
+        ),
       );
 }
 
-/// One row per conversation, newest first. Updates live. Used by the
-/// Messages page and the Student Connect Chats tab.
-class ChatInboxList extends ConsumerWidget {
+/// One row per conversation, newest first, with a search box. Updates live.
+/// Used by the Messages page and the Student Connect Chats tab.
+class ChatInboxList extends ConsumerStatefulWidget {
   const ChatInboxList({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatInboxList> createState() => _ChatInboxListState();
+}
+
+class _ChatInboxListState extends ConsumerState<ChatInboxList> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final threads = ref.watch(chatConversationsProvider);
+    final q = _query.text.trim().toLowerCase();
     return RefreshIndicator(
       onRefresh: () => ref.refresh(chatConversationsProvider.future),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         children: [
           AsyncSection<List<ChatConversation>>(
             value: threads,
             onRetry: () => ref.invalidate(chatConversationsProvider),
-            data: (items) => items.isEmpty
-                ? EmptyHint(
-                    message: tr('No conversations yet. Open a member\'s profile and tap Message to start one.'),
-                    icon: Icons.chat_bubble_outline,
-                  )
-                : Column(children: [
-                    for (final t in items)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: AppAvatar(name: t.otherName, imagePath: t.otherAvatar),
-                          title: Text(t.otherName, style: TextStyle(fontWeight: t.unread > 0 ? FontWeight.w700 : null)),
-                          subtitle: Text(t.lastMessage ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-                          trailing: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (t.lastMessageAt != null) Text(timeAgo(t.lastMessageAt!), style: const TextStyle(fontSize: 11)),
-                              if (t.unread > 0) Badge(label: Text(tr('${t.unread}'))),
-                            ],
+            data: (items) {
+              if (items.isEmpty) {
+                return EmptyHint(
+                  message: tr('No conversations yet. Open a member\'s profile and tap Message to start one.'),
+                  icon: Icons.chat_bubble_outline,
+                );
+              }
+              final shown = q.isEmpty
+                  ? items
+                  : items
+                      .where((t) => t.otherName.toLowerCase().contains(q) || (t.lastMessage ?? '').toLowerCase().contains(q))
+                      .toList();
+              return Column(children: [
+                TextField(
+                  controller: _query,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: tr('Search conversations'),
+                    suffixIcon: q.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: tr('Clear search'),
+                            onPressed: () => setState(_query.clear),
+                            icon: const Icon(Icons.close),
                           ),
-                          onTap: () async {
-                            await context.push(AppRoutes.messageThread(t.id), extra: t.otherName);
-                            ref.invalidate(chatConversationsProvider);
-                          },
-                        ),
-                      ),
-                  ]),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(tr('No conversations match your search.'), textAlign: TextAlign.center),
+                  ),
+                for (final t in shown) _InboxRow(thread: t),
+              ]);
+            },
           ),
         ],
       ),
@@ -81,242 +118,199 @@ class ChatInboxList extends ConsumerWidget {
   }
 }
 
-/// One conversation: messages arrive over the chat socket, with sent /
-/// delivered / read ticks on the user's own messages and a typing hint.
-class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.threadId, this.title});
+class _InboxRow extends ConsumerWidget {
+  const _InboxRow({required this.thread});
 
-  final String threadId;
-  final String? title;
+  final ChatConversation thread;
 
   @override
-  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = thread;
+    final theme = Theme.of(context);
+    final unread = t.unread > 0;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: PresenceAvatar(name: t.otherName, imagePath: t.otherAvatar, online: t.online),
+        title: Text(
+          t.otherName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w600),
+        ),
+        subtitle: Text(
+          t.lastMessage ?? tr('No messages yet'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: unread ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+            fontWeight: unread ? FontWeight.w600 : null,
+          ),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (t.lastMessageAt != null) Text(timeAgo(t.lastMessageAt!), style: const TextStyle(fontSize: 11)),
+            if (unread) ...[const SizedBox(height: 4), Badge(label: Text('${t.unread}'))],
+          ],
+        ),
+        onTap: () async {
+          await context.push(AppRoutes.messageThread(t.id), extra: t.otherName);
+          ref.invalidate(chatConversationsProvider);
+        },
+      ),
+    );
+  }
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _input = TextEditingController();
-  final _scroll = ScrollController();
-  final _subs = <StreamSubscription<Object?>>[];
-  List<ChatMessage>? _messages;
-  Object? _error;
-  bool _sending = false;
-  bool _otherTyping = false;
-  Timer? _typingTimer;
-  DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+final _chatSuggestionsProvider = FutureProvider.autoDispose<List<ChatContact>>(
+  (ref) => ref.watch(chatRepositoryProvider).suggestions(),
+);
 
-  ChatRepository get _repo => ref.read(chatRepositoryProvider);
-  ChatSocket get _socket => ref.read(chatSocketProvider);
-  String? get _me => ref.read(currentUserProvider)?.id;
+/// Pick someone to message: member search, with suggestions before typing.
+/// Pops the conversation (existing or new) with that person.
+class NewMessageScreen extends ConsumerStatefulWidget {
+  const NewMessageScreen({super.key});
 
   @override
-  void initState() {
-    super.initState();
-    // A leftover snack would sit on top of the message box.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    });
-    unawaited(_load(initial: true));
+  ConsumerState<NewMessageScreen> createState() => _NewMessageScreenState();
+}
 
-    final socket = _socket;
-    _subs.addAll([
-      socket.messages.listen(_onMessage),
-      socket.reads.listen((r) {
-        if (r.conversationId != widget.threadId || r.readerId == _me) return;
-        _mapMine((m) => m.readAt == null ? m.copyWith(readAt: r.readAt ?? DateTime.now(), deliveredAt: m.deliveredAt ?? r.readAt) : m);
-      }),
-      socket.deliveries.listen((d) {
-        if (d.conversationId != widget.threadId) return;
-        _mapMine((m) => m.deliveredAt == null ? m.copyWith(deliveredAt: d.deliveredAt ?? DateTime.now()) : m);
-      }),
-      socket.typing.listen((t) {
-        if (t.conversationId != widget.threadId || t.userId == _me) return;
-        _typingTimer?.cancel();
-        setState(() => _otherTyping = t.typing);
-        // A lost "stopped typing" event must not leave the hint stuck.
-        if (t.typing) _typingTimer = Timer(const Duration(seconds: 5), () => mounted ? setState(() => _otherTyping = false) : null);
-      }),
-      // Anything missed while offline.
-      socket.connections.listen((_) => unawaited(_load())),
-    ]);
-  }
+class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  List<ChatContact>? _results;
+  Object? _error;
+  bool _searching = false;
+  String? _starting;
 
   @override
   void dispose() {
-    for (final s in _subs) {
-      unawaited(s.cancel());
-    }
-    _typingTimer?.cancel();
-    _input.dispose();
-    _scroll.dispose();
+    _debounce?.cancel();
+    _query.dispose();
     super.dispose();
   }
 
-  void _mapMine(ChatMessage Function(ChatMessage) f) {
-    final list = _messages;
-    if (list == null || !mounted) return;
-    final me = _me;
-    setState(() => _messages = [for (final m in list) m.senderId == me ? f(m) : m]);
-  }
-
-  void _onMessage(ChatMessage m) {
-    if (m.conversationId != widget.threadId || !mounted) return;
-    _add(m);
-    if (m.senderId != _me) _socket.markRead(widget.threadId);
-  }
-
-  void _add(ChatMessage m) {
-    final list = _messages ?? const <ChatMessage>[];
-    if (list.any((x) => x.id == m.id)) return;
-    setState(() => _messages = [...list, m]);
-    _toBottom();
-  }
-
-  Future<void> _load({bool initial = false}) async {
-    try {
-      final msgs = await _repo.messages(widget.threadId);
-      if (!mounted) return;
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    final q = value.trim();
+    if (q.length < 2) {
       setState(() {
-        _messages = msgs;
+        _results = null;
+        _error = null;
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 300), () => unawaited(_search(q)));
+  }
+
+  Future<void> _search(String q) async {
+    try {
+      final found = await ref.read(chatRepositoryProvider).searchMembers(q);
+      if (!mounted || _query.text.trim() != q) return;
+      setState(() {
+        _results = found;
         _error = null;
       });
-      _socket.markRead(widget.threadId);
-      _toBottom();
     } catch (e) {
-      if (mounted && initial) setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _searching = false);
     }
   }
 
-  void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-      });
-
-  void _onChanged(String value) {
-    final now = DateTime.now();
-    if (value.isNotEmpty && now.difference(_lastTypingSent) > const Duration(milliseconds: 2500)) {
-      _lastTypingSent = now;
-      _socket.setTyping(widget.threadId, typing: true);
-    }
-  }
-
-  Future<void> _send() async {
-    final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
+  Future<void> _start(ChatContact c) async {
+    if (_starting != null) return;
+    setState(() => _starting = c.id);
     try {
-      final m = await _socket.send(widget.threadId, text);
-      _input.clear();
-      _add(m);
-      _socket.setTyping(widget.threadId, typing: false);
-      _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+      final conv = await ref.read(chatRepositoryProvider).start(c.id);
+      if (mounted) Navigator.of(context).pop(conv);
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
-    } catch (_) {
-      if (mounted) context.showSnack(tr("Couldn't send your message — please try again."), error: true);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _starting = null);
     }
   }
 
-  /// Opened without a name (push tap, deep link): look it up in the inbox.
-  String? _titleFromInbox() => ref
-      .watch(chatConversationsProvider)
-      .value
-      ?.where((c) => c.id == widget.threadId)
-      .map((c) => c.otherName)
-      .firstOrNull;
-
-  static Widget _ticks(MessageStatus status, Color base) {
-    final read = status == MessageStatus.read;
-    return Icon(
-      status == MessageStatus.sent ? Icons.done : Icons.done_all,
-      size: 14,
-      color: read ? const Color(0xFF34B7F1) : base,
+  Widget _row(ChatContact c) {
+    final shared = c.sharedCommunities;
+    final subtitle = c.subtitle ??
+        (shared > 0 ? tr('{n} communities in common').replaceAll('{n}', '$shared') : null);
+    return ListTile(
+      leading: PresenceAvatar(name: c.name, imagePath: c.avatar, online: c.online),
+      title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: subtitle == null ? null : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: _starting == c.id
+          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.chevron_right),
+      onTap: () => _start(c),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(currentUserProvider)?.id;
-    final scheme = Theme.of(context).colorScheme;
-    final messages = _messages;
+    final theme = Theme.of(context);
+    final searching = _query.text.trim().length >= 2;
+    final suggestions = ref.watch(_chatSuggestionsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.title ?? _titleFromInbox() ?? tr('Chat')),
-            if (_otherTyping) Text(tr('typing…'), style: Theme.of(context).textTheme.labelSmall),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: Text(tr('New message'))),
       body: SafeArea(
-        child: Column(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 16),
           children: [
-            Expanded(
-              child: messages == null
-                  ? (_error != null
-                      ? InlineError(message: AsyncSection.errorMessage(_error), onRetry: () => _load(initial: true))
-                      : const Center(child: CircularProgressIndicator()))
-                  : messages.isEmpty
-                      ? EmptyHint(message: tr('Say hello 👋'), icon: Icons.waving_hand_outlined)
-                      : ListView.builder(
-                          controller: _scroll,
-                          padding: const EdgeInsets.all(12),
-                          itemCount: messages.length,
-                          itemBuilder: (_, i) {
-                            final m = messages[i];
-                            final mine = m.senderId == me;
-                            final meta = mine ? AppColors.stone600 : scheme.onSurfaceVariant;
-                            return Align(
-                              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(vertical: 3),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.75),
-                                decoration: BoxDecoration(
-                                  color: mine ? AppColors.primaryLight : scheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(m.text, style: TextStyle(color: mine ? AppColors.stone900 : null)),
-                                    Row(mainAxisSize: MainAxisSize.min, children: [
-                                      if (m.createdAt != null)
-                                        Text(DateFormat('d MMM, HH:mm').format(m.createdAt!), style: TextStyle(fontSize: 10, color: meta)),
-                                      if (mine) ...[const SizedBox(width: 4), _ticks(m.status, meta)],
-                                    ]),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 2000,
-                    textInputAction: TextInputAction.send,
-                    onChanged: _onChanged,
-                    onSubmitted: (_) => _send(),
-                    decoration: InputDecoration(hintText: tr('Message'), isDense: true, counterText: ''),
-                  ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: TextField(
+                controller: _query,
+                autofocus: true,
+                onChanged: _onChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: tr('Search members by name'),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: tr('Send'),
-                  onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send_rounded),
-                ),
-              ]),
+              ),
             ),
+            if (searching) ...[
+              if (_searching && _results == null)
+                const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                InlineError(message: AsyncSection.errorMessage(_error), onRetry: () => _search(_query.text.trim()))
+              else if ((_results ?? const []).isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(tr('No members found.'), textAlign: TextAlign.center),
+                )
+              else
+                for (final c in _results!) _row(c),
+            ] else
+              ...suggestions.when(
+                loading: () => const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
+                error: (_, _) => const <Widget>[],
+                data: (list) => list.isEmpty
+                    ? <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            tr('Type at least 2 letters to find a member.'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      ]
+                    : [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Text(tr('Suggested'), style: theme.textTheme.titleSmall),
+                        ),
+                        for (final c in list) _row(c),
+                      ],
+              ),
           ],
         ),
       ),

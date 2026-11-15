@@ -1031,6 +1031,17 @@ export interface ChatMessage {
   editedAt?: string | null;
   deletedAt?: string | null;
   attachment?: { url: string; type: 'image'; name: string | null } | null;
+  /** A reel sent from its Share menu. `available` is false once it is no longer public. */
+  sharedReel?: SharedReelCard | null;
+}
+
+export interface SharedReelCard {
+  id: string;
+  available: boolean;
+  caption?: string | null;
+  coverUrl?: string | null;
+  durationMs?: number | null;
+  user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
 
 /** One row of GET /users/members/suggestions. */

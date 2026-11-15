@@ -6,6 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../features/admin_dashboard/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/admin_tools/presentation/admin_communities_screen.dart';
+import '../../features/admin_tools/presentation/admin_reports_screen.dart';
 import '../../features/admin_tools/presentation/admin_tools_screens.dart';
 import '../../features/admin_tools/presentation/admin_user_screens.dart';
 import '../../features/admin_tools/presentation/analytics_screen.dart';
@@ -38,6 +39,7 @@ import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/reels/presentation/admin/admin_reels_screen.dart';
 import '../../features/reels/presentation/reel_create_screen.dart';
 import '../../features/reels/presentation/reels_screens.dart';
 import '../../features/search/search_screen.dart';
@@ -82,6 +84,8 @@ abstract final class AppRoutes {
   static const adminStudents = '/admin/students';
   static const adminAnalytics = '/admin/analytics';
   static const adminAuditLog = '/admin/audit-log';
+  static const adminReels = '/admin/reels';
+  static const adminReports = '/admin/reports';
   static const adminProfile = '/admin/profile';
 
   // Both roles.
@@ -331,6 +335,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ],
       GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => _more(NavConfig.admin, const AuditLogScreen())),
+      GoRoute(path: AppRoutes.adminReels, builder: (_, _) => _more(NavConfig.admin, const AdminReelsScreen())),
+      GoRoute(path: AppRoutes.adminReports, builder: (_, _) => _more(NavConfig.admin, const AdminReportsScreen())),
       GoRoute(
         path: AppRoutes.adminStudents,
         builder: (_, _) => _more(NavConfig.admin, const AdminStudentsScreen()),
@@ -378,6 +384,9 @@ Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
 
 /// "More" destinations that have real screens (registered above).
 const _built = {
+  AppRoutes.messages,
+  AppRoutes.adminReels,
+  AppRoutes.adminReports,
   AppRoutes.events,
   AppRoutes.jobs,
   AppRoutes.myPosts,

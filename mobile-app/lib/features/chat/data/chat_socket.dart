@@ -12,6 +12,7 @@ import 'chat_repository.dart';
 typedef ReadReceipt = ({String conversationId, String readerId, DateTime? readAt});
 typedef DeliveryReceipt = ({String conversationId, DateTime? deliveredAt});
 typedef TypingEvent = ({String conversationId, String userId, bool typing});
+typedef PresenceEvent = ({String userId, bool online, DateTime? lastActiveAt});
 
 /// Live side of one-to-one chat: the backend's `/chat` Socket.IO namespace,
 /// authenticated with the same access token as REST. Screens listen to the
@@ -29,6 +30,8 @@ class ChatSocket {
   final _reads = StreamController<ReadReceipt>.broadcast();
   final _deliveries = StreamController<DeliveryReceipt>.broadcast();
   final _typing = StreamController<TypingEvent>.broadcast();
+  final _updates = StreamController<ChatMessage>.broadcast();
+  final _presence = StreamController<PresenceEvent>.broadcast();
   final _connected = StreamController<void>.broadcast();
 
   /// Sent or received messages, including ones from the user's other devices.
@@ -36,6 +39,12 @@ class ChatSocket {
   Stream<ReadReceipt> get reads => _reads.stream;
   Stream<DeliveryReceipt> get deliveries => _deliveries.stream;
   Stream<TypingEvent> get typing => _typing.stream;
+
+  /// A message was edited or deleted (by either side, on any device).
+  Stream<ChatMessage> get updates => _updates.stream;
+
+  /// Someone the user has a conversation with came online or went offline.
+  Stream<PresenceEvent> get presence => _presence.stream;
 
   /// Fires on the first connect and every reconnect, so listeners can resync.
   Stream<void> get connections => _connected.stream;
@@ -78,6 +87,19 @@ class ChatSocket {
       if (m == null) return;
       _typing.add((conversationId: '${m['conversationId']}', userId: '${m['userId']}', typing: m['typing'] == true));
     });
+    socket.on('chat:updated', (d) {
+      final m = _map(d);
+      if (m != null) _updates.add(ChatMessage.fromJson(m));
+    });
+    socket.on('chat:presence', (d) {
+      final m = _map(d);
+      if (m == null) return;
+      _presence.add((
+        userId: '${m['userId']}',
+        online: m['online'] == true,
+        lastActiveAt: DateTime.tryParse('${m['lastActiveAt']}'),
+      ));
+    });
     socket.onConnectError((e) {
       if (kDebugMode) debugPrint('[chat] socket connect error: $e');
     });
@@ -92,18 +114,25 @@ class ChatSocket {
 
   Future<void> dispose() async {
     disconnect();
-    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _connected.close()]);
+    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _updates.close(), _presence.close(), _connected.close()]);
   }
 
   static Map<String, dynamic>? _map(Object? d) => d is Map ? d.cast<String, dynamic>() : null;
 
   /// Sends over the socket (acknowledged by the server), or REST when offline.
-  Future<ChatMessage> send(String conversationId, String text) async {
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
     final socket = _socket;
-    if (socket == null || !socket.connected) return _repo.send(conversationId, text);
+    if (socket == null || !socket.connected) {
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
+    }
 
     final done = Completer<ChatMessage>();
-    socket.emitWithAck('chat:send', {'conversationId': conversationId, 'text': text.trim()}, ack: (Object? res) {
+    socket.emitWithAck('chat:send', {
+      'conversationId': conversationId,
+      'text': text.trim(),
+      'reelId': ?reelId,
+      'attachment': ?attachment?.toJson(),
+    }, ack: (Object? res) {
       final r = _map(res);
       final data = _map(r?['data']);
       if (r?['ok'] == true && data != null) {
@@ -115,7 +144,7 @@ class ChatSocket {
     try {
       return await done.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      return _repo.send(conversationId, text);
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
     }
   }
 

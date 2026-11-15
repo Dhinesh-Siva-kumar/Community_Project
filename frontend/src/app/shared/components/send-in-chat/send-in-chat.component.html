@@ -1,0 +1,39 @@
+<section class="sic" [attr.aria-label]="'shared.share.sendInMessage' | translate">
+  <h6 class="sic__title"><i class="bi bi-chat-dots" aria-hidden="true"></i> {{ 'shared.share.sendInMessage' | translate }}</h6>
+  <div class="sic__search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" [value]="query()" (input)="onQuery($any($event.target).value)"
+      [placeholder]="'shared.share.searchPeople' | translate" [attr.aria-label]="'shared.share.searchPeople' | translate" />
+  </div>
+
+  @if (loading() || searching()) {
+    <p class="sic__note"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ 'common.loading' | translate }}</p>
+  } @else if (!recipients().length) {
+    <p class="sic__note">{{ (query().trim().length >= 2 ? 'shared.share.noPeople' : 'shared.share.noChats') | translate }}</p>
+  }
+
+  <ul class="sic__list">
+    @for (r of recipients(); track r.userId) {
+      <li class="sic__row">
+        @if (r.avatar) {
+          <img class="sic__avatar" [src]="r.avatar | imageUrl" alt="" loading="lazy" />
+        } @else {
+          <span class="sic__avatar sic__avatar--initial" aria-hidden="true">{{ initial(r.name) }}</span>
+        }
+        <span class="sic__name">{{ r.name }}</span>
+        @if (state()[r.userId] === 'sent') {
+          <span class="sic__sent"><i class="bi bi-check2" aria-hidden="true"></i> {{ 'shared.share.sent' | translate }}</span>
+        } @else {
+          <button type="button" class="sic__send" (click)="send(r)" [disabled]="state()[r.userId] === 'sending'"
+            [attr.aria-label]="'shared.share.sendTo' | translate: { name: r.name }">
+            @if (state()[r.userId] === 'sending') {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              {{ 'shared.share.send' | translate }}
+            }
+          </button>
+        }
+      </li>
+    }
+  </ul>
+</section>

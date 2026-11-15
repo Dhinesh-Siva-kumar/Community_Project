@@ -199,14 +199,14 @@ export class ChatService {
   }
 
   // ── Realtime actions (REST fallback when the socket is down) ──
-  send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' }): Promise<ChatMessage> {
+  send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' }, reelId?: string): Promise<ChatMessage> {
     if (!this.socket?.connected) {
       return new Promise((resolve, reject) =>
-        this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment })
+        this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment, reelId })
           .subscribe({ next: resolve, error: reject }));
     }
     return new Promise((resolve, reject) => {
-      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text, attachment }, (err: Error | null, res: Ack<ChatMessage>) => {
+      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text, attachment, reelId }, (err: Error | null, res: Ack<ChatMessage>) => {
         if (err || !res?.ok || !res.data) reject(err ?? new Error(res?.error ?? 'send failed'));
         else resolve(res.data);
       });
