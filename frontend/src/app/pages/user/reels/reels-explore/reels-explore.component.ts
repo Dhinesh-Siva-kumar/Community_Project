@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Reel, ReelExplore } from '../../../../core/models';
 import { ReelService } from '../../../../core/services/reel.service';
+import { ReelUploadBannerComponent } from '../../../../shared/components/reel-upload-banner/reel-upload-banner.component';
 import { ReelTileComponent } from '../reel-tile/reel-tile.component';
 
 /**
@@ -16,7 +17,7 @@ import { ReelTileComponent } from '../reel-tile/reel-tile.component';
 @Component({
   selector: 'app-reels-explore',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, ReelTileComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, ReelTileComponent, ReelUploadBannerComponent],
   templateUrl: './reels-explore.component.html',
   styleUrls: ['./reels-explore.component.scss'],
 })

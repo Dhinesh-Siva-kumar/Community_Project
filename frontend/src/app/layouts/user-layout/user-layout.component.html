@@ -116,6 +116,7 @@
   class="main-wrapper"
   [class.sidebar-collapsed]="!isMobile() && sidebarCollapsed()"
   [class.main-wrapper--immersive]="immersive()"
+  [class.main-wrapper--no-mobile-nav]="hideMobileNav()"
 >
   <!-- ─── Top Header ──────────────────────────────────────────── -->
   <header class="top-header" role="banner">
@@ -263,7 +264,7 @@
      the CSS media query's transform below — a structural directive would
      insert/remove it from the DOM with no transition, snapping in/out
      abruptly when resizing across the breakpoint instead of sliding. ── -->
-  <nav class="bottom-tab-bar" [attr.aria-label]="'nav.navigationLinks' | translate">
+  <nav class="bottom-tab-bar" [class.bottom-tab-bar--hidden]="hideMobileNav()" [attr.aria-label]="'nav.navigationLinks' | translate">
     @for (item of bottomTabItems(); track item.route) {
       <a
         class="bottom-tab"

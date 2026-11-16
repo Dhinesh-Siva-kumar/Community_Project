@@ -110,7 +110,7 @@ void main() {
       expect(api.requests.last.queryParameters, {'hashtag': 'pongal', 'categoryId': 2});
     });
 
-    test('upload sends the edit decisions and the video as multipart', () async {
+    test('upload sends the edit decisions, the publish details and the video as multipart', () async {
       api.on('POST /reels/uploads', [(202, reelJson('r9', status: 'PROCESSING'))]);
       final reel = await repo.upload(
         const ReelSource(name: 'clip.MOV', size: 3, bytes: [1, 2, 3]),
@@ -123,19 +123,30 @@ void main() {
           originalVolume: 40,
           musicVolume: 80,
         ),
+        const ReelDetails(caption: 'Pongal', hashtags: ['pongal', 'kolam'], categoryId: 2, location: 'Chennai'),
       );
       expect(reel.status, ReelStatus.processing);
       final form = api.requests.last.data as FormData;
-      expect(Map.fromEntries(form.fields), {
+      // There is no draft resting state any more: the publish details (and the
+      // rights confirmation) ride along with the source file in one request.
+      expect(Map.fromEntries(form.fields.where((f) => f.key != 'hashtags[]')), {
         'trimStartMs': '1000',
         'trimEndMs': '31000',
         'coverTimeMs': '5000',
+        'coverFocusX': '50',
+        'coverFocusY': '50',
         'muted': 'false',
         'trackId': 't1',
         'trackStartMs': '12000',
         'musicVolume': '80',
         'originalVolume': '40',
+        'rightsConfirmed': 'true',
+        'caption': 'Pongal',
+        'visibility': 'PUBLIC',
+        'categoryId': '2',
+        'location': 'Chennai',
       });
+      expect(form.fields.where((f) => f.key == 'hashtags[]').map((f) => f.value), ['pongal', 'kolam']);
       final file = form.files.single;
       expect(file.key, 'video');
       expect(file.value.filename, 'clip.MOV');

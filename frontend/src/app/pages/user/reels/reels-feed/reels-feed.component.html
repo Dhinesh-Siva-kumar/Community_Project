@@ -27,6 +27,10 @@
     </div>
   </header>
 
+  <div class="reels__upload-banner">
+    <app-reel-upload-banner />
+  </div>
+
   @if (!online()) {
     <div class="reels__offline" role="status">
       <i class="bi bi-wifi-off" aria-hidden="true"></i>
@@ -67,6 +71,7 @@
                 [src]="reel.videoUrl | imageUrl"
                 [poster]="(reel.coverUrl | imageUrl) || ''"
                 [muted]="muted()"
+                [style.object-position]="reel.coverFocusX + '% ' + reel.coverFocusY + '%'"
                 playsinline
                 [attr.preload]="i === activeIndex() ? 'auto' : 'metadata'"
                 (timeupdate)="onTimeUpdate(reel, $event)"
@@ -74,7 +79,7 @@
                 (error)="onVideoError(reel)"
               ></video>
             } @else if (reel.coverUrl) {
-              <img class="reel__video reel__video--cover" [src]="reel.coverUrl | imageUrl" alt="" />
+              <img class="reel__video reel__video--cover" [src]="reel.coverUrl | imageUrl" [style.object-position]="reel.coverFocusX + '% ' + reel.coverFocusY + '%'" alt="" />
             }
 
             @if (playbackErrors().has(reel.id)) {

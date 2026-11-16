@@ -463,7 +463,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _openProfile() {
     final id = _conv?.otherUserId;
-    if (id != null) unawaited(context.push(AppRoutes.memberProfile(id)));
+    if (id == null) return;
+    // Member profiles live outside the console, so the router would bounce an
+    // admin straight back to the dashboard mid-conversation. The web keeps
+    // these links inert for admins too (profile-link.directive.ts).
+    if (ref.read(currentUserProvider)?.isAdmin ?? false) return;
+    unawaited(context.push(AppRoutes.memberProfile(id)));
   }
 
   // ── UI ───────────────────────────────────────────────────────────────────
@@ -782,6 +787,10 @@ class _MessageBubble extends StatelessWidget {
       bottomRight: r,
     );
     final hasMedia = !m.isDeleted && (m.attachment != null || m.sharedReel != null);
+    // A photo fills the bubble completely — no tinted frame around it. The
+    // shared-reel card keeps its small inset: it is a card in its own right,
+    // with its own corner rounding that reads wrong flush against the edge.
+    final flushPhoto = !m.isDeleted && m.attachment != null;
 
     final footer = Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -812,7 +821,11 @@ class _MessageBubble extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(hasMedia ? 4 : 12, hasMedia ? 4 : 8, hasMedia ? 4 : 12, 6),
+                // A photo goes edge to edge, so the caption and timestamp below
+                // it carry their own insets instead (see below).
+                padding: flushPhoto
+                    ? EdgeInsets.zero
+                    : EdgeInsets.fromLTRB(hasMedia ? 4 : 12, hasMedia ? 4 : 8, hasMedia ? 4 : 12, 6),
                 // Intrinsic width + stretch: text starts at the left while the
                 // time sits at the right edge of the widest line.
                 child: IntrinsicWidth(
@@ -839,13 +852,17 @@ class _MessageBubble extends StatelessWidget {
                         if (m.attachment != null) _PhotoAttachment(attachment: m.attachment!),
                         if (m.text.isNotEmpty)
                           Padding(
-                            padding: EdgeInsets.symmetric(horizontal: hasMedia ? 8 : 0, vertical: hasMedia ? 4 : 0),
+                            padding: flushPhoto
+                                ? const EdgeInsets.fromLTRB(10, 6, 10, 0)
+                                : EdgeInsets.symmetric(horizontal: hasMedia ? 8 : 0, vertical: hasMedia ? 4 : 0),
                             child: Text(m.text, style: TextStyle(color: fg, fontSize: 15, height: 1.3)),
                           ),
                       ],
                       const SizedBox(height: 2),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: hasMedia ? 6 : 0),
+                        padding: flushPhoto
+                            ? const EdgeInsets.fromLTRB(10, 0, 10, 6)
+                            : EdgeInsets.symmetric(horizontal: hasMedia ? 6 : 0),
                         child: footer,
                       ),
                     ],
@@ -875,12 +892,10 @@ class _PhotoAttachment extends StatelessWidget {
           .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => ChatPhotoViewer(path: attachment.url))),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 280, minWidth: 160, maxWidth: 240),
-        child: NetworkImageBox(
-          path: attachment.url,
-          width: 240,
-          fit: BoxFit.cover,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        // No radius of its own: the bubble is edge to edge around the photo and
+        // already clips to its own corner radius (Clip.antiAlias), so rounding
+        // here too would leave slivers of bubble colour in the corners.
+        child: NetworkImageBox(path: attachment.url, width: 240, fit: BoxFit.cover),
       ),
     ),
   );

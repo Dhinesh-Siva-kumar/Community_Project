@@ -49,6 +49,9 @@
           @if (item.route === '/admin/reels' && hasPendingReels()) {
             <span class="nav-icon-dot" [attr.aria-label]="'nav.pendingReels' | translate"></span>
           }
+          @if (item.route === '/admin/messages' && hasUnreadMessages()) {
+            <span class="nav-icon-dot" [attr.aria-label]="'nav.unreadMessages' | translate"></span>
+          }
         </span>
         @if (!sidebarCollapsed() || isMobile()) {
           <span class="nav-label">{{ item.label | translate }}</span>
@@ -106,6 +109,7 @@
   class="main-wrapper"
   [class.sidebar-collapsed]="!isMobile() && sidebarCollapsed()"
   [class.sidebar-hidden]="isMobile()"
+  [class.main-wrapper--no-mobile-nav]="hideMobileNav()"
 >
   <!-- ─── Top Header ──────────────────────────────────────────── -->
   <header class="top-header" role="banner">
@@ -215,7 +219,7 @@
      as user-layout's bottom tab bar. Always rendered (not *@if'd on
      isMobile()) and shown/hidden purely via the CSS media query's
      transform, so it slides rather than snaps across the breakpoint. ── -->
-<nav class="bottom-tab-bar" [attr.aria-label]="'nav.navigationLinks' | translate">
+<nav class="bottom-tab-bar" [class.bottom-tab-bar--hidden]="hideMobileNav()" [attr.aria-label]="'nav.navigationLinks' | translate">
   @for (item of bottomTabItems; track item.route) {
     <a
       class="bottom-tab"

@@ -228,11 +228,16 @@ test      npm test           # ng test (Karma + Jasmine)
   `device_tokens` when the recipient has no live `/chat` socket. The mobile app only starts Firebase when built with
   `--dart-define=PUSH_ENABLED=true` AND `google-services.json` + the google-services Gradle plugin (Android) /
   `GoogleService-Info.plist` + Push capability (iOS) are added; starting it on iOS without the plist aborts the app.
-- **Reels (`modules/reels`, flag `REELS_ENABLED`, default off):** short vertical videos (<= 90 s). Upload (`POST /api/reels/uploads`,
-  multipart, trim/mute/cover choices ride along) -> `reel_processing_jobs` table polled by an in-process worker
-  (`reels.processing.ts`, started from `server.ts`, needs **ffmpeg + ffprobe on the server**; without them uploads 503) ->
-  H.264/AAC MP4 `DRAFT` -> owner publishes (rights checkbox) -> public reels wait for admin approval (PENDING -> APPROVED), private
-  ones go live for the owner only. Files are stored by name; **only APPROVED+PUBLIC reels sit under `/uploads/reels/`** -
+- **Reels (`modules/reels`, flag `REELS_ENABLED`, default off):** short vertical videos (<= 90 s, source upload capped by
+  `REEL_MAX_UPLOAD_BYTES`, default 400 MB — a ceiling on the raw file before ffmpeg compresses it, not on the output).
+  There is no draft resting state for a new upload: `POST /api/reels/uploads` (multipart) takes the trim/mute/cover/music
+  choices **and** the publish details (caption, hashtags, categoryId, location, visibility, `rightsConfirmed`) all at
+  once, queues a `reel_processing_jobs` row polled by an in-process worker (`reels.processing.ts`, started from
+  `server.ts`, needs **ffmpeg + ffprobe on the server**; without them uploads 503), and auto-publishes the moment ffmpeg
+  finishes (`publish_when_ready` is always set at creation now): public reels wait for admin approval (PENDING ->
+  APPROVED), private ones go live for the owner only. The `DRAFT` status still exists for a `FAILED` reel's retry and for
+  any pre-existing draft rows (My Reels -> "Finish" still uses the old `PATCH /api/reels/:id` + `POST /:id/publish` two-step
+  for those). Files are stored by name; **only APPROVED+PUBLIC reels sit under `/uploads/reels/`** -
   every other state lives in `private-uploads/reels/` and is streamed by `GET /api/reels/:id/media|cover?token=` with a short-lived
   signed token (`reel-storage.service.ts`). `syncMediaLocation()` moves the files whenever status/visibility changes - call it after
   any change to those. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).

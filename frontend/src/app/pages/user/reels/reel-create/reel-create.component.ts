@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,6 +12,8 @@ import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 type Step = 'pick' | 'edit' | 'details';
 
 const MIN_CLIP_SEC = 1;
+/** Mirrors the backend's REEL_MIN_WIDTH/REEL_MIN_HEIGHT (reels.constants.ts) — fail fast client-side too. */
+const MIN_SIDE_PX = 480;
 /** Thumbnails across the trim filmstrip / the cover strip. */
 const TRIM_FRAMES = 12;
 const COVER_FRAMES = 8;
@@ -28,13 +30,24 @@ const EXTENSIONS = /\.(mp4|m4v|mov|webm)$/i;
 /**
  * Create a reel, or edit the details of an existing one (`?id=<reelId>`).
  *
- *   pick → edit (trim · mute · cover) → details (caption, tags, … ) → publish
+ *   pick → edit (trim · mute · cover) → details (caption · tags · visibility · rights) → publish
+ *
+ * There is no draft resting state for a new upload, and — Instagram-style —
+ * this page doesn't stick around to show the result either: "Publish" hands
+ * the file and every collected field to `ReelService.startBackgroundUpload()`
+ * (which keeps running, and auto-publishes the reel once ffmpeg finishes,
+ * independently of this component) and immediately navigates to the Reels
+ * feed, where `ReelUploadBannerComponent` shows the live progress/result.
+ *
+ * Editing an existing reel (`?id=`, `editing()` true — e.g. finishing a
+ * legacy draft, or resubmitting a rejected one) skips straight to `details`,
+ * which already has its reel, and keeps the old two-action Save-draft /
+ * Publish form and inline status — it never redirects.
  *
  * The editor only *describes* the cut: the original file is uploaded together
  * with trim start/end, the mute choice and the cover time, and the server does
  * the real work with ffmpeg. That keeps this page light and gives web and
- * mobile identical results. The upload starts as soon as the member leaves the
- * editor, so they fill in the caption while the video is on its way.
+ * mobile identical results.
  */
 @Component({
   selector: 'app-reel-create',
@@ -69,6 +82,11 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   trimEnd = signal(0);
   coverTime = signal(0);
   muted = signal(false);
+  sourceWidth = signal(0);
+  sourceHeight = signal(0);
+  /** Percentage (0-100) of the frame kept centered where object-fit: cover crops it. 50/50 = center. */
+  coverFocusX = signal(50);
+  coverFocusY = signal(50);
   editTab = signal<EditTab>('trim');
   /** Filmstrip thumbnails (data URLs); null while a frame is still being cut. */
   frames = signal<(string | null)[]>([]);
@@ -101,10 +119,25 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   clipLength = computed(() => Math.max(0, this.trimEnd() - this.trimStart()));
   needsTrim = computed(() => this.sourceDuration() > this.maxDuration() + 0.05);
 
-  // ── Upload / processing ──────────────────────────────────────────────────
-  uploadPercent = signal(0);
-  uploading = signal(false);
-  uploadFailed = signal(false);
+  /**
+   * Which axis the 9:16 player box crops: object-fit: cover only ever has
+   * slack along ONE axis (the other is scaled to fit exactly), so there is
+   * nothing to reposition when the source is already close to 9:16.
+   */
+  cropAxis = computed<'x' | 'y' | null>(() => {
+    const w = this.sourceWidth();
+    const h = this.sourceHeight();
+    if (!w || !h) return null;
+    const diff = w / h - 9 / 16;
+    if (Math.abs(diff) < 0.02) return null;
+    return diff > 0 ? 'x' : 'y';
+  });
+  /** The slider always edits whichever axis currently has crop slack. */
+  focusValue = computed(() => (this.cropAxis() === 'y' ? this.coverFocusY() : this.coverFocusX()));
+  objectPosition = computed(() => `${this.coverFocusX()}% ${this.coverFocusY()}%`);
+
+  // ── Upload / processing (editing() flow only — a new upload backgrounds
+  // itself via ReelService and this component never sees it again) ─────────
   reel = signal<Reel | null>(null);
 
   // ── Details ──────────────────────────────────────────────────────────────
@@ -128,8 +161,10 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
     const status = this.status();
     return !this.editing() || status === 'DRAFT' || status === 'REJECTED' || status === 'PROCESSING';
   });
+  /** Only meaningful for the editing() flow's PATCH+publish round trip. */
+  busyPublishing = computed(() => this.submitting() === 'publish');
+  publishDisabled = computed(() => !this.reel() || !!this.submitting() || this.status() === 'FAILED');
 
-  private uploadSub?: Subscription;
   private frameTokens: Record<'trim' | 'cover', number> = { trim: 0, cover: 0 };
   private coverRangeKey = '';
   private drag: { kind: DragKind; pointerId: number; x0: number; width: number; start0: number; end0: number; cover0: number } | null = null;
@@ -169,19 +204,12 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.uploadSub?.unsubscribe();
     this.pollSub?.unsubscribe();
     // Stops any thumbnail extraction still running.
     this.frameTokens.trim += 1;
     this.frameTokens.cover += 1;
     this.stopListening();
     this.revokePreview();
-  }
-
-  /** Leaving mid-upload would silently abandon the video. */
-  @HostListener('window:beforeunload', ['$event'])
-  onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.uploading()) event.preventDefault();
   }
 
   private applyReel(reel: Reel): void {
@@ -213,15 +241,23 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
     this.reading.set(true);
     const url = URL.createObjectURL(file);
     try {
-      const duration = await this.readDuration(url);
+      const { duration, width, height } = await this.readMetadata(url);
       if (duration < MIN_CLIP_SEC) {
         URL.revokeObjectURL(url);
         return this.failPick('user.reels.create.error.tooShort');
+      }
+      if (Math.min(width, height) < MIN_SIDE_PX) {
+        URL.revokeObjectURL(url);
+        return this.failPick('user.reels.create.error.tooLowRes');
       }
       this.revokePreview();
       this.file.set(file);
       this.previewUrl.set(url);
       this.sourceDuration.set(duration);
+      this.sourceWidth.set(width);
+      this.sourceHeight.set(height);
+      this.coverFocusX.set(50);
+      this.coverFocusY.set(50);
       this.trimStart.set(0);
       this.trimEnd.set(Math.min(duration, this.maxDuration()));
       this.coverTime.set(0);
@@ -250,12 +286,14 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   }
 
   /** Lets the browser parse the container; rejects when it cannot. */
-  private readDuration(url: string): Promise<number> {
-    return new Promise<number>((resolve, reject) => {
+  private readMetadata(url: string): Promise<{ duration: number; width: number; height: number }> {
+    return new Promise((resolve, reject) => {
       const probe = document.createElement('video');
       probe.preload = 'metadata';
       probe.onloadedmetadata = () =>
-        Number.isFinite(probe.duration) && probe.duration > 0 ? resolve(probe.duration) : reject(new Error('Unknown duration'));
+        Number.isFinite(probe.duration) && probe.duration > 0
+          ? resolve({ duration: probe.duration, width: probe.videoWidth, height: probe.videoHeight })
+          : reject(new Error('Unknown duration'));
       probe.onerror = () => reject(new Error('Metadata unreadable'));
       probe.src = url;
     });
@@ -352,6 +390,13 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   setCover(value: number): void {
     this.coverTime.set(this.round(this.clamp(value, this.trimStart(), this.trimEnd() - 0.1)));
     this.seek(this.coverTime());
+  }
+
+  /** The reposition slider only ever touches the axis that actually has crop slack. */
+  onFocusSlider(event: Event): void {
+    const value = this.clamp(Number((event.target as HTMLInputElement).value), 0, 100);
+    if (this.cropAxis() === 'y') this.coverFocusY.set(value);
+    else if (this.cropAxis() === 'x') this.coverFocusX.set(value);
   }
 
   /** Accepts "1:23.4", "1:23", "23.4" or "83"; null when it is not a time. */
@@ -517,6 +562,11 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   }
 
   onVideoPlay(): void {
+    // The video can start playing while a track is still being auditioned
+    // (e.g. tapping the preview itself, not just the editor's own Play
+    // button) — without this, that audition and the video's own sound (or
+    // the synced mix track) would play over each other.
+    this.stopListening();
     this.playing.set(true);
     this.applyVolumes();
     this.syncMix(true);
@@ -734,88 +784,61 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   /** True while the original file is still in this tab, so trim/cover can be redone. */
   canReedit = computed(() => !this.editing() && !!this.file() && !!this.previewUrl() && this.submitting() === null);
 
-  /**
-   * Back from the details step to the trim/cover editor. The video that was
-   * already sent is discarded and re-created from the original with the new
-   * cut when the member continues; caption, tags etc. are kept.
-   */
+  /** Back from the details step to the trim/cover editor; caption, tags etc. are kept. */
   backToEdit(): void {
     if (!this.canReedit()) return;
-    this.uploadSub?.unsubscribe();
-    this.pollSub?.unsubscribe();
-    const old = this.reel();
-    if (old) this.reelService.remove(old.id).subscribe({ error: () => undefined });
-    this.reel.set(null);
-    this.uploading.set(false);
-    this.uploadFailed.set(false);
-    this.uploadPercent.set(0);
     this.editTab.set('trim');
     this.coverRangeKey = '';
     this.coverFrames.set([]);
     this.step.set('edit');
   }
 
-  /** Leaves the editor and starts uploading straight away. */
+  /** Leaves the editor for the details step; nothing is sent to the server yet. */
   continueToDetails(): void {
     if (this.clipLength() > this.maxDuration() + 0.05 || this.clipLength() < MIN_CLIP_SEC) return;
+    // If the video was already paused (e.g. from auditioning a track with
+    // Listen), pausePreview()'s .pause() call is a no-op and fires no event,
+    // so the audition audio — not tied to the video at all — would otherwise
+    // keep playing straight through into the details step.
+    this.stopListening();
     this.pausePreview();
     this.step.set('details');
-    this.startUpload();
   }
 
-  // ── Upload + processing status ───────────────────────────────────────────
-
-  startUpload(): void {
+  /**
+   * Validates the details collected in this step and, if they check out,
+   * hands the file and details to `ReelService` to upload and auto-publish
+   * in the background, then leaves for the Reels feed right away — the
+   * banner there picks up the progress/result from here on.
+   */
+  publishNew(): void {
+    this.commitTag();
+    this.triedPublish.set(true);
+    if (this.tagError() || !this.rightsConfirmed()) return;
     const file = this.file();
-    if (!file || this.uploading()) return;
-    this.uploading.set(true);
-    this.uploadFailed.set(false);
-    this.uploadPercent.set(0);
-
-    this.uploadSub = this.reelService
-      .upload(file, {
-        trimStartMs: this.trimStart() * 1000,
-        trimEndMs: this.trimEnd() * 1000,
-        muted: this.muted(),
-        coverTimeMs: this.coverTime() * 1000,
-        trackId: this.selectedTrack()?.id ?? null,
-        trackStartMs: this.trackStart() * 1000,
-        originalVolume: this.originalVolume(),
-        musicVolume: this.musicVolume(),
-      })
-      .subscribe({
-        next: (event) => {
-          if (event.kind === 'progress') {
-            this.uploadPercent.set(event.percent);
-            return;
-          }
-          this.uploading.set(false);
-          this.reel.set(event.reel);
-          this.pollStatus(event.reel.id);
-        },
-        error: (err) => {
-          this.uploading.set(false);
-          this.uploadFailed.set(true);
-          this.toast.error(this.uploadErrorKey(err));
-        },
-      });
+    if (!file) return;
+    this.reelService.startBackgroundUpload(file, {
+      trimStartMs: this.trimStart() * 1000,
+      trimEndMs: this.trimEnd() * 1000,
+      muted: this.muted(),
+      coverTimeMs: this.coverTime() * 1000,
+      coverFocusX: this.coverFocusX(),
+      coverFocusY: this.coverFocusY(),
+      trackId: this.selectedTrack()?.id ?? null,
+      trackStartMs: this.trackStart() * 1000,
+      originalVolume: this.originalVolume(),
+      musicVolume: this.musicVolume(),
+      caption: this.caption().trim(),
+      hashtags: this.hashtags(),
+      categoryId: this.categoryId(),
+      location: this.location().trim() || null,
+      visibility: this.visibility(),
+      rightsConfirmed: true,
+    });
+    this.router.navigate(['/user/reels']);
   }
 
-  private uploadErrorKey(err: { status?: number; error?: { code?: string } }): string {
-    switch (err?.error?.code) {
-      case 'REEL_DAILY_LIMIT':
-        return 'user.reels.create.error.dailyLimit';
-      case 'REELS_PUBLISHING_DISABLED':
-      case 'REELS_PROCESSING_UNAVAILABLE':
-        return 'user.reels.create.error.unavailable';
-      case 'UPLOAD_LIMIT_FILE_SIZE':
-        return 'user.reels.create.error.sizeGeneric';
-      case 'UPLOAD_INVALID_TYPE':
-        return 'user.reels.create.error.type';
-      default:
-        return err?.status === 413 ? 'user.reels.create.error.sizeGeneric' : 'user.reels.create.error.upload';
-    }
-  }
+  // ── Processing status (editing() flow only) ───────────────────────────────
 
   /** Checks every 3s until the server has finished (or given up on) the video. */
   private pollStatus(reelId: string): void {
@@ -845,14 +868,11 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   }
 
   startOver(): void {
-    this.uploadSub?.unsubscribe();
     this.pollSub?.unsubscribe();
     const failed = this.reel();
     // A reel that never became playable is just clutter in "My reels".
     if (failed && failed.status === 'FAILED') this.reelService.remove(failed.id).subscribe({ error: () => undefined });
     this.reel.set(null);
-    this.uploading.set(false);
-    this.uploadFailed.set(false);
     this.backToPick();
   }
 
@@ -946,13 +966,14 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
     });
   }
 
-  private publishedToast(reel: Reel): string {
+  /** Also used as the result card's supporting line for a brand-new upload. */
+  publishedToast(reel: Reel): string {
     if (reel.status === 'PROCESSING') return 'user.reels.toast.publishWhenReady';
     if (reel.status === 'PENDING') return 'user.reels.toast.pendingReview';
     return reel.visibility === 'PRIVATE' ? 'user.reels.toast.publishedPrivate' : 'user.reels.toast.published';
   }
 
-  private goToMyReels(): void {
+  goToMyReels(): void {
     this.router.navigate(['/user/profile'], { queryParams: { tab: 'reels' } });
   }
 
@@ -976,6 +997,8 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
         return 'user.reels.create.error.tooShort';
       case 'REEL_INVALID_MEDIA':
         return 'user.reels.create.error.invalidMedia';
+      case 'REEL_TOO_LOW_RES':
+        return 'user.reels.create.error.tooLowRes';
       default:
         return 'user.reels.create.error.processing';
     }

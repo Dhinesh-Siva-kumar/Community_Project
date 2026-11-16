@@ -12,6 +12,7 @@ import 'reels_providers.dart';
 import 'widgets/reel_grid.dart';
 import 'widgets/reel_page.dart';
 import 'widgets/reel_sheets.dart';
+import 'widgets/reel_upload_banner.dart';
 
 /// The Reels tab: a full-screen vertical feed with For you / Trending /
 /// Latest on top. The shell hides its app bar on this tab.
@@ -40,6 +41,7 @@ class ReelsScreen extends ConsumerWidget {
                     // Keyed by tab so each tab keeps its own position.
                     _ReelPager(key: ValueKey(tab), provider: reelFeedProvider(tab), emptyText: tr('No reels here yet.')),
                     SafeArea(child: _FeedTopBar(tab: tab)),
+                    const SafeArea(child: Padding(padding: EdgeInsets.only(top: 52), child: ReelUploadBanner())),
                   ],
                 ),
         ),
@@ -348,6 +350,7 @@ class _ReelsExploreScreenState extends ConsumerState<ReelsExploreScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ReelUploadBanner(),
           if (categories.isNotEmpty)
             SizedBox(
               height: 52,
@@ -504,18 +507,25 @@ class MyReelsScreen extends ConsumerWidget {
                 label: Text(tr('New reel')),
               )
             : null,
-        body: TabBarView(
+        body: Column(
           children: [
-            ReelGrid(
-              provider: myReelsProvider(MyReelsList.mine),
-              emptyText: tr("You haven't posted any reels yet. Tap New reel to create one."),
-              showStatus: true,
-              // Drafts, failures and rejections open the editor instead of the player.
-              onOpen: (context, reels, i) => reels[i].isLive || reels[i].status == ReelStatus.pending
-                  ? openReelViewer(context, reels, i)
-                  : context.push(AppRoutes.reelEdit(reels[i].id)),
+            const ReelUploadBanner(),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  ReelGrid(
+                    provider: myReelsProvider(MyReelsList.mine),
+                    emptyText: tr("You haven't posted any reels yet. Tap New reel to create one."),
+                    showStatus: true,
+                    // Drafts, failures and rejections open the editor instead of the player.
+                    onOpen: (context, reels, i) => reels[i].isLive || reels[i].status == ReelStatus.pending
+                        ? openReelViewer(context, reels, i)
+                        : context.push(AppRoutes.reelEdit(reels[i].id)),
+                  ),
+                  ReelGrid(provider: myReelsProvider(MyReelsList.saved), emptyText: tr('Reels you save appear here.')),
+                ],
+              ),
             ),
-            ReelGrid(provider: myReelsProvider(MyReelsList.saved), emptyText: tr('Reels you save appear here.')),
           ],
         ),
       ),

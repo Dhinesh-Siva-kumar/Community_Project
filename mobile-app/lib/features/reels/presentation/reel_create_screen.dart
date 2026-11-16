@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show File;
 import 'dart:math' as math;
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +21,7 @@ import '../domain/reel.dart';
 import 'reels_providers.dart';
 import 'widgets/reel_details_form.dart';
 
-enum _Step { pick, edit, upload, details }
+enum _Step { pick, edit, details }
 
 /// What the editor did, returned to the page that pushed it.
 enum ReelEditorResult { saved, deleted }
@@ -30,7 +29,23 @@ enum ReelEditorResult { saved, deleted }
 enum _EditTab { trim, music, cover }
 
 /// Create a reel (`/reels/create`) or finish one (`/reels/:id/edit`):
-/// pick or record → trim / music / cover → upload → details → publish.
+///
+///   pick or record → edit (trim · music · cover) → details (caption · tags
+///   · visibility · rights) → publish
+///
+/// There is no draft resting state for a new upload, and — Instagram-style —
+/// this screen doesn't stick around to show the result either: "Publish"
+/// hands the file and every collected field to `reelUploadProvider`'s
+/// controller (`reels_providers.dart`), which keeps running (and
+/// auto-publishes the reel once ffmpeg finishes) independently of this
+/// screen, and immediately `context.go(AppRoutes.reels)`s to the main feed,
+/// where `ReelUploadBanner` shows the live progress/result.
+///
+/// Finishing an existing reel (`/reels/:id/edit` — a legacy draft, or a
+/// rejected one being resubmitted) skips straight to `details`, which
+/// already has its reel, and keeps the old Save-draft / Publish form
+/// ([ReelDetailsForm]) and inline status — it never redirects.
+///
 /// Cutting, mixing and transcoding happen on the server, like on the web.
 class ReelCreateScreen extends ConsumerStatefulWidget {
   const ReelCreateScreen({super.key, this.editReelId});
@@ -58,16 +73,25 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
   Duration _trimStart = Duration.zero;
   Duration _trimEnd = Duration.zero;
   Duration _cover = Duration.zero;
+  // Percentage (0-100) of the frame kept centered where BoxFit.cover crops it.
+  double _coverFocusX = 50;
+  double _coverFocusY = 50;
   ReelTrack? _track;
   Duration _trackStart = Duration.zero;
   double _originalVolume = 100;
   double _musicVolume = 70;
   VideoPlayerController? _music;
 
-  // Upload
-  double _progress = 0;
-  CancelToken? _cancel;
-  String? _uploadError;
+  // Details — collected here instead of a later "finish" step (new reels only).
+  final _captionCtrl = TextEditingController();
+  final _locationCtrl = TextEditingController();
+  final _tagCtrl = TextEditingController();
+  List<String> _tags = [];
+  int? _categoryId;
+  bool _public = true;
+  bool _rights = false;
+  bool _triedPublish = false;
+  String? _tagError;
 
   // Server copy
   Reel? _reel;
@@ -84,11 +108,36 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
   @override
   void dispose() {
     _poll?.cancel();
-    _cancel?.cancel();
     _video?.removeListener(_onVideoTick);
     _video?.dispose();
     _music?.dispose();
+    _captionCtrl.dispose();
+    _locationCtrl.dispose();
+    _tagCtrl.dispose();
     super.dispose();
+  }
+
+  /// Turns the typed text into chips (space, comma or Enter ends a tag).
+  void _commitTag() {
+    final parts = _tagCtrl.text.split(RegExp(r'[\s,]+')).map((t) => t.replaceFirst(RegExp(r'^#+'), '')).where((t) => t.isNotEmpty);
+    String? error;
+    final next = [..._tags];
+    for (final t in parts) {
+      if (!reelHashtagPattern.hasMatch(t)) {
+        error = tr('Hashtags can only have letters, numbers and _.');
+        continue;
+      }
+      if (next.length >= _config.maxHashtags) {
+        error = tr('Up to {n} hashtags.').replaceAll('{n}', '${_config.maxHashtags}');
+        break;
+      }
+      if (!next.any((x) => x.toLowerCase() == t.toLowerCase())) next.add(t);
+    }
+    setState(() {
+      _tags = next;
+      _tagError = error;
+      if (error == null) _tagCtrl.clear();
+    });
   }
 
   ReelConfig get _config => ref.read(reelConfigProvider).value ?? const ReelConfig();
@@ -193,6 +242,8 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
       _trimStart = Duration.zero;
       _trimEnd = duration > _maxLength ? _maxLength : duration;
       _cover = Duration.zero;
+      _coverFocusX = 50;
+      _coverFocusY = 50;
       _loadingVideo = false;
       _tab = _EditTab.trim;
       _step = _Step.edit;
@@ -307,9 +358,31 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     setState(() {});
   }
 
-  // ── Upload ──────────────────────────────────────────────────────────────
+  /// Which axis the 9:16 preview box crops: BoxFit.cover only ever has slack
+  /// along ONE axis (the other is scaled to fit exactly), so there is
+  /// nothing to reposition when the source is already close to 9:16.
+  String? get _cropAxis {
+    final size = _video?.value.size;
+    if (size == null || size.height == 0) return null;
+    final diff = size.width / size.height - 9 / 16;
+    if (diff.abs() < 0.02) return null;
+    return diff > 0 ? 'x' : 'y';
+  }
 
-  Future<void> _upload() async {
+  /// `FittedBox.alignment` for the current focus point (-1..1 on each axis).
+  Alignment get _focusAlignment => Alignment((_coverFocusX / 100) * 2 - 1, (_coverFocusY / 100) * 2 - 1);
+
+  // ── Upload (editing() flow only — a new upload backgrounds itself via
+  // reelUploadProvider and this screen never sees it again) ─────────────────
+
+  /// Validates the details collected in this step and, if they check out,
+  /// hands the file and details to `reelUploadProvider` to upload and
+  /// auto-publish in the background, then leaves for the Reels feed right
+  /// away — the banner there picks up the progress/result from here on.
+  void _validateAndUpload() {
+    _commitTag();
+    setState(() => _triedPublish = true);
+    if (_tagError != null || !_rights) return;
     final source = _source;
     if (source == null) return;
     _pausePreview();
@@ -317,54 +390,23 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
       trimStartMs: _trimStart.inMilliseconds,
       trimEndMs: _trimEnd.inMilliseconds,
       coverTimeMs: _cover.inMilliseconds,
+      coverFocusX: _coverFocusX.round(),
+      coverFocusY: _coverFocusY.round(),
       muted: _originalVolume == 0,
       originalVolume: _originalVolume.round(),
       trackId: _track?.id,
       trackStartMs: _trackStart.inMilliseconds,
       musicVolume: _musicVolume.round(),
     );
-    final cancel = CancelToken();
-    setState(() {
-      _step = _Step.upload;
-      _progress = 0;
-      _uploadError = null;
-      _cancel = cancel;
-    });
-    try {
-      final reel = await ref.read(reelsRepositoryProvider).upload(
-            source,
-            edit,
-            cancelToken: cancel,
-            onProgress: (sent, total) {
-              if (mounted && total > 0) setState(() => _progress = sent / total);
-            },
-          );
-      if (!mounted) return;
-      setState(() {
-        _reel = reel;
-        _step = _Step.details;
-      });
-      _startPolling();
-    } on ApiException catch (e) {
-      if (!mounted || cancel.isCancelled) return;
-      setState(() => _uploadError = _uploadMessage(e));
-    }
-  }
-
-  String _uploadMessage(ApiException e) => switch (e.code) {
-        'REEL_DAILY_LIMIT' => tr("You've reached today's upload limit. Try again tomorrow."),
-        'REELS_PUBLISHING_DISABLED' || 'REELS_PROCESSING_UNAVAILABLE' => tr("Uploading reels isn't available right now."),
-        'UPLOAD_LIMIT_FILE_SIZE' => tr('This video is too large.'),
-        'UPLOAD_INVALID_TYPE' => tr('Choose an MP4, MOV or WebM video.'),
-        _ => e.statusCode == 413 ? tr('This video is too large.') : e.message,
-      };
-
-  void _cancelUpload() {
-    _cancel?.cancel();
-    setState(() {
-      _step = _Step.edit;
-      _uploadError = null;
-    });
+    final details = ReelDetails(
+      caption: _captionCtrl.text,
+      hashtags: _tags,
+      categoryId: _categoryId,
+      location: _locationCtrl.text,
+      isPublic: _public,
+    );
+    unawaited(ref.read(reelUploadProvider.notifier).start(source, edit, details));
+    context.go(AppRoutes.reels);
   }
 
   /// Checks every 3 s until the server has finished (or given up on) the video.
@@ -454,7 +496,7 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     return confirmAction(
       context,
       title: tr('Discard this video?'),
-      message: _step == _Step.upload ? tr('The upload will be cancelled.') : tr('Your edits will be lost.'),
+      message: tr('Your edits will be lost.'),
       confirmLabel: tr('Discard'),
       destructive: true,
     );
@@ -468,17 +510,13 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     final title = switch (_step) {
       _Step.pick => tr('New reel'),
       _Step.edit => tr('Edit video'),
-      _Step.upload => tr('Uploading'),
       _Step.details => widget.editReelId == null ? tr('Details') : tr('Edit reel'),
     };
     return PopScope(
       canPop: _step == _Step.pick || _step == _Step.details,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        if (await _confirmLeave() && context.mounted) {
-          _cancel?.cancel();
-          context.pop();
-        }
+        if (await _confirmLeave() && context.mounted) context.pop();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -498,12 +536,6 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
                   ? _PickStep(loading: _loadingVideo, config: c, onPick: _pick)
                   : _Note(icon: Icons.cloud_off_outlined, text: tr("Uploading reels isn't available right now.")),
               _Step.edit => _editStep(c),
-              _Step.upload => _UploadStep(
-                  progress: _progress,
-                  error: _uploadError,
-                  onRetry: _upload,
-                  onCancel: _cancelUpload,
-                ),
               _Step.details => _detailsStep(c),
             };
           },
@@ -517,27 +549,70 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     if (_loadError != null) {
       return _Note(icon: Icons.error_outline, text: _loadError!, onRetry: () => _loadExisting(widget.editReelId!));
     }
+    // A new reel never lingers here past the tap — Publish hands off to
+    // reelUploadProvider and leaves immediately — so this is always the form.
+    if (widget.editReelId == null) return _newReelDetailsStep(Theme.of(context));
     final reel = _reel;
     if (reel == null) return const SizedBox.shrink();
-    return ReelDetailsForm(
-      reel: reel,
-      config: c,
-      onRetryProcessing: _retry,
-      onStartOver: widget.editReelId == null
-          ? () async {
-              // A reel that never became playable is just clutter in My reels.
-              if (reel.status == ReelStatus.failed) {
-                unawaited(ref.read(reelsRepositoryProvider).delete(reel.id).catchError((Object _) {}));
-              }
-              _poll?.cancel();
-              setState(() {
-                _reel = null;
-                _step = _picked == null ? _Step.pick : _Step.edit;
-              });
-            }
-          : null,
-      onSubmit: _submit,
+    return ReelDetailsForm(reel: reel, config: c, onRetryProcessing: _retry, onSubmit: _submit);
+  }
+
+  /// Caption, hashtags, category, location, visibility and the rights check
+  /// for a brand-new upload — collected before the file is sent, since
+  /// "Publish" here is what starts the upload (there is no later finish step).
+  Widget _newReelDetailsStep(ThemeData theme) {
+    final video = _video;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        if (video != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            // A fixed 9:16 box (not the source's own ratio) with the video
+            // filling it edge-to-edge, matching how the published reel is
+            // displayed everywhere else — cropping instead of letterboxing.
+            child: AspectRatio(
+              aspectRatio: 9 / 16,
+              child: ColoredBox(
+                color: Colors.black,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        alignment: _focusAlignment,
+                        child: SizedBox(
+                          width: video.value.size.width,
+                          height: video.value.size.height,
+                          child: VideoPlayer(video),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: PointerInterceptor(
+                        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _togglePreview),
+                      ),
+                    ),
+                    if (!video.value.isPlaying)
+                      const IgnorePointer(child: Icon(Icons.play_arrow_rounded, size: 56, color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        ..._detailsFields(theme),
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: _validateAndUpload, icon: const Icon(Icons.send_outlined), label: Text(tr('Publish'))),
+      ],
     );
+  }
+
+  /// Leaves the editor for the details step; nothing is sent to the server yet.
+  void _toDetails() {
+    _pausePreview();
+    setState(() => _step = _Step.details);
   }
 
   Widget _editStep(ReelConfig c) {
@@ -552,7 +627,20 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
+                // Fills the frame edge-to-edge (Instagram-style), cropping
+                // instead of letterboxing a video that isn't exactly 9:16 —
+                // matches how the published reel is displayed everywhere else.
+                Positioned.fill(
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    alignment: _focusAlignment,
+                    child: SizedBox(
+                      width: video.value.size.width,
+                      height: video.value.size.height,
+                      child: VideoPlayer(video),
+                    ),
+                  ),
+                ),
                 Positioned.fill(
                   // Web: the <video> element would swallow taps (no-op on phones).
                   child: PointerInterceptor(
@@ -603,9 +691,9 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
                     },
                   ),
                   FilledButton.icon(
-                    onPressed: _upload,
-                    icon: const Icon(Icons.cloud_upload_outlined),
-                    label: Text(tr('Next: upload')),
+                    onPressed: _toDetails,
+                    icon: const Icon(Icons.arrow_forward),
+                    label: Text(tr('Next')),
                   ),
                 ],
               ),
@@ -614,6 +702,102 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
         ),
       ],
     );
+  }
+
+  /// Caption, hashtags, category, location, visibility and the rights check
+  /// — collected here, before the file is uploaded, instead of in a later
+  /// "finish" step.
+  List<Widget> _detailsFields(ThemeData theme) {
+    final categories = ref.watch(reelCategoriesProvider);
+    return [
+      TextField(
+        controller: _captionCtrl,
+        maxLength: _config.captionMaxLength,
+        minLines: 2,
+        maxLines: 6,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: tr('Caption'), hintText: tr('What is this reel about?'), alignLabelWithHint: true),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _tagCtrl,
+        decoration: InputDecoration(
+          labelText: tr('Hashtags'),
+          hintText: tr('e.g. pongal food'),
+          prefixText: '#',
+          errorText: _tagError,
+          helperText: tr('Press space or Enter after each one.'),
+          suffixIcon: IconButton(tooltip: tr('Add'), icon: const Icon(Icons.add), onPressed: _commitTag),
+        ),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _commitTag(),
+        onChanged: (v) {
+          if (v.endsWith(' ') || v.endsWith(',')) _commitTag();
+        },
+      ),
+      if (_tags.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final t in _tags)
+              InputChip(
+                label: Text('#$t'),
+                onDeleted: () => setState(() => _tags = [for (final x in _tags) if (x != t) x]),
+                deleteButtonTooltipMessage: tr('Remove'),
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 16),
+      categories.when(
+        loading: () => const LinearProgressIndicator(),
+        error: (_, _) => const SizedBox.shrink(),
+        data: (list) => DropdownButtonFormField<int?>(
+          initialValue: list.any((cat) => cat.id == _categoryId) ? _categoryId : null,
+          decoration: InputDecoration(labelText: tr('Category')),
+          items: [
+            DropdownMenuItem<int?>(value: null, child: Text(tr('No category'))),
+            for (final cat in list) DropdownMenuItem<int?>(value: cat.id, child: Text(cat.name)),
+          ],
+          onChanged: (v) => setState(() => _categoryId = v),
+        ),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: _locationCtrl,
+        maxLength: 160,
+        decoration: InputDecoration(labelText: tr('Location (optional)'), prefixIcon: const Icon(Icons.place_outlined), counterText: ''),
+      ),
+      const SizedBox(height: 16),
+      Text(tr('Who can see it'), style: theme.textTheme.titleSmall),
+      const SizedBox(height: 8),
+      SegmentedButton<bool>(
+        segments: [
+          ButtonSegment(value: true, icon: const Icon(Icons.public), label: Text(tr('Public'))),
+          ButtonSegment(value: false, icon: const Icon(Icons.lock_outline), label: Text(tr('Only me'))),
+        ],
+        selected: {_public},
+        onSelectionChanged: (s) => setState(() => _public = s.first),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        _public ? tr('Public reels are checked by our team before they appear in the feed.') : tr('Private reels are only visible to you.'),
+        style: theme.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 16),
+      CheckboxListTile(
+        value: _rights,
+        onChanged: (v) => setState(() => _rights = v ?? false),
+        controlAffinity: ListTileControlAffinity.leading,
+        contentPadding: EdgeInsets.zero,
+        title: Text(tr('I own this video or have permission to share it, including its music.')),
+        subtitle: _triedPublish && !_rights
+            ? Text(tr('Please confirm before publishing.'), style: TextStyle(color: theme.colorScheme.error))
+            : null,
+      ),
+    ];
   }
 
   Widget _trimPanel(ThemeData theme) {
@@ -670,11 +854,28 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     final start = _trimStart.inMilliseconds.toDouble();
     final end = math.max(start + 1, (_trimEnd - const Duration(milliseconds: 100)).inMilliseconds.toDouble());
     final value = _cover.inMilliseconds.toDouble().clamp(start, end);
+    final axis = _cropAxis;
     return ListView(
       children: [
         Text(tr('Slide to choose the frame shown on your reel before it plays.'), style: theme.textTheme.bodySmall),
         Slider(min: start, max: end, value: value, onChanged: _setCover),
         Center(child: _TimeLabel(label: tr('Cover frame'), value: clock(_cover - _trimStart), highlight: true)),
+        if (axis != null) ...[
+          const Divider(height: 24),
+          Text(tr('Drag to reposition the part of the video kept in frame.'), style: theme.textTheme.bodySmall),
+          Slider(
+            min: 0,
+            max: 100,
+            value: axis == 'y' ? _coverFocusY : _coverFocusX,
+            onChanged: (v) => setState(() {
+              if (axis == 'y') {
+                _coverFocusY = v;
+              } else {
+                _coverFocusX = v;
+              }
+            }),
+          ),
+        ],
       ],
     );
   }
@@ -816,49 +1017,6 @@ class _PickStep extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
       ],
-    );
-  }
-}
-
-class _UploadStep extends StatelessWidget {
-  const _UploadStep({required this.progress, required this.error, required this.onRetry, required this.onCancel});
-
-  final double progress;
-  final String? error;
-  final VoidCallback onRetry, onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (error == null) ...[
-              Icon(Icons.cloud_upload_outlined, size: 56, color: theme.colorScheme.primary),
-              const SizedBox(height: 16),
-              Text(tr('Uploading your video…'), style: theme.textTheme.titleMedium),
-              const SizedBox(height: 16),
-              LinearProgressIndicator(value: progress > 0 ? progress : null, minHeight: 8, borderRadius: BorderRadius.circular(4)),
-              const SizedBox(height: 8),
-              Text('${(progress * 100).round()}%'),
-              const SizedBox(height: 8),
-              Text(tr('Keep the app open until the upload finishes.'), style: theme.textTheme.bodySmall),
-              const SizedBox(height: 16),
-              TextButton(onPressed: onCancel, child: Text(tr('Cancel'))),
-            ] else ...[
-              Icon(Icons.error_outline, size: 56, color: theme.colorScheme.error),
-              const SizedBox(height: 12),
-              Text(error!, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr('Try again'))),
-              TextButton(onPressed: onCancel, child: Text(tr('Back to editing'))),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

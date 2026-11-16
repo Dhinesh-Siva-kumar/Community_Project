@@ -35,18 +35,46 @@ const hashtag = z
       .regex(/^[\p{L}\p{M}\p{N}_]+$/u, 'Hashtags may only contain letters, numbers and underscores'),
   );
 
-/** Edit decisions sent with the source file; the cut itself happens in ffmpeg. */
+/**
+ * Edit decisions sent with the source file (the cut itself happens in
+ * ffmpeg), plus the details that used to be collected in a separate
+ * publish step. There is no draft resting state for a new upload: the
+ * reel auto-publishes the moment processing finishes, so everything
+ * needed for that has to arrive with the file up front.
+ */
 export const UploadReelDto = z
   .object({
     trimStartMs: z.coerce.number().int().min(0).default(0),
     trimEndMs: z.coerce.number().int().positive().optional(),
     muted: booleanish.default(false),
     coverTimeMs: z.coerce.number().int().min(0).optional(),
+    // Where to keep framed when the source doesn't match the 9:16 player box
+    // (object-fit: cover crops the rest). 50/50 = center = previous behaviour.
+    coverFocusX: z.coerce.number().int().min(0).max(100).default(50),
+    coverFocusY: z.coerce.number().int().min(0).max(100).default(50),
     // Optional background music from the admin library, mixed in by ffmpeg.
     trackId: z.string().uuid().optional(),
     trackStartMs: z.coerce.number().int().min(0).default(0),
     originalVolume: z.coerce.number().int().min(0).max(100).default(100),
     musicVolume: z.coerce.number().int().min(0).max(100).default(70),
+    // Details, collected up front instead of in a later "finish" step.
+    caption: z.string().max(REEL_CAPTION_MAX).transform(cleanText).optional(),
+    hashtags: z.array(hashtag).max(REEL_HASHTAG_MAX_COUNT).optional(),
+    categoryId: z.coerce.number().int().positive().optional(),
+    location: z
+      .string()
+      .max(REEL_LOCATION_MAX)
+      .transform(cleanText)
+      .transform((v) => (v === '' ? undefined : v))
+      .optional(),
+    visibility: z.enum(REEL_VISIBILITIES).default('PUBLIC'),
+    // The creator has to confirm they hold the rights to the video and its
+    // audio. Multipart fields always arrive as strings, so this can't be a
+    // plain `z.literal(true)` (that only matches an actual boolean, which a
+    // multipart body never sends) — coerce first, then require true.
+    rightsConfirmed: booleanish.refine((v) => v === true, {
+      message: 'You must confirm you have the rights to this video and its audio',
+    }),
   })
   .refine((v) => v.trimEndMs === undefined || v.trimEndMs > v.trimStartMs, {
     message: 'trimEndMs must be after trimStartMs',

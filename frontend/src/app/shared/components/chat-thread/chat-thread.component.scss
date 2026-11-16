@@ -37,8 +37,18 @@
 .ct__bubble {
   padding: 8px 12px; border-radius: 16px 16px 16px 4px; font-size: 13.5px; line-height: 1.45; background: $color-bg-card; color: $color-text-body;
   border: 1px solid $color-border; overflow-wrap: anywhere; white-space: pre-wrap; box-shadow: $shadow-1;
-  &--me { padding-right: 26px; border-radius: 16px 16px 4px 16px; background: $gradient-primary; color: $color-on-primary; border-color: transparent; }
+  // A soft tint of the brand colour rather than the saturated CTA gradient —
+  // the own-side bubble should sit quietly behind the text (WhatsApp/Teams).
+  // $color-primary-light is theme-aware (amber-100 light, dark amber in dark
+  // mode), so the text colour has to be theme-aware too: a fixed dark ink
+  // would end up black-on-dark-brown once the theme flips.
+  &--me { padding-right: 26px; border-radius: 16px 16px 4px 16px; background: $color-primary-light; color: $color-text-primary; border-color: transparent; }
   &--deleted { font-style: italic; opacity: .7; background: transparent; box-shadow: none; border: 1px dashed currentColor; color: $color-text-muted; }
+  // A photo should be the message, not a picture in a frame: the bubble gives up
+  // its padding, border and shadow so the image reaches the edges. Declared after
+  // --me so it also overrides that modifier's padding. A caption, if there is
+  // one, still sits on the bubble fill underneath the photo.
+  &--media { padding: 3px; border-color: transparent; box-shadow: none; }
 }
 .ct__reel {
   display: flex; flex-direction: column; width: 200px; max-width: 100%; margin: -2px -4px 4px;
@@ -67,16 +77,25 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
-.ct__img { display: block; margin: -2px -4px 4px; img { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; object-fit: cover; } }
+// A bare button (it opens the full-screen viewer) with no chrome of its own.
+.ct__img {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 13px;
+  &:focus-visible { outline: 2px solid $color-primary-dark; outline-offset: 2px; }
+  img { display: block; max-width: 100%; max-height: 260px; border-radius: 13px; object-fit: cover; }
+}
+// Only a photo with a caption needs breathing room before the text.
+.ct__bubble--media .ct__img:not(:only-child) { margin-bottom: 3px; }
 .ct__meta { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: $color-text-muted; margin: 2px 4px 0; &--me { justify-content: flex-end; } }
 .ct__tick { font-size: 14px; &--read { color: #34b7f1; } }
 
 .ct__bwrap { position: relative; }
 .ct__more {
   position: absolute; top: 3px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 11px; color: inherit; background: rgba(251, 191, 36, .9); cursor: pointer; opacity: 0; transition: opacity .12s;
-  .ct__bubble--me ~ & { background: rgba(255, 255, 255, .55); color: $color-on-primary; }
-  &:hover { background: rgba(255, 255, 255, .85); }
+  // An amber pill with dark ink reads on every bubble fill in both themes.
+  // (It used to go translucent-white over the own-bubble's saturated gradient,
+  // which would now all but vanish against the soft tint behind it.)
+  font-size: 11px; color: $color-on-primary; background: rgba(251, 191, 36, .9); cursor: pointer; opacity: 0; transition: opacity .12s;
+  &:hover { background: $color-primary-dark; }
 }
 .ct__bwrap:hover .ct__more, .ct__more:focus-visible, .ct__more--open { opacity: 1; }
 @media (hover: none) { .ct__more { opacity: .85; } }

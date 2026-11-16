@@ -60,8 +60,14 @@ export const FOR_YOU_PER_CREATOR = 2;
 
 // ── Processing ──────────────────────────────────────────────────────────────
 export const REEL_JOB_MAX_ATTEMPTS = 3;
-export const REEL_OUTPUT_MAX_WIDTH = 720;
-export const REEL_OUTPUT_MAX_HEIGHT = 1280;
+// Instagram-style target canvas (1080x1920 / 9:16). The source is scaled down
+// to fit inside this without upscaling, cropping or distorting — never forced
+// to exactly this size (see reels.processing.ts's scale filter).
+export const REEL_OUTPUT_MAX_WIDTH = 1080;
+export const REEL_OUTPUT_MAX_HEIGHT = 1920;
+/** Below this on either side, the source is treated as too low quality to publish. */
+export const REEL_MIN_WIDTH = 480;
+export const REEL_MIN_HEIGHT = 480;
 /** A single ffmpeg run is killed after this long. */
 export const REEL_FFMPEG_TIMEOUT_MS = 5 * 60 * 1000;
 /** Sources of FAILED reels are kept this long so the owner can retry. */

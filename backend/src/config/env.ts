@@ -128,8 +128,11 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v !== 'false'),
-  // Largest source file accepted, and the longest reel after trimming.
-  REEL_MAX_UPLOAD_BYTES: z.coerce.number().default(100 * 1024 * 1024),
+  // Largest source file accepted, and the longest reel after trimming. This
+  // caps the RAW upload before ffmpeg ever runs — ffmpeg's compressed output
+  // is never size-checked, so a generous ceiling here just gives higher-
+  // bitrate source clips room to be accepted before compression shrinks them.
+  REEL_MAX_UPLOAD_BYTES: z.coerce.number().default(400 * 1024 * 1024),
   REEL_MAX_DURATION_SEC: z.coerce.number().default(90),
   // Uploads one member may start per rolling 24h (admins are exempt).
   REEL_DAILY_UPLOAD_LIMIT: z.coerce.number().default(10),

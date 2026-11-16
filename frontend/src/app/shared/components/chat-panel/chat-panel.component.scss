@@ -79,7 +79,8 @@
 .sc-chat-bubble-row { display: flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 72%; }
 .sc-chat-bubble-row--me { align-self: flex-end; flex-direction: row-reverse; }
 .sc-chat-bubble { padding: 9px 13px; border-radius: $radius-md; font-size: 12.5px; line-height: 1.5; background: $color-bg-page; color: $color-text-body; }
-.sc-chat-bubble--me { background: $gradient-primary; color: $color-on-primary; }
+// Same soft brand tint as the main chat thread's own-side bubble.
+.sc-chat-bubble--me { background: $color-primary-light; color: $color-text-primary; }
 .sc-chat-bubble__report {
   opacity: 0; transition: opacity 0.15s ease; flex-shrink: 0;
   background: transparent; border: none; cursor: pointer; color: $color-text-muted; font-size: 13px; padding: 4px;

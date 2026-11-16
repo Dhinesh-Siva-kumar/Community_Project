@@ -100,6 +100,11 @@ abstract final class AppRoutes {
   static const adminNewUser = '/admin/users/new';
   static const myPosts = '/my-posts';
   static const messages = '/messages';
+
+  /// Admins chat from inside the console. A separate `/admin/**` path (rather
+  /// than sharing `/messages`) means the global admin/member redirect below
+  /// already lets admins in and keeps members out, with no special cases.
+  static const adminMessages = '/admin/messages';
   static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
   static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
   static String adminUniversity(int id) => '/admin/students/university/$id';
@@ -110,6 +115,8 @@ abstract final class AppRoutes {
   static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
   static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
+  static String adminMessageThread(String conversationId) =>
+      '$adminMessages/${Uri.encodeComponent(conversationId)}';
   static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
   static String reelDetail(String id) => '/reels/${Uri.encodeComponent(id)}';
   static const myReels = '/profile/reels';
@@ -263,9 +270,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      // The inbox keeps the bottom navigation (it is a More destination like
+      // Events/Jobs); the thread itself is deliberately left bare so an open
+      // conversation runs the full height of the screen, with only its own
+      // header — the same split the web shell now makes on phones.
       GoRoute(
         path: AppRoutes.messages,
-        builder: (_, _) => const MessagesScreen(),
+        builder: (_, _) => _more(NavConfig.user, const MessagesScreen()),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      // The console's own copy of the same pair. Because this is an `/admin/**`
+      // path, the global redirect already admits admins and turns members away.
+      GoRoute(
+        path: AppRoutes.adminMessages,
+        builder: (_, _) => _more(NavConfig.admin, const MessagesScreen(basePath: AppRoutes.adminMessages)),
         routes: [
           GoRoute(
             path: ':conversationId',

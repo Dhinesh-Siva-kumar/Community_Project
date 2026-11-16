@@ -27,6 +27,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ShareModalComponent } from '../../../../shared/components/share-modal/share-modal.component';
 import { ReportModalComponent } from '../../../../shared/components/report-modal/report-modal.component';
+import { ReelUploadBannerComponent } from '../../../../shared/components/reel-upload-banner/reel-upload-banner.component';
 import { ReportReason } from '../../../../shared/constants/report-reasons';
 import { ReelCommentsComponent } from '../reel-comments/reel-comments.component';
 
@@ -46,7 +47,7 @@ const MUTE_KEY = 'reels.muted';
 @Component({
   selector: 'app-reels-feed',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, ImageUrlPipe, ShareModalComponent, ReportModalComponent, ReelCommentsComponent],
+  imports: [RouterLink, TranslatePipe, ImageUrlPipe, ShareModalComponent, ReportModalComponent, ReelCommentsComponent, ReelUploadBannerComponent],
   templateUrl: './reels-feed.component.html',
   styleUrls: ['./reels-feed.component.scss'],
 })

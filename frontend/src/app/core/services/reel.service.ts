@@ -1,9 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpEvent, HttpEventType } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, Subscription, of, timer } from 'rxjs';
 import { catchError, filter, map, shareReplay, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
 import {
   CursorPage,
   MyReelsResponse,
@@ -25,6 +26,16 @@ import {
 /** Upload progress, then the created (still PROCESSING) reel. */
 export type ReelUploadEvent = { kind: 'progress'; percent: number } | { kind: 'done'; reel: Reel };
 
+export type ReelUploadStatus = 'uploading' | 'processing' | 'done' | 'error';
+
+/** State of the one background upload a member can have in flight at a time. */
+export interface ActiveReelUpload {
+  status: ReelUploadStatus;
+  percent: number;
+  reel: Reel | null;
+  errorKey: string | null;
+}
+
 export interface AdminReelsParams {
   status?: ReelStatus;
   visibility?: ReelVisibility;
@@ -44,6 +55,19 @@ const SESSION_KEY = 'reels.session';
 export class ReelService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
+  private auth = inject(AuthService);
+
+  constructor() {
+    // Both of these are per-user: without this, logging out and back in as
+    // someone else in the same tab would leak the previous member's pending
+    // review badge and — worse — their in-progress/failed upload banner.
+    // Reset on every auth change (not just logout) so there is no window
+    // where a stale value from the last identity could be shown.
+    this.auth.authStateChanges$.subscribe(() => {
+      this.pendingCount.set(0);
+      this.dismissActiveUpload();
+    });
+  }
 
   /**
    * Server-side feature flag + limits. Null until loaded; `enabled` false (or
@@ -124,6 +148,8 @@ export class ReelService {
     form.append('trimEndMs', String(Math.round(options.trimEndMs)));
     form.append('muted', String(options.muted));
     form.append('coverTimeMs', String(Math.round(options.coverTimeMs)));
+    form.append('coverFocusX', String(Math.round(options.coverFocusX ?? 50)));
+    form.append('coverFocusY', String(Math.round(options.coverFocusY ?? 50)));
     if (options.trackId) {
       form.append('trackId', options.trackId);
       form.append('trackStartMs', String(Math.round(options.trackStartMs ?? 0)));
@@ -132,6 +158,13 @@ export class ReelService {
     } else {
       form.append('originalVolume', String(Math.round(options.originalVolume ?? 100)));
     }
+    // Publish details — collected up front, there is no later "finish" step.
+    if (options.caption) form.append('caption', options.caption);
+    for (const tag of options.hashtags ?? []) form.append('hashtags[]', tag);
+    if (options.categoryId != null) form.append('categoryId', String(options.categoryId));
+    if (options.location) form.append('location', options.location);
+    form.append('visibility', options.visibility);
+    form.append('rightsConfirmed', 'true');
     // The file goes last so the text fields are parsed before the stream.
     form.append('video', file, file.name);
 
@@ -147,6 +180,93 @@ export class ReelService {
         }),
         filter((event): event is ReelUploadEvent => event !== null),
       );
+  }
+
+  // ── Background upload (Instagram-style) ─────────────────────────────────
+  /**
+   * Publish kicks the upload off here instead of in the create component, so
+   * it keeps running (and this state keeps updating) after the member is
+   * redirected away to the Reels feed. There is only ever one at a time.
+   */
+  readonly activeUpload = signal<ActiveReelUpload | null>(null);
+  private activeUploadSub?: Subscription;
+  private activePollSub?: Subscription;
+  private lastUpload?: { file: File; options: ReelUploadOptions };
+
+  startBackgroundUpload(file: File, options: ReelUploadOptions): void {
+    this.activeUploadSub?.unsubscribe();
+    this.activePollSub?.unsubscribe();
+    this.lastUpload = { file, options };
+    this.activeUpload.set({ status: 'uploading', percent: 0, reel: null, errorKey: null });
+
+    this.activeUploadSub = this.upload(file, options).subscribe({
+      next: (event) => {
+        if (event.kind === 'progress') {
+          this.activeUpload.update((u) => (u ? { ...u, percent: event.percent } : u));
+          return;
+        }
+        const status: ReelUploadStatus = event.reel.status === 'PROCESSING' ? 'processing' : 'done';
+        this.activeUpload.set({ status, percent: 100, reel: event.reel, errorKey: null });
+        if (status === 'processing') this.pollActiveUpload(event.reel.id);
+      },
+      error: (err) => {
+        this.activeUpload.update((u) => (u ? { ...u, status: 'error', errorKey: this.uploadErrorKey(err) } : u));
+      },
+    });
+  }
+
+  /** Checks every 3s until the server has finished (or given up on) the video. */
+  private pollActiveUpload(reelId: string): void {
+    this.activePollSub?.unsubscribe();
+    this.activePollSub = timer(2000, 3000).subscribe(() => {
+      this.getReel(reelId).subscribe({
+        next: (reel) => {
+          if (this.activeUpload()?.reel?.id !== reelId) return;
+          this.activeUpload.set({ status: reel.status === 'PROCESSING' ? 'processing' : 'done', percent: 100, reel, errorKey: null });
+          if (reel.status !== 'PROCESSING') this.activePollSub?.unsubscribe();
+        },
+        // A dropped poll is retried on the next tick.
+        error: () => undefined,
+      });
+    });
+  }
+
+  retryActiveUpload(): void {
+    if (this.lastUpload) this.startBackgroundUpload(this.lastUpload.file, this.lastUpload.options);
+  }
+
+  dismissActiveUpload(): void {
+    this.activeUploadSub?.unsubscribe();
+    this.activePollSub?.unsubscribe();
+    this.activeUpload.set(null);
+  }
+
+  private uploadErrorKey(err: { status?: number; error?: { code?: string } }): string {
+    switch (err?.error?.code) {
+      case 'REEL_DAILY_LIMIT':
+        return 'user.reels.create.error.dailyLimit';
+      case 'REELS_PUBLISHING_DISABLED':
+      case 'REELS_PROCESSING_UNAVAILABLE':
+        return 'user.reels.create.error.unavailable';
+      case 'UPLOAD_LIMIT_FILE_SIZE':
+        return 'user.reels.create.error.sizeGeneric';
+      case 'UPLOAD_INVALID_TYPE':
+        return 'user.reels.create.error.type';
+      default:
+        if (err?.status === 413) return 'user.reels.create.error.sizeGeneric';
+        // reelUploadLimiter (10 uploads / 10 min) answers 429 with a plain
+        // message and no `code`, so it would otherwise fall through to the
+        // misleading "check your connection" copy below.
+        if (err?.status === 429) return 'errors.http.429';
+        return 'user.reels.create.error.upload';
+    }
+  }
+
+  /** The result card's supporting line once a background upload lands. */
+  activeUploadMessage(reel: Reel): string {
+    if (reel.status === 'PROCESSING') return 'user.reels.toast.publishWhenReady';
+    if (reel.status === 'PENDING') return 'user.reels.toast.pendingReview';
+    return reel.visibility === 'PRIVATE' ? 'user.reels.toast.publishedPrivate' : 'user.reels.toast.published';
   }
 
   retry(id: string): Observable<Reel> {

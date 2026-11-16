@@ -40,6 +40,8 @@ void main() {
         AppRoutes.events,
         AppRoutes.profile,
         AppRoutes.notifications,
+        AppRoutes.messages,
+        AppRoutes.messageThread('c1'),
       ]) {
         expect(AppRoutes.redirect(auth, path), isNull, reason: path);
       }
@@ -49,6 +51,9 @@ void main() {
       expect(AppRoutes.redirect(auth, AppRoutes.adminDashboard), AppRoutes.home);
       expect(AppRoutes.redirect(auth, AppRoutes.adminApproval), AppRoutes.home);
       expect(AppRoutes.redirect(auth, '/admin'), AppRoutes.home);
+      // Members never reach the console's copy of the inbox.
+      expect(AppRoutes.redirect(auth, AppRoutes.adminMessages), AppRoutes.home);
+      expect(AppRoutes.redirect(auth, AppRoutes.adminMessageThread('c1')), AppRoutes.home);
     });
   });
 
@@ -64,12 +69,19 @@ void main() {
       expect(AppRoutes.redirect(auth, AppRoutes.adminDashboard), isNull);
       expect(AppRoutes.redirect(auth, AppRoutes.adminAuditLog), isNull);
       expect(AppRoutes.redirect(auth, AppRoutes.notifications), isNull);
+      // Admins chat from their own copy of the inbox, so it needs no special
+      // case in the redirect — being an /admin/** path is enough.
+      expect(AppRoutes.redirect(auth, AppRoutes.adminMessages), isNull);
+      expect(AppRoutes.redirect(auth, AppRoutes.adminMessageThread('c1')), isNull);
     });
 
     test('is kept out of user pages', () {
       expect(AppRoutes.redirect(auth, AppRoutes.home), AppRoutes.adminDashboard);
       expect(AppRoutes.redirect(auth, AppRoutes.jobs), AppRoutes.adminDashboard);
       expect(AppRoutes.redirect(auth, AppRoutes.events), AppRoutes.adminDashboard);
+      // Including the member-side inbox: an admin sent there would bounce.
+      expect(AppRoutes.redirect(auth, AppRoutes.messages), AppRoutes.adminDashboard);
+      expect(AppRoutes.redirect(auth, AppRoutes.messageThread('c1')), AppRoutes.adminDashboard);
     });
   });
 

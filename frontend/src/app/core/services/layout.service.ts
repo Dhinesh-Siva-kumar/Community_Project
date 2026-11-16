@@ -22,6 +22,15 @@ export class LayoutService {
    */
   immersive = signal(false);
 
+  /**
+   * True while an open chat thread owns the phone screen: the shell hides both
+   * the top header AND the bottom tab bar, so the conversation runs edge to
+   * edge like WhatsApp/Telegram. Distinct from `immersive`, which keeps the tab
+   * bar (the Reels feed measures its own height against it). The page sets it
+   * and MUST clear it.
+   */
+  hideMobileNav = signal(false);
+
   private breakpointObserver = inject(BreakpointObserver);
 
   /**

@@ -22,6 +22,8 @@ import {
   REEL_FFMPEG_TIMEOUT_MS,
   REEL_JOB_MAX_ATTEMPTS,
   REEL_MIN_DURATION_MS,
+  REEL_MIN_HEIGHT,
+  REEL_MIN_WIDTH,
   REEL_OUTPUT_MAX_HEIGHT,
   REEL_OUTPUT_MAX_WIDTH,
 } from './reels.constants';
@@ -181,6 +183,9 @@ async function processReel(job: Row): Promise<void> {
   };
 
   const info = await probe(source);
+  if (info.width < REEL_MIN_WIDTH || info.height < REEL_MIN_HEIGHT) {
+    throw new ReelProcessingError('REEL_TOO_LOW_RES', `Video resolution must be at least ${REEL_MIN_WIDTH}x${REEL_MIN_HEIGHT}`);
+  }
 
   // Optional background music (admin library). The file outlives a soft-deleted
   // track, so a job queued before the track was removed still completes.

@@ -7,6 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs/operators';
 import { ChatService } from '../../../core/services/chat.service';
+import { LayoutService } from '../../../core/services/layout.service';
 import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ChatConversation, ChatMessage, MemberPreview, MemberProfile, MemberSuggestion } from '../../../core/models';
@@ -38,7 +39,15 @@ export class MessagesComponent {
   private userService = inject(UserService);
   private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
+  private layout = inject(LayoutService);
   chat = inject(ChatService);
+
+  /**
+   * Where this page lives, so it navigates within its own shell: the member
+   * route leaves it unset, while the admin console passes `/admin/messages`
+   * via route data (same page, two mount points).
+   */
+  private base: string = this.route.snapshot.data['base'] ?? '/user/messages';
 
   conversationId = signal<string | null>(this.route.snapshot.paramMap.get('conversationId'));
   /** A conversation opened from search / suggestions that is still empty, so not in the inbox list yet. */
@@ -103,13 +112,21 @@ export class MessagesComponent {
       if (this.filtered().length < FILTER_MIN_ROWS && this.chat.hasMoreConversations()) this.chat.loadMoreConversations();
     });
 
+    // On phones an open conversation takes over the screen, so the shell hides
+    // its header and tab bar for as long as one is open. This route uses a
+    // single matcher for both `/user/messages` and `/user/messages/:id`, so
+    // going back to the inbox never destroys this component — the effect, not
+    // the teardown below, is what restores the chrome in that case.
+    effect(() => this.layout.hideMobileNav.set(!!this.conversationId()));
+    this.destroyRef.onDestroy(() => this.layout.hideMobileNav.set(false));
+
     // A conversation that is not in the list yet (just started, no messages) is fetched on demand.
     effect(() => {
       const id = this.conversationId();
       if (!id || this.loadingList() || this.active()) return;
       this.chat.getConversation(id).subscribe({
         next: (c) => this.extraConversation.set(c),
-        error: () => this.router.navigate(['/user/messages'], { replaceUrl: true }),
+        error: () => this.router.navigate([this.base], { replaceUrl: true }),
       });
     });
 
@@ -151,16 +168,16 @@ export class MessagesComponent {
 
   /** "New message" focuses the search box, where people can be found by name or username. */
   newMessage(input: HTMLInputElement): void {
-    this.router.navigate(['/user/messages']);
+    this.router.navigate([this.base]);
     input.focus();
   }
 
   openConversation(id: string): void {
-    this.router.navigate(['/user/messages', id]);
+    this.router.navigate([this.base, id]);
   }
 
   closeConversation(): void {
-    this.router.navigate(['/user/messages']);
+    this.router.navigate([this.base]);
   }
 
   /** Opens the existing one-to-one conversation with `userId`, or creates it (the backend never duplicates a pair). */

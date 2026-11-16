@@ -209,6 +209,9 @@ class _ReelPageState extends ConsumerState<ReelPage> with WidgetsBindingObserver
     final video = _video;
     final ready = video != null && video.value.isInitialized;
     final cover = ref.watch(mediaResolverProvider)(reel.coverUrl);
+    // Where to keep framed when the source doesn't match this 9:16 box — the
+    // member picked this in the editor; 50/50 is plain center, like before.
+    final focusAlignment = Alignment((reel.coverFocusX / 100) * 2 - 1, (reel.coverFocusY / 100) * 2 - 1);
 
     return ColoredBox(
       color: Colors.black,
@@ -216,10 +219,18 @@ class _ReelPageState extends ConsumerState<ReelPage> with WidgetsBindingObserver
         fit: StackFit.expand,
         children: [
           // Cover first, so something shows while the video buffers.
-          if (cover != null && !ready) Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+          if (cover != null && !ready) Image.network(cover, fit: BoxFit.cover, alignment: focusAlignment, errorBuilder: (_, _, _) => const SizedBox()),
+          // Fills the frame edge-to-edge (Instagram-style), cropping instead of
+          // letterboxing a video that isn't exactly 9:16.
           if (ready)
-            Center(
-              child: AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
+            FittedBox(
+              fit: BoxFit.cover,
+              alignment: focusAlignment,
+              child: SizedBox(
+                width: video.value.size.width,
+                height: video.value.size.height,
+                child: VideoPlayer(video),
+              ),
             ),
           // On the web the video is an HTML element that would swallow taps and
           // swipes; the interceptor hands them back to Flutter (no-op on phones).

@@ -157,12 +157,6 @@ export const uploadVerificationDocument = multer({
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB, files: 1 },
 });
 
-export const uploadVideo = multer({
-  storage: makeStorage('videos'),
-  fileFilter: mimeFilter(['video/mp4', 'video/webm', 'video/quicktime']),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 200 * MB },
-});
-
 // Businesses carry three separate galleries (gallery photos, menu cards,
 // business cards) of up to ten images each, plus a logo — 31 parts, well
 // past the `files: 11` ceiling on the shared uploadImages below. Kept as its

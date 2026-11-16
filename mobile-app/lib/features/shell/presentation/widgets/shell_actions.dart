@@ -18,14 +18,17 @@ import '../nav_config.dart';
 
 /// App-bar Messages shortcut with the unread chat count (hidden on error / zero).
 class MessagesButton extends ConsumerWidget {
-  const MessagesButton({super.key});
+  const MessagesButton({super.key, required this.config});
+
+  /// Which shell this sits in — admins have their own copy of the inbox.
+  final NavConfig config;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(chatUnreadProvider).value ?? 0;
     return IconButton(
       tooltip: count > 0 ? tr('Messages ($count unread)') : tr('Messages'),
-      onPressed: () => context.push(AppRoutes.messages),
+      onPressed: () => context.push(config.isAdmin ? AppRoutes.adminMessages : AppRoutes.messages),
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text(count > 99 ? '99+' : '$count'),

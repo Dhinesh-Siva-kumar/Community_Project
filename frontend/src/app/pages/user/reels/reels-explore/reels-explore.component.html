@@ -6,6 +6,8 @@
     <h1 class="rx__title">{{ 'user.reels.explore.title' | translate }}</h1>
   </header>
 
+  <app-reel-upload-banner />
+
   <form class="rx__search" role="search" (ngSubmit)="submitSearch()">
     <i class="bi bi-search" aria-hidden="true"></i>
     <label class="visually-hidden" for="reelSearch">{{ 'user.reels.explore.searchLabel' | translate }}</label>

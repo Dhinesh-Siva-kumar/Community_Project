@@ -124,7 +124,15 @@
   .mh__info { display: none !important; }
   .mh--open {
     .mh__list { display: none; }
-    // Anchored as its own overlay so it is immune to the page chrome above it (see chat-panel for the same pattern).
-    .mh__chat { display: flex; position: fixed; top: $header-height; left: 0; right: 0; bottom: calc(#{$bottom-tab-bar-height} + env(safe-area-inset-bottom, 0px)); z-index: $z-sidebar + 2; background: $color-bg-card; }
+    // Owns the whole screen: the shell's header and tab bar are hidden while a
+    // thread is open (LayoutService.hideMobileNav), so this no longer insets
+    // itself by their heights — it just keeps clear of the home-bar inset.
+    .mh__chat {
+      display: flex; position: fixed; inset: 0; z-index: $z-sidebar + 2; background: $color-bg-card;
+      // Installed/standalone: keep the thread header out from under the notch
+      // and the composer above the home bar (both are 0 in a normal browser).
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
   }
 }

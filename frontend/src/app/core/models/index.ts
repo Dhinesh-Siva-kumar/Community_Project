@@ -1237,6 +1237,9 @@ export interface Reel {
   durationMs: number | null;
   width: number | null;
   height: number | null;
+  /** Percentage (0-100) of the frame to keep centered when the player's 9:16 box crops it. */
+  coverFocusX: number;
+  coverFocusY: number;
   isMuted: boolean;
   /** Background music mixed into the video (credit only; the audio is baked in). */
   music: { id: string | null; title: string; artist: string; credit: string | null } | null;
@@ -1304,18 +1307,32 @@ export interface ReelAdminStats {
   ffmpegAvailable: boolean;
 }
 
-/** Edit decisions sent with the source file; the server does the actual cut. */
+/**
+ * Edit decisions sent with the source file (the server does the actual cut),
+ * plus the publish details. There is no separate draft step for a new
+ * upload: this is the only payload the create flow ever sends, and the
+ * reel auto-publishes once processing finishes.
+ */
 export interface ReelUploadOptions {
   trimStartMs: number;
   trimEndMs: number;
   muted: boolean;
   coverTimeMs: number;
+  /** Percentage (0-100), default 50 (center). Only meaningful on the axis object-fit: cover crops. */
+  coverFocusX?: number;
+  coverFocusY?: number;
   trackId?: string | null;
   trackStartMs?: number;
   /** 0–100 */
   originalVolume?: number;
   /** 0–100 */
   musicVolume?: number;
+  caption?: string;
+  hashtags?: string[];
+  categoryId?: number | null;
+  location?: string | null;
+  visibility: ReelVisibility;
+  rightsConfirmed: true;
 }
 
 /** A licensed track in the admin-curated music library. */

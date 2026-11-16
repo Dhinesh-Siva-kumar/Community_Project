@@ -297,7 +297,11 @@ $_card: var(--color-bg-card, #fff);
 .rcr__video {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  // Instagram-style: fills the 9:16 box edge-to-edge, cropping a video that
+  // isn't exactly 9:16 rather than letterboxing it — matches how the
+  // published reel is displayed everywhere else (display-only; the stored
+  // file itself keeps its full, uncropped frame).
+  object-fit: cover;
   display: block;
 }
 
@@ -1099,6 +1103,18 @@ $_tl-radius: 8px;
 }
 
 .mus__range {
+  width: 100%;
+  margin-top: $spacing-sm;
+  accent-color: $color-primary;
+}
+
+.rcr__reposition {
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 1px solid $_border;
+}
+
+.rcr__reposition-range {
   width: 100%;
   margin-top: $spacing-sm;
   accent-color: $color-primary;
