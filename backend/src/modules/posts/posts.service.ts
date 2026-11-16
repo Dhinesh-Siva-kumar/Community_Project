@@ -9,6 +9,7 @@ import type { CreatePostDtoType, ListPostsQueryDtoType, UpdatePostBodyDtoType } 
 import { escapeLike } from '../../common/like';
 import { contentChanged } from '../../common/moderation';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { isAdminRole } from '../../common/roles';
 
 const POST_USER_SELECT = [
   'u.id as user_id', 'u.user_name', 'u.display_name', 'u.avatar', 'u.is_trusted', 'u.is_blocked',
@@ -48,7 +49,7 @@ function formatPost(row: Record<string, unknown>, commentCount: number, likeCoun
 }
 
 async function notifyAdminsOfPendingPost(postId: string, communityId: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
 
   const community = await db('communities').where({ id: communityId }).select('name').first() as Record<string, unknown> | undefined;
@@ -97,7 +98,7 @@ export async function countPending() {
 // ---------------------------------------------------------------------------
 async function assertCommunityMember(communityId: string, userId: string, action: string): Promise<void> {
   const user = await db('users').where({ id: userId }).select('role').first() as { role?: string } | undefined;
-  if (user?.['role'] === 'ADMIN') return;
+  if (isAdminRole(user?.['role'] as string | undefined)) return;
 
   // Read-only (official) communities, e.g. Tamilya: members can view only —
   // posting, liking and commenting are admin-only.
@@ -122,7 +123,7 @@ export async function create(data: CreatePostDtoType, userId: string) {
 
   await assertCommunityMember(data.communityId, userId, 'post in it');
 
-  const isAutoApproved = user['role'] === 'ADMIN';
+  const isAutoApproved = isAdminRole(user['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   const [post] = await db('posts')
@@ -163,7 +164,7 @@ function excludeBlockedAuthors(qb: Knex.QueryBuilder, authorColumn: string, view
 }
 
 export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolean; currentUserId?: string }) {
-  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId } = params;
+  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId, userId, hasMedia } = params;
   const offset = (page - 1) * limit;
 
   const query = db('posts as p')
@@ -182,6 +183,23 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
   }
   if (communityId) { query.andWhere('p.community_id', communityId); countQuery.andWhere('p.community_id', communityId); }
   if (type) { query.andWhere('p.type', type); countQuery.andWhere('p.type', type); }
+
+  // Author filter (public profile). Visibility/moderation rules below still apply, and a member
+  // who has blocked the viewer shows no posts to them (mirrors the profile's own block check).
+  if (userId) {
+    query.andWhere('p.user_id', userId);
+    countQuery.andWhere('p.user_id', userId);
+    if (!isAdmin && currentUserId && currentUserId !== userId) {
+      const blockedMe = db('user_blocks').select('blocker_id').where('blocked_id', currentUserId);
+      query.whereNotIn('p.user_id', blockedMe);
+      countQuery.whereNotIn('p.user_id', blockedMe);
+    }
+  }
+  if (hasMedia === 'true') {
+    const media = 'COALESCE(cardinality(p.images), 0) > 0 OR p.video IS NOT NULL';
+    query.andWhereRaw(`(${media})`);
+    countQuery.andWhereRaw(`(${media})`);
+  }
 
   if (search) {
     query.andWhere(function () {
@@ -517,7 +535,7 @@ export async function deletePost(postId: string, userId: string) {
 
   if (post['user_id'] !== userId) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own posts', 'ONLY_DELETE_OWN_POSTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own posts', 'ONLY_DELETE_OWN_POSTS');
   }
 
   await db('posts').where({ id: postId }).delete();
@@ -539,7 +557,7 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
 
   const isOwner = post['user_id'] === userId;
   const editor = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-  if (!isOwner && (!editor || editor['role'] !== 'ADMIN')) {
+  if (!isOwner && (!editor || !isAdminRole(editor['role'] as string | undefined))) {
     throw new AppError(403, 'You can only edit your own posts', 'ONLY_EDIT_OWN_POSTS');
   }
 
@@ -555,11 +573,11 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
   // post re-enters the approval gate exactly like a brand-new post, instead
   // of silently staying REJECTED/NEEDS_INFO after the edit.
   if (isOwner && editor && (post['status'] === 'REJECTED' || post['status'] === 'NEEDS_INFO')) {
-    const isAutoApproved = editor['role'] === 'ADMIN';
+    const isAutoApproved = isAdminRole(editor['role'] as string | undefined);
     updateFields['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateFields['rejection_reason'] = null;
   } else if (
-    isOwner && editor && editor['role'] !== 'ADMIN' && post['status'] === 'APPROVED'
+    isOwner && editor && !isAdminRole(editor['role'] as string | undefined) && post['status'] === 'APPROVED'
     && contentChanged(data as Record<string, unknown>, post, { content: 'content', type: 'type', images: 'images', video: 'video' })
   ) {
     // Editing live content sends it back through moderation, otherwise approval is a one-time bypass.
@@ -790,7 +808,7 @@ export async function deleteComment(commentId: string, userId: string) {
 
   if (comment['user_id'] !== userId) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own comments', 'ONLY_DELETE_OWN_COMMENTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own comments', 'ONLY_DELETE_OWN_COMMENTS');
   }
 
   await db('comments').where({ id: commentId }).delete();

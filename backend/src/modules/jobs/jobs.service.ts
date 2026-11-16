@@ -9,9 +9,10 @@ import type { CreateJobDtoType, UpdateJobDtoType, ListJobsQueryDtoType } from '.
 import { escapeLike } from '../../common/like';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 import { contentChanged } from '../../common/moderation';
+import { isAdminRole } from '../../common/roles';
 
 async function notifyAdminsOfPendingJob(jobId: string, title: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
   const message = `New job "${title}" pending approval.`;
   await Promise.all(
@@ -228,7 +229,7 @@ const JOB_MODERATED_FIELDS: Record<string, string> = {
 
 export async function create(data: CreateJobDtoType, userId: string) {
   const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-  const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+  const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   await assertOwnsUploads(userId, isAutoApproved, [data.companyLogo, ...(data.images ?? [])]);
@@ -543,7 +544,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
   // Unapproved or deactivated listings are visible only to their owner and admins;
   // everyone else gets the same 404 as a missing record.
   if (jb['status'] !== 'APPROVED' || jb['is_active'] === false) {
-    if (viewerRole !== 'ADMIN' && (!viewerId || jb['user_id'] !== viewerId)) {
+    if (!isAdminRole(viewerRole) && (!viewerId || jb['user_id'] !== viewerId)) {
       throw new AppError(404, 'Job not found', 'JOB_FOUND');
     }
   }
@@ -556,7 +557,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
   const shaped = shapeJob(jb, {
     id: jb['uid'], userName: jb['user_name'],
     displayName: jb['display_name'],
-    email: viewerRole === 'ADMIN' || (viewerId && viewerId === jb['user_id']) ? jb['user_email'] : undefined,
+    email: isAdminRole(viewerRole) || (viewerId && viewerId === jb['user_id']) ? jb['user_email'] : undefined,
     avatar: jb['avatar'],
   }, isSaved, isInterested);
   return viewerId ? shaped : sanitizeJobForGuest(shaped);
@@ -729,7 +730,7 @@ export async function update(id: string, data: UpdateJobDtoType, userId: string)
   const byAdmin = job['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own jobs', 'ONLY_UPDATE_OWN_JOBS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only update your own jobs', 'ONLY_UPDATE_OWN_JOBS');
   }
 
   await assertOwnsUploads(
@@ -766,7 +767,7 @@ export async function update(id: string, data: UpdateJobDtoType, userId: string)
     || (job['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, job, JOB_MODERATED_FIELDS))
   )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-    const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+    const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateData['rejection_reason'] = null;
     reenteredPending = !isAutoApproved;
@@ -802,7 +803,7 @@ export async function deleteJob(id: string, userId: string) {
   const byAdmin = job['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own jobs', 'ONLY_DELETE_OWN_JOBS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own jobs', 'ONLY_DELETE_OWN_JOBS');
   }
 
   await db('jobs').where({ id }).delete();

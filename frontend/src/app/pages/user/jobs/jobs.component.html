@@ -5,7 +5,7 @@
 <!-- ── PAGE HEADER — matches the User Community/Business List pages'
      header: title/subtitle left, All/Pending tabs + add button right. ── -->
 <div class="jb-head">
-  <div>
+  <div class="jb-head__title-text">
     <h1 class="jb-title">{{ 'user.jobs.jobBoard' | translate }}</h1>
     @if (loading()) {
       <p class="jb-subtitle">&nbsp;</p>
@@ -36,30 +36,13 @@
       </div>
     </div>
 
-    <!-- ── View toggle + search — grouped into one row on mobile only
-         (see .jb-view-search-row); search's own copy in .jb-filter-panel
-         below stays the one shown on desktop. ─────────────────────── -->
+    <!-- Desktop/tablet copy of the Card/List view toggle — hidden on
+         mobile, where .biz-mhead below shows its own copy instead (see
+         .jb-view-toggle--desktop-slot CSS). -->
     <div class="jb-view-search-row">
-      <div class="jb-view-toggle" role="group" [attr.aria-label]="'user.jobs.switchView' | translate">
-        <button type="button" class="jb-view-toggle__btn"
-          [class.jb-view-toggle__btn--active]="jobViewMode() === 'card'"
-          data-tooltip="Card view"
-          (click)="setJobViewMode('card')">
-          <i class="bi bi-grid-3x2-gap"></i>
-        </button>
-        <button type="button" class="jb-view-toggle__btn"
-          [class.jb-view-toggle__btn--active]="jobViewMode() === 'list'"
-          data-tooltip="List view"
-          (click)="setJobViewMode('list')">
-          <i class="bi bi-list-ul"></i>
-        </button>
+      <div class="jb-view-toggle--desktop-slot">
+        <ng-container [ngTemplateOutlet]="jbViewToggleTpl"></ng-container>
       </div>
-
-      @if (pageTab() === 'all') {
-        <div class="jb-view-search-row__search">
-          <ng-container [ngTemplateOutlet]="jbSearchTpl"></ng-container>
-        </div>
-      }
     </div>
 
     <button
@@ -73,6 +56,74 @@
     </button>
   </div>
 </div>
+
+<!-- ==================== MOBILE-ONLY COMPACT HEADER ====================
+     Same compact design as the User Business page (business-header.md) —
+     title + view toggle, then search + filter, then All/Pending tabs —
+     replacing the desktop .jb-head title/tabs/toggle above on small
+     screens only; the Post Job button above stays visible (it's its own
+     floating FAB on mobile already). Hidden on desktop/tablet — see
+     .biz-mhead CSS. ==================================================== -->
+<header class="biz-mhead">
+  <div class="biz-mhead__title-row">
+    <div class="biz-mhead__title-text">
+      <h1>{{ 'user.jobs.jobBoard' | translate }}</h1>
+      @if (loading()) {
+        <p>&nbsp;</p>
+      } @else {
+        <p>{{ 'user.jobs.subtitle' | translate: { count: totalItems() } }}</p>
+      }
+    </div>
+    <ng-container [ngTemplateOutlet]="jbViewToggleTpl"></ng-container>
+  </div>
+
+  @if (pageTab() === 'all') {
+    <div class="biz-mhead__search-row">
+      <ng-container [ngTemplateOutlet]="jbSearchTpl"></ng-container>
+      <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()" [attr.aria-label]="'user.jobs.advancedFilters' | translate">
+        <i class="bi bi-sliders2"></i>
+        <span class="jb-advanced-toggle__label">Advanced Filters</span>
+        @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }
+      </button>
+    </div>
+  }
+
+  <div class="biz-mhead__tabs" role="tablist">
+    <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'all'"
+      [attr.aria-selected]="pageTab() === 'all'" (click)="setPageTab('all')">
+      <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> {{ 'common.all' | translate }}
+    </button>
+    @if (authService.isAuthenticated()) {
+      <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'pending'"
+        [attr.aria-selected]="pageTab() === 'pending'" (click)="setPageTab('pending')">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending Approval
+        @if (myPendingJobsCount()) {
+          <span class="biz-mhead__tab-count">{{ myPendingJobsCount() }}</span>
+        }
+      </button>
+    }
+  </div>
+</header>
+
+<!-- ── Card/List view toggle — shared by the desktop .jb-head instance
+     above and the mobile .biz-mhead instance; CSS shows exactly one of
+     the two per viewport width. ─────────────────────────────────────── -->
+<ng-template #jbViewToggleTpl>
+  <div class="jb-view-toggle" role="group" [attr.aria-label]="'user.jobs.switchView' | translate">
+    <button type="button" class="jb-view-toggle__btn"
+      [class.jb-view-toggle__btn--active]="jobViewMode() === 'card'"
+      data-tooltip="Card view"
+      (click)="setJobViewMode('card')">
+      <i class="bi bi-grid-3x2-gap"></i>
+    </button>
+    <button type="button" class="jb-view-toggle__btn"
+      [class.jb-view-toggle__btn--active]="jobViewMode() === 'list'"
+      data-tooltip="List view"
+      (click)="setJobViewMode('list')">
+      <i class="bi bi-list-ul"></i>
+    </button>
+  </div>
+</ng-template>
 
 <!-- ── Job search — shared by the mobile header-row instance above and
      the desktop .jb-filter-panel instance below; CSS shows exactly one
@@ -128,11 +179,15 @@
         [placeholder]="'user.jobs.sortNewest' | translate">
       </app-searchable-select>
     </div>
+    <!-- Desktop/tablet DOM order is unchanged (search, Sort, Advanced
+         Filters); on mobile only, CSS `order` (see media-sm-max in the
+         .scss) visually moves Advanced Filters to sit right after search,
+         with Sort wrapping to its own line below. -->
     <button type="button" class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()"
       [attr.aria-label]="'Advanced Filters' + (activeFilterCount() > 0 ? ', ' + activeFilterCount() + ' active' : '')"
       (click)="toggleAdvancedFilters()">
       <i class="bi bi-sliders2"></i>
-      Advanced Filters
+      <span class="jb-advanced-toggle__label">Advanced Filters</span>
       @if (activeFilterCount() > 0) {
         <span class="jb-advanced-count">{{ activeFilterCount() }}</span>
       }    </button>
@@ -219,6 +274,44 @@
 
     <div class="jb-adv-drawer__body">
       <div class="jb-advanced-grid">
+
+        <!-- Sort, Job Type, Work Mode — only ever shown here (mobile);
+             on desktop/tablet these stay on-page in Row 1/Row 3 of
+             .jb-filter-panel (see .jb-adv-mobile-only below). -->
+        <div class="jb-adv-field jb-adv-mobile-only">
+          <label class="jb-adv-label"><i class="bi bi-sort-down"></i> {{ 'user.jobs.sortNewest' | translate }}</label>
+          <app-searchable-select
+            [options]="sortOptions"
+            [ngModel]="sortBy()"
+            (ngModelChange)="setSortBy($event)"
+            [placeholder]="'user.jobs.sortNewest' | translate">
+          </app-searchable-select>
+        </div>
+
+        <div class="jb-adv-field jb-adv-field--wide jb-adv-mobile-only">
+          <label class="jb-adv-label"><i class="bi bi-briefcase"></i> {{ 'user.jobs.type' | translate }}</label>
+          <div class="jb-chip-group jb-chip-group--sm">
+            <button class="jb-chip jb-chip--sm" [class.jb-chip--active]="filterJobType() === ''"
+              (click)="setJobTypeFilter('')">{{ 'common.all' | translate }}</button>
+            @for (type of jobTypes; track type) {
+              <button class="jb-chip jb-chip--sm"
+                [class.jb-chip--active]="filterJobType() === type"
+                (click)="setJobTypeFilter(type)">{{ type }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="jb-adv-field jb-adv-field--wide jb-adv-mobile-only">
+          <label class="jb-adv-label"><i class="bi bi-building"></i> {{ 'user.jobs.mode' | translate }}</label>
+          <div class="jb-chip-group jb-chip-group--sm">
+            <button class="jb-chip jb-chip--sm" [class.jb-chip--active]="filterWorkMode() === ''"
+              (click)="setWorkModeFilter('')">{{ 'user.jobs.any' | translate }}</button>
+            @for (mode of workModes; track mode) {
+              <button class="jb-chip jb-chip--sm" [class.jb-chip--active]="filterWorkMode() === mode"
+                (click)="setWorkModeFilter(mode)">{{ mode }}</button>
+            }
+          </div>
+        </div>
 
         <!-- Location: Country / State / City — Country itself is shown
              on-page (guest browse-by-country bar above) instead of here,

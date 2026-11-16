@@ -8,8 +8,8 @@ const router = Router();
 router.use(authenticate);
 
 router.post('/', reportLimiter, ctrl.create);
-router.get('/pending-count', authorize('ADMIN'), ctrl.getPendingCount);
-router.get('/', authorize('ADMIN'), ctrl.list);
-router.patch('/:id', authorize('ADMIN'), ctrl.resolve);
+router.get('/pending-count', authorize('ADMIN', 'SUPER_ADMIN'), ctrl.getPendingCount);
+router.get('/', authorize('ADMIN', 'SUPER_ADMIN'), ctrl.list);
+router.patch('/:id', authorize('ADMIN', 'SUPER_ADMIN'), ctrl.resolve);
 
 export default router;

@@ -4,8 +4,10 @@ import app from './app';
 import db from './config/db';
 import { env } from './config/env';
 import { createSocketIOServer, initNotificationsGateway } from './services/notifications.gateway';
+import { initChatGateway } from './modules/chat/chat.gateway';
 import { ensureUploadDirs } from './services/upload-storage.service';
 import { startDigestScheduler } from './services/digest.service';
+import { startReelWorker } from './modules/reels/reels.processing';
 
 async function bootstrap(): Promise<void> {
   // ------------------------------------------------------------------
@@ -30,11 +32,18 @@ async function bootstrap(): Promise<void> {
   const httpServer = http.createServer(app);
   const io = createSocketIOServer(httpServer);
   initNotificationsGateway(io);
+  initChatGateway(io);
 
   // ------------------------------------------------------------------
   // 4. Start the email digest scheduler
   // ------------------------------------------------------------------
   startDigestScheduler();
+
+  // ------------------------------------------------------------------
+  // 4b. Start the reel processing worker. A no-op unless REELS_ENABLED;
+  //     it checks for ffmpeg and resumes jobs interrupted by a restart.
+  // ------------------------------------------------------------------
+  await startReelWorker();
 
   // ------------------------------------------------------------------
   // 5. Start listening

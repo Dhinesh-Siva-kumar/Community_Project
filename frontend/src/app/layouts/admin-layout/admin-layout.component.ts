@@ -13,6 +13,7 @@ import { JobService } from '../../core/services/job.service';
 import { EventService } from '../../core/services/event.service';
 import { StudentConnectService } from '../../core/services/student-connect.service';
 import { ReportService } from '../../core/services/report.service';
+import { ReelService } from '../../core/services/reel.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
@@ -35,6 +36,7 @@ const ROUTE_TITLES: Record<string, string> = {
   business:          'nav.business',
   jobs:              'nav.jobs',
   events:            'nav.events',
+  reels:             'nav.reels',
   'user-management': 'nav.userManagement',
   approval:          'nav.approval',
   reports:           'nav.reports',
@@ -61,6 +63,7 @@ export class AdminLayoutComponent {
   private eventService      = inject(EventService);
   private studentConnectService = inject(StudentConnectService);
   private reportService = inject(ReportService);
+  private reelService = inject(ReelService);
   private router = inject(Router);
 
   /** The admin's own manual collapse/expand choice via the toggle button. */
@@ -78,6 +81,12 @@ export class AdminLayoutComponent {
   pendingApprovalsCount = signal(0);
   hasPendingApprovals = computed(() => this.pendingApprovalsCount() > 0);
 
+  // Reels are moderated on their own page (video review needs a player), so
+  // they carry their own badge rather than folding into the Approval one.
+  // The count lives in ReelService so the moderation page can update it live.
+  pendingReelsCount = this.reelService.pendingCount;
+  hasPendingReels = computed(() => this.pendingReelsCount() > 0);
+
   pendingReportsCount = signal(0);
   hasPendingReports = computed(() => this.pendingReportsCount() > 0);
 
@@ -90,6 +99,7 @@ export class AdminLayoutComponent {
     { label: 'nav.jobs',           icon: 'bi-briefcase',      route: '/admin/jobs'                                                  },
     { label: 'nav.events',         icon: 'bi-calendar-event', route: '/admin/events'                                                },
     { label: 'nav.students',       icon: 'bi-mortarboard',    route: '/admin/students'                                              },
+    { label: 'nav.reels',          icon: 'bi-camera-reels',   route: '/admin/reels'                                                 },
     { label: 'nav.userManagement', icon: 'bi-person-gear',    route: '/admin/user-management', sectionLabel: 'nav.section.admin'    },
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
     { label: 'nav.reports',        icon: 'bi-flag',           route: '/admin/reports'                                               },
@@ -119,6 +129,7 @@ export class AdminLayoutComponent {
     this.updatePageTitle(this.router.url);
     this.loadPendingApprovalsCount();
     this.loadPendingReportsCount();
+    this.loadPendingReelsCount();
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -128,7 +139,16 @@ export class AdminLayoutComponent {
         this.updatePageTitle(e.urlAfterRedirects);
         this.loadPendingApprovalsCount();
         this.loadPendingReportsCount();
+        this.loadPendingReelsCount();
       });
+  }
+
+  /** Skipped entirely while the server has Reels switched off. */
+  private loadPendingReelsCount(): void {
+    this.reelService.loadConfig().subscribe((config) => {
+      if (!config?.enabled) return;
+      this.reelService.refreshPendingCount();
+    });
   }
 
   private loadPendingReportsCount(): void {

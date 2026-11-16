@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../chat/data/push_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/auth_entities.dart';
@@ -72,6 +73,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Needs the session token, so it must run before the repository clears it.
+    await ref.read(pushServiceProvider).stop();
     await _repo.logout();
     state = const Unauthenticated();
   }

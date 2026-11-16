@@ -21,14 +21,14 @@ router.get('/', optionalAuthenticate, ctrl.findAll);
 
 // Everything else is account-only.
 router.post('/', authenticate, postMedia, ctrl.create);
-router.get('/pending', authenticate, authorize('ADMIN'), ctrl.findPending);
-router.get('/pending-count', authenticate, authorize('ADMIN'), ctrl.getPendingCount);
+router.get('/pending', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), ctrl.findPending);
+router.get('/pending-count', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), ctrl.getPendingCount);
 router.get('/mine', authenticate, ctrl.getMyPosts);
 router.get('/saved', authenticate, ctrl.getSavedPosts);
 router.get('/:id', optionalAuthenticate, ctrl.findOne);
-router.put('/:id/approve', authenticate, authorize('ADMIN'), ctrl.approve);
-router.put('/:id/reject', authenticate, authorize('ADMIN'), ctrl.reject);
-router.put('/:id/request-more-info', authenticate, authorize('ADMIN'), ctrl.requestMoreInfo);
+router.put('/:id/approve', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), ctrl.approve);
+router.put('/:id/reject', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), ctrl.reject);
+router.put('/:id/request-more-info', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), ctrl.requestMoreInfo);
 router.put('/:id', authenticate, postMedia, ctrl.updatePost);
 router.delete('/:id', authenticate, ctrl.deletePost);
 router.post('/:id/like', authenticate, ctrl.like);

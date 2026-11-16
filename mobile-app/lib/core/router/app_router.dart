@@ -6,6 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../features/admin_dashboard/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/admin_tools/presentation/admin_communities_screen.dart';
+import '../../features/admin_tools/presentation/admin_reports_screen.dart';
 import '../../features/admin_tools/presentation/admin_tools_screens.dart';
 import '../../features/admin_tools/presentation/admin_user_screens.dart';
 import '../../features/admin_tools/presentation/analytics_screen.dart';
@@ -15,6 +16,7 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/chat/presentation/chat_screens.dart';
 import '../../features/community/domain/entities/community.dart';
 import '../../features/community/presentation/screens/community_detail_screen.dart';
 import '../../features/community/presentation/screens/community_form_screen.dart';
@@ -33,9 +35,13 @@ import '../../features/listings/presentation/forms/event_form_screen.dart';
 import '../../features/listings/presentation/forms/job_form_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listings_screen.dart';
+import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/reels/presentation/admin/admin_reels_screen.dart';
+import '../../features/reels/presentation/reel_create_screen.dart';
+import '../../features/reels/presentation/reels_screens.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/nav_config.dart';
@@ -46,7 +52,6 @@ import '../../features/student_connect/data/student_connect_repository.dart';
 import '../../features/student_connect/presentation/admin_student_detail.dart';
 import '../../features/student_connect/presentation/admin_students_screen.dart';
 import '../../features/student_connect/presentation/catalogue_screens.dart';
-import '../../features/student_connect/presentation/chat_screens.dart';
 import '../../features/student_connect/presentation/student_connect_screens.dart';
 import '../../features/student_connect/presentation/student_forms.dart';
 import '../widgets/coming_soon_screen.dart';
@@ -63,6 +68,7 @@ abstract final class AppRoutes {
   static const community = '/community';
   static const business = '/business';
   static const jobs = '/jobs';
+  static const reels = '/reels';
   static const events = '/events';
   static const studentConnect = '/student-connect';
   static const profile = '/profile';
@@ -78,6 +84,8 @@ abstract final class AppRoutes {
   static const adminStudents = '/admin/students';
   static const adminAnalytics = '/admin/analytics';
   static const adminAuditLog = '/admin/audit-log';
+  static const adminReels = '/admin/reels';
+  static const adminReports = '/admin/reports';
   static const adminProfile = '/admin/profile';
 
   // Both roles.
@@ -91,6 +99,7 @@ abstract final class AppRoutes {
   static String adminUserDetail(String id) => '/admin/users/${Uri.encodeComponent(id)}';
   static const adminNewUser = '/admin/users/new';
   static const myPosts = '/my-posts';
+  static const messages = '/messages';
   static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
   static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
   static String adminUniversity(int id) => '/admin/students/university/$id';
@@ -100,6 +109,16 @@ abstract final class AppRoutes {
       '${communityDetail(communityId)}/posts/${Uri.encodeComponent(postId)}/edit';
   static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
+  static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
+  static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
+  static String reelDetail(String id) => '/reels/${Uri.encodeComponent(id)}';
+  static const myReels = '/profile/reels';
+  static const reelCreate = '/reels/create';
+  static String reelEdit(String id) => '/reels/${Uri.encodeComponent(id)}/edit';
+
+  /// Reels explore / search, optionally opened on a `#hashtag`.
+  static String reelsExplore({String? hashtag}) =>
+      hashtag == null ? '/reels/explore' : '/reels/explore?tag=${Uri.encodeQueryComponent(hashtag)}';
 
   /// `/jobs/:id`, `/business/:id` or `/events/:id`.
   static String newListing(ListingKind kind) => '/${kind.api}/new';
@@ -166,8 +185,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       _shell(NavConfig.user, {
         AppRoutes.home: (_) => const UserHomeScreen(),
         AppRoutes.community: (_) => const CommunityListScreen(),
+        AppRoutes.reels: (_) => const ReelsScreen(),
         AppRoutes.business: (_) => const ListingsScreen(kind: ListingKind.business),
-        AppRoutes.jobs: (_) => const ListingsScreen(kind: ListingKind.jobs),
       }),
       _shell(NavConfig.admin, {
         AppRoutes.adminDashboard: (_) => const AdminDashboardScreen(),
@@ -221,7 +240,44 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PostDetailScreen(postId: state.pathParameters['id']!),
       ),
       GoRoute(path: AppRoutes.events, builder: (_, _) => _more(NavConfig.user, const EventsScreen())),
+      GoRoute(
+        path: AppRoutes.jobs,
+        builder: (_, _) => _more(NavConfig.user, const ListingsScreen(kind: ListingKind.jobs)),
+      ),
+      // Reels: explore/search and the full-screen viewer (`extra` = the list
+      // opened from a grid; without it the reel is loaded by id).
+      GoRoute(
+        path: '/reels/explore',
+        builder: (_, state) => ReelsExploreScreen(initialHashtag: state.uri.queryParameters['tag']),
+      ),
+      GoRoute(path: AppRoutes.reelCreate, builder: (_, _) => const ReelCreateScreen()),
+      GoRoute(
+        path: '/reels/:id',
+        builder: (_, state) =>
+            ReelViewerScreen(reelId: state.pathParameters['id']!, args: state.extra as ReelViewerArgs?),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => ReelCreateScreen(editReelId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      GoRoute(
+        path: AppRoutes.messages,
+        builder: (_, _) => const MessagesScreen(),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/members/:userId',
+        builder: (_, state) => MemberProfileScreen(userId: state.pathParameters['userId']!),
+      ),
       GoRoute(path: AppRoutes.myPosts, builder: (_, _) => _more(NavConfig.user, const AllMyPostsScreen())),
       GoRoute(
         path: AppRoutes.studentConnect,
@@ -234,11 +290,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'mentor',
             builder: (_, state) => MentorFormScreen(profile: state.extra! as StudentProfile),
-          ),
-          GoRoute(
-            path: 'chat/:threadId',
-            builder: (_, state) =>
-                ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
           ),
           GoRoute(
             path: ':userId',
@@ -254,6 +305,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           routes: [
             GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
             GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
+            GoRoute(path: 'reels', builder: (_, _) => const MyReelsScreen()),
             GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
             GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
           ],
@@ -283,6 +335,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ],
       GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => _more(NavConfig.admin, const AuditLogScreen())),
+      GoRoute(path: AppRoutes.adminReels, builder: (_, _) => _more(NavConfig.admin, const AdminReelsScreen())),
+      GoRoute(path: AppRoutes.adminReports, builder: (_, _) => _more(NavConfig.admin, const AdminReportsScreen())),
       GoRoute(
         path: AppRoutes.adminStudents,
         builder: (_, _) => _more(NavConfig.admin, const AdminStudentsScreen()),
@@ -330,7 +384,11 @@ Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
 
 /// "More" destinations that have real screens (registered above).
 const _built = {
+  AppRoutes.messages,
+  AppRoutes.adminReels,
+  AppRoutes.adminReports,
   AppRoutes.events,
+  AppRoutes.jobs,
   AppRoutes.myPosts,
   AppRoutes.studentConnect,
   AppRoutes.profile,

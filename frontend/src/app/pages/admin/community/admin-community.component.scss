@@ -90,7 +90,13 @@
   &__label { font-size: $font-size-xs; color: $color-text-muted; font-weight: $font-weight-medium; margin-top: 1px; }
   &__sub   { font-size: 11px; color: $color-stone-400; margin-top: 2px; }
 
-  @include media-sm-max { &__value { font-size: $font-size-xl; } }
+  @include media-sm-max {
+    padding: $spacing-sm $spacing-md;
+    gap: $spacing-sm;
+    min-height: 0;
+    &__icon { width: 36px; height: 36px; font-size: 1rem; }
+    &__value { font-size: $font-size-xl; }
+  }
 }
 
 // ── SHARED PAGE + TOOLBAR STYLES (from jobs.component.scss) ────
@@ -348,6 +354,8 @@
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
     &::-webkit-search-cancel-button { display: none; }
+
+    @include media-sm-max { height: 36px; padding: 0 32px; }
   }
 
   &__clear {
@@ -882,6 +890,28 @@
 
   .jb-filter-panel { padding: $spacing-md; }
   .jb-filter-row--top { .jb-search-wrap { min-width: 100%; flex: 0 0 100%; } }
+}
+
+@include media-sm-max {
+  // [search][Advanced Filters] stays the first line (overrides the
+  // media-md-max 100%-width search rule above, which also applies in
+  // this narrower range); the view toggle wraps to its own line below.
+  // DOM order itself stays search → view toggle → Advanced Filters
+  // group on desktop/tablet — `order` only applies here.
+  // A floor (not 0) so the row wraps once it's genuinely too narrow,
+  // instead of squeezing the input to an illegible sliver.
+  .jb-filter-row--top > .jb-search-wrap { min-width: 140px; flex: 1 1 140px; }
+  .jb-filter-row--top > .um-view-toggle { order: 2; }
+  .jb-filter-row--top > .jb-filter-row { order: 1; }
+  .jb-advanced-toggle {
+    position: relative;
+    padding: 0 $spacing-sm;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    &__label { display: none; }
+  }
+  .jb-advanced-count { position: absolute; top: -4px; right: -4px; }
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2652,6 +2682,12 @@
   .cc-head {
     height: 64px;
   }
+
+  .cc-body { padding: 0 $spacing-md $spacing-sm; }
+  .cc-name { margin-bottom: 4px; }
+  .cc-desc { margin-bottom: $spacing-sm; -webkit-line-clamp: 2; }
+  .cc-stats { margin-bottom: $spacing-xs; }
+  .cc-meta { margin-bottom: $spacing-sm; gap: $spacing-sm; }
 
   .um-pagination__left { flex-wrap: wrap; }
 }

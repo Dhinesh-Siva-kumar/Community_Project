@@ -17,6 +17,8 @@ import { NotificationService } from '../../../core/services/notification.service
 import { User, Business, Community, Job, Post, Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES, BlockedMember } from '../../../core/models';
 import { notificationTypeLabel } from '../../../shared/utils/notification-display';
 import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
+import { MyReelsComponent } from '../reels/my-reels/my-reels.component';
+import { ReelService } from '../../../core/services/reel.service';
 import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ProfileHeaderComponent } from '../../../shared/components/profile-header/profile-header.component';
 import { ProfileTabsComponent, ProfileTab } from '../../../shared/components/profile-tabs/profile-tabs.component';
@@ -56,7 +58,7 @@ function postalCodeValidator(regex: string | null): ValidatorFn {
     ProfileHeaderComponent, ProfileTabsComponent, ProfileInfoCardComponent, ProfileProgressComponent,
     BusinessFormModalComponent, BusinessDeleteModalComponent,
     CommunityFormModalComponent, CommunityDeleteModalComponent,
-    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective, SaveButtonComponent, ToggleComponent],
+    ImageUrlPipe, TranslatePipe, EnumLabelPipe, ScrollLockDirective, SaveButtonComponent, ToggleComponent, MyReelsComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.scss'],
 })
@@ -132,7 +134,10 @@ export class UserProfileComponent implements OnInit {
   loadingPosts = signal(false);
   loadingEvents = signal(false);
 
-  savedFilter = signal<'jobs' | 'business' | 'posts' | 'events'>('jobs');
+  savedFilter = signal<'jobs' | 'business' | 'posts' | 'events' | 'reels'>('jobs');
+  /** Reels tab + saved chip only exist while the server has the feature on. */
+  reelsEnabled = signal(false);
+  private reelService = inject(ReelService);
   savedJobs = signal<Job[]>([]);
   savedBusinesses = signal<Business[]>([]);
   savedPosts = signal<Post[]>([]);
@@ -304,6 +309,20 @@ export class UserProfileComponent implements OnInit {
     if (requestedTab && this.tabs.some(t => t.id === requestedTab)) {
       this.setTab(requestedTab);
     }
+
+    // Reels: add the tab once the server confirms the feature is on, then
+    // honour a ?tab=reels deep link (the create page returns here with it).
+    this.reelService.loadConfig().subscribe((config) => {
+      if (!config?.enabled || this.tabs.some(t => t.id === 'reels')) return;
+      const at = this.tabs.findIndex(t => t.id === 'posts') + 1;
+      this.tabs = [
+        ...this.tabs.slice(0, at),
+        { id: 'reels', label: 'user.profile.tab.reels', icon: 'bi-camera-reels', color: '#E11D48', bgColor: '#FFE4E6' },
+        ...this.tabs.slice(at),
+      ];
+      this.reelsEnabled.set(true);
+      if (requestedTab === 'reels') this.setTab('reels');
+    });
   }
 
   loadProfile(): void {
@@ -488,12 +507,13 @@ export class UserProfileComponent implements OnInit {
   // ── Saved Items tab — one type shown at a time via a chip filter, each
   // loaded lazily on first selection (same `!length` guard the other tabs
   // already use for their own "load once" behavior). ──
-  setSavedFilter(filter: 'jobs' | 'business' | 'posts' | 'events'): void {
+  setSavedFilter(filter: 'jobs' | 'business' | 'posts' | 'events' | 'reels'): void {
     this.savedFilter.set(filter);
     this.loadSavedByFilter(filter);
   }
 
-  private loadSavedByFilter(filter: 'jobs' | 'business' | 'posts' | 'events'): void {
+  // ('reels' needs nothing here: <app-my-reels mode="saved"> loads itself.)
+  private loadSavedByFilter(filter: 'jobs' | 'business' | 'posts' | 'events' | 'reels'): void {
     if (filter === 'jobs' && !this.savedJobs().length) this.loadSavedJobs();
     if (filter === 'business' && !this.savedBusinesses().length) this.loadSavedBusinesses();
     if (filter === 'posts' && !this.savedPosts().length) this.loadSavedPosts();

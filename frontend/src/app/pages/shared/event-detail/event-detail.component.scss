@@ -523,6 +523,15 @@
   .edp-datetime { flex-wrap: wrap; }
   .edp-related__grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
+  // Section cards (About/Date&Time/Location/Organizer/Booking) kept the
+  // full desktop $spacing-lg padding and inter-card gap at every width —
+  // compact both for the phone-width single column stack.
+  .edp-layout, .edp-col { gap: $spacing-md; }
+  .edp-section { padding: $spacing-md; }
+  .edp-section--compact { padding: $spacing-sm $spacing-md; }
+  .edp-section__title { margin-bottom: $spacing-sm; }
+  .edp-datetime + .edp-info-grid { margin-top: $spacing-md; padding-top: $spacing-md; }
+
   // Once Book Now/Join Meeting are wide enough to wrap onto their own
   // line, the auto-margin that pins Save/Edit/Delete to the right edge of
   // the desktop row would instead strand them alone on a line by

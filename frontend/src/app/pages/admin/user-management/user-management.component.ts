@@ -75,7 +75,7 @@ export class UserManagementComponent implements OnInit {
   // ── Filter state ──────────────────────────────────────────────────────────
   searchInput  = signal('');      // live-bound to input
   appliedSearch = signal('');     // only updates on Search btn / Enter
-  filterRole   = signal<'ADMIN' | 'USER' | ''>('');
+  filterRole   = signal<'ADMIN' | 'USER' | 'SUPER_ADMIN' | ''>('');
   filterStatus = signal<'active' | 'blocked' | 'trusted' | ''>('');
   filterJoined = signal<'today' | '7d' | '30d' | '90d' | ''>('');
   filterCountry = signal<string>('');
@@ -93,9 +93,10 @@ export class UserManagementComponent implements OnInit {
   // rest of the admin console uses, so filters don't fall back to a native
   // OS <select> list that looks out of place next to everything else.
   readonly roleFilterOptions: SelectOption[] = [
-    { value: '',      label: 'admin.userManagement.label.allRoles' },
-    { value: 'ADMIN', label: 'admin.userManagement.label.admin' },
-    { value: 'USER',  label: 'admin.userManagement.label.user' },
+    { value: '',            label: 'admin.userManagement.label.allRoles' },
+    { value: 'SUPER_ADMIN', label: 'admin.userManagement.label.superAdmin' },
+    { value: 'ADMIN',       label: 'admin.userManagement.label.admin' },
+    { value: 'USER',        label: 'admin.userManagement.label.user' },
   ];
   readonly statusFilterOptions: SelectOption[] = [
     { value: '',        label: 'admin.userManagement.label.allStatus' },
@@ -237,7 +238,7 @@ export class UserManagementComponent implements OnInit {
 
   // ── app-searchable-select handlers (typed value coercion) ──────────────────
   setRoleFilter(v: string | number): void {
-    this.filterRole.set(v as 'ADMIN' | 'USER' | '');
+    this.filterRole.set(v as 'ADMIN' | 'USER' | 'SUPER_ADMIN' | '');
     this.onFilterChange();
   }
 
@@ -356,6 +357,9 @@ export class UserManagementComponent implements OnInit {
 
   // ── Confirmation popup ───────────────────────────────────────────────────
   requestBlockToggle(user: User): void {
+    // Unblocking is always allowed (it's not protected by the backend); only
+    // the initial block of a protected admin/super-admin target is refused.
+    if (!user.isBlocked && !this.canActOnUser(user)) return;
     this.confirmAction.set({ type: user.isBlocked ? 'unblock' : 'block', user });
   }
 
@@ -364,6 +368,7 @@ export class UserManagementComponent implements OnInit {
   }
 
   requestDelete(user: User): void {
+    if (!this.canActOnUser(user)) return;
     this.confirmAction.set({ type: 'delete', user });
   }
 
@@ -579,6 +584,19 @@ export class UserManagementComponent implements OnInit {
     if (user.isBlocked) return this.translate.instant('admin.userStatus.blocked');
     if (!user.isActive) return this.translate.instant('admin.userStatus.inactive');
     return this.translate.instant('admin.userStatus.active');
+  }
+
+  /**
+   * Mirrors the backend's role-tier rules in users.service.ts (block/delete/
+   * reset-password): nobody acts on a super admin from this list; an admin
+   * target can only be acted on by a super admin; a plain user is always
+   * fair game. Gates the Block/Delete icon buttons in both the table and
+   * card views.
+   */
+  canActOnUser(user: User): boolean {
+    if (user.role === 'SUPER_ADMIN') return false;
+    if (user.role === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
+    return true;
   }
 
 }

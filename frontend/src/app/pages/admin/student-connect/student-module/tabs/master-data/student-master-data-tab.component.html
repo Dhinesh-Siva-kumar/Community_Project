@@ -61,11 +61,11 @@
         <tbody>
           @for (u of universities(); track u.id) {
             <tr>
-              <td class="sm-cell-main">{{ u.name }}</td>
-              <td>{{ u.countryName ?? '—' }}</td>
-              <td>{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
-              <td class="sm-td--num">{{ u.courseCount }}</td>
-              <td class="sm-td--num">{{ u.studentCount }}</td>
+              <td class="sm-cell-main sm-td--title">{{ u.name }}</td>
+              <td [attr.data-label]="'admin.students.cols.country' | translate">{{ u.countryName ?? '—' }}</td>
+              <td [attr.data-label]="'admin.students.masterData.regionCity' | translate">{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
+              <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.courses' | translate">{{ u.courseCount }}</td>
+              <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.students' | translate">{{ u.studentCount }}</td>
               <td class="sm-td--actions">
                 <button type="button" class="sm-iab" [title]="'admin.students.masterData.manageCourses' | translate" (click)="openLinks(u)"><i class="bi bi-journal-bookmark"></i></button>
                 <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openUniForm(u)"><i class="bi bi-pencil"></i></button>
@@ -97,8 +97,8 @@
         <tbody>
           @for (c of courses(); track c.id) {
             <tr>
-              <td class="sm-cell-main">{{ c.name }}</td>
-              <td class="sm-td--num">{{ c.studentCount }}</td>
+              <td class="sm-cell-main sm-td--title">{{ c.name }}</td>
+              <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.students' | translate">{{ c.studentCount }}</td>
               <td class="sm-td--actions">
                 <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openCourseForm(c)"><i class="bi bi-pencil"></i></button>
                 <button type="button" class="sm-iab sm-iab--danger" [title]="'common.delete' | translate" (click)="requestDelete('courses', c)"><i class="bi bi-trash"></i></button>

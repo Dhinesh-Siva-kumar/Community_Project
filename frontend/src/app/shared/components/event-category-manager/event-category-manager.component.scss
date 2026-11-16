@@ -256,3 +256,14 @@
   .au-modal.cm-modal.ecm-modal { width: calc(100vw - 24px); }
   .au-body.cm-modal-body.ecm-body { padding: 14px 16px; }
 }
+
+// ── Compact mobile chrome — header/footer padding + decorative cover-
+// shapes still carried desktop values after the body-padding fix above;
+// descendant selectors tie specificity with (and, by source order, win
+// over) the file's own compound `.au-header.cm-modal-header` rule. ──
+@include media-sm-max {
+  .au-modal .au-header { padding: $spacing-sm $spacing-md; }
+  .au-modal .au-header__cover-shapes { transform: scale(0.55); transform-origin: top right; }
+  .au-modal .au-header__icon { width: 36px; height: 36px; font-size: 1rem; }
+  .au-modal .au-footer { padding: $spacing-sm $spacing-md; }
+}

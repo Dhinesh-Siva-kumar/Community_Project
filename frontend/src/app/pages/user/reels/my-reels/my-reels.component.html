@@ -1,0 +1,109 @@
+<div class="mr">
+  @if (mode() === 'mine') {
+    <div class="mr__top">
+      @if (totals(); as t) {
+        <dl class="mr__stats">
+          <div><dt>{{ 'user.reels.mine.stat.reels' | translate }}</dt><dd>{{ compact(totalCount()) }}</dd></div>
+          <div><dt>{{ 'user.reels.mine.stat.views' | translate }}</dt><dd>{{ compact(t.views) }}</dd></div>
+          <div><dt>{{ 'user.reels.mine.stat.likes' | translate }}</dt><dd>{{ compact(t.likes) }}</dd></div>
+          <div><dt>{{ 'user.reels.mine.stat.comments' | translate }}</dt><dd>{{ compact(t.comments) }}</dd></div>
+          <div><dt>{{ 'user.reels.mine.stat.shares' | translate }}</dt><dd>{{ compact(t.shares) }}</dd></div>
+        </dl>
+      }
+      @if (config()?.uploadsEnabled) {
+        <a class="mr__create" routerLink="/user/reels/create">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ 'user.reels.create.title' | translate }}
+        </a>
+      }
+    </div>
+
+    @if (totalCount()) {
+      <div class="mr__filters" role="group" [attr.aria-label]="'user.reels.mine.filterLabel' | translate">
+        <button type="button" class="mr__chip" [class.is-active]="status() === null" (click)="filterBy(null)">
+          {{ 'user.reels.mine.all' | translate }} <small>{{ totalCount() }}</small>
+        </button>
+        @for (s of statusFilters; track s) {
+          @if (statusCounts()[s]) {
+            <button type="button" class="mr__chip" [class.is-active]="status() === s" (click)="filterBy(s)">
+              {{ ('user.reels.status.' + s) | translate }} <small>{{ statusCounts()[s] }}</small>
+            </button>
+          }
+        }
+      </div>
+    }
+  }
+
+  @if (loading()) {
+    <div class="mr__grid" aria-hidden="true">
+      @for (n of [1, 2, 3, 4]; track n) { <div class="mr__skeleton"></div> }
+    </div>
+  } @else if (loadFailed()) {
+    <div class="mr__state">
+      <p>{{ 'user.reels.state.errorText' | translate }}</p>
+      <button type="button" class="mr__btn" (click)="load()">{{ 'user.reels.state.retry' | translate }}</button>
+    </div>
+  } @else if (!reels().length) {
+    <div class="mr__state">
+      <i class="bi" [class.bi-camera-reels]="mode() === 'mine'" [class.bi-bookmark]="mode() === 'saved'" aria-hidden="true"></i>
+      <p>{{ (mode() === 'mine' ? 'user.reels.mine.empty' : 'user.reels.mine.savedEmpty') | translate }}</p>
+      @if (mode() === 'saved') {
+        <a class="mr__btn" routerLink="/user/reels">{{ 'user.reels.mine.browse' | translate }}</a>
+      }
+    </div>
+  } @else {
+    <ul class="mr__grid">
+      @for (reel of reels(); track reel.id) {
+        <li class="mr__item">
+          <app-reel-tile [reel]="reel" [showStatus]="mode() === 'mine'" />
+
+          @if (mode() === 'mine') {
+            @if (reel.status === 'REJECTED' && reel.rejectionReason) {
+              <p class="mr__note mr__note--bad">{{ reel.rejectionReason }}</p>
+            } @else if (reel.status === 'FAILED') {
+              <p class="mr__note mr__note--bad">{{ 'user.reels.mine.failedNote' | translate }}</p>
+            } @else if (reel.status === 'PROCESSING') {
+              <p class="mr__note">{{ 'user.reels.create.status.processing' | translate }}</p>
+            }
+
+            <div class="mr__actions">
+              @if (confirmingDelete() === reel.id) {
+                <button type="button" class="mr__act mr__act--danger" (click)="remove(reel)" [disabled]="working() === reel.id">
+                  {{ 'user.reels.mine.confirmDelete' | translate }}
+                </button>
+                <button type="button" class="mr__act" (click)="cancelDelete()">{{ 'common.cancel' | translate }}</button>
+              } @else {
+                @if (reel.status === 'FAILED') {
+                  <button type="button" class="mr__act" (click)="retry(reel)" [disabled]="working() === reel.id">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{ 'user.reels.state.retry' | translate }}
+                  </button>
+                } @else {
+                  <a class="mr__act" routerLink="/user/reels/create" [queryParams]="{ id: reel.id }">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                    {{ (reel.status === 'DRAFT' ? 'user.reels.mine.finish' : 'common.edit') | translate }}
+                  </a>
+                }
+                <button type="button" class="mr__act mr__act--danger" (click)="remove(reel)" [attr.aria-label]="'common.delete' | translate">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="mr__actions">
+              <button type="button" class="mr__act" (click)="unsave(reel)" [disabled]="working() === reel.id">
+                <i class="bi bi-bookmark-x" aria-hidden="true"></i> {{ 'user.reels.action.unsave' | translate }}
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (page() < totalPages()) {
+      <div class="mr__more">
+        <button type="button" class="mr__btn" (click)="loadMore()" [disabled]="loadingMore()">
+          {{ (loadingMore() ? 'common.loading' : 'user.reels.explore.loadMore') | translate }}
+        </button>
+      </div>
+    }
+  }
+</div>

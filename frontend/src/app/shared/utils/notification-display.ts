@@ -54,6 +54,7 @@ const ICONS: Record<NotificationType, string> = {
   STUDENT_CHAT_MESSAGE: 'bi-chat-left-text-fill',
   STUDENT_MENTOR_APPROVED: 'bi-award-fill',
   STUDENT_MENTOR_REJECTED: 'bi-question-circle-fill',
+  CHAT_MESSAGE: 'bi-chat-dots-fill',
 };
 
 const COLORS: Record<NotificationType, string> = {
@@ -103,6 +104,7 @@ const COLORS: Record<NotificationType, string> = {
   STUDENT_CHAT_MESSAGE: '#0284C7',
   STUDENT_MENTOR_APPROVED: '#16A34A',
   STUDENT_MENTOR_REJECTED: '#7C3AED',
+  CHAT_MESSAGE: '#0284C7',
 };
 
 const LABELS: Record<NotificationType, string> = {
@@ -152,6 +154,7 @@ const LABELS: Record<NotificationType, string> = {
   STUDENT_CHAT_MESSAGE: 'A connection sends you a chat message',
   STUDENT_MENTOR_APPROVED: 'Your mentor application is approved',
   STUDENT_MENTOR_REJECTED: 'Your mentor application needs attention',
+  CHAT_MESSAGE: 'Someone sends you a chat message',
 };
 
 export function notificationTypeLabel(type: NotificationType): string {

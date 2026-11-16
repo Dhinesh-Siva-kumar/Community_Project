@@ -49,12 +49,27 @@ export const studentConnectionRequestLimiter = rateLimit({
   message: { statusCode: 429, message: 'Too many connection requests, please try again later.' },
 });
 
-export const studentChatMessageLimiter = rateLimit({
+
+// Generic one-to-one chat REST sends (socket sends go through the same service
+// but not this limiter). Keyed per user, falling back to IP.
+export const chatMessageLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
   message: { statusCode: 429, message: 'Too many messages, please slow down.' },
+});
+
+// Opening a new conversation is the cold-message spam vector (anyone can message
+// anyone); get-or-create of an existing one counts too, which is fine at this cap.
+export const chatStartLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
+  message: { statusCode: 429, message: 'Too many new conversations, please try again later.' },
 });
 
 // Public contact form — no auth friction, so a tight per-IP cap is the main
@@ -135,4 +150,48 @@ export const uploadLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { statusCode: 429, message: 'Too many uploads, please try again later.' },
+});
+
+// ── Reels ───────────────────────────────────────────────────────────────────
+// Keyed per user (IP for guests) so one busy network does not share a bucket.
+const reelKey = (req: { user?: { sub?: string }; ip?: string }): string => req.user?.sub ?? req.ip ?? 'unknown';
+
+// A reel upload is up to 100MB on the wire plus an ffmpeg transcode, so it gets
+// a far tighter cap than uploadLimiter (the daily quota is the long-run limit).
+export const reelUploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: reelKey,
+  message: { statusCode: 429, message: 'Too many uploads, please try again later.' },
+});
+
+// Likes, saves, shares and edits.
+export const reelEngagementLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 90,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: reelKey,
+  message: { statusCode: 429, message: 'You are doing that too fast, please slow down.' },
+});
+
+export const reelCommentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: reelKey,
+  message: { statusCode: 429, message: 'Too many comments, please slow down.' },
+});
+
+// One view report per reel watched; generous enough for fast swiping.
+export const reelViewLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: reelKey,
+  message: { statusCode: 429, message: 'Too many requests, please try again later.' },
 });

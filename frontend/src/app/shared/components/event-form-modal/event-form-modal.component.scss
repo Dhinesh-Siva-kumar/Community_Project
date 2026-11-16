@@ -441,3 +441,14 @@
   .au-body.cm-modal-body { padding: 0 16px; }
   .cm-field-row { grid-template-columns: 1fr; }
 }
+
+// ── Compact mobile chrome — less dead padding and smaller decorative
+// cover-shapes so the popup doesn't read as a shrunk desktop dialog.
+// Descendant selectors here tie specificity with (and, by source order,
+// win over) each file's own compound `.au-header.xx-header`-style rule. ──
+@include media-sm-max {
+  .au-modal .au-header { padding: $spacing-sm $spacing-md; }
+  .au-modal .au-header__cover-shapes { transform: scale(0.55); transform-origin: top right; }
+  .au-modal .au-header__icon { width: 36px; height: 36px; font-size: 1rem; }
+  .au-modal .au-footer { padding: $spacing-sm $spacing-md; }
+}

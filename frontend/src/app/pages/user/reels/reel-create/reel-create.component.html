@@ -1,0 +1,527 @@
+<section class="rcr">
+  <header class="rcr__header">
+    <a class="rcr__back" routerLink="/user/reels" [attr.aria-label]="'common.back' | translate">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </a>
+    <div>
+      <h1 class="rcr__title">{{ (editing() ? 'user.reels.create.editTitle' : 'user.reels.create.title') | translate }}</h1>
+      @if (!editing()) {
+        <p class="rcr__sub">{{ 'user.reels.create.subtitle' | translate: { seconds: maxDuration() } }}</p>
+      }
+    </div>
+  </header>
+
+  @if (!editing()) {
+    <ol class="rcr__steps" [attr.aria-label]="'user.reels.create.steps.label' | translate">
+      <li [class.is-active]="step() === 'pick'" [class.is-done]="step() !== 'pick'">{{ 'user.reels.create.steps.pick' | translate }}</li>
+      <li [class.is-active]="step() === 'edit'" [class.is-done]="step() === 'details'">{{ 'user.reels.create.steps.edit' | translate }}</li>
+      <li [class.is-active]="step() === 'details'">{{ 'user.reels.create.steps.details' | translate }}</li>
+    </ol>
+  }
+
+  @if (pageLoading()) {
+    <div class="rcr__loading" role="status"><span class="rcr__spinner" aria-hidden="true"></span></div>
+  } @else if (!editing() && !config()?.uploadsEnabled) {
+    <div class="rcr__notice">
+      <i class="bi bi-tools" aria-hidden="true"></i>
+      <p>{{ 'user.reels.create.error.unavailable' | translate }}</p>
+      <a class="rcr__btn rcr__btn--ghost" routerLink="/user/reels">{{ 'user.reels.create.backToFeed' | translate }}</a>
+    </div>
+  } @else {
+    <!-- ── Step 1: choose a video ─────────────────────────────────────────── -->
+    @if (step() === 'pick') {
+      <div class="rcr__pick">
+        <i class="bi bi-camera-reels rcr__pick-icon" aria-hidden="true"></i>
+        <h2>{{ 'user.reels.create.pick.heading' | translate }}</h2>
+        <p>{{ 'user.reels.create.pick.hint' | translate: { seconds: maxDuration() } }}</p>
+
+        <div class="rcr__pick-actions">
+          <label class="rcr__btn rcr__btn--primary" [class.is-disabled]="reading()">
+            <i class="bi bi-upload" aria-hidden="true"></i>
+            {{ 'user.reels.create.pick.choose' | translate }}
+            <input class="visually-hidden" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm" [disabled]="reading()" (change)="onFileChosen($event)" />
+          </label>
+          <!-- `capture` opens the camera on phones; desktop browsers ignore it. -->
+          @if (isMobile()) {
+            <label class="rcr__btn rcr__btn--ghost" [class.is-disabled]="reading()">
+              <i class="bi bi-record-circle" aria-hidden="true"></i>
+              {{ 'user.reels.create.pick.record' | translate }}
+              <input class="visually-hidden" type="file" accept="video/*" capture="environment" [disabled]="reading()" (change)="onFileChosen($event)" />
+            </label>
+          }
+        </div>
+
+        @if (reading()) {
+          <p class="rcr__hint" role="status">{{ 'user.reels.create.pick.reading' | translate }}</p>
+        }
+        @if (pickError(); as key) {
+          <p class="rcr__error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ key | translate: pickErrorParams() }}</p>
+        }
+        <p class="rcr__hint">{{ 'user.reels.create.pick.audioNote' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Step 2: trim · cover · sound ───────────────────────────────────── -->
+    @if (step() === 'edit') {
+      <div class="rcr__edit">
+        <div class="rcr__player">
+          <video
+            #preview
+            class="rcr__video"
+            [src]="previewUrl()"
+            [muted]="muted()"
+            playsinline
+            (loadedmetadata)="onPreviewReady()"
+            (timeupdate)="onPreviewTime()"
+            (play)="onVideoPlay()"
+            (pause)="onVideoPause()"
+            (click)="togglePlay()"
+          ></video>
+
+          @if (!playing()) {
+            <button type="button" class="rcr__playbtn" (click)="togglePlay()" [attr.aria-label]="'user.reels.create.edit.play' | translate">
+              <i class="bi bi-play-fill" aria-hidden="true"></i>
+            </button>
+          }
+          <audio #mix class="rcr__mix" [src]="selectedTrack() ? trackUrl(selectedTrack()!) : null" preload="auto" loop hidden></audio>
+          <button
+            type="button"
+            class="rcr__sound"
+            (click)="toggleMuted()"
+            [attr.aria-pressed]="muted()"
+            [attr.aria-label]="(muted() ? 'user.reels.create.edit.audioOff' : 'user.reels.create.edit.audioOn') | translate"
+          >
+            <i class="bi" [class.bi-volume-mute-fill]="muted()" [class.bi-volume-up-fill]="!muted()" aria-hidden="true"></i>
+          </button>
+          <span class="rcr__clock" aria-hidden="true">{{ clockTenths(playhead() - trimStart()) }} / {{ clockTenths(clipLength()) }}</span>
+        </div>
+
+        <div class="rcr__tools">
+          <div class="rcr__seg" role="tablist" [attr.aria-label]="'user.reels.create.edit.title' | translate">
+            <button type="button" role="tab" id="reelTabTrim" [attr.aria-selected]="editTab() === 'trim'" aria-controls="reelPanelEdit" [class.is-active]="editTab() === 'trim'" (click)="selectTab('trim')">
+              <i class="bi bi-scissors" aria-hidden="true"></i> {{ 'user.reels.create.edit.tabTrim' | translate }}
+            </button>
+            <button type="button" role="tab" id="reelTabMusic" [attr.aria-selected]="editTab() === 'music'" aria-controls="reelPanelEdit" [class.is-active]="editTab() === 'music'" (click)="selectTab('music')">
+              <i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ 'user.reels.create.edit.tabMusic' | translate }}
+            </button>
+            <button type="button" role="tab" id="reelTabCover" [attr.aria-selected]="editTab() === 'cover'" aria-controls="reelPanelEdit" [class.is-active]="editTab() === 'cover'" (click)="selectTab('cover')">
+              <i class="bi bi-image" aria-hidden="true"></i> {{ 'user.reels.create.edit.tabCover' | translate }}
+            </button>
+          </div>
+
+          <div id="reelPanelEdit" role="tabpanel" [attr.aria-labelledby]="editTab() === 'trim' ? 'reelTabTrim' : editTab() === 'music' ? 'reelTabMusic' : 'reelTabCover'">
+            @if (editTab() === 'trim') {
+              <div class="rcr__summary" [class.rcr__summary--bad]="clipLength() > maxDuration() + 0.05">
+                <i class="bi bi-scissors" aria-hidden="true"></i>
+                <strong>{{ clockTenths(clipLength()) }}</strong>
+                <span>{{ 'user.reels.create.edit.selected' | translate: { length: '', max: clock(maxDuration()) } }}</span>
+              </div>
+
+              <!-- Filmstrip: drag the amber handles to choose the part to keep,
+                   or drag the middle to slide the whole selection. -->
+              <div
+                class="tl"
+                #track
+                (pointermove)="onDragMove($event)"
+                (pointerup)="endDrag($event)"
+                (pointercancel)="endDrag($event)"
+              >
+                <div class="tl__frames" aria-hidden="true">
+                  @for (frame of frames(); track $index) {
+                    <span class="tl__frame">@if (frame) { <img [src]="frame" alt="" draggable="false" /> }</span>
+                  } @empty {
+                    <span class="tl__frame"></span>
+                  }
+                </div>
+                <div class="tl__dim tl__dim--before" [style.width.%]="pct(trimStart())" aria-hidden="true"></div>
+                <div class="tl__dim tl__dim--after" [style.left.%]="pct(trimEnd())" aria-hidden="true"></div>
+
+                <div
+                  class="tl__window"
+                  [style.left.%]="pct(trimStart())"
+                  [style.width.%]="pct(trimEnd()) - pct(trimStart())"
+                  role="slider"
+                  tabindex="0"
+                  [attr.aria-label]="'user.reels.create.edit.moveWindow' | translate"
+                  [attr.aria-valuemin]="0"
+                  [attr.aria-valuemax]="sourceDuration()"
+                  [attr.aria-valuenow]="trimStart()"
+                  [attr.aria-valuetext]="clockTenths(trimStart()) + ' – ' + clockTenths(trimEnd())"
+                  (pointerdown)="startDrag('window', $event, track)"
+                  (keydown)="onHandleKey('window', $event)"
+                >
+                  <span
+                    class="tl__handle tl__handle--start"
+                    role="slider"
+                    tabindex="0"
+                    [attr.aria-label]="'user.reels.create.edit.startHandle' | translate"
+                    [attr.aria-valuemin]="0"
+                    [attr.aria-valuemax]="trimEnd()"
+                    [attr.aria-valuenow]="trimStart()"
+                    [attr.aria-valuetext]="clockTenths(trimStart())"
+                    (pointerdown)="startDrag('start', $event, track)"
+                    (keydown)="onHandleKey('start', $event); $event.stopPropagation()"
+                  ><i class="bi bi-chevron-compact-left" aria-hidden="true"></i></span>
+                  <span
+                    class="tl__handle tl__handle--end"
+                    role="slider"
+                    tabindex="0"
+                    [attr.aria-label]="'user.reels.create.edit.endHandle' | translate"
+                    [attr.aria-valuemin]="trimStart()"
+                    [attr.aria-valuemax]="sourceDuration()"
+                    [attr.aria-valuenow]="trimEnd()"
+                    [attr.aria-valuetext]="clockTenths(trimEnd())"
+                    (pointerdown)="startDrag('end', $event, track)"
+                    (keydown)="onHandleKey('end', $event); $event.stopPropagation()"
+                  ><i class="bi bi-chevron-compact-right" aria-hidden="true"></i></span>
+                </div>
+
+                <div class="tl__playhead" [style.left.%]="pct(playhead())" aria-hidden="true"></div>
+              </div>
+              <div class="rcr__times">
+                <div class="rcr__time">
+                  <span class="rcr__time-label">{{ 'user.reels.create.edit.start' | translate }}</span>
+                  <div class="rcr__time-box">
+                    <button type="button" (click)="nudge('start', -0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeBack' | translate"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" [value]="clockTenths(trimStart())" [attr.aria-label]="'user.reels.create.edit.startHandle' | translate" (change)="commitTime('start', $event)" (keydown.enter)="$any($event.target).blur()" />
+                    <button type="button" (click)="nudge('start', 0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeForward' | translate"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                  </div>
+                </div>
+                <div class="rcr__time">
+                  <span class="rcr__time-label">{{ 'user.reels.create.edit.end' | translate }}</span>
+                  <div class="rcr__time-box">
+                    <button type="button" (click)="nudge('end', -0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeBack' | translate"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" [value]="clockTenths(trimEnd())" [attr.aria-label]="'user.reels.create.edit.endHandle' | translate" (change)="commitTime('end', $event)" (keydown.enter)="$any($event.target).blur()" />
+                    <button type="button" (click)="nudge('end', 0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeForward' | translate"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                  </div>
+                </div>
+              </div>
+              <p class="rcr__hint">{{ 'user.reels.create.edit.dragHint' | translate: { seconds: maxDuration() } }} {{ 'user.reels.create.edit.typeHint' | translate }}</p>
+              @if (needsTrim()) {
+                <p class="rcr__warn" role="status">
+                  <i class="bi bi-scissors" aria-hidden="true"></i>
+                  {{ 'user.reels.create.edit.needsTrim' | translate: { seconds: maxDuration() } }}
+                </p>
+              }
+            } @else if (editTab() === 'cover') {
+              <p class="rcr__hint rcr__hint--top">{{ 'user.reels.create.edit.coverHint' | translate }}</p>
+
+              <!-- Cover strip: frames from the chosen clip; drag the white frame (or tap) to pick the cover. -->
+              <div
+                class="tl tl--cover"
+                #coverTrack
+                (pointerdown)="startDrag('cover', $event, coverTrack)"
+                (pointermove)="onDragMove($event)"
+                (pointerup)="endDrag($event)"
+                (pointercancel)="endDrag($event)"
+              >
+                <div class="tl__frames" aria-hidden="true">
+                  @for (frame of coverFrames(); track $index) {
+                    <span class="tl__frame">@if (frame) { <img [src]="frame" alt="" draggable="false" /> }</span>
+                  } @empty {
+                    <span class="tl__frame"></span>
+                  }
+                </div>
+                <div
+                  class="tl__cover"
+                  [style.left.%]="coverMarkerLeft()"
+                  [style.width.%]="coverMarkerWidth()"
+                  role="slider"
+                  tabindex="0"
+                  [attr.aria-label]="'user.reels.create.edit.coverHandle' | translate"
+                  [attr.aria-valuemin]="trimStart()"
+                  [attr.aria-valuemax]="trimEnd()"
+                  [attr.aria-valuenow]="coverTime()"
+                  [attr.aria-valuetext]="clockTenths(coverTime())"
+                  (keydown)="onHandleKey('cover', $event)"
+                ></div>
+              </div>
+              <div class="rcr__times rcr__times--single">
+                <div class="rcr__time">
+                  <span class="rcr__time-label">{{ 'user.reels.create.edit.coverHandle' | translate }}</span>
+                  <div class="rcr__time-box">
+                    <button type="button" (click)="nudge('cover', -0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeBack' | translate"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" [value]="clockTenths(coverTime())" [attr.aria-label]="'user.reels.create.edit.coverHandle' | translate" (change)="commitTime('cover', $event)" (keydown.enter)="$any($event.target).blur()" />
+                    <button type="button" (click)="nudge('cover', 0.1)" [attr.aria-label]="'user.reels.create.edit.nudgeForward' | translate"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <!-- Music: pick a licensed track, choose where it starts, balance the volumes. -->
+              @if (selectedTrack(); as track) {
+                <div class="mus__selected">
+                  <span class="mus__disc" aria-hidden="true"><i class="bi bi-music-note-beamed"></i></span>
+                  <span class="mus__meta">
+                    <strong>{{ track.title }}</strong>
+                    <small>{{ track.artist }} · {{ trackLength(track) }}</small>
+                  </span>
+                  <button type="button" class="mus__x" (click)="clearTrack()" [attr.aria-label]="'user.reels.create.music.remove' | translate">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                  </button>
+                </div>
+
+                <div class="rcr__times rcr__times--single">
+                  <div class="rcr__time">
+                    <span class="rcr__time-label">{{ 'user.reels.create.music.startsAt' | translate }}</span>
+                    <div class="rcr__time-box">
+                      <button type="button" (click)="nudge('music', -0.5)" [attr.aria-label]="'user.reels.create.edit.nudgeBack' | translate"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                      <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" [value]="clockTenths(trackStart())" [attr.aria-label]="'user.reels.create.music.startsAt' | translate" (change)="commitTime('music', $event)" (keydown.enter)="$any($event.target).blur()" />
+                      <button type="button" (click)="nudge('music', 0.5)" [attr.aria-label]="'user.reels.create.edit.nudgeForward' | translate"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                    </div>
+                  </div>
+                </div>
+                <input class="mus__range" type="range" min="0" [max]="track.durationMs / 1000 - 1" step="0.1" [value]="trackStart()" (input)="onTrackStartSlider($event)" [attr.aria-label]="'user.reels.create.music.startsAt' | translate" />
+
+                <div class="mus__mix">
+                  <label class="mus__vol">
+                    <span><i class="bi bi-camera-video" aria-hidden="true"></i> {{ 'user.reels.create.music.original' | translate }} <b>{{ muted() ? 0 : originalVolume() }}%</b></span>
+                    <input type="range" min="0" max="100" step="1" [value]="originalVolume()" [disabled]="muted()" (input)="onOriginalVolume($event)" />
+                  </label>
+                  <label class="mus__vol">
+                    <span><i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ 'user.reels.create.music.music' | translate }} <b>{{ musicVolume() }}%</b></span>
+                    <input type="range" min="0" max="100" step="1" [value]="musicVolume()" (input)="onMusicVolume($event)" />
+                  </label>
+                </div>
+                <p class="rcr__hint">{{ 'user.reels.create.music.loopHint' | translate }}</p>
+              } @else {
+                <p class="rcr__hint rcr__hint--top">{{ 'user.reels.create.music.intro' | translate }}</p>
+              }
+
+              <div class="mus__search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" [ngModel]="trackQuery()" (ngModelChange)="trackQuery.set($event)" name="trackQuery" [placeholder]="'user.reels.create.music.search' | translate" [attr.aria-label]="'user.reels.create.music.search' | translate" />
+              </div>
+
+              @switch (tracksState()) {
+                @case ('loading') {
+                  <p class="rcr__hint"><span class="rcr__spinner rcr__spinner--small" aria-hidden="true"></span> {{ 'user.reels.create.music.loading' | translate }}</p>
+                }
+                @case ('error') {
+                  <p class="rcr__hint">
+                    {{ 'user.reels.create.music.error' | translate }}
+                    <button type="button" class="rcr__btn rcr__btn--ghost rcr__btn--small" (click)="retryTracks()">{{ 'user.reels.state.retry' | translate }}</button>
+                  </p>
+                }
+                @default {
+                  @if (!visibleTracks().length) {
+                    <p class="rcr__hint">{{ (tracks().length ? 'user.reels.create.music.noMatch' : 'user.reels.create.music.empty') | translate }}</p>
+                  } @else {
+                    <ul class="mus__list" role="listbox" [attr.aria-label]="'user.reels.create.edit.tabMusic' | translate">
+                      @for (item of visibleTracks(); track item.id) {
+                        <li class="mus__row" [class.is-selected]="selectedTrack()?.id === item.id">
+                          <button type="button" class="mus__play" (click)="toggleListen(item)" [attr.aria-label]="(listeningId() === item.id ? 'user.reels.create.music.stop' : 'user.reels.create.music.listen') | translate">
+                            <i class="bi" [class.bi-pause-fill]="listeningId() === item.id" [class.bi-play-fill]="listeningId() !== item.id" aria-hidden="true"></i>
+                          </button>
+                          <button type="button" class="mus__pick" role="option" [attr.aria-selected]="selectedTrack()?.id === item.id" (click)="chooseTrack(item)">
+                            <strong>{{ item.title }}</strong>
+                            <small>{{ item.artist }}@if (item.mood) { · {{ item.mood }} } · {{ trackLength(item) }}</small>
+                          </button>
+                          @if (selectedTrack()?.id === item.id) {
+                            <i class="bi bi-check-circle-fill mus__check" aria-hidden="true"></i>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
+            }
+          </div>
+
+          <div class="rcr__actions">
+            <button type="button" class="rcr__btn rcr__btn--ghost" (click)="backToPick()">
+              <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ 'common.back' | translate }}
+            </button>
+            <button type="button" class="rcr__btn rcr__btn--primary" (click)="continueToDetails()" [disabled]="clipLength() > maxDuration() + 0.05">
+              {{ 'common.next' | translate }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ── Step 3: details + publish ──────────────────────────────────────── -->
+    @if (step() === 'details') {
+      <div class="rcr__details">
+        <!-- Upload / processing status -->
+        <div class="rcr__status" aria-live="polite">
+          @if (uploading()) {
+            <div class="rcr__status-row">
+              <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+              <span>{{ 'user.reels.create.status.uploading' | translate: { percent: uploadPercent() } }}</span>
+            </div>
+            <div class="rcr__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="uploadPercent()">
+              <span [style.width.%]="uploadPercent()"></span>
+            </div>
+          } @else if (uploadFailed()) {
+            <div class="rcr__status-row rcr__status-row--bad">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ 'user.reels.create.error.upload' | translate }}</span>
+            </div>
+            <div class="rcr__actions rcr__actions--left">
+              <button type="button" class="rcr__btn rcr__btn--primary rcr__btn--small" (click)="startUpload()">{{ 'user.reels.state.retry' | translate }}</button>
+              <button type="button" class="rcr__btn rcr__btn--ghost rcr__btn--small" (click)="startOver()">{{ 'user.reels.create.edit.change' | translate }}</button>
+            </div>
+          } @else if (status() === 'PROCESSING') {
+            <div class="rcr__status-row">
+              <span class="rcr__spinner rcr__spinner--small" aria-hidden="true"></span>
+              <span>{{ 'user.reels.create.status.processing' | translate }}</span>
+            </div>
+          } @else if (status() === 'FAILED') {
+            <div class="rcr__status-row rcr__status-row--bad">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ processingErrorKey(reel()?.processingError ?? null) | translate: { seconds: maxDuration() } }}</span>
+            </div>
+            <div class="rcr__actions rcr__actions--left">
+              @if (reel()?.processingError !== 'REEL_INVALID_MEDIA') {
+                <button type="button" class="rcr__btn rcr__btn--ghost rcr__btn--small" (click)="retryProcessing()">{{ 'user.reels.state.retry' | translate }}</button>
+              }
+              <button type="button" class="rcr__btn rcr__btn--primary rcr__btn--small" (click)="startOver()">{{ 'user.reels.create.status.chooseAnother' | translate }}</button>
+            </div>
+          } @else if (reel()) {
+            @let ready = reel()!;
+            <div class="rcr__status-row rcr__status-row--good">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+              <span>{{ ('user.reels.status.' + ready.status) | translate }}</span>
+            </div>
+            @if (ready.status === 'REJECTED' && ready.rejectionReason) {
+              <p class="rcr__reason"><strong>{{ 'user.reels.create.status.reason' | translate }}</strong> {{ ready.rejectionReason }}</p>
+            }
+          }
+        </div>
+
+        @if (canReedit()) {
+          <!-- The original file is still in this tab, so the cut can be redone: -->
+          <button type="button" class="rcr__btn rcr__btn--ghost rcr__reedit" (click)="backToEdit()">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ 'user.reels.create.edit.backToEdit' | translate }}
+          </button>
+        }
+
+        <div class="rcr__grid">
+          <!-- Preview: local file for a new upload, processed video when editing -->
+          <div class="rcr__thumb">
+            @if (reel()?.videoUrl; as processed) {
+              <video class="rcr__video" [src]="processed | imageUrl" [poster]="(reel()?.coverUrl | imageUrl) || ''" controls playsinline preload="metadata"></video>
+            } @else if (previewUrl()) {
+              <video class="rcr__video" [src]="previewUrl()" [muted]="true" playsinline preload="metadata"></video>
+            } @else {
+              <div class="rcr__thumb-empty"><i class="bi bi-camera-reels" aria-hidden="true"></i></div>
+            }
+          </div>
+
+          <form class="rcr__form" (ngSubmit)="publish()" novalidate>
+            <div class="rcr__field">
+              <label for="reelCaption">{{ 'user.reels.create.details.caption' | translate }}</label>
+              <textarea
+                id="reelCaption"
+                name="caption"
+                rows="4"
+                [maxLength]="captionMax()"
+                [placeholder]="'user.reels.create.details.captionPlaceholder' | translate"
+                [ngModel]="caption()"
+                (ngModelChange)="caption.set($event)"
+              ></textarea>
+              <small class="rcr__counter">{{ caption().length }} / {{ captionMax() }}</small>
+            </div>
+
+            <div class="rcr__field">
+              <label for="reelTags">{{ 'user.reels.create.details.hashtags' | translate }}</label>
+              <div class="rcr__tags" [class.rcr__tags--bad]="tagError()">
+                @for (tag of hashtags(); track tag) {
+                  <span class="rcr__tag">
+                    #{{ tag }}
+                    <button type="button" (click)="removeTag(tag)" [attr.aria-label]="'user.reels.create.details.removeTag' | translate: { tag: tag }">
+                      <i class="bi bi-x" aria-hidden="true"></i>
+                    </button>
+                  </span>
+                }
+                <input
+                  id="reelTags"
+                  name="tag"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  maxlength="51"
+                  [disabled]="hashtags().length >= maxHashtags()"
+                  [placeholder]="(hashtags().length ? '' : 'user.reels.create.details.hashtagsPlaceholder') | translate"
+                  [ngModel]="tagDraft()"
+                  (ngModelChange)="tagDraft.set($event); tagError.set(false)"
+                  (keydown)="onTagKey($event)"
+                  (blur)="commitTag()"
+                />
+              </div>
+              @if (tagError()) {
+                <small class="rcr__error" role="alert">{{ 'user.reels.create.details.hashtagInvalid' | translate }}</small>
+              } @else {
+                <small class="rcr__counter">{{ hashtags().length }} / {{ maxHashtags() }}</small>
+              }
+            </div>
+
+            <div class="rcr__row">
+              <div class="rcr__field">
+                <label for="reelCategory">{{ 'user.reels.create.details.category' | translate }}</label>
+                <select id="reelCategory" name="category" [ngModel]="categoryId() ?? ''" (ngModelChange)="onCategory($event)">
+                  <option value="">{{ 'user.reels.create.details.noCategory' | translate }}</option>
+                  @for (category of categories(); track category.id) {
+                    <option [value]="category.id">{{ category.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="rcr__field">
+                <label for="reelLocation">
+                  {{ 'user.reels.create.details.location' | translate }}
+                  <span class="rcr__optional">{{ 'common.optional' | translate }}</span>
+                </label>
+                <input id="reelLocation" name="location" type="text" maxlength="160" autocomplete="off" [ngModel]="location()" (ngModelChange)="location.set($event)" />
+              </div>
+            </div>
+
+            <fieldset class="rcr__field rcr__visibility">
+              <legend>{{ 'user.reels.create.details.visibility' | translate }}</legend>
+              <label class="rcr__choice" [class.is-selected]="visibility() === 'PUBLIC'">
+                <input type="radio" name="visibility" value="PUBLIC" [checked]="visibility() === 'PUBLIC'" (change)="visibility.set('PUBLIC')" />
+                <i class="bi bi-globe2" aria-hidden="true"></i>
+                <span>
+                  <strong>{{ 'user.reels.visibility.PUBLIC' | translate }}</strong>
+                  <small>{{ 'user.reels.create.details.publicHint' | translate }}</small>
+                </span>
+              </label>
+              <label class="rcr__choice" [class.is-selected]="visibility() === 'PRIVATE'">
+                <input type="radio" name="visibility" value="PRIVATE" [checked]="visibility() === 'PRIVATE'" (change)="visibility.set('PRIVATE')" />
+                <i class="bi bi-lock" aria-hidden="true"></i>
+                <span>
+                  <strong>{{ 'user.reels.visibility.PRIVATE' | translate }}</strong>
+                  <small>{{ 'user.reels.create.details.privateHint' | translate }}</small>
+                </span>
+              </label>
+            </fieldset>
+
+            @if (canPublish()) {
+              <label class="rcr__rights" [class.rcr__rights--bad]="triedPublish() && !rightsConfirmed()">
+                <input type="checkbox" name="rights" [checked]="rightsConfirmed()" (change)="rightsConfirmed.set($any($event.target).checked)" />
+                <span>{{ 'user.reels.create.details.rights' | translate }}</span>
+              </label>
+              @if (triedPublish() && !rightsConfirmed()) {
+                <small class="rcr__error" role="alert">{{ 'user.reels.create.details.rightsRequired' | translate }}</small>
+              }
+            }
+
+            <div class="rcr__actions">
+              <button type="button" class="rcr__btn rcr__btn--ghost" (click)="saveDraft()" [disabled]="!reel() || !!submitting() || status() === 'FAILED'">
+                {{ (editing() && !canPublish() ? 'common.save' : 'user.reels.create.details.saveDraft') | translate }}
+              </button>
+              @if (canPublish()) {
+                <button type="submit" class="rcr__btn rcr__btn--primary" [disabled]="!reel() || !!submitting() || status() === 'FAILED'">
+                  {{ (submitting() === 'publish' ? 'user.reels.create.details.publishing' : 'user.reels.create.details.publish') | translate }}
+                </button>
+              }
+            </div>
+            @if (!reel() && uploading()) {
+              <small class="rcr__hint">{{ 'user.reels.create.details.waitUpload' | translate }}</small>
+            }
+          </form>
+        </div>
+      </div>
+    }
+  }
+</section>

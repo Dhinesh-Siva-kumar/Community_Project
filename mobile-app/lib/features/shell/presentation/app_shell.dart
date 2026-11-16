@@ -21,9 +21,14 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = shell.currentIndex;
+    // Reels plays full-screen: no app bar (the feed draws its own top bar).
+    final immersive = config.tabs[index].path == AppRoutes.reels;
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: immersive ? Colors.black : null,
+      appBar: immersive
+          ? null
+          : AppBar(
         titleSpacing: 16,
         title: index == 0
             ? const Row(
@@ -41,6 +46,7 @@ class AppShell extends ConsumerWidget {
               icon: const Icon(Icons.search),
               onPressed: () => context.push(AppRoutes.search),
             ),
+          if (!config.isAdmin) const MessagesButton(),
           const NotificationBell(),
           ProfileMenuButton(config: config),
           const SizedBox(width: 4),

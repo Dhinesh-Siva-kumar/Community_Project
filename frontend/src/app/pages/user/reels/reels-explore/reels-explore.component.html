@@ -1,0 +1,123 @@
+<section class="rx">
+  <header class="rx__header">
+    <a class="rx__back" routerLink="/user/reels" [attr.aria-label]="'common.back' | translate">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </a>
+    <h1 class="rx__title">{{ 'user.reels.explore.title' | translate }}</h1>
+  </header>
+
+  <form class="rx__search" role="search" (ngSubmit)="submitSearch()">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <label class="visually-hidden" for="reelSearch">{{ 'user.reels.explore.searchLabel' | translate }}</label>
+    <input
+      id="reelSearch"
+      name="q"
+      type="search"
+      maxlength="100"
+      autocomplete="off"
+      [placeholder]="'user.reels.explore.searchPlaceholder' | translate"
+      [ngModel]="term()"
+      (ngModelChange)="term.set($event)"
+    />
+    <button type="submit" class="rx__search-btn">{{ 'common.search' | translate }}</button>
+  </form>
+
+  @if (explore(); as data) {
+    <div class="rx__chips" role="group" [attr.aria-label]="'user.reels.explore.categories' | translate">
+      <button type="button" class="rx__chip" [class.is-active]="categoryId() === null" (click)="pickCategory(null)">
+        {{ 'user.reels.explore.allCategories' | translate }}
+      </button>
+      @for (category of data.categories; track category.id) {
+        <button type="button" class="rx__chip" [class.is-active]="categoryId() === category.id" (click)="pickCategory(category.id)">
+          {{ category.name }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (filtered()) {
+    <!-- ── Search results ─────────────────────────────────────────────────── -->
+    <div class="rx__active">
+      @if (q()) { <span class="rx__filter">“{{ q() }}”</span> }
+      @if (hashtag(); as tag) {
+        <span class="rx__filter">#{{ tag }}
+          <button type="button" (click)="pickHashtag(null)" [attr.aria-label]="'user.reels.explore.clearHashtag' | translate"><i class="bi bi-x" aria-hidden="true"></i></button>
+        </span>
+      }
+      @if (categoryName(); as name) { <span class="rx__filter">{{ name }}</span> }
+      <button type="button" class="rx__clear" (click)="clearAll()">{{ 'user.reels.explore.clear' | translate }}</button>
+    </div>
+
+    @if (searching()) {
+      <div class="rx__grid" aria-hidden="true">
+        @for (n of [1, 2, 3, 4, 5, 6]; track n) { <div class="rx__skeleton"></div> }
+      </div>
+    } @else if (searchFailed()) {
+      <div class="rx__state">
+        <p>{{ 'user.reels.state.errorText' | translate }}</p>
+        <button type="button" class="rx__btn" (click)="retrySearch()">{{ 'user.reels.state.retry' | translate }}</button>
+      </div>
+    } @else if (!results().length) {
+      <div class="rx__state">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <p>{{ 'user.reels.explore.noResults' | translate }}</p>
+      </div>
+    } @else {
+      <div class="rx__grid">
+        @for (reel of results(); track reel.id) { <app-reel-tile [reel]="reel" /> }
+      </div>
+      @if (nextCursor()) {
+        <div class="rx__more">
+          <button type="button" class="rx__btn" (click)="loadMore()" [disabled]="loadingMore()">
+            {{ (loadingMore() ? 'common.loading' : 'user.reels.explore.loadMore') | translate }}
+          </button>
+        </div>
+      }
+    }
+  } @else if (exploreFailed()) {
+    <div class="rx__state">
+      <p>{{ 'user.reels.state.errorText' | translate }}</p>
+      <button type="button" class="rx__btn" (click)="loadExplore()">{{ 'user.reels.state.retry' | translate }}</button>
+    </div>
+  } @else if (explore()) {
+    @let data = explore()!;
+    <!-- ── Landing: hashtags, featured, trending ──────────────────────────── -->
+    @if (data.hashtags.length) {
+      <section class="rx__section">
+        <h2>{{ 'user.reels.explore.popularHashtags' | translate }}</h2>
+        <div class="rx__chips rx__chips--wrap">
+          @for (h of data.hashtags; track h.tag) {
+            <button type="button" class="rx__chip rx__chip--tag" (click)="pickHashtag(h.tag)">#{{ h.tag }} <small>{{ h.reelCount }}</small></button>
+          }
+        </div>
+      </section>
+    }
+
+    @if (data.featured.length) {
+      <section class="rx__section">
+        <h2><i class="bi bi-star-fill rx__star" aria-hidden="true"></i> {{ 'user.reels.explore.featuredTitle' | translate }}</h2>
+        <div class="rx__grid">
+          @for (reel of data.featured; track reel.id) { <app-reel-tile [reel]="reel" /> }
+        </div>
+      </section>
+    }
+
+    <section class="rx__section">
+      <h2>{{ 'user.reels.explore.trending' | translate }}</h2>
+      @if (data.trending.length) {
+        <div class="rx__grid">
+          @for (reel of data.trending; track reel.id) { <app-reel-tile [reel]="reel" /> }
+        </div>
+      } @else {
+        <div class="rx__state">
+          <i class="bi bi-camera-reels" aria-hidden="true"></i>
+          <p>{{ 'user.reels.state.emptyText' | translate }}</p>
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="rx__grid" aria-hidden="true">
+      @for (n of [1, 2, 3, 4, 5, 6]; track n) { <div class="rx__skeleton"></div> }
+    </div>
+  }
+</section>

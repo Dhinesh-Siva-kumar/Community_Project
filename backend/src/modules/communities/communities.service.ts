@@ -7,6 +7,7 @@ import * as notificationsService from '../notifications/notifications.service';
 import type { CreateCommunityDtoType, UpdateCommunityDtoType } from './communities.dto';
 import { escapeLike } from '../../common/like';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { isAdminRole } from '../../common/roles';
 
 // ---------------------------------------------------------------------------
 // Post counts are role-scoped. A non-admin only ever sees APPROVED posts in a
@@ -38,7 +39,7 @@ async function assertNoDuplicateHubForCountry(countryId: number, countryName: st
 }
 
 async function notifyAdminsOfPendingCommunity(communityId: string, name: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
   const message = `New community "${name}" pending approval.`;
   await Promise.all(
@@ -86,7 +87,7 @@ export async function create(data: CreateCommunityDtoType, adminId: string) {
   const caller = await db('users').where({ id: adminId }).first() as Record<string, unknown> | undefined;
 
   if (data.is_default) {
-    if (!caller || caller['role'] !== 'ADMIN') {
+    if (!caller || !isAdminRole(caller['role'] as string | undefined)) {
       throw new AppError(403, 'Only admins can create Default communities', 'ONLY_ADMINS_CREATE_GLOBAL');
     }
   }
@@ -94,7 +95,7 @@ export async function create(data: CreateCommunityDtoType, adminId: string) {
   // Hub communities (official country communities) are admin-only — a
   // non-admin's submission is always forced to Individual, regardless of
   // what the client sent.
-  if (data.community_type === 'HUB' && (!caller || caller['role'] !== 'ADMIN')) {
+  if (data.community_type === 'HUB' && (!caller || !isAdminRole(caller['role'] as string | undefined))) {
     throw new AppError(403, 'Only admins can create Hub communities', 'ONLY_ADMINS_CREATE_HUB');
   }
 
@@ -103,7 +104,7 @@ export async function create(data: CreateCommunityDtoType, adminId: string) {
     await assertNoDuplicateHubForCountry(data.country_id, data.country);
   }
 
-  const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+  const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   // Hub communities carry no category at all; Individual communities carry
@@ -853,7 +854,7 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
 
   const byAdmin = before['created_by_id'] !== adminId;
   const caller = await db('users').where({ id: adminId }).first() as Record<string, unknown> | undefined;
-  const callerIsAdmin = !!caller && caller['role'] === 'ADMIN';
+  const callerIsAdmin = !!caller && isAdminRole(caller['role'] as string | undefined);
   if (byAdmin && !callerIsAdmin) {
     throw new AppError(403, 'You can only update your own community', 'ONLY_UPDATE_OWN_COMMUNITY');
   }
@@ -935,7 +936,7 @@ export async function update(id: string, data: UpdateCommunityDtoType, adminId: 
   // instead of silently staying NEEDS_INFO after the edit.
   let reenteredPending = false;
   if (!byAdmin && caller && before['status'] === 'NEEDS_INFO') {
-    const isAutoApproved = caller['role'] === 'ADMIN';
+    const isAutoApproved = isAdminRole(caller['role'] as string | undefined);
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateData['rejection_reason'] = null;
     reenteredPending = !isAutoApproved;
@@ -994,7 +995,7 @@ export async function deleteCommunity(id: string, adminId: string) {
   const byAdmin = community['created_by_id'] !== adminId;
   if (byAdmin) {
     const caller = await db('users').where({ id: adminId }).first() as Record<string, unknown> | undefined;
-    if (!caller || caller['role'] !== 'ADMIN') {
+    if (!caller || !isAdminRole(caller['role'] as string | undefined)) {
       throw new AppError(403, 'You can only delete your own community', 'ONLY_DELETE_OWN_COMMUNITY');
     }
   }
@@ -1017,7 +1018,7 @@ export async function join(communityId: string, userId: string) {
 
   const actor = await db('users').where({ id: userId }).select('role').first() as { role: string } | undefined;
   // Joining requires the community to be approved, active and visible to the user.
-  await assertCommunityAccessible(community, userId, actor?.role === 'ADMIN', { allowMember: false });
+  await assertCommunityAccessible(community, userId, isAdminRole(actor?.role), { allowMember: false });
 
   const existing = await db('community_members').where({ user_id: userId, community_id: communityId }).first();
   if (existing) throw new AppError(409, 'You are already a member of this community', 'ALREADY_MEMBER_COMMUNITY');

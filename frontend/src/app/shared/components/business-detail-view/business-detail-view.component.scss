@@ -337,6 +337,13 @@
 
 @include media-sm-max {
   .bdv-media-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+
+  // Section cards (Business Info/Opening Hours/galleries) kept the full
+  // desktop $spacing-lg padding and inter-card gap at every width — compact
+  // both for the phone-width single column stack.
+  .bdv-layout, .bdv-col { gap: $spacing-md; }
+  .bdv-section { padding: $spacing-md; }
+  .bdv-section__title { margin-bottom: $spacing-sm; }
 }
 
 // ── Map preview card ────────────────────────────────────────────

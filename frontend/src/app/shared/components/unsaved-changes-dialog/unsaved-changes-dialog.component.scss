@@ -25,6 +25,10 @@
   align-items: center;
   text-align: center;
   box-shadow: 0 32px 64px rgba(28, 25, 23, 0.22), 0 0 0 1px rgba(28, 25, 23, 0.06);
+
+  @include media-sm-max {
+    padding: $spacing-lg $spacing-md $spacing-md;
+  }
 }
 
 .ucd-icon {
@@ -39,6 +43,12 @@
   color: $color-primary-darker;
   font-size: 1.5rem;
   margin-bottom: $spacing-md;
+
+  @include media-sm-max {
+    width: 44px;
+    height: 44px;
+    font-size: 1.2rem;
+  }
 }
 
 .ucd-title {

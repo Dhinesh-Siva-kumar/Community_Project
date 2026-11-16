@@ -1,0 +1,47 @@
+<div class="sc-chat-layout" [class.sc-chat-layout--thread-open]="!!activeThread">
+  <div class="sc-chat-list">
+    @if (loadingThreads()) {
+      <div class="sc-loading"><span class="spinner-border spinner-border-sm"></span></div>
+    } @else {
+      @for (thread of threads(); track thread.id) {
+        <button type="button" class="sc-chat-thread-row" [class.sc-chat-thread-row--active]="thread.id === activeThreadId()" (click)="openThread(thread.id)">
+          <div class="sc-avatar">{{ (thread.otherUser.displayName || '?').charAt(0).toUpperCase() }}</div>
+          <div class="sc-chat-thread-row__body">
+            <div class="sc-chat-thread-row__name">{{ thread.otherUser.displayName }}</div>
+            <div class="sc-chat-thread-row__preview">{{ displayThreadPreview(thread) || ('messages.noMessagesYet' | translate) }}</div>
+          </div>
+          @if (thread.unreadCount > 0) { <span class="sc-chat-unread">{{ thread.unreadCount }}</span> }
+        </button>
+      } @empty {
+        <div class="sc-empty-note">{{ 'messages.noThreads' | translate }}</div>
+      }
+      @if (chat.hasMoreConversations()) {
+        <button type="button" class="sc-chat-more" (click)="chat.loadMoreConversations()" [disabled]="chat.loadingMoreConversations()">
+          {{ (chat.loadingMoreConversations() ? 'common.loading' : 'messages.loadMore') | translate }}
+        </button>
+      }
+    }
+  </div>
+
+  <div class="sc-chat-pane">
+    @if (!activeThread) {
+      <div class="sc-chat-empty">
+        <i class="bi bi-chat-left-text"></i>
+        <p>{{ 'messages.selectThread' | translate }}</p>
+      </div>
+    } @else {
+      <app-chat-thread [conversation]="activeThread" [showBack]="true"
+        [reportable]="activeThread.contextType === 'student_connect'"
+        (back)="closeThread()" (report)="reportMessage($event)" />
+    }
+  </div>
+</div>
+
+@if (reportModalOpen()) {
+  <app-report-modal [open]="true"
+    [heading]="'user.studentConnect.reportModal.title' | translate"
+    [subheading]="'user.studentConnect.reportModal.subtitle' | translate"
+    [submitting]="reportSubmitting()"
+    (closed)="closeReportModal()" (submit)="submitMessageReport($event)">
+  </app-report-modal>
+}

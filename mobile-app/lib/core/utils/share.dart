@@ -6,7 +6,7 @@ import '../config/app_config.dart';
 
 /// What a share link points at (`/share/{type}/:id` on the API host renders
 /// a preview page that opens the item on the web).
-enum ShareType { post, community, job, business, event }
+enum ShareType { post, community, job, business, event, reel }
 
 /// `https://host/share/{type}/{id}` — the same links the web share modal builds.
 String shareUrl(String apiBaseUrl, ShareType type, String id) {

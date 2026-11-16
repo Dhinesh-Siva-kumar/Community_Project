@@ -87,7 +87,7 @@ class ProfileScreen extends ConsumerWidget {
                         ],
                       ),
                       Text(
-                        tr('@${p.userName}${p.isAdmin ? ' · Administrator' : ''}'),
+                        '@${p.userName}${p.isAdmin ? ' · ${p.role == 'SUPER_ADMIN' ? tr('Super Admin') : tr('Administrator')}' : ''}',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
@@ -112,6 +112,14 @@ class ProfileScreen extends ConsumerWidget {
                           title: Text(tr('Saved posts')),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('$basePath/saved'),
+                        ),
+                      if (!p.isAdmin)
+                        ListTile(
+                          leading: const Icon(Icons.slow_motion_video_outlined),
+                          title: Text(tr('My reels')),
+                          subtitle: Text(tr('Your reels and the ones you saved')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('$basePath/reels'),
                         ),
                       ListTile(
                         leading: const Icon(Icons.translate),

@@ -92,7 +92,13 @@
   &__label { font-size: $font-size-xs; color: $color-text-muted; font-weight: $font-weight-medium; margin-top: 1px; }
   &__sub   { font-size: 11px; color: $color-stone-400; margin-top: 2px; }
 
-  @include media-sm-max { &__value { font-size: $font-size-xl; } }
+  @include media-sm-max {
+    padding: $spacing-sm $spacing-md;
+    gap: $spacing-sm;
+    min-height: 0;
+    &__icon { width: 36px; height: 36px; font-size: 1rem; }
+    &__value { font-size: $font-size-xl; }
+  }
 }
 
 // ── PREMIUM PAGE HEADER ──────────────────────────────────────────
@@ -379,6 +385,8 @@
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
     &::-webkit-search-cancel-button { display: none; }
+
+    @include media-sm-max { height: 36px; padding: 0 32px; }
   }
 
   &__clear {
@@ -2857,6 +2865,30 @@ $accents: (
   .biz-cat-toolbar-right { flex-wrap: wrap; flex-shrink: 1; max-width: 100%; }
   .biz-scope-toggle { flex-shrink: 1; }
   .biz-scope-btn { padding-left: 10px; padding-right: 10px; }
+
+  // Business List view's filter row: [search][Advanced Filters] stays
+  // the first line (Advanced Filters collapses to icon-only) — the scope
+  // and grid/table view toggles wrap to their own line below instead of
+  // competing with search for room.
+  .jb-filter-panel { padding: $spacing-md; }
+  // A floor (not 0) so the row wraps once it's genuinely too narrow,
+  // instead of squeezing the input to an illegible sliver.
+  .jb-filter-row--top > .jb-search-wrap { min-width: 140px; flex: 1 1 140px; }
+  // DOM order stays search → scope toggle → view toggle → Advanced
+  // Filters group (unchanged on desktop/tablet); `order` visually moves
+  // the Advanced Filters group right after search on mobile only.
+  .jb-filter-row--top > .biz-scope-toggle { order: 2; }
+  .jb-filter-row--top > .biz-view-toggle { order: 3; }
+  .jb-filter-row--top > .jb-filter-row { order: 1; }
+  .jb-advanced-toggle {
+    position: relative;
+    padding: 0 $spacing-sm;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    &__label { display: none; }
+  }
+  .jb-advanced-count { position: absolute; top: -4px; right: -4px; }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -3083,7 +3115,14 @@ $accents: (
   .bl-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: $spacing-md; }
 }
 @include media-sm-max {
-  .bl-grid { grid-template-columns: 1fr; }
+  .bl-grid { grid-template-columns: 1fr; gap: $spacing-sm; margin-bottom: $spacing-md; }
+  .bl-card {
+    &__img-wrap { height: 140px; }
+    &__body { padding: $spacing-sm $spacing-md 0; gap: 4px; }
+    &__submeta { margin-top: -1px; }
+    &__footer { padding: $spacing-xs $spacing-md $spacing-sm; margin-top: $spacing-xs; }
+    &__action-btn { height: 32px; }
+  }
 }
 
 

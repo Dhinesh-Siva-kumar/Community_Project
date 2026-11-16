@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
-export const REPORT_TARGET_TYPES = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT'] as const;
-export const REPORT_REASONS = ['SPAM', 'FAKE_SCAM', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'OTHER'] as const;
+export const REPORT_TARGET_TYPES = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT', 'REEL', 'REEL_COMMENT'] as const;
+// COPYRIGHT is the takedown route for reels: creators confirm they hold the
+// rights when publishing, and anyone can flag a video or its audio that is not theirs.
+export const REPORT_REASONS = ['SPAM', 'FAKE_SCAM', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'COPYRIGHT', 'OTHER'] as const;
 export const REPORT_STATUSES = ['PENDING', 'REVIEWED', 'DISMISSED'] as const;
 
 export const CreateReportDto = z.object({

@@ -96,6 +96,17 @@
   .s-card:hover { transform: none; }
 }
 
+// 20px side padding + 14-16px vertical gaps were sized for a multi-column
+// desktop grid; tighten on mobile where the card runs full width.
+@include media-sm-max {
+  .s-card { padding: 0 14px 14px; }
+  .s-card__id { margin-top: 10px; }
+  .s-card__facts { margin-top: 10px; }
+  .s-card__tags { margin-top: 10px; }
+  .s-card__mentor { margin-top: 10px; }
+  .s-card__foot { padding-top: 12px; margin-block-start: 12px; }
+}
+
 // Student vs Verified Mentor: role line, availability and Free/Paid guidance
 .s-card__role { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: $color-text-muted; }
 .s-card__mentor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }

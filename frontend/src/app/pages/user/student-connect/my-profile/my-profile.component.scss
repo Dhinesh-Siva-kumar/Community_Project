@@ -166,9 +166,14 @@
 }
 
 @media (max-width: 560px) {
-  .mp-card { padding: 16px; }
-  .mp-person { flex-direction: column; align-items: flex-start; }
-  .mp-card__head { flex-wrap: wrap; }
+  .mp { gap: 12px; }
+  .mp-card { padding: 14px; }
+  .mp-card__head { flex-wrap: wrap; margin-bottom: 12px; }
+  .mp-person { flex-direction: column; align-items: flex-start; gap: 10px; padding-bottom: 12px; }
+  .mp-block { padding: 10px 0; }
+  .mp-row { padding: 10px 0; }
+  .mp-dl { padding: 10px 0; }
+  .mp-status { padding: 14px 16px; }
 }
 
 // Student Mentor section

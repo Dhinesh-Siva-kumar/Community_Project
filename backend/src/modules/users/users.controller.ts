@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto,
@@ -75,6 +76,42 @@ export async function searchMembers(req: Request, res: Response, next: NextFunct
   } catch (e) { next(e); }
 }
 
+export async function getMemberSuggestions(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { limit, offset } = z.object({
+      limit: z.coerce.number().int().min(1).max(30).default(8),
+      offset: z.coerce.number().int().min(0).max(500).default(0),
+    }).parse(req.query);
+    res.json(await usersService.getMemberSuggestions(req.user!.sub, limit, offset));
+  } catch (e) { next(e); }
+}
+
+export async function getMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await usersService.getMember(z.string().uuid().parse(req.params['id']), viewer(req)));
+  } catch (e) { next(e); }
+}
+
+const viewer = (req: Request) => ({ id: req.user!.sub, role: req.user!.role });
+const PageQuery = z.object({
+  page: z.coerce.number().int().min(1).max(50).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
+export async function getMemberCommunities(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit } = PageQuery.parse(req.query);
+    res.json(await usersService.getMemberCommunities(z.string().uuid().parse(req.params['id']), viewer(req), page, limit));
+  } catch (e) { next(e); }
+}
+
+export async function getMemberActivity(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit } = PageQuery.parse(req.query);
+    res.json(await usersService.getMemberActivity(z.string().uuid().parse(req.params['id']), viewer(req), page, limit));
+  } catch (e) { next(e); }
+}
+
 export async function getDashboard(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.json(await usersService.getDashboardStats(req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
@@ -86,18 +123,18 @@ export async function getUserById(req: Request, res: Response, next: NextFunctio
 export async function adminCreateUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminCreateUserDto.parse(req.body);
-    res.status(201).json(await usersService.adminCreateUser(req.user!.sub, dto));
+    res.status(201).json(await usersService.adminCreateUser(req.user!.sub, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
 export async function softDeleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.softDeleteUser(req.user!.sub, req.params['id'] as string)); } catch (e) { next(e); }
+  try { res.json(await usersService.softDeleteUser(req.user!.sub, req.params['id'] as string, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function adminResetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminResetPasswordDto.parse(req.body);
-    res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto));
+    res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
@@ -116,7 +153,7 @@ export async function broadcastNotification(req: Request, res: Response, next: N
 }
 
 export async function blockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub)); } catch (e) { next(e); }
+  try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function unblockUser(req: Request, res: Response, next: NextFunction): Promise<void> {

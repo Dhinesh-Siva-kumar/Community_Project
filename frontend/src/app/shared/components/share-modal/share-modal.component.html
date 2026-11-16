@@ -44,6 +44,10 @@
           <span class="shr-btn__label">{{ 'shared.share.otherApps' | translate }}</span>
         </button>
       </div>
+
+      @if (chatReelId(); as reelId) {
+        <app-send-in-chat [reelId]="reelId" (sent)="shared.emit('chat')" />
+      }
     </div>
   </div>
 }

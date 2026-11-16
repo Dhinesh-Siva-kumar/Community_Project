@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { ToastService } from './toast.service';
 
-export type ShareEntityType = 'job' | 'business' | 'community' | 'event' | 'post';
+export type ShareEntityType = 'job' | 'business' | 'community' | 'event' | 'post' | 'reel';
 
 /**
  * Single source of truth for "shareable link" logic — previously copied

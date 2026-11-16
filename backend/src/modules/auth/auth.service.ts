@@ -78,7 +78,7 @@ function toClientUser(user: UserRow, roleLevel?: number): object {
     phoneNo:              user.phone_no,
     avatar:               user.avatar,
     role:                 user.role,
-    roleLevel:            roleLevel ?? (user.role === 'ADMIN' ? 100 : 1),
+    roleLevel:            roleLevel ?? (user.role === 'ADMIN' ? 100 : user.role === 'SUPER_ADMIN' ? 200 : 1),
     countryId:            user.country_id,
     country:              user.country,
     location:             user.location,
@@ -230,7 +230,7 @@ export async function adminLogin(dto: LoginDtoType) {
   const isPasswordValid = await bcrypt.compare(dto.password, user.password);
   if (!isPasswordValid) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
-  if (user.role !== 'ADMIN') throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
+  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
   if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
 
   const tokens = generateTokenPair(toJwtPayload(user));
@@ -240,7 +240,7 @@ export async function adminLogin(dto: LoginDtoType) {
 
   return {
     ...tokens,
-    user: toClientUser(user, 100),
+    user: toClientUser(user, user.role === 'SUPER_ADMIN' ? 200 : 100),
   };
 }
 

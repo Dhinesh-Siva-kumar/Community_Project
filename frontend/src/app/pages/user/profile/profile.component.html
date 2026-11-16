@@ -510,6 +510,15 @@
       </div>
     }
 
+    <!-- ==================== MY REELS TAB ==================== -->
+    @if (activeTab() === 'reels') {
+      <div class="tab-enter">
+      <app-profile-info-card [title]="'user.profile.myReels' | translate" icon="bi-camera-reels" [showEdit]="false">
+        <app-my-reels mode="mine" />
+      </app-profile-info-card>
+      </div>
+    }
+
     <!-- ==================== MY EVENTS TAB ==================== -->
     @if (activeTab() === 'events') {
       <div class="tab-enter">
@@ -585,7 +594,16 @@
           <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'events'" (click)="setSavedFilter('events')">
             <i class="bi bi-calendar-event"></i>{{ 'user.profile.tab.events' | translate }}
           </button>
+          @if (reelsEnabled()) {
+            <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'reels'" (click)="setSavedFilter('reels')">
+              <i class="bi bi-camera-reels"></i>{{ 'user.profile.tab.reels' | translate }}
+            </button>
+          }
         </div>
+
+        @if (savedFilter() === 'reels') {
+          <app-my-reels mode="saved" />
+        }
 
         @if (savedFilter() === 'jobs') {
           @if (loadingSavedJobs()) {

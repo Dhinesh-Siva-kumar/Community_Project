@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "reels-verify",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set PORT=3100&& set REELS_ENABLED=true&& set APP_URL=http://localhost:3100&& set FRONTEND_URL=http://localhost:3100&& set FFMPEG_PATH=C:\\Users\\keert\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.0.2-full_build\\bin\\ffmpeg.exe&& set FFPROBE_PATH=C:\\Users\\keert\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.0.2-full_build\\bin\\ffprobe.exe&& npm --prefix backend run build && cd backend && node dist/src/server.js"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set FLUTTER_SUPPRESS_ANALYTICS=true&& cd mobile-app && C:\\src\\flutter\\bin\\flutter.bat build web --release --dart-define=ENV=dev --dart-define=API_BASE_URL=http://localhost:3100/api && python -m http.server 5050 --bind 127.0.0.1 --directory build\\web"
+      ],
+      "port": 5050
+    }
+  ]
+}

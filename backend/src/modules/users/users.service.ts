@@ -1,10 +1,12 @@
 import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
+import { getOnlineUserIds } from '../chat/chat.gateway';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import fs from 'fs';
 import { AppError } from '../../middleware/errorHandler';
+import { isAdminRole } from '../../common/roles';
 import { env } from '../../config/env';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
 import { UPLOADS_BASE } from '../../services/upload-storage.service';
@@ -18,6 +20,7 @@ import type {
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
+import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
 // ---------------------------------------------------------------------------
@@ -238,7 +241,7 @@ export interface GetUsersOptions {
   page:     number;
   limit:    number;
   search?:  string;
-  role?:    'ADMIN' | 'USER';
+  role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN';
   status?:  'active' | 'blocked' | 'trusted';
   joined?:  'today' | '7d' | '30d' | '90d';
   country?: string;
@@ -300,7 +303,7 @@ export async function getUsers(options: GetUsersOptions) {
     db('users').count({ active: '*' }).where({ is_blocked: false, is_active: true }),
     db('users').count({ blocked: '*' }).where({ is_blocked: true }),
     db('users').count({ trusted: '*' }).where({ is_trusted: true }),
-    db('users').count({ adminCount: '*' }).where({ role: 'ADMIN' }),
+    db('users').count({ adminCount: '*' }).whereIn('role', ['ADMIN', 'SUPER_ADMIN']),
   ]);
 
   return {
@@ -336,9 +339,17 @@ export interface SearchMembersOptions {
   excludeUserId?: string;
 }
 
+/** Subquery matching users who are in a block with `viewerId` in either direction. */
+function blockedWith(viewerId: string) {
+  return db('user_blocks as ub')
+    .whereRaw('((ub.blocker_id = u.id AND ub.blocked_id = ?) OR (ub.blocked_id = u.id AND ub.blocker_id = ?))', [viewerId, viewerId])
+    .select(db.raw('1'));
+}
+
 function applyMemberFilters(q: ReturnType<typeof db>, options: SearchMembersOptions): void {
   const { search, countryId, stateId, cityId, excludeUserId } = options;
-  q.where('u.is_active', true);
+  q.where('u.is_active', true).andWhere('u.is_blocked', false).andWhere('u.role', 'USER');
+  if (excludeUserId) q.whereNotExists(blockedWith(excludeUserId));
   if (search) {
     q.andWhere(function () {
       this.whereILike('u.display_name', `%${escapeLike(search)}%`).orWhereILike('u.user_name', `%${escapeLike(search)}%`);
@@ -372,6 +383,7 @@ export async function searchMembers(options: SearchMembersOptions) {
     countQuery,
   ]);
 
+  const online = getOnlineUserIds();
   const data = (rows as Array<Record<string, unknown>>).map((r) => ({
     id: r['id'],
     displayName: r['display_name'],
@@ -381,9 +393,161 @@ export async function searchMembers(options: SearchMembersOptions) {
     city: r['city_name'] ?? null,
     state: r['state_name'] ?? null,
     country: r['country_name'] ?? null,
+    online: online.has(r['id'] as string),
   }));
 
   return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+export interface ProfileViewer { id: string; role: string }
+
+const notFound = () => new AppError(404, 'Member not found', 'MEMBER_NOT_FOUND');
+
+/**
+ * Public profile gate: a block in either direction makes the profile look missing.
+ * Viewing yourself is always allowed. (Inactive / admin-blocked accounts are rejected by getMember.)
+ */
+async function assertProfileVisible(viewer: ProfileViewer, targetId: string): Promise<void> {
+  if (viewer.id === targetId) return;
+  const blocked = await db('user_blocks')
+    .where(function () { this.where({ blocker_id: viewer.id, blocked_id: targetId }).orWhere({ blocker_id: targetId, blocked_id: viewer.id }); })
+    .first('blocker_id');
+  if (blocked) throw notFound();
+}
+
+/** Communities of `targetId` the viewer may see (private ones the viewer can't access never leak). */
+function visibleMemberCommunities(viewer: ProfileViewer, targetId: string, viewerCountry: string | null) {
+  const q = db('community_members as cm')
+    .join('communities as c', 'cm.community_id', 'c.id')
+    .where('cm.user_id', targetId);
+  if (!isAdminRole(viewer.role)) applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, viewerCountry);
+  return q;
+}
+
+/**
+ * One member's public profile. Explicit allow-list (never toClientUser): email, phone, WhatsApp, pincode,
+ * role, last-active and profile-completion are never returned. Inactive / admin-blocked accounts and
+ * block pairs look missing.
+ */
+export async function getMember(id: string, viewer: ProfileViewer) {
+  const r = await db('users as u')
+    .leftJoin('master_countries as mc', 'u.country_id', 'mc.id')
+    .leftJoin('master_states as ms', 'u.state_id', 'ms.id')
+    .leftJoin('master_cities as mci', 'u.city_id', 'mci.id')
+    .where({ 'u.id': id, 'u.is_active': true, 'u.is_blocked': false })
+    .select(
+      'u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category', 'u.created_at',
+      'u.bio', 'u.company', 'u.website', 'u.linkedin_url', 'u.occupation_type', 'u.institution', 'u.course',
+      'u.graduation_year', 'u.interests', 'u.is_trusted',
+      'mc.name as country_name', 'ms.name as state_name', 'mci.name as city_name',
+    )
+    .first() as Record<string, unknown> | undefined;
+  if (!r) throw notFound();
+  await assertProfileVisible(viewer, id);
+
+  const isSelf = viewer.id === id;
+  const viewerCountry = isAdminRole(viewer.role) ? null : await getUserCountry(viewer.id);
+  const postsQuery = db('posts as p').join('communities as c', 'p.community_id', 'c.id').where('p.user_id', id).count({ total: '*' });
+  if (!isAdminRole(viewer.role)) {
+    postsQuery.where('p.status', 'APPROVED');
+    applyNonAdminVisibilityRestriction(postsQuery, 'c.', viewer.id, viewerCountry);
+  }
+  const [[{ total: postCount }], communityRows, blockRow] = await Promise.all([
+    postsQuery,
+    visibleMemberCommunities(viewer, id, viewerCountry).select('c.id'),
+    isSelf ? Promise.resolve(undefined) : db('user_blocks').where({ blocker_id: viewer.id, blocked_id: id }).first('blocker_id'),
+  ]);
+
+  return {
+    id: r['id'],
+    displayName: r['display_name'],
+    userName: r['user_name'],
+    avatar: r['avatar'],
+    occupation: r['occupation'] ?? r['professional_category'] ?? null,
+    professionalCategory: r['professional_category'] ?? null,
+    bio: r['bio'] ?? null,
+    company: r['company'] ?? null,
+    website: r['website'] ?? null,
+    linkedinUrl: r['linkedin_url'] ?? null,
+    occupationType: r['occupation_type'] ?? null,
+    institution: r['institution'] ?? null,
+    course: r['course'] ?? null,
+    graduationYear: r['graduation_year'] ?? null,
+    interests: (r['interests'] as string[] | null) ?? [],
+    isTrusted: !!r['is_trusted'],
+    city: r['city_name'] ?? null,
+    state: r['state_name'] ?? null,
+    country: r['country_name'] ?? null,
+    joinedAt: r['created_at'],
+    isSelf,
+    isBlockedByMe: !!blockRow,
+    stats: { posts: Number(postCount), communities: communityRows.length },
+  };
+}
+
+/** Communities a member belongs to, limited to those the viewer may see. */
+export async function getMemberCommunities(id: string, viewer: ProfileViewer, page: number, limit: number) {
+  await assertMemberExists(id);
+  await assertProfileVisible(viewer, id);
+  const country = isAdminRole(viewer.role) ? null : await getUserCountry(viewer.id);
+  const base = () => visibleMemberCommunities(viewer, id, country);
+  const [rows, [{ total }]] = await Promise.all([
+    base()
+      .select('c.id', 'c.name', 'c.description', 'c.image', 'c.is_private', 'cm.joined_at')
+      .orderBy('cm.joined_at', 'desc').limit(limit).offset((page - 1) * limit),
+    base().count({ total: '*' }),
+  ]);
+  const data = (rows as Array<Record<string, unknown>>).map((c) => ({
+    id: c['id'], name: c['name'], description: c['description'] ?? null, image: c['image'] ?? null,
+    isPrivate: !!c['is_private'], joinedAt: c['joined_at'],
+  }));
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+async function assertMemberExists(id: string): Promise<void> {
+  const u = await db('users').where({ id, is_active: true, is_blocked: false }).first('id');
+  if (!u) throw notFound();
+}
+
+/**
+ * Newest-first timeline of a member's public activity: approved posts, comments on visible posts and
+ * community joins. Three bounded queries merged in memory (page*limit rows each), no per-row lookups.
+ */
+export async function getMemberActivity(id: string, viewer: ProfileViewer, page: number, limit: number) {
+  await assertMemberExists(id);
+  await assertProfileVisible(viewer, id);
+  const take = page * limit;
+  const isAdmin = isAdminRole(viewer.role);
+  const country = isAdmin ? null : await getUserCountry(viewer.id);
+  const blockedByViewer = db('user_blocks').select('blocked_id').where('blocker_id', viewer.id);
+
+  const posts = db('posts as p').join('communities as c', 'p.community_id', 'c.id')
+    .where('p.user_id', id).select('p.id', 'p.content', 'p.created_at', 'c.id as community_id', 'c.name as community_name')
+    .orderBy('p.created_at', 'desc').limit(take);
+  const comments = db('comments as cm').join('posts as p', 'cm.post_id', 'p.id').join('communities as c', 'p.community_id', 'c.id')
+    .where('cm.user_id', id).whereNotIn('p.user_id', blockedByViewer)
+    .select('cm.id', 'cm.content', 'cm.created_at', 'p.id as post_id', 'c.id as community_id', 'c.name as community_name')
+    .orderBy('cm.created_at', 'desc').limit(take);
+  const joins = db('community_members as cm').join('communities as c', 'cm.community_id', 'c.id')
+    .where('cm.user_id', id).select('c.id as community_id', 'c.name as community_name', 'cm.joined_at as created_at')
+    .orderBy('cm.joined_at', 'desc').limit(take);
+
+  if (!isAdmin) {
+    posts.where('p.status', 'APPROVED');
+    comments.where('p.status', 'APPROVED');
+    for (const q of [posts, comments, joins]) applyNonAdminVisibilityRestriction(q, 'c.', viewer.id, country);
+  }
+
+  const [p, c, j] = await Promise.all([posts, comments, joins]) as Array<Array<Record<string, unknown>>>;
+  const snippet = (s: unknown) => String(s ?? '').slice(0, 200);
+  const items = [
+    ...p.map((r) => ({ type: 'POST' as const, id: r['id'], text: snippet(r['content']), postId: r['id'], communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+    ...c.map((r) => ({ type: 'COMMENT' as const, id: r['id'], text: snippet(r['content']), postId: r['post_id'], communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+    ...j.map((r) => ({ type: 'JOINED' as const, id: `${r['community_id']}`, text: '', postId: null, communityId: r['community_id'], communityName: r['community_name'], createdAt: r['created_at'] })),
+  ].sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+
+  const data = items.slice((page - 1) * limit, page * limit);
+  return { data, page, limit, hasMore: items.length > page * limit };
 }
 
 // ---------------------------------------------------------------------------
@@ -414,7 +578,15 @@ export async function getUserById(userId: string) {
 // ---------------------------------------------------------------------------
 // Admin — create user
 // ---------------------------------------------------------------------------
-export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoType) {
+export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoType, callerRole: string) {
+  // SUPER_ADMIN is seed-only and deliberately excluded from AdminCreateUserDto's
+  // role enum — the DTO itself rejects any attempt to request it before this
+  // code ever runs. Only a super admin may create an 'ADMIN' account.
+  const requestedRole = data.role ?? 'USER';
+  if (requestedRole !== 'USER' && callerRole !== 'SUPER_ADMIN') {
+    throw new AppError(403, 'Only a super admin can create admin accounts', 'FORBIDDEN_CREATE_ADMIN');
+  }
+
   const existing = await db('users').where({ user_name: data.userName }).first();
   if (existing) throw new AppError(409, 'Username is already taken', 'USERNAME_ALREADY_TAKEN_2');
 
@@ -437,8 +609,8 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
     email:        data.email ?? null,
     phone_no:     data.phoneNo ?? null,
     password:     hashedPassword,
-    role:         'USER',
-    role_level:   1,
+    role:         requestedRole,
+    role_level:   requestedRole === 'ADMIN' ? 100 : 1,
     country_id:   data.countryId ?? null,
     country:      countryName,
     is_active:    true,
@@ -446,7 +618,7 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
   await db('users').where({ id: (user as UserRow).id })
     .update({ profile_completion: calculateProfileCompletion(user as UserRow) });
 
-  await logAudit(adminId, 'USER_CREATED', { createdUser: data.userName, role: 'USER' }, 'users', (user as UserRow).id);
+  await logAudit(adminId, 'USER_CREATED', { createdUser: data.userName, role: requestedRole }, 'users', (user as UserRow).id);
 
   return toClientUser(user as UserRow);
 }
@@ -454,10 +626,11 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
 // ---------------------------------------------------------------------------
 // Admin — soft delete
 // ---------------------------------------------------------------------------
-export async function softDeleteUser(adminId: string, userId: string) {
+export async function softDeleteUser(adminId: string, userId: string, callerRole: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete a super admin account', 'DELETE_SUPER_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   await db('users').where({ id: userId }).update({ is_active: false, is_blocked: true, refresh_token: null });
   invalidateAccountState(userId);
@@ -491,7 +664,7 @@ export async function blockMember(userId: string, targetId: string) {
   if (userId === targetId) throw new AppError(400, 'You cannot block yourself', 'BLOCK_SELF');
   const target = await db('users').where({ id: targetId }).first('role') as Pick<UserRow, 'role'> | undefined;
   if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (target.role === 'ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
+  if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
 
   await db('user_blocks').insert({ blocker_id: userId, blocked_id: targetId }).onConflict(['blocker_id', 'blocked_id']).ignore();
   return { success: true, message: 'User blocked' };
@@ -527,7 +700,7 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   const user = await db('users').where({ id: userId }).first('id', 'role', 'avatar') as
     Pick<UserRow, 'id' | 'role' | 'avatar'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
   const files = [toLocalUploadPath(user.avatar), toLocalUploadPath(student?.photo_url)]
@@ -550,7 +723,7 @@ export async function deleteOwnAccount(userId: string) {
   const user = await db('users').where({ id: userId }).first('user_name', 'role') as
     Pick<UserRow, 'user_name' | 'role'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
 
   await deleteUserPermanently(userId);
   await logAudit(userId, 'ACCOUNT_SELF_DELETED', { deletedUser: user.user_name }, 'users', userId);
@@ -560,12 +733,16 @@ export async function deleteOwnAccount(userId: string) {
 // ---------------------------------------------------------------------------
 // Admin — reset password
 // ---------------------------------------------------------------------------
-export async function adminResetPassword(adminId: string, userId: string, data: AdminResetPasswordDtoType) {
+export async function adminResetPassword(adminId: string, userId: string, data: AdminResetPasswordDtoType, callerRole: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  // One admin must not be able to take over another admin's account.
-  if (user.role === 'ADMIN' && userId !== adminId) {
+  // Nobody — not even a super admin — resets another super admin's password.
+  if (user.role === 'SUPER_ADMIN' && userId !== adminId) {
+    throw new AppError(403, 'Cannot reset the password of a super admin', 'RESET_SUPER_ADMIN_PASSWORD');
+  }
+  // One admin must not be able to take over another admin's account; only a super admin can.
+  if (user.role === 'ADMIN' && userId !== adminId && callerRole !== 'SUPER_ADMIN') {
     throw new AppError(403, 'Cannot reset the password of another admin', 'RESET_ADMIN_PASSWORD');
   }
 
@@ -624,11 +801,12 @@ export async function broadcastNotification(adminId: string, data: BroadcastNoti
 // ---------------------------------------------------------------------------
 // Block / Unblock / Trust / Untrust  (unchanged except logAudit additions)
 // ---------------------------------------------------------------------------
-export async function blockUser(userId: string, adminId?: string) {
+export async function blockUser(userId: string, adminId?: string, callerRole?: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  if (user.role === 'ADMIN') throw new AppError(403, 'Cannot block an admin account', 'BLOCK_ADMIN_ACCOUNT');
+  if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot block a super admin account', 'BLOCK_SUPER_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot block an admin account', 'BLOCK_ADMIN_ACCOUNT');
 
   const [updated] = await db('users').where({ id: userId }).update({ is_blocked: true, refresh_token: null })
     .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked']);
@@ -685,7 +863,7 @@ export async function untrustUser(userId: string, adminId?: string) {
 // Dashboard stats
 // ---------------------------------------------------------------------------
 export async function getDashboardStats(userId: string, role: string) {
-  if (role === 'ADMIN') {
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
     const [
       [{ total: totalUsers }], [{ total: totalCommunities }], [{ total: totalPosts }],
       [{ total: pendingPosts }], [{ total: totalBusinesses }], [{ total: totalEvents }],
@@ -857,4 +1035,69 @@ export async function getChartData(from?: string, to?: string) {
     jobActive:       Number(jobActive),
     jobTotal:        Number(jobTotal),
   };
+}
+type Suggestion = {
+  id: unknown; displayName: unknown; userName: unknown; avatar: unknown; occupation: unknown; sharedCommunities: number;
+};
+// Suggestions barely change minute to minute but cost a scan of the user table, so keep each page briefly.
+const SUGGESTION_TTL_MS = 60_000;
+const SUGGESTION_CACHE_MAX = 500;
+const suggestionCache = new Map<string, { at: number; rows: Suggestion[] }>();
+
+/**
+ * People the viewer may want to message: active, non-admin members they have no conversation with,
+ * not blocked either way, ranked by communities in common and then by recent activity.
+ */
+export async function getMemberSuggestions(viewerId: string, limit: number, offset: number) {
+  const key = `${viewerId}:${limit}:${offset}`;
+  const hit = suggestionCache.get(key);
+  let rows = hit && Date.now() - hit.at < SUGGESTION_TTL_MS ? hit.rows : null;
+
+  if (!rows) {
+    // Resolve the (small) exclusion list up front so the main query is a plain NOT IN, not a correlated lookup per user.
+    const [chats, blocks] = await Promise.all([
+      db('chat_conversations')
+        .whereNotNull('last_message_at')
+        .where((b) => b.where('user_a_id', viewerId).orWhere('user_b_id', viewerId))
+        .select('user_a_id', 'user_b_id') as Promise<Array<{ user_a_id: string; user_b_id: string }>>,
+      db('user_blocks')
+        .where((b) => b.where('blocker_id', viewerId).orWhere('blocked_id', viewerId))
+        .select('blocker_id', 'blocked_id') as Promise<Array<{ blocker_id: string; blocked_id: string }>>,
+    ]);
+    const excluded = new Set<string>([viewerId]);
+    for (const c of chats) { excluded.add(c.user_a_id); excluded.add(c.user_b_id); }
+    for (const b of blocks) { excluded.add(b.blocker_id); excluded.add(b.blocked_id); }
+
+    const raw = await db('users as u')
+      .leftJoin('community_members as cm', function () {
+        this.on('cm.user_id', 'u.id').andOn(
+          db.raw('cm.community_id IN (SELECT community_id FROM community_members WHERE user_id = ?)', [viewerId]),
+        );
+      })
+      .where('u.is_active', true)
+      .andWhere('u.is_blocked', false)
+      .andWhere('u.role', 'USER')
+      .whereNotIn('u.id', [...excluded])
+      .groupBy('u.id')
+      .select('u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category')
+      .count({ shared: 'cm.id' })
+      .orderBy([{ column: 'shared', order: 'desc' }, { column: 'u.last_active_at', order: 'desc', nulls: 'last' }, { column: 'u.display_name' }])
+      .limit(limit)
+      .offset(offset) as unknown as Array<Record<string, unknown>>;
+
+    rows = raw.map((r) => ({
+      id: r['id'],
+      displayName: r['display_name'],
+      userName: r['user_name'],
+      avatar: r['avatar'],
+      occupation: r['occupation'] ?? r['professional_category'] ?? null,
+      sharedCommunities: Number(r['shared'] ?? 0),
+    }));
+    if (suggestionCache.size >= SUGGESTION_CACHE_MAX) suggestionCache.delete(suggestionCache.keys().next().value as string);
+    suggestionCache.set(key, { at: Date.now(), rows });
+  }
+
+  // Presence is live, so it is added after the cache.
+  const online = getOnlineUserIds();
+  return rows.map((r) => ({ ...r, online: online.has(r.id as string) }));
 }

@@ -22,6 +22,42 @@ export interface ShareData {
   image: string | null;
   /** Frontend SPA path a human visitor gets redirected into, e.g. `/user/jobs/<id>`. */
   redirectPath: string;
+  /** Public video file, for entities that are a video (reels) — rendered as og:video. */
+  video?: { path: string; width: number | null; height: number | null } | null;
+}
+
+type ReelRow = {
+  id: string; caption: string; video_file: string | null; cover_file: string | null;
+  width: number | null; height: number | null; display_name: string | null; user_name: string | null;
+};
+
+/**
+ * Only a reel that is live for everyone gets a share page: approved, public,
+ * not deleted, by an account in good standing — and with its files in the
+ * public folder, since a link preview cannot carry a media token.
+ */
+export async function getReelShareData(reelId: string): Promise<ShareData> {
+  const notFound = () => new AppError(404, 'Reel not found', 'REEL_NOT_FOUND');
+  if (!/^[0-9a-f-]{36}$/i.test(reelId)) throw notFound();
+
+  const row = await db('reels as r')
+    .join('users as u', 'r.user_id', 'u.id')
+    .where('r.id', reelId)
+    .where({ 'r.status': 'APPROVED', 'r.visibility': 'PUBLIC', 'r.is_public_media': true, 'u.is_blocked': false, 'u.is_active': true })
+    .whereNull('r.deleted_at')
+    .select('r.id', 'r.caption', 'r.video_file', 'r.cover_file', 'r.width', 'r.height', 'u.display_name', 'u.user_name')
+    .first() as ReelRow | undefined;
+  if (!row || !row.video_file) throw notFound();
+
+  const creator = row.display_name || row.user_name || 'a member';
+  return {
+    id: row.id,
+    title: `Reel by ${creator}`,
+    description: toPreview(row.caption, `Watch this reel by ${creator}.`),
+    image: row.cover_file ? `/uploads/reels/${row.cover_file}` : null,
+    redirectPath: `/user/reels/${row.id}`,
+    video: { path: `/uploads/reels/${row.video_file}`, width: row.width, height: row.height },
+  };
 }
 
 type PostRow = { id: string; content: string; images: string[] | null; community_id: string; community_name: string };

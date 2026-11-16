@@ -26,7 +26,7 @@
 
 <!-- ── HEAD ─────────────────────────────────────────────────── -->
 <div class="uc-head">
-  <div>
+  <div class="uc-head__title-text">
     <h1 class="uc-title">{{ 'user.community.communities' | translate }}</h1>
     <p class="uc-subtitle">{{ 'user.community.summary' | translate: { count: (overallStats()?.total ?? 0), members: ((overallStats()?.totalMembers ?? 0) | number) } }}</p>
   </div>
@@ -61,47 +61,12 @@
       </div>
     </div>
 
-    <!-- ── View toggle + search — grouped into one row on mobile (see
-         .uc-view-search-row) instead of each stacking as its own full-width
-         row; unchanged as two ordinary flex siblings on desktop. ────── -->
+    <!-- Desktop/tablet copy of the view toggle + search — hidden on
+         mobile, where .biz-mhead below shows its own copy of each
+         instead (see .uc-view-search-row CSS). -->
     <div class="uc-view-search-row">
-      <div class="uc-view-toggle" role="group" [attr.aria-label]="'user.community.switchViewMode' | translate">
-        <button
-          class="uc-view-btn"
-          type="button"
-          [class.active]="viewMode() === 'grid'"
-          (click)="setViewMode('grid')"
-          [attr.aria-label]="'user.community.gridView' | translate"
-        >
-          <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
-        </button>
-        <button
-          class="uc-view-btn"
-          type="button"
-          [class.active]="viewMode() === 'list'"
-          (click)="setViewMode('list')"
-          [attr.aria-label]="'user.community.listView' | translate"
-        >
-          <i class="bi bi-list-ul" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      <div class="uc-search">
-        <i class="bi bi-search" aria-hidden="true"></i>
-        <input
-          type="search"
-          [value]="searchTerm()"
-          (input)="onSearch($event)"
-          [placeholder]="'Search ' + (activeTab() === 'joined' ? 'your ' : '') + 'communities…'"
-          [attr.aria-label]="'user.community.searchCommunities' | translate"
-          autocomplete="off"
-        />
-        @if (searchTerm()) {
-          <button class="uc-search-clear" (click)="clearSearch()" type="button" [attr.aria-label]="'user.community.clearSearch' | translate">
-            <i class="bi bi-x" aria-hidden="true"></i>
-          </button>
-        }
-      </div>
+      <ng-container [ngTemplateOutlet]="ucViewToggleTpl"></ng-container>
+      <ng-container [ngTemplateOutlet]="ucSearchTpl"></ng-container>
     </div>
 
     <button
@@ -115,6 +80,109 @@
     </button>
   </div>
 </div>
+
+<!-- ==================== MOBILE-ONLY COMPACT HEADER ====================
+     Same compact design as the User Business/Jobs/Events pages
+     (business-header.md) — title + view toggle, then search + filter,
+     then tabs — replacing the desktop .uc-head title/tabs/toggle/search
+     above on small screens only; the Add Community button above stays
+     visible (it's its own floating FAB on mobile already). The Advanced
+     Filters button here is .uc-advanced-toggle itself (moved from its own
+     standalone row below .uc-guest-country into this search row) — same
+     drawer, just repositioned. Hidden on desktop/tablet — see .biz-mhead
+     CSS. ==================================================== -->
+<header class="biz-mhead">
+  <div class="biz-mhead__title-row">
+    <div class="biz-mhead__title-text">
+      <h1>{{ 'user.community.communities' | translate }}</h1>
+      <p>{{ 'user.community.summary' | translate: { count: (overallStats()?.total ?? 0), members: ((overallStats()?.totalMembers ?? 0) | number) } }}</p>
+    </div>
+    <ng-container [ngTemplateOutlet]="ucViewToggleTpl"></ng-container>
+  </div>
+
+  <div class="biz-mhead__search-row">
+    <ng-container [ngTemplateOutlet]="ucSearchTpl"></ng-container>
+    <button
+      type="button"
+      class="uc-advanced-toggle"
+      [class.uc-advanced-toggle--open]="showAdvancedFilters()"
+      (click)="toggleAdvancedFilters()"
+      [attr.aria-label]="'user.community.browseByCountry' | translate"
+    >
+      <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+      @if (activeLocationFilterCount() > 0) {
+        <span class="uc-advanced-count">{{ activeLocationFilterCount() }}</span>
+      }
+    </button>
+  </div>
+
+  <div class="biz-mhead__tabs" role="tablist">
+    @for (tab of pageTabs(); track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        class="biz-mhead__tab biz-mhead__tab--{{ tab.id }}"
+        [class.active]="activeTab() === tab.id"
+        [attr.aria-selected]="activeTab() === tab.id"
+        (click)="setTab(tab.id)"
+      >
+        <i [class]="'bi ' + tab.icon" aria-hidden="true"></i>
+        {{ tab.label | translate }}
+        @if (tab.badge) {
+          <span class="biz-mhead__tab-count">{{ tab.badge }}</span>
+        }
+      </button>
+    }
+  </div>
+</header>
+
+<!-- ── View toggle (grid/list) — shared by the desktop .uc-head instance
+     above and the mobile .biz-mhead instance; CSS shows exactly one of
+     the two per viewport width. ─────────────────────────────────────── -->
+<ng-template #ucViewToggleTpl>
+  <div class="uc-view-toggle" role="group" [attr.aria-label]="'user.community.switchViewMode' | translate">
+    <button
+      class="uc-view-btn"
+      type="button"
+      [class.active]="viewMode() === 'grid'"
+      (click)="setViewMode('grid')"
+      [attr.aria-label]="'user.community.gridView' | translate"
+    >
+      <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+    </button>
+    <button
+      class="uc-view-btn"
+      type="button"
+      [class.active]="viewMode() === 'list'"
+      (click)="setViewMode('list')"
+      [attr.aria-label]="'user.community.listView' | translate"
+    >
+      <i class="bi bi-list-ul" aria-hidden="true"></i>
+    </button>
+  </div>
+</ng-template>
+
+<!-- ── Community search — shared by the desktop .uc-head instance above
+     and the mobile .biz-mhead instance; CSS shows exactly one of the two
+     per viewport width. ─────────────────────────────────────────────── -->
+<ng-template #ucSearchTpl>
+  <div class="uc-search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input
+      type="search"
+      [value]="searchTerm()"
+      (input)="onSearch($event)"
+      [placeholder]="'Search ' + (activeTab() === 'joined' ? 'your ' : '') + 'communities…'"
+      [attr.aria-label]="'user.community.searchCommunities' | translate"
+      autocomplete="off"
+    />
+    @if (searchTerm()) {
+      <button class="uc-search-clear" (click)="clearSearch()" type="button" [attr.aria-label]="'user.community.clearSearch' | translate">
+        <i class="bi bi-x" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+</ng-template>
 
 <!-- ── LOCATION FILTER — Country -> State -> City, same id-based hierarchy
      Business/Jobs use. A logged-in user is already scoped to their own
@@ -147,6 +215,57 @@
     [placeholder]="'user.jobs.city' | translate">
   </app-searchable-select>
 </div>
+
+@if (showAdvancedFilters()) {
+  <aside class="uc-adv-drawer" role="complementary" [attr.aria-label]="'user.community.browseByCountry' | translate">
+    <div class="uc-adv-drawer__header">
+      <h3 class="uc-adv-drawer__title"><i class="bi bi-geo-alt-fill"></i> {{ 'user.community.browseByCountry' | translate }}</h3>
+      <button type="button" class="uc-adv-drawer__close" (click)="closeAdvancedFilters()" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="uc-adv-drawer__body">
+      <div class="uc-adv-field">
+        <label class="uc-adv-label">{{ 'user.jobs.country' | translate }}</label>
+        <app-searchable-select
+          [options]="geoCountryOptions()"
+          [ngModel]="filterCountryIds()[0] ?? null"
+          (ngModelChange)="onFilterCountryIdsChange($event ? [$event] : [])"
+          [ngModelOptions]="{ standalone: true }"
+          [placeholder]="'user.community.allCountries' | translate">
+        </app-searchable-select>
+      </div>
+
+      <div class="uc-adv-field">
+        <label class="uc-adv-label">{{ 'user.jobs.state' | translate }}</label>
+        <app-searchable-select
+          [options]="divisionSelectOptions()"
+          [ngModel]="filterStateId()"
+          (ngModelChange)="onFilterStateChange($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [placeholder]="divisionOptions().length ? ('user.jobs.state' | translate) : ('user.community.allCountries' | translate)">
+        </app-searchable-select>
+      </div>
+
+      <div class="uc-adv-field">
+        <label class="uc-adv-label">{{ 'user.jobs.city' | translate }}</label>
+        <app-searchable-select
+          [options]="[]"
+          [remoteSearchFn]="citySearchFn"
+          [ngModel]="filterCityId()"
+          (ngModelChange)="onFilterCityChange($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [placeholder]="'user.jobs.city' | translate">
+        </app-searchable-select>
+      </div>
+    </div>
+
+    <div class="uc-adv-drawer__footer">
+      <button type="button" class="uc-adv-drawer__done" (click)="closeAdvancedFilters()">{{ 'user.business.done' | translate }}</button>
+    </div>
+  </aside>
+}
 
 <!-- ── SUGGESTED FOR YOU ────────────────────────────────────── -->
 @if (activeTab() === 'all' && !searchTerm() && suggestedCommunities().length > 1) {

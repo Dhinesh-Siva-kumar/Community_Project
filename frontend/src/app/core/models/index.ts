@@ -96,7 +96,7 @@ export interface User {
   phoneNo?: string;
   whatsappNo?: string;
   avatar?: string;
-  role: 'ADMIN' | 'USER';
+  role: 'ADMIN' | 'USER' | 'SUPER_ADMIN';
   countryId?: number;
   country: string;
   stateId?: number;
@@ -207,7 +207,9 @@ export type NotificationType =
   // Student Connect & Mentor
   | 'STUDENT_CONNECTION_REQUEST' | 'STUDENT_CONNECTION_ACCEPTED'
   | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE'
-  | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED';
+  | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED'
+  // One-to-one chat
+  | 'CHAT_MESSAGE';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -225,6 +227,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
+  'CHAT_MESSAGE',
 ];
 
 export interface NotificationPreferences {
@@ -792,6 +795,47 @@ export interface MemberPreview {
   city?: string | null;
   state?: string | null;
   country?: string | null;
+  online?: boolean;
+}
+
+/** Public profile from GET /users/members/:id (explicit allow-list: no email/phone/role). */
+export interface MemberProfile extends MemberPreview {
+  joinedAt?: string | null;
+  professionalCategory?: string | null;
+  bio?: string | null;
+  company?: string | null;
+  website?: string | null;
+  linkedinUrl?: string | null;
+  occupationType?: 'PROFESSIONAL' | 'STUDENT' | null;
+  institution?: string | null;
+  course?: string | null;
+  graduationYear?: number | null;
+  interests?: string[];
+  isTrusted?: boolean;
+  isSelf?: boolean;
+  isBlockedByMe?: boolean;
+  stats?: { posts: number; communities: number };
+}
+
+/** One community on a member's profile (GET /users/members/:id/communities). */
+export interface ProfileCommunity {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
+  isPrivate: boolean;
+  joinedAt: string;
+}
+
+/** One entry of a member's activity timeline (GET /users/members/:id/activity). */
+export interface ProfileActivity {
+  type: 'POST' | 'COMMENT' | 'JOINED';
+  id: string;
+  text: string;
+  postId: string | null;
+  communityId: string;
+  communityName: string;
+  createdAt: string;
 }
 
 export interface DiscoverySearchResult {
@@ -840,7 +884,7 @@ export type MatchLevel = 'course' | 'university' | 'city' | 'country' | 'other';
 export type StudyLevel = "Bachelor's" | "Master's" | 'PhD' | 'Diploma';
 export type MentoringType = 'free_chat' | 'paid_chat' | 'paid_call';
 export type VerificationStatus = 'pending' | 'verified';
-export type ReportReason = 'SPAM' | 'FAKE_SCAM' | 'INAPPROPRIATE_CONTENT' | 'HARASSMENT' | 'OTHER';
+export type ReportReason = 'SPAM' | 'FAKE_SCAM' | 'INAPPROPRIATE_CONTENT' | 'HARASSMENT' | 'COPYRIGHT' | 'OTHER';
 export type StudentReportReason = ReportReason;
 
 export interface StudentProfile {
@@ -966,16 +1010,47 @@ export interface StudentReport {
   status: string;
 }
 
-export interface StudentChatThread {
+/** One-to-one chat (generic module, /api/chat). */
+export interface ChatConversation {
   id: string;
-  otherUserId: string;
-  firstName: string | null;
-  course: string | null;
+  contextType: string | null;
+  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null };
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  text: string;
+  createdAt: string;
+  deliveredAt: string | null;
+  readAt: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  attachment?: { url: string; type: 'image'; name: string | null } | null;
+  /** A reel sent from its Share menu. `available` is false once it is no longer public. */
+  sharedReel?: SharedReelCard | null;
+}
+
+export interface SharedReelCard {
+  id: string;
+  available: boolean;
+  caption?: string | null;
+  coverUrl?: string | null;
+  durationMs?: number | null;
+  user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
+}
+
+/** One row of GET /users/members/suggestions. */
+export interface MemberSuggestion extends Pick<MemberPreview, 'id' | 'displayName' | 'userName' | 'avatar' | 'occupation'> {
+  sharedCommunities: number;
+  online: boolean;
+}
+
+/** Admin moderation view of a Student Connect conversation. */
 export interface StudentChatMessage {
   id: string;
   threadId: string;
@@ -1087,7 +1162,7 @@ export interface AdminCourse {
   studentCount: number;
 }
 
-export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT';
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT';
 export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
 
 export interface Report {
@@ -1112,4 +1187,154 @@ export interface BlockedMember {
   displayName: string;
   avatar: string | null;
   blockedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Reels — short vertical videos (backend: /api/reels)
+// ---------------------------------------------------------------------------
+
+/**
+ * PROCESSING → being transcoded · FAILED → could not be processed ·
+ * DRAFT → ready, not published · PENDING → waiting for admin approval ·
+ * APPROVED → live · REJECTED → admin said no · HIDDEN → taken down by an admin.
+ */
+export type ReelStatus = 'PROCESSING' | 'FAILED' | 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
+export type ReelVisibility = 'PUBLIC' | 'PRIVATE';
+export type ReelFeedTab = 'forYou' | 'trending' | 'latest';
+
+export interface ReelCategory {
+  id: number;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  sortOrder: number;
+  reelCount?: number;
+}
+
+export interface ReelUser {
+  id: string;
+  userName: string;
+  displayName: string | null;
+  avatar: string | null;
+  isTrusted: boolean;
+}
+
+export interface Reel {
+  id: string;
+  caption: string;
+  hashtags: string[];
+  category: { id: number; name: string; slug: string } | null;
+  location: string | null;
+  visibility: ReelVisibility;
+  status: ReelStatus;
+  rejectionReason: string | null;
+  /** Machine code for a FAILED reel, e.g. REEL_TOO_LONG (owner/admin only). */
+  processingError: string | null;
+  publishWhenReady: boolean;
+  /** Null until processed, and for viewers who may not watch it. */
+  videoUrl: string | null;
+  coverUrl: string | null;
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  isMuted: boolean;
+  /** Background music mixed into the video (credit only; the audio is baked in). */
+  music: { id: string | null; title: string; artist: string; credit: string | null } | null;
+  isFeatured: boolean;
+  counts: { likes: number; comments: number; saves: number; views: number; shares: number };
+  isLiked: boolean;
+  isSaved: boolean;
+  isOwner: boolean;
+  user: ReelUser;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  /** Admin list only. */
+  pendingReports?: number;
+}
+
+/** Cursor-paginated list (feeds, search, comments). */
+export interface CursorPage<T> {
+  data: T[];
+  nextCursor: string | null;
+}
+
+export interface ReelComment {
+  id: string;
+  content: string;
+  reelId: string;
+  parentId: string | null;
+  createdAt: string;
+  user: ReelUser;
+  canDelete: boolean;
+}
+
+export interface ReelConfig {
+  enabled: boolean;
+  uploadsEnabled: boolean;
+  maxDurationSec: number;
+  maxUploadBytes: number;
+  captionMaxLength: number;
+  commentMaxLength: number;
+  maxHashtags: number;
+  acceptedMimeTypes: string[];
+  viewMinWatchMs: number;
+}
+
+export interface ReelExplore {
+  categories: ReelCategory[];
+  trending: Reel[];
+  featured: Reel[];
+  hashtags: { tag: string; reelCount: number }[];
+}
+
+export interface MyReelsResponse extends PaginatedResponse<Reel> {
+  statusCounts: Partial<Record<ReelStatus, number>>;
+  totals: { views: number; likes: number; comments: number; saves: number; shares: number };
+}
+
+export interface ReelAdminStats {
+  byStatus: Partial<Record<ReelStatus, number>>;
+  totals: { views: number; likes: number; comments: number; shares: number };
+  uploadsLast7Days: number;
+  pendingReports: number;
+  processingFailuresLast7Days: number;
+  processingQueue: number;
+  ffmpegAvailable: boolean;
+}
+
+/** Edit decisions sent with the source file; the server does the actual cut. */
+export interface ReelUploadOptions {
+  trimStartMs: number;
+  trimEndMs: number;
+  muted: boolean;
+  coverTimeMs: number;
+  trackId?: string | null;
+  trackStartMs?: number;
+  /** 0–100 */
+  originalVolume?: number;
+  /** 0–100 */
+  musicVolume?: number;
+}
+
+/** A licensed track in the admin-curated music library. */
+export interface ReelTrack {
+  id: string;
+  title: string;
+  artist: string;
+  mood: string | null;
+  credit?: string | null;
+  durationMs: number;
+  url: string;
+  isActive?: boolean;
+  createdAt?: string;
+}
+
+export interface ReelUpdate {
+  caption?: string;
+  hashtags?: string[];
+  categoryId?: number | null;
+  location?: string | null;
+  visibility?: ReelVisibility;
 }

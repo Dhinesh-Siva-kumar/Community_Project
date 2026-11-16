@@ -7,6 +7,7 @@ import { AppError } from '../../middleware/errorHandler';
 import { env } from '../../config/env';
 import { currentUserId } from '../../services/user-context';
 import { recordUpload } from '../../services/upload-ownership.service';
+import { isAdminRole } from '../../common/roles';
 
 /**
  * Post media arrives as EITHER `images` (in memory, for Sharp) OR a single
@@ -78,7 +79,7 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 export async function findAll(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListPostsQueryDto.parse(req.query);
-    const isAdmin = req.user?.role === 'ADMIN';
+    const isAdmin = isAdminRole(req.user?.role);
     const result = await postsService.findAll({ ...query, isAdmin, currentUserId: req.user?.sub });
     res.json(result);
   } catch (err) { next(err); }
@@ -86,7 +87,7 @@ export async function findAll(req: Request, res: Response, next: NextFunction): 
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role === 'ADMIN');
+    const result = await postsService.findOne(req.params['id'] as string, req.user?.sub, isAdminRole(req.user?.role));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -195,7 +196,7 @@ export async function unlike(req: Request, res: Response, next: NextFunction): P
 
 export async function savePost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.savePost(req.params['id'] as string, req.user!.sub, req.user!.role === 'ADMIN');
+    const result = await postsService.savePost(req.params['id'] as string, req.user!.sub, isAdminRole(req.user!.role));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -210,7 +211,7 @@ export async function unsavePost(req: Request, res: Response, next: NextFunction
 export async function getComments(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await postsService.getComments(req.params['id'] as string, page, limit, { id: req.user?.sub, isAdmin: req.user?.role === 'ADMIN' });
+    const result = await postsService.getComments(req.params['id'] as string, page, limit, { id: req.user?.sub, isAdmin: isAdminRole(req.user?.role) });
     res.json(result);
   } catch (err) { next(err); }
 }

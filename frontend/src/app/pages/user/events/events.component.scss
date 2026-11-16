@@ -41,14 +41,96 @@
 
 .biz-head-controls { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
 
-// View toggle + its mobile-only search companion (see the template) —
-// a transparent grouping on desktop (display: contents keeps .biz-view-toggle
-// as an ordinary direct flex child of .biz-head-controls, same as before this
-// wrapper existed); becomes a real flex row on mobile, see media-md-max
-// below, pairing the toggle with a duplicate of the filter panel's search
-// box instead of leaving the toggle to sit alone on its own row.
+// Wraps the desktop/tablet copy of the grid/list view toggle (display:
+// contents keeps it an ordinary direct flex child of .biz-head-controls) —
+// hidden on mobile at media-md-max below, where .biz-mhead renders its
+// own copy of the same template instead.
 .biz-view-search-row { display: contents; }
-.biz-view-search-row__search { display: none; }
+.biz-view-toggle--desktop-slot { display: contents; }
+
+// ─── Mobile-only compact header (business-header.md design, same as the
+// User Business page) — title + view toggle, then search + filter, then
+// All/Pending tabs, replacing the desktop .biz-head title/tabs/toggle
+// above on small screens only (their own hide rules live at media-md-max
+// below). Hidden here by default; shown only at that breakpoint. Colors/
+// radii reuse the same design tokens as the rest of this page instead of
+// one-off hex values, so this stays correct in dark mode too. ─────────
+.biz-mhead {
+  display: none;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+}
+
+.biz-mhead__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.biz-mhead__title-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  h1 {
+    margin: 0;
+    font-family: $font-family-header;
+    font-weight: $font-weight-bold;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: -0.01em;
+    color: $color-stone-900;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: $color-text-muted;
+  }
+}
+
+.biz-mhead__search-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.biz-mhead__tabs {
+  display: flex; gap: 3px; position: relative;
+  background: $color-bg-card;
+  border: 1px solid $jbf-tabs-border; border-radius: $radius-md;
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
+  padding: 4px;
+}
+
+.biz-mhead__tab {
+  flex: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 14px; border-radius: $radius-sm; border: 1px solid transparent;
+  background: transparent; color: $color-stone-500; font-size: 12px; font-weight: $font-weight-semibold;
+  cursor: pointer; white-space: nowrap; @include transition-quick(color);
+
+  i { font-size: 12px; }
+
+  &:hover:not(.active) { color: $color-stone-800; }
+
+  &.active {
+    color: $color-primary-darker; font-weight: $font-weight-bold;
+    background: $color-bg-card;
+    border-color: rgba(251, 191, 36, 0.35);
+    box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), inset 0 1px 0 $jbf-tabs-inset;
+  }
+}
+
+.biz-mhead__tab-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: $radius-full;
+  background: $color-primary; color: $color-on-primary;
+  font-size: 10px; font-weight: $font-weight-extrabold;
+}
 
 .biz-tabs-wrap {
   position: relative; flex-shrink: 0;
@@ -231,6 +313,8 @@
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
     &::-webkit-search-cancel-button { display: none; }
+
+    @include media-sm-max { height: 36px; padding: 0 32px; }
   }
 
   &__clear {
@@ -1292,6 +1376,24 @@
   .au-body.cm-modal-body { padding: 0 16px; }
   .cm-field-row { grid-template-columns: 1fr; }
 
+  .biz-head-controls { justify-content: space-between; }
+
+  // The desktop head's title, All/Pending tabs and view toggle are all
+  // superseded by .biz-mhead below on mobile (business-header.md design) —
+  // the Add Event button is the only piece of the old head that stays
+  // (it's its own floating FAB on mobile already, see .biz-add-btn).
+  .biz-head__title-text { display: none; }
+  .biz-tabs-wrap { display: none; }
+  .biz-view-toggle--desktop-slot { display: none; }
+
+  // With the title hidden and the tabs/toggle above collapsed to nothing,
+  // .biz-head-controls' only remaining child is the Add Event FAB
+  // (position: fixed, so it no longer contributes to layout height) —
+  // .biz-head itself collapses to ~0 height too, but its own margin-bottom
+  // still added a phantom gap above .biz-mhead's title. .biz-mhead
+  // carries its own margin-bottom instead.
+  .biz-head { margin-bottom: 0; }
+
   // No card chrome on mobile — the filter controls sit directly on the
   // page instead of inside a bordered/shadowed panel (matches the same
   // treatment on the Jobs/Business pages); padding drops too since
@@ -1304,32 +1406,43 @@
     box-shadow: none;
   }
 
-  // Pair the view toggle with a search box instead of leaving it alone
-  // on its own row — hide the filter panel's copy since it's duplicated
-  // up here.
-  .biz-view-search-row {
-    display: flex;
-    align-items: center;
-    gap: $spacing-sm;
-    width: 100%;
-  }
-  .biz-view-search-row__search {
-    display: block;
-    flex: 1;
-    min-width: 0;
-
-    .jb-search-wrap { min-width: 0; }
-  }
+  // Search and the Advanced Filters/Clear-All group move into .biz-mhead
+  // above on mobile — hide this panel's own copies, leaving only the
+  // Upcoming/Past/All quick-status pills visible here. (Unlike Business/
+  // Jobs, Events has no duplicate of those pills inside the Advanced
+  // Filters drawer, so the whole panel can't just be hidden wholesale —
+  // that would lose the quick-status control on mobile entirely.)
   .jb-filter-row--top > .jb-search-wrap { display: none; }
+  .jb-filter-row--top > .jb-filter-row { display: none; }
 
-  // Advanced Filters (+ its Clear All) to the top of the panel, above
-  // the Upcoming/Past/All Events quick-status pills — all three are
-  // already flex items of the same wrapping .jb-filter-row--top, so
-  // reordering is a plain `order` flip rather than a DOM move.
-  .jb-filter-row--top > .jb-filter-row { order: -1; }
+  .biz-mhead { display: flex; }
+
+  // .biz-mhead__search-row's own Advanced Filters trigger collapses to
+  // icon-only (keeping the active-count badge), same as the User Business
+  // page's mobile header, so [search][filter] reliably fits one row down
+  // to 320px — the full "Advanced Filters" label only has room on desktop.
+  // The search box drops its 220px floor for the same reason.
+  .biz-mhead__search-row {
+    > .jb-search-wrap { min-width: 140px; flex: 1 1 140px; }
+    .jb-advanced-toggle {
+      position: relative;
+      padding: 0 $spacing-sm;
+      width: 40px;
+      height: 40px;
+      justify-content: center;
+      &__label { display: none; }
+    }
+    .jb-advanced-count { position: absolute; top: -4px; right: -4px; }
+  }
 }
 @include media-sm-max {
-  .ev-grid { grid-template-columns: 1fr; }
+  .ev-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
   .ev-add-btn { width: 100%; justify-content: center; }
   .jb-quickstatus { flex-shrink: 1; max-width: 100%; }
+
+  // Card media/body insets were sized for a multi-column desktop grid;
+  // at full card width on mobile, shrink the cover and the 24px side
+  // padding so the card reads tighter instead of just wider.
+  .ev-card__media { height: 150px; }
+  .ev-card__body { padding: $spacing-sm $spacing-md $spacing-md; gap: 7px; }
 }

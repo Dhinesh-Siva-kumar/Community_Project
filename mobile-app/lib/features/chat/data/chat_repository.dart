@@ -1,0 +1,354 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/dio_client.dart';
+import '../../../core/network/json_utils.dart';
+import '../../../core/utils/date_utils.dart';
+
+/// Tick state of a message the user sent.
+enum MessageStatus { sent, delivered, read }
+
+/// How many messages one page of a conversation holds (the API's default).
+const chatPageSize = 30;
+
+class ChatConversation {
+  const ChatConversation({
+    required this.id,
+    required this.otherUserId,
+    required this.otherName,
+    this.otherAvatar,
+    this.lastMessage,
+    this.lastMessageAt,
+    this.unread = 0,
+    this.online = false,
+    this.lastActiveAt,
+  });
+
+  factory ChatConversation.fromJson(Map<String, dynamic> j) {
+    final other = (j['otherUser'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return ChatConversation(
+      id: '${j['id']}',
+      otherUserId: '${other['id']}',
+      otherName: (other['displayName'] as String?) ?? 'Member',
+      otherAvatar: other['avatar'] as String?,
+      lastMessage: j['lastMessagePreview'] as String?,
+      lastMessageAt: parseServerDate(j['lastMessageAt'] as String?),
+      unread: (j['unreadCount'] as num?)?.toInt() ?? 0,
+      online: other['online'] == true,
+      lastActiveAt: parseServerDate(other['lastActiveAt'] as String?),
+    );
+  }
+
+  final String id, otherUserId, otherName;
+  final String? otherAvatar, lastMessage;
+  final DateTime? lastMessageAt, lastActiveAt;
+  final int unread;
+
+  /// The other person has the app open right now.
+  final bool online;
+
+  ChatConversation copyWith({
+    String? lastMessage,
+    DateTime? lastMessageAt,
+    int? unread,
+    bool? online,
+    DateTime? lastActiveAt,
+  }) =>
+      ChatConversation(
+        id: id,
+        otherUserId: otherUserId,
+        otherName: otherName,
+        otherAvatar: otherAvatar,
+        lastMessage: lastMessage ?? this.lastMessage,
+        lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+        unread: unread ?? this.unread,
+        online: online ?? this.online,
+        lastActiveAt: lastActiveAt ?? this.lastActiveAt,
+      );
+}
+
+/// A reel sent in a chat from its Share menu. [available] is false once the
+/// reel is no longer public (hidden, deleted, made private).
+class SharedReelCard {
+  const SharedReelCard({
+    required this.id,
+    required this.available,
+    this.caption,
+    this.coverUrl,
+    this.durationMs,
+    this.authorName,
+  });
+
+  factory SharedReelCard.fromJson(Map<String, dynamic> j) {
+    final user = (j['user'] as Map?)?.cast<String, dynamic>();
+    final name = (user?['displayName'] as String?)?.trim();
+    return SharedReelCard(
+      id: '${j['id']}',
+      available: j['available'] == true,
+      caption: j['caption'] as String?,
+      coverUrl: j['coverUrl'] as String?,
+      durationMs: (j['durationMs'] as num?)?.toInt(),
+      authorName: (name == null || name.isEmpty) ? (user?['userName'] as String?) : name,
+    );
+  }
+
+  final String id;
+  final bool available;
+  final String? caption, coverUrl, authorName;
+  final int? durationMs;
+}
+
+/// A photo sent with a message (`/uploads/chat/...`).
+class ChatAttachment {
+  const ChatAttachment({required this.url, this.name});
+
+  factory ChatAttachment.fromJson(Map<String, dynamic> j) =>
+      ChatAttachment(url: '${j['url']}', name: j['name'] as String?);
+
+  final String url;
+  final String? name;
+
+  Map<String, dynamic> toJson() => {'url': url, 'name': ?name, 'type': 'image'};
+}
+
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.conversationId,
+    required this.senderId,
+    required this.text,
+    this.createdAt,
+    this.deliveredAt,
+    this.readAt,
+    this.editedAt,
+    this.deletedAt,
+    this.attachment,
+    this.sharedReel,
+  });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        id: '${j['id']}',
+        conversationId: '${j['conversationId']}',
+        senderId: '${j['senderId']}',
+        text: (j['text'] as String?) ?? '',
+        createdAt: parseServerDate(j['createdAt'] as String?),
+        deliveredAt: parseServerDate(j['deliveredAt'] as String?),
+        readAt: parseServerDate(j['readAt'] as String?),
+        editedAt: parseServerDate(j['editedAt'] as String?),
+        deletedAt: parseServerDate(j['deletedAt'] as String?),
+        attachment: j['attachment'] is Map
+            ? ChatAttachment.fromJson((j['attachment'] as Map).cast<String, dynamic>())
+            : null,
+        sharedReel: j['sharedReel'] is Map
+            ? SharedReelCard.fromJson((j['sharedReel'] as Map).cast<String, dynamic>())
+            : null,
+      );
+
+  final String id, conversationId, senderId, text;
+  final DateTime? createdAt, deliveredAt, readAt, editedAt, deletedAt;
+  final ChatAttachment? attachment;
+  final SharedReelCard? sharedReel;
+
+  bool get isDeleted => deletedAt != null;
+
+  MessageStatus get status =>
+      readAt != null ? MessageStatus.read : (deliveredAt != null ? MessageStatus.delivered : MessageStatus.sent);
+
+  ChatMessage copyWith({DateTime? deliveredAt, DateTime? readAt}) => ChatMessage(
+        id: id,
+        conversationId: conversationId,
+        senderId: senderId,
+        text: text,
+        createdAt: createdAt,
+        deliveredAt: deliveredAt ?? this.deliveredAt,
+        readAt: readAt ?? this.readAt,
+        editedAt: editedAt,
+        deletedAt: deletedAt,
+        attachment: attachment,
+        sharedReel: sharedReel,
+      );
+}
+
+/// Someone to start a conversation with (`GET /users/members` and `/users/members/suggestions`).
+class ChatContact {
+  const ChatContact({
+    required this.id,
+    required this.name,
+    this.avatar,
+    this.subtitle,
+    this.online = false,
+    this.sharedCommunities = 0,
+  });
+
+  factory ChatContact.fromJson(Map<String, dynamic> j) {
+    String? s(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final place = [s(j['city']), s(j['country'])].whereType<String>().join(', ');
+    return ChatContact(
+      id: '${j['id']}',
+      name: s(j['displayName']) ?? s(j['userName']) ?? 'Member',
+      avatar: s(j['avatar']),
+      subtitle: s(j['occupation']) ?? (place.isEmpty ? null : place),
+      online: j['online'] == true,
+      sharedCommunities: (j['sharedCommunities'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String id, name;
+  final String? avatar, subtitle;
+  final bool online;
+  final int sharedCommunities;
+}
+
+/// One-to-one chat REST API (`/api/chat`). Every method throws `ApiException`.
+abstract interface class ChatRepository {
+  Future<List<ChatConversation>> conversations();
+
+  /// One conversation (with the other person's online state), for a chat
+  /// opened from a notification or link.
+  Future<ChatConversation> conversation(String id);
+
+  /// Gets or creates the conversation with [otherUserId] (`direct` = any active
+  /// member; `student_connect` needs an accepted connection).
+  Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'});
+
+  /// Oldest first; [before] (ISO time) pages back.
+  Future<List<ChatMessage>> messages(String conversationId, {String? before});
+
+  /// [reelId] sends that reel as a card and [attachment] a photo (text may
+  /// then be empty).
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment});
+
+  Future<ChatMessage> edit(String conversationId, String messageId, String text);
+
+  Future<ChatMessage> delete(String conversationId, String messageId);
+
+  /// Uploads a photo for a message and returns its `/uploads/...` path.
+  Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'});
+
+  /// Members matching [query] (name or username), excluding the user.
+  Future<List<ChatContact>> searchMembers(String query);
+
+  /// People the user might want to message (shared communities first).
+  Future<List<ChatContact>> suggestions();
+
+  Future<void> markRead(String conversationId);
+
+  Future<int> unreadCount();
+
+  Future<void> registerDevice(String token, String platform);
+
+  Future<void> unregisterDevice(String token);
+}
+
+class ChatRepositoryImpl implements ChatRepository {
+  ChatRepositoryImpl(this._dio);
+
+  final Dio _dio;
+
+  static const _base = '/chat';
+
+  static String _id(String id) => Uri.encodeComponent(id);
+
+  @override
+  Future<List<ChatConversation>> conversations() => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/conversations');
+        return parseList(res.data, ChatConversation.fromJson);
+      });
+
+  @override
+  Future<ChatConversation> conversation(String id) => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/conversations/${_id(id)}');
+        return ChatConversation.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'}) =>
+      guardApi(() async {
+        final res = await _dio.post<Object?>(
+          '$_base/conversations',
+          data: {'otherUserId': otherUserId, 'contextType': contextType},
+        );
+        return ChatConversation.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<List<ChatMessage>> messages(String conversationId, {String? before}) => guardApi(() async {
+        final res = await _dio.get<Object?>(
+          '$_base/conversations/${_id(conversationId)}/messages',
+          queryParameters: {'limit': chatPageSize, 'before': ?before},
+        );
+        return parseList(res.data, ChatMessage.fromJson);
+      });
+
+  @override
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) =>
+      guardApi(() async {
+        final res = await _dio.post<Object?>(
+          '$_base/conversations/${_id(conversationId)}/messages',
+          data: {'text': text.trim(), 'reelId': ?reelId, 'attachment': ?attachment?.toJson()},
+        );
+        return ChatMessage.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<ChatMessage> edit(String conversationId, String messageId, String text) => guardApi(() async {
+        final res = await _dio.patch<Object?>(
+          '$_base/conversations/${_id(conversationId)}/messages/${_id(messageId)}',
+          data: {'text': text.trim()},
+        );
+        return ChatMessage.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<ChatMessage> delete(String conversationId, String messageId) => guardApi(() async {
+        final res = await _dio.delete<Object?>('$_base/conversations/${_id(conversationId)}/messages/${_id(messageId)}');
+        return ChatMessage.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'}) => guardApi(() async {
+        final form = FormData()
+          ..fields.add(const MapEntry('folder', 'chat'))
+          ..files.add(MapEntry(
+            'file',
+            MultipartFile.fromBytes(bytes, filename: filename, contentType: DioMediaType('image', subtype)),
+          ));
+        final res = await _dio.post<Object?>('/upload', data: form);
+        return jsonObject(res.data)['path'] as String;
+      });
+
+  @override
+  Future<List<ChatContact>> searchMembers(String query) => guardApi(() async {
+        final res = await _dio.get<Object?>('/users/members', queryParameters: {'search': query, 'page': 1, 'limit': 20});
+        return parseDataList(res.data, ChatContact.fromJson);
+      });
+
+  @override
+  Future<List<ChatContact>> suggestions() => guardApi(() async {
+        final res = await _dio.get<Object?>('/users/members/suggestions', queryParameters: {'limit': 12});
+        return parseList(res.data, ChatContact.fromJson);
+      });
+
+  @override
+  Future<void> markRead(String conversationId) => guardApi(() async {
+        await _dio.post<Object?>('$_base/conversations/${_id(conversationId)}/read');
+      });
+
+  @override
+  Future<int> unreadCount() => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/unread-count');
+        return (jsonObject(res.data)['count'] as num?)?.toInt() ?? 0;
+      });
+
+  @override
+  Future<void> registerDevice(String token, String platform) => guardApi(() async {
+        await _dio.post<Object?>('$_base/devices', data: {'token': token, 'platform': platform});
+      });
+
+  @override
+  Future<void> unregisterDevice(String token) => guardApi(() async {
+        await _dio.delete<Object?>('$_base/devices', data: {'token': token});
+      });
+}
+
+final chatRepositoryProvider = Provider<ChatRepository>((ref) => ChatRepositoryImpl(ref.watch(dioProvider)));

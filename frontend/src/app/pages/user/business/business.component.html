@@ -1,10 +1,5 @@
-<!-- ── Business/Category search — each shared by its mobile .biz-view-row
-     instance (inside the @if below) and its desktop .jb-filter-panel
-     instance (further down, in a separate top-level @if branch); declared
-     here, outside every @if, so both branches can reference the same
-     #ref — a template reference declared inside one @if's embedded view
-     isn't visible from a sibling @if block. CSS shows exactly one of the
-     two rendered copies per viewport width. ─────────────────────────── -->
+<!-- Business List search box, shared with its .jb-filter-panel instance
+     further down. -->
 <ng-template #bizListSearchTpl>
   <div class="jb-search-wrap">
     <i class="bi bi-search jb-search-wrap__icon"></i>
@@ -16,15 +11,14 @@
     }
   </div>
 </ng-template>
-<ng-template #bizCatSearchTpl>
-  <div class="jb-search-wrap">
-    <i class="bi bi-search jb-search-wrap__icon"></i>
-    <input type="search" class="jb-search-wrap__input" [placeholder]="'user.business.searchCategories' | translate"
-      [ngModel]="catSearch()" (ngModelChange)="catSearch.set($event)"
-      autocomplete="off" [attr.aria-label]="'user.business.searchCategories' | translate" />
-    @if (catSearch()) {
-      <button class="jb-search-wrap__clear" (click)="catSearch.set('')" [attr.aria-label]="'common.clear' | translate"><i class="bi bi-x"></i></button>
-    }
+<!-- ── Grid/list card-layout toggle — same dual-render pattern as the
+     search box above: declared once here, rendered twice below (once in
+     .biz-view-row for desktop/tablet, once paired with the All/Pending
+     tabs for mobile); CSS shows exactly one of the two per viewport width. -->
+<ng-template #bizViewToggleTpl>
+  <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.business.switchViewMode' | translate">
+    <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'grid'" (click)="bizViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
+    <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'list'" (click)="bizViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
   </div>
 </ng-template>
 
@@ -35,7 +29,7 @@
      header. ==================== -->
 @if (currentView() !== 'detail') {
   <div class="biz-head">
-    <div>
+    <div class="biz-head__title-text">
       <h1 class="biz-title">{{ 'user.business.businessDirectory' | translate }}</h1>
       <p class="biz-subtitle">{{ totalBusinesses() }} {{ totalBusinesses() === 1 ? 'business' : 'businesses' }} · {{ totalCategoriesCount() }} {{ totalCategoriesCount() === 1 ? 'category' : 'categories' }}</p>
     </div>
@@ -64,53 +58,13 @@
         </div>
       </div>
 
-      <!-- Content-mode tabs (List/Categories) + the grid/list card-layout
-           toggle are two different axes of the same "how am I browsing"
-           decision, so on mobile they're kept on one shared row instead of
-           each wrapping onto its own full-width line — three stacked
-           pill-shaped rows (this being the 2nd and 3rd) read as duplicate
-           controls and ate a full row of vertical space above the fold. -->
+      <!-- Desktop/tablet copy of the grid/list card-layout toggle — hidden
+           on mobile, where .biz-mhead below shows its own copy instead
+           (see .biz-view-toggle--desktop-slot CSS). -->
       <div class="biz-view-row">
-        <div class="biz-tabs-wrap">
-          <div class="biz-tabs" role="tablist">
-            <span class="biz-tab-indicator"
-              [class.biz-tab-indicator--ready]="viewTabIndicatorReady()"
-              [style.transform]="'translateX(' + viewTabIndicatorLeft() + 'px)'"
-              [style.width.px]="viewTabIndicatorWidth()"
-              aria-hidden="true"></span>
-            <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'list'"
-              [attr.aria-selected]="businessView() === 'list'" [attr.aria-label]="'user.business.businessList' | translate" (click)="switchView('list')">
-              <i class="bi bi-list-ul" aria-hidden="true"></i> <span class="biz-tab__label">{{ 'user.business.businessList' | translate }}</span>
-            </button>
-            <button #viewTabBtn role="tab" type="button" class="biz-tab" [class.active]="businessView() === 'categories'"
-              [attr.aria-selected]="businessView() === 'categories'" [attr.aria-label]="'user.business.categoryView' | translate" (click)="switchView('categories')">
-              <i class="bi bi-grid-3x2-gap" aria-hidden="true"></i> <span class="biz-tab__label">{{ 'user.business.categoryView' | translate }}</span>
-            </button>
-          </div>
+        <div class="biz-view-toggle--desktop-slot">
+          <ng-container [ngTemplateOutlet]="bizViewToggleTpl"></ng-container>
         </div>
-
-        <div class="biz-view-toggle" role="group" [attr.aria-label]="'user.business.switchViewMode' | translate">
-          @if (businessView() === 'list') {
-            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'grid'" (click)="bizViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="bizViewMode() === 'list'" (click)="bizViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
-          } @else {
-            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'grid'" (click)="catViewMode.set('grid')" [attr.aria-label]="'user.business.gridView' | translate"><i class="bi bi-grid-3x2-gap"></i></button>
-            <button class="biz-view-btn" type="button" [class.biz-view-btn--active]="catViewMode() === 'list'" (click)="catViewMode.set('list')" [attr.aria-label]="'user.business.listView' | translate"><i class="bi bi-list-ul"></i></button>
-          }
-        </div>
-
-        <!-- ── Search — grouped into this row on mobile only (see
-             .biz-view-search-row__search); each search's own copy in its
-             .jb-filter-panel below stays the one shown on desktop. ── -->
-        @if (businessView() === 'list' && pageTab() === 'all') {
-          <div class="biz-view-search-row__search">
-            <ng-container [ngTemplateOutlet]="bizListSearchTpl"></ng-container>
-          </div>
-        } @else if (businessView() === 'categories') {
-          <div class="biz-view-search-row__search">
-            <ng-container [ngTemplateOutlet]="bizCatSearchTpl"></ng-container>
-          </div>
-        }
       </div>
 
       <button
@@ -124,6 +78,54 @@
       </button>
     </div>
   </div>
+
+  <!-- ==================== MOBILE-ONLY COMPACT HEADER ====================
+       New compact design (business-header.md) — title + view toggle, then
+       search + filter, then All/Pending tabs — replacing the desktop
+       .biz-head title/tabs/toggle above on small screens only; the Add
+       Business button above stays visible (it's its own floating FAB on
+       mobile already). Hidden on desktop/tablet — see .biz-mhead CSS. ==== -->
+  <header class="biz-mhead">
+    <div class="biz-mhead__title-row">
+      <div class="biz-mhead__title-text">
+        <h1>{{ 'user.business.businessDirectory' | translate }}</h1>
+        <p>{{ totalBusinesses() }} {{ totalBusinesses() === 1 ? 'business' : 'businesses' }} · {{ totalCategoriesCount() }} {{ totalCategoriesCount() === 1 ? 'category' : 'categories' }}</p>
+      </div>
+      <ng-container [ngTemplateOutlet]="bizViewToggleTpl"></ng-container>
+    </div>
+
+    @if (pageTab() === 'all') {
+      <!-- Same .jb-search-wrap / .jb-advanced-toggle controls (and template)
+           as the desktop filter panel below — not the mock's rounded pill
+           search + circular filter button, which matched neither this
+           page's own desktop search box nor the Jobs/Events pages' mobile
+           Advanced Filters trigger. -->
+      <div class="biz-mhead__search-row">
+        <ng-container [ngTemplateOutlet]="bizListSearchTpl"></ng-container>
+        <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()" [attr.aria-label]="'user.business.advancedFilters' | translate">
+          <i class="bi bi-sliders2"></i>
+          <span class="jb-advanced-toggle__label">Advanced Filters</span>
+          @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }
+        </button>
+      </div>
+    }
+
+    <div class="biz-mhead__tabs" role="tablist">
+      <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'all'"
+        [attr.aria-selected]="pageTab() === 'all'" (click)="setPageTab('all')">
+        <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> {{ 'common.all' | translate }}
+      </button>
+      @if (authService.isAuthenticated()) {
+        <button type="button" role="tab" class="biz-mhead__tab" [class.active]="pageTab() === 'pending'"
+          [attr.aria-selected]="pageTab() === 'pending'" (click)="setPageTab('pending')">
+          <i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending Approval
+          @if (myPendingBusinessCount()) {
+            <span class="biz-mhead__tab-count">{{ myPendingBusinessCount() }}</span>
+          }
+        </button>
+      }
+    </div>
+  </header>
 
   <!-- ── GUEST COUNTRY PICKER — logged-in users can narrow by country from
        Advanced Filters; a guest gets it right on the page instead. ── -->
@@ -143,7 +145,7 @@
 }
 
 <!-- ==================== BUSINESS LIST VIEW (default) ==================== -->
-@if (currentView() === 'list' && businessView() === 'list') {
+@if (currentView() === 'list') {
 
   <!-- Filters/distance/geolocation only apply to the public "All" browse —
        the "Pending Approval" tab is just the caller's own submissions. ── -->
@@ -159,7 +161,7 @@
       <div class="jb-filter-row">
         <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()">
           <i class="bi bi-sliders2"></i>
-          Advanced Filters
+          <span class="jb-advanced-toggle__label">Advanced Filters</span>
           @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }        </button>
         @if (hasActiveFilters()) {
           <button class="jb-clear-all-btn" (click)="clearFilters()"><i class="bi bi-x-circle"></i> {{ 'user.business.clearAll' | translate }}</button>
@@ -532,7 +534,7 @@
 
           <div class="bl-card__img-wrap">
             @if ($any(biz).logo) {
-              <img [src]="$any(biz).logo | imageUrl" [alt]="biz.name + ' logo'" class="bl-card__img" loading="lazy" fetchpriority="high" />
+              <img [src]="$any(biz).logo | imageUrl" [alt]="biz.name + ' logo'" class="bl-card__img" loading="lazy" fetchpriority="high" appImageError />
             } @else {
               <div class="bl-card__img-placeholder"><i class="bi {{ getCategoryIcon(biz.category?.icon) }}"></i></div>
             }
@@ -616,6 +618,18 @@
                 </button>
                 @if (openMenuId() === biz.id) {
                   <div class="bl-card__menu-panel">
+                    <!-- Mobile-only: Location/Share duplicate the inline
+                         buttons above, which stay hidden on mobile instead
+                         (see .bl-card__menu-item--mobile-only CSS) — fewer
+                         icons fit the row without overlapping on phones. -->
+                    @if (biz.address || $any(biz).mapsLink || (biz.latitude && biz.longitude)) {
+                      <a [href]="getLocationUrl(biz)" target="_blank" rel="noopener" class="bl-card__menu-item bl-card__menu-item--mobile-only" (click)="$event.stopPropagation()">
+                        <i class="bi bi-geo-alt-fill"></i> {{ 'user.business.location' | translate }}
+                      </a>
+                    }
+                    <button type="button" class="bl-card__menu-item bl-card__menu-item--mobile-only" (click)="shareBusiness(biz, $event)">
+                      <i class="bi bi-share-fill"></i> {{ 'user.business.share' | translate }}
+                    </button>
                     <button type="button" class="bl-card__menu-item" (click)="onEditFromMenu(biz)">
                       <i class="bi bi-pencil-fill"></i> {{ 'common.edit' | translate }}
                     </button>
@@ -633,6 +647,14 @@
                 </button>
                 @if (openMenuId() === biz.id) {
                   <div class="bl-card__menu-panel">
+                    @if (biz.address || $any(biz).mapsLink || (biz.latitude && biz.longitude)) {
+                      <a [href]="getLocationUrl(biz)" target="_blank" rel="noopener" class="bl-card__menu-item bl-card__menu-item--mobile-only" (click)="$event.stopPropagation()">
+                        <i class="bi bi-geo-alt-fill"></i> {{ 'user.business.location' | translate }}
+                      </a>
+                    }
+                    <button type="button" class="bl-card__menu-item bl-card__menu-item--mobile-only" (click)="shareBusiness(biz, $event)">
+                      <i class="bi bi-share-fill"></i> {{ 'user.business.share' | translate }}
+                    </button>
                     <button type="button" class="bl-card__menu-item bl-card__menu-item--danger" (click)="reportBusiness(biz, $event)">
                       <i class="bi bi-flag-fill"></i> {{ 'shared.report.action' | translate }}
                     </button>
@@ -668,85 +690,13 @@
   }
 }
 
-<!-- ==================== CATEGORIES VIEW ==================== -->
-@if (currentView() === 'categories' && businessView() === 'categories') {
-
-  <!-- ── FILTER PANEL — replicated from the Admin Business page's
-       Category-view .jb-filter-panel (search + a control on the right);
-       the view toggle already lives in the shared .biz-head above, so
-       the existing sort dropdown fills that slot instead. ──────────── -->
-  <div class="jb-filter-panel">
-    <div class="jb-filter-row jb-filter-row--top">
-      <ng-container [ngTemplateOutlet]="bizCatSearchTpl"></ng-container>
-      <div class="jb-select-wrap jb-select-wrap--sort">
-        <app-searchable-select [options]="catSortOptions" [ngModel]="catSortBy()"
-          (ngModelChange)="catSortBy.set($event)" [placeholder]="'user.business.sort' | translate" [attr.aria-label]="'user.business.sort' | translate">
-        </app-searchable-select>
-      </div>
-    </div>
-  </div>
-
-  @if (loading()) {
-    <div class="biz-grid">
-      @for (_ of [1,2,3,4,5,6,7,8]; track $index) {
-        <div class="biz-cat-skeleton">
-          <div class="biz-cat-skeleton__icon skel-pulse"></div>
-          <div class="biz-cat-skeleton__line skel-pulse"></div>
-          <div class="biz-cat-skeleton__line biz-cat-skeleton__line--short skel-pulse"></div>
-          <div class="biz-cat-skeleton__badge skel-pulse"></div>
-        </div>
-      }
-    </div>
-  } @else if (filteredCategories().length === 0) {
-    <div class="biz-empty">
-      <div class="biz-empty__icon"><i class="bi bi-tags"></i></div>
-      <h5 class="biz-empty__title">{{ catSearch() ? 'No matching categories' : 'No Business Categories' }}</h5>
-      <p class="biz-empty__sub">{{ catSearch() ? 'Try a different search term.' : 'No categories available yet.' }}</p>
-    </div>
-  } @else {
-    <div [class]="catViewMode() === 'grid' ? 'biz-grid' : 'biz-list-view'">
-      @for (cat of visibleCategories(); track cat.id) {
-        <div class="biz-cat-card biz-cat-card--{{ getCategoryAccent(cat.icon) }}"
-          role="button" tabindex="0"
-          (click)="loadBusinessesByCategory(cat)" (keydown.enter)="loadBusinessesByCategory(cat)"
-          [attr.aria-label]="'View ' + cat.name + ' businesses'">
-          <div class="biz-cat-card__icon-wrap"><i class="bi {{ getCategoryIcon(cat.icon) }}"></i></div>
-          <h3 class="biz-cat-card__name">{{ cat.name }}</h3>
-          @if ($any(cat).description) { <p class="biz-cat-card__desc">{{ $any(cat).description }}</p> }
-          <div class="biz-cat-card__count">
-            @if ((cat._count?.businesses ?? 0) > 0) {
-              <i class="bi bi-buildings"></i><strong>{{ cat._count!.businesses }}</strong> {{ cat._count!.businesses === 1 ? 'Business' : 'Businesses' }}
-            } @else { <span class="biz-cat-card__count--empty">{{ 'user.business.noBusinessesYet' | translate }}</span> }
-          </div>
-          <span class="biz-cat-card__status"><i class="bi bi-circle-fill"></i> {{ 'common.active' | translate }}</span>
-        </div>
-      }
-    </div>
-
-    <!-- Lazily reveals the next batch of 10 categories as this scrolls into view. -->
-    @if (visibleCategoryCount() < filteredCategories().length) {
-      <div class="biz-load-more-sentinel" appInfiniteScroll (nearEnd)="loadMoreCategories()">
-        <span class="spinner-border spinner-border-sm"></span> {{ 'user.business.loadingMoreCategories' | translate }}
-      </div>
-    }
-  }
-}
-
 <!-- ==================== BUSINESS DETAIL VIEW ==================== -->
 @if (currentView() === 'detail') {
   @if (selectedBusiness(); as biz) {
 
     <nav [attr.aria-label]="'user.business.breadcrumb' | translate">
       <ol class="bl-breadcrumb">
-        @if (selectedCategory()) {
-          <!-- Reached via the Categories tab drilling into a specific category. -->
-          <li class="bl-breadcrumb__item"><button class="bl-breadcrumb__link" (click)="goToCategories()"><i class="bi bi-grid-3x2-gap"></i> {{ 'user.business.categories' | translate }}</button></li>
-          <li class="bl-breadcrumb__sep"><i class="bi bi-chevron-right"></i></li>
-          <li class="bl-breadcrumb__item"><button class="bl-breadcrumb__link" (click)="goToList()">{{ biz.category?.name || 'Businesses' }}</button></li>
-        } @else {
-          <!-- Reached via the flat Business List tab. -->
-          <li class="bl-breadcrumb__item"><button class="bl-breadcrumb__link" (click)="goToList()"><i class="bi bi-list-ul"></i> {{ 'user.business.businessList' | translate }}</button></li>
-        }
+        <li class="bl-breadcrumb__item"><button class="bl-breadcrumb__link" (click)="goToList()"><i class="bi bi-list-ul"></i> {{ 'user.business.businessList' | translate }}</button></li>
         <li class="bl-breadcrumb__sep"><i class="bi bi-chevron-right"></i></li>
         <li class="bl-breadcrumb__item bl-breadcrumb__item--active">{{ biz.name }}</li>
       </ol>
@@ -804,7 +754,6 @@
   #bizFormModal
   [open]="showBusinessModal()"
   [editBusinessId]="editBusinessId()"
-  [defaultCategoryId]="selectedCategory()?.id ?? null"
   (closed)="closeBusinessModal()"
   (saved)="onBusinessSaved($event)">
 </app-business-form-modal>

@@ -53,7 +53,7 @@
   border: 4px solid $color-bg-card;
 }
 
-.skel-hero-text    { flex: 1; padding-top: 40px; }
+.skel-hero-text    { flex: 1; min-width: 0; padding-top: 40px; }
 
 .skel-tabs {
   display: flex;
@@ -3655,6 +3655,21 @@
   .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar--lg {
     margin-top: -34px;
   }
+
+  // Loading skeleton mirrors the same stack-and-center fix as .cd-hero-identity
+  // above, so the page doesn't flash from a side-by-side skeleton into a
+  // stacked hero once the real content loads.
+  .skel-hero-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-top: 0;
+    gap: 8px;
+  }
+  .skel-hero-body .skel-avatar { margin-top: -34px; }
+  .skel-hero-text { padding-top: 0; width: 100%; }
+  .skel-hero-text .skel-line { margin-left: auto; margin-right: auto; }
+  .skel-hero-text .d-flex { justify-content: center; }
   .cd-hero-info { padding-top: 0; width: 100%; }
   .cd-hero-title-row { justify-content: center; }
   .cd-community-desc { max-width: 100%; }
@@ -3886,6 +3901,19 @@
     padding: 0 12px;
     flex-shrink: 0;
   }
+
+  // Stat cards are info display, not tap targets — compact further than
+  // the md-max 1rem step now that they're full-width on a phone.
+  .cd-stat-card { padding: 0.75rem; gap: 10px; }
+  .cd-stat-icon-box { width: 36px; height: 36px; border-radius: 10px; i { font-size: 1rem; } }
+  .cd-stat-value { font-size: 1.3rem; }
+  .cd-stat-label { font-size: 10.5px; }
+
+  // Post feed cards carry Bootstrap's default .card-body padding, sized
+  // for desktop — tighten it for the phone-width feed, scoped to this
+  // component only (not a global .card-body override).
+  .post-card .card-body { padding: 0.85rem; }
+  .post-head-row { margin-bottom: 0.65rem !important; gap: 10px !important; }
 }
 
 // ── Reduced Motion ────────────────────────────────────────────

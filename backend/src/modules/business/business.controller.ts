@@ -3,6 +3,7 @@ import { CreateBusinessDto, UpdateBusinessDto, CreateBusinessCategoryDto, Update
 import * as businessService from './business.service';
 import { FileValidationService } from '../../services/file-validation.service';
 import { saveBufferToFile } from '../../services/upload-storage.service';
+import { isAdminRole } from '../../common/roles';
 
 export async function createCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -102,7 +103,7 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 export async function findAll(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListBusinessQueryDto.parse(req.query);
-    const skipActiveFilter = req.user?.role === 'ADMIN';
+    const skipActiveFilter = isAdminRole(req.user?.role);
     const result = await businessService.findAll({ ...query, skipActiveFilter, viewerId: req.user?.sub });
     res.json(result);
   } catch (err) { next(err); }

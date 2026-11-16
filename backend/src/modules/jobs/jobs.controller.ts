@@ -3,6 +3,7 @@ import { CreateJobDto, UpdateJobDto, ListJobsQueryDto, ListPendingJobsQueryDto, 
 import * as jobsService from './jobs.service';
 import { FileValidationService } from '../../services/file-validation.service';
 import { saveBufferToFile } from '../../services/upload-storage.service';
+import { isAdminRole } from '../../common/roles';
 
 export async function create(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -59,7 +60,7 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 export async function findAll(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListJobsQueryDto.parse(req.query);
-    const skipActiveFilter = req.user?.role === 'ADMIN';
+    const skipActiveFilter = isAdminRole(req.user?.role);
     const result = await jobsService.findAll({ ...query, skipActiveFilter, viewerId: req.user?.sub });
     res.json(result);
   } catch (err) { next(err); }

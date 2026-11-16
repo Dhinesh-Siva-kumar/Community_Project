@@ -151,24 +151,30 @@
   .profile-header-card {
     .header-banner { height: 76px; }
 
-    .header-body { padding: $spacing-md; text-align: center; }
+    .header-body { padding: $spacing-sm $spacing-md $spacing-md; text-align: center; }
 
     .avatar-slot {
       left: 50%;
-      top: -44px;
+      top: -36px;
       transform: translateX(-50%);
+
+      // Shrink lg → md on mobile so the hero doesn't carry a full-size
+      // avatar's worth of dead clearance space underneath it.
+      ::ng-deep .avatar-lg { @include avatar($avatar-size-md); }
     }
 
     .header-meta {
       margin-left: 0;
       // Clears the centered, absolutely-positioned avatar vertically
       // instead of horizontally.
-      margin-top: 80px;
+      margin-top: 50px;
     }
 
     .name-row,
-    .meta-line { justify-content: center; }
+    .meta-line { justify-content: center; gap: $spacing-xs; }
 
-    .header-bio { max-width: 100%; }
+    .meta-line .meta-item { padding: 4px 10px; }
+
+    .header-bio { max-width: 100%; margin-top: $spacing-xs; }
   }
 }

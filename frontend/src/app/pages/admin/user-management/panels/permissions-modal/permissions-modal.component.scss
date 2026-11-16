@@ -6,7 +6,7 @@
 .pm-embedded { .pm-body { padding: 0; } }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: $z-modal-backdrop; animation: fadeIn 0.15s ease; }
-.pm-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: $color-bg-card; border-radius: $radius-lg; width: 600px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; z-index: $z-modal; box-shadow: $shadow-6; animation: scaleIn 0.2s ease; overflow: hidden; }
+.pm-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: $color-bg-card; border-radius: $radius-lg; width: 680px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; z-index: $z-modal; box-shadow: $shadow-6; animation: scaleIn 0.2s ease; overflow: hidden; }
 .pm-header { display: flex; align-items: flex-start; gap: 14px; padding: 20px 20px 16px; border-bottom: 1px solid $color-border; flex-shrink: 0;
   &__icon { width: 40px; height: 40px; background: $color-primary-light; border-radius: $radius-md; display: flex; align-items: center; justify-content: center; color: $color-primary-dark; font-size: 1.1rem; flex-shrink: 0; }
   &__title { font-weight: $font-bold; color: $color-text-primary; margin: 0 0 3px; }
@@ -17,6 +17,7 @@
 
 .pm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
   &__role { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: $radius-full; font-size: $font-sm; font-weight: $font-semibold;
+    &--super-admin { background: #ede9fe; color: #6d28d9; }
     &--admin { background: #fef2f2; color: $color-danger; }
     &--user  { background: $color-primary-light; color: $color-primary-dark; }
   }
@@ -27,17 +28,17 @@
   border-radius: $radius-md;
   overflow: hidden;
 
-  &__head { display: grid; grid-template-columns: 1fr 80px 80px; gap: 8px; padding: 10px 14px; background: $color-bg-page; font-size: 0.7rem; font-weight: $font-semibold; text-transform: uppercase; letter-spacing: 0.4px; color: $color-text-muted; border-bottom: 1px solid $color-border; text-align: center;
+  &__head { display: grid; grid-template-columns: 1fr 80px 80px 80px; gap: 8px; padding: 10px 14px; background: $color-bg-page; font-size: 0.7rem; font-weight: $font-semibold; text-transform: uppercase; letter-spacing: 0.4px; color: $color-text-muted; border-bottom: 1px solid $color-border; text-align: center;
     span:first-child { text-align: left; }
   }
-  &__row { display: grid; grid-template-columns: 1fr 80px 80px; gap: 8px; padding: 11px 14px; align-items: center; transition: background 0.15s; &:not(:last-child) { border-bottom: 1px solid $color-border; } &:hover { background: $color-bg-page; } }
+  &__row { display: grid; grid-template-columns: 1fr 80px 80px 80px; gap: 8px; padding: 11px 14px; align-items: center; transition: background 0.15s; &:not(:last-child) { border-bottom: 1px solid $color-border; } &:hover { background: $color-bg-page; } }
   &__perm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
-  // Narrow modal (small phones, ~320-360px) leaves little room once the two
+  // Narrow modal (small phones, ~320-360px) leaves little room once the three
   // fixed check-mark columns are subtracted — shrink them and the padding
   // instead of letting the label column starve.
-  @media (max-width: 400px) {
-    &__head, &__row { grid-template-columns: 1fr 50px 50px; gap: 4px; padding: 10px 8px; }
+  @media (max-width: 460px) {
+    &__head, &__row { grid-template-columns: 1fr 42px 42px 42px; gap: 4px; padding: 10px 8px; }
   }
 }
 
@@ -47,7 +48,7 @@
 .pm-perm-label { font-size: $font-sm; font-weight: $font-medium; color: $color-text-body; }
 .pm-perm-desc  { font-size: $font-xs; color: $color-text-muted; }
 
-.pm-col-admin, .pm-col-user { display: flex; align-items: center; justify-content: center; }
+.pm-col-super-admin, .pm-col-admin, .pm-col-user { display: flex; align-items: center; justify-content: center; }
 
 .pm-check {
   display: inline-flex; align-items: center; justify-content: center;

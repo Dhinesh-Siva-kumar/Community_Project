@@ -77,6 +77,24 @@ export class UserCommunityComponent implements OnInit, OnDestroy {
     this.filterCountryIds().length === 1 ? this.filterCountryIds()[0] : null,
   );
 
+  // ── Mobile-only Advanced Filters drawer — on small screens the inline
+  // .uc-guest-country bar (above) is hidden and this location filter moves
+  // behind a toggle instead, same collapsed-into-a-drawer pattern as the
+  // Business/Events/Jobs pages' Advanced Filters (scoped to just this one
+  // filter group here since Community has no others). ──
+  showAdvancedFilters = signal(false);
+  activeLocationFilterCount = computed(() =>
+    (this.filterCountryIds().length ? 1 : 0) + (this.filterStateId() ? 1 : 0) + (this.filterCityId() ? 1 : 0),
+  );
+
+  toggleAdvancedFilters(): void {
+    this.showAdvancedFilters.update((v) => !v);
+  }
+
+  closeAdvancedFilters(): void {
+    this.showAdvancedFilters.set(false);
+  }
+
   // ── Spotlight rail — arrow-button navigation ────────────────
   // A signal-based viewChild query (not @ViewChild) so it re-resolves
   // reactively every time the rail's @if condition flips it in/out of the

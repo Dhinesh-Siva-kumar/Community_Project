@@ -9,6 +9,7 @@ import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { UPLOADS_BASE } from '../../services/upload-storage.service';
 import { FileValidationService } from '../../services/file-validation.service';
+import { isAdminRole } from '../../common/roles';
 import type {
   RegisterStudentProfileDtoType,
   UpdateStudentProfileDtoType,
@@ -17,7 +18,6 @@ import type {
   ApplyMentorDtoType,
   UpdateMentorSettingsDtoType,
   CreateStudentReportDtoType,
-  ListChatMessagesQueryDtoType,
   VerificationQueueQueryDtoType,
   AdminListStudentsQueryDtoType,
   AdminListReportsQueryDtoType,
@@ -216,8 +216,8 @@ function mapConnectionRow(row: Record<string, unknown>) {
 function mapChatMessageRow(row: Record<string, unknown>) {
   return {
     id: row['id'],
-    threadId: row['thread_id'],
-    senderUserId: row['sender_user_id'],
+    threadId: row['conversation_id'],
+    senderUserId: row['sender_id'],
     text: row['body'],
     createdAt: row['created_at'],
     readAt: row['read_at'],
@@ -748,8 +748,8 @@ export async function acceptConnectionRequest(userId: string, requestId: string)
   }
   const [userA, userB] = [fromUserId, userId].sort();
 
-  // Branch point 4 (plan §1): one extra insert when the chat model is on,
-  // in the same transaction as the connection itself.
+  // The chat conversation is created on demand by the chat module
+  // (POST /api/chat/conversations), not here.
   const connection = await db.transaction(async (trx) => {
     // Conditional on 'pending' so two concurrent accepts can't both succeed.
     const flipped = await trx('student_connection_requests')
@@ -757,9 +757,6 @@ export async function acceptConnectionRequest(userId: string, requestId: string)
       .update({ status: 'accepted', responded_at: trx.fn.now() });
     if (!flipped) throw new AppError(409, 'Request already actioned', 'STUDENT_CONNECT_REQUEST_ALREADY_ACTIONED');
     const [row] = await trx('student_connections').insert({ user_a_id: userA, user_b_id: userB }).returning('*');
-    if (isChatModel()) {
-      await trx('student_chat_threads').insert({ connection_id: row['id'] });
-    }
     return row as Record<string, unknown>;
   });
 
@@ -875,110 +872,6 @@ export async function blockUser(userId: string, blockedUserId: string) {
 
   await logAudit(userId, 'STUDENT_USER_BLOCKED', { blockedUserId }, 'student_blocks', blockedUserId);
   return { message: 'User blocked' };
-}
-
-// ============================================================
-// Chat (Model B only) — every function starts with assertChatModelEnabled()
-// ============================================================
-async function assertThreadParticipant(userId: string, threadId: string): Promise<Record<string, unknown>> {
-  const thread = await db('student_chat_threads as t')
-    .join('student_connections as c', 't.connection_id', 'c.id')
-    .where('t.id', threadId)
-    .select('c.user_a_id', 'c.user_b_id')
-    .first() as Record<string, unknown> | undefined;
-  if (!thread) throw new AppError(404, 'Thread not found', 'STUDENT_CONNECT_THREAD_NOT_FOUND');
-  if (thread['user_a_id'] !== userId && thread['user_b_id'] !== userId) {
-    throw new AppError(403, 'Not a participant in this thread', 'FORBIDDEN');
-  }
-  return thread;
-}
-
-export async function listChatThreads(userId: string) {
-  assertChatModelEnabled();
-
-  const threads = await db('student_chat_threads as t')
-    .join('student_connections as c', 't.connection_id', 'c.id')
-    .where((b) => b.where('c.user_a_id', userId).orWhere('c.user_b_id', userId))
-    .select('t.id as thread_id', 'c.user_a_id', 'c.user_b_id') as Array<Record<string, unknown>>;
-
-  const results = await Promise.all(threads.map(async (t) => {
-    const otherUserId = (t['user_a_id'] === userId ? t['user_b_id'] : t['user_a_id']) as string;
-    const [profile, lastMessage, unreadRow] = await Promise.all([
-      db('student_profiles').where({ user_id: otherUserId }).select('first_name', 'course').first() as
-        Promise<{ first_name: string; course: string } | undefined>,
-      db('student_chat_messages').where({ thread_id: t['thread_id'] }).orderBy('created_at', 'desc').first() as
-        Promise<{ body: string; created_at: string } | undefined>,
-      db('student_chat_messages')
-        .where({ thread_id: t['thread_id'], read_at: null })
-        .andWhereNot('sender_user_id', userId)
-        .count({ total: '*' })
-        .first() as Promise<{ total: string | number } | undefined>,
-    ]);
-
-    return {
-      id: t['thread_id'],
-      otherUserId,
-      firstName: profile?.first_name ?? null,
-      course: profile?.course ?? null,
-      lastMessagePreview: lastMessage?.body ?? null,
-      lastMessageAt: lastMessage?.created_at ?? null,
-      unreadCount: Number(unreadRow?.total ?? 0),
-    };
-  }));
-
-  return results.sort((a, b) => {
-    const at = a.lastMessageAt ? new Date(a.lastMessageAt as string).getTime() : 0;
-    const bt = b.lastMessageAt ? new Date(b.lastMessageAt as string).getTime() : 0;
-    return bt - at;
-  });
-}
-
-export async function listChatMessages(userId: string, threadId: string, query: ListChatMessagesQueryDtoType) {
-  assertChatModelEnabled();
-  await assertThreadParticipant(userId, threadId);
-
-  const qb = db('student_chat_messages').where({ thread_id: threadId }).orderBy('created_at', 'desc').limit(query.limit ?? 30);
-  if (query.before) qb.andWhere('created_at', '<', query.before);
-  const rows = await qb;
-
-  return (rows as Array<Record<string, unknown>>).reverse().map(mapChatMessageRow);
-}
-
-export async function sendChatMessage(userId: string, threadId: string, text: string) {
-  assertChatModelEnabled();
-  const thread = await assertThreadParticipant(userId, threadId);
-  const recipientId = (thread['user_a_id'] === userId ? thread['user_b_id'] : thread['user_a_id']) as string;
-  if (await eitherBlocked(userId, recipientId)) {
-    throw new AppError(403, 'You cannot message this user', 'STUDENT_CONNECT_BLOCKED');
-  }
-
-  const [row] = await db('student_chat_messages')
-    .insert({ thread_id: threadId, sender_user_id: userId, body: text })
-    .returning('*');
-
-  const senderProfile = await db('student_profiles').where({ user_id: userId }).select('first_name').first() as
-    { first_name: string } | undefined;
-  await notificationsService.create(
-    recipientId,
-    'STUDENT_CHAT_MESSAGE',
-    `${senderProfile?.first_name ?? 'A student'} sent you a message.`,
-    threadId,
-  );
-  await logAudit(userId, 'STUDENT_CHAT_MESSAGE_SENT', {}, 'student_chat_messages', row['id'] as string);
-
-  return mapChatMessageRow(row as Record<string, unknown>);
-}
-
-export async function markThreadRead(userId: string, threadId: string) {
-  assertChatModelEnabled();
-  await assertThreadParticipant(userId, threadId);
-
-  await db('student_chat_messages')
-    .where({ thread_id: threadId, read_at: null })
-    .andWhereNot('sender_user_id', userId)
-    .update({ read_at: db.fn.now() });
-
-  return { message: 'Marked as read' };
 }
 
 // ============================================================
@@ -1171,11 +1064,11 @@ export async function rejectVerification(userId: string, adminId: string, reason
 
 export async function getThreadForModeration(adminId: string, threadId: string) {
   assertChatModelEnabled();
-  const thread = await db('student_chat_threads').where({ id: threadId }).first();
+  const thread = await db('chat_conversations').where({ id: threadId, context_type: 'student_connect' }).first();
   if (!thread) throw new AppError(404, 'Thread not found', 'STUDENT_CONNECT_THREAD_NOT_FOUND');
 
-  const messages = await db('student_chat_messages').where({ thread_id: threadId }).orderBy('created_at', 'asc');
-  await logAudit(adminId, 'STUDENT_CHAT_THREAD_VIEWED_BY_ADMIN', {}, 'student_chat_threads', threadId);
+  const messages = await db('chat_messages').where({ conversation_id: threadId }).orderBy('created_at', 'asc');
+  await logAudit(adminId, 'STUDENT_CHAT_THREAD_VIEWED_BY_ADMIN', {}, 'chat_conversations', threadId);
 
   return (messages as Array<Record<string, unknown>>).map(mapChatMessageRow);
 }
@@ -1202,7 +1095,7 @@ export async function getAdminStats() {
     countOf(db('student_connections')),
     countOf(db('student_connection_requests').where('status', 'pending')),
     countOf(db('student_reports').where('status', 'open')),
-    isChatModel() ? countOf(db('student_chat_threads')) : Promise.resolve(null),
+    isChatModel() ? countOf(db('chat_conversations').where('context_type', 'student_connect')) : Promise.resolve(null),
     countOf(db('student_profiles').where({ mentor_status: 'pending', is_active: true })),
   ]);
 
@@ -1401,14 +1294,14 @@ export async function adminListReports(query: AdminListReportsQueryDtoType) {
 
   const dataQuery = baseQuery()
     .leftJoin('users as au', 'r.resolved_by', 'au.id')
-    .leftJoin('student_chat_messages as m', 'r.message_id', 'm.id')
+    .leftJoin('chat_messages as m', 'r.message_id', 'm.id')
     .select(
       'r.*',
       'ru.display_name as reporter_display_name', 'ru.user_name as reporter_user_name', 'ru.avatar as reporter_avatar',
       'tu.display_name as target_display_name', 'tu.user_name as target_user_name', 'tu.avatar as target_avatar',
       'tp.first_name as target_first_name', 'tp.is_active as target_is_active',
       'au.display_name as resolved_by_name',
-      'm.thread_id as message_thread_id', 'm.body as message_body',
+      'm.conversation_id as message_thread_id', 'm.body as message_body',
     )
     .orderBy('r.created_at', sortDir)
     .limit(limit)
@@ -1541,7 +1434,7 @@ async function resolveVerificationDocument(userId: string, filename: string): Pr
 /** Owner or ADMIN only; everyone else gets a 404 (not 403) so the endpoint
  * doesn't reveal whether another student attached a document. */
 export async function getVerificationDocumentFile(requester: { sub: string; role: string }, targetUserId: string) {
-  if (requester.sub !== targetUserId && requester.role !== 'ADMIN') {
+  if (requester.sub !== targetUserId && !isAdminRole(requester.role)) {
     throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
   }
 

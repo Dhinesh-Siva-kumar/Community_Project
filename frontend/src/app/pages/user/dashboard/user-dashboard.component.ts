@@ -41,6 +41,7 @@ import {
   PaginatedResponse,
 } from '../../../core/models';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
+import { ProfileLinkDirective } from '../../../shared/directives/profile-link.directive';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { ProfileTabsComponent, ProfileTab } from '../../../shared/components/profile-tabs/profile-tabs.component';
@@ -109,7 +110,7 @@ interface AnimatedStat {
 @Component({
   selector: 'app-user-dashboard',
   standalone: true,
-  imports: [PostVideoComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, DatePipe, ImageUrlPipe, ImageErrorHandlerDirective, ScrollLockDirective, ProfileTabsComponent, EventDateBadgeComponent, TranslatePipe, InlineSpinnerComponent, ShareModalComponent],
+  imports: [PostVideoComponent, CommonModule, RouterLink, FormsModule, ReactiveFormsModule, DatePipe, ImageUrlPipe, ImageErrorHandlerDirective, ScrollLockDirective, ProfileTabsComponent, EventDateBadgeComponent, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ProfileLinkDirective],
   templateUrl: './user-dashboard.component.html',
   styleUrls: ['./user-dashboard.component.scss'],
 })

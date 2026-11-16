@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ChatService } from '../../../core/services/chat.service';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { DiscoveryService } from '../../../core/services/discovery.service';
@@ -39,6 +40,7 @@ type SortOrder = 'relevant' | 'latest';
 export class SearchResultsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private chat = inject(ChatService);
   private discoveryService = inject(DiscoveryService);
   private geographyService = inject(GeographyService);
   private toast = inject(ToastService);
@@ -225,12 +227,15 @@ export class SearchResultsComponent implements OnInit {
     this.toast.info('user.search.saveAlertComingSoon');
   }
 
-  connectWithMember(): void {
-    this.toast.info('user.search.connectComingSoon');
+  messageMember(member: MemberPreview): void {
+    this.chat.startConversation(member.id, 'direct').subscribe({
+      next: (conv) => this.router.navigate(['/user/messages', conv.id]),
+      error: () => this.toast.error('messages.startFailed'),
+    });
   }
 
-  viewMemberProfile(): void {
-    this.toast.info('user.search.profileComingSoon');
+  viewMemberProfile(member: MemberPreview): void {
+    this.router.navigate(['/profile', member.id]);
   }
 
   reportModalOpen = signal(false);

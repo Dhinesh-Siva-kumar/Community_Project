@@ -27,3 +27,6 @@ mobile-app/android/**/*.keystore
 mobile-app/ios/Pods/
 mobile-app/ios/Flutter/ephemeral/
 mobile-app/env/dev.json
+
+# Local dev notes with test-account passwords (never commit)
+dev-local/
