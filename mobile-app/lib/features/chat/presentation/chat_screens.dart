@@ -18,21 +18,25 @@ export 'chat_thread_screen.dart';
 
 /// The Messages page: every conversation, newest first, plus "New message".
 class MessagesScreen extends ConsumerWidget {
-  const MessagesScreen({super.key});
+  const MessagesScreen({super.key, this.basePath = AppRoutes.messages});
+
+  /// Which shell this page is mounted in, so threads open alongside it:
+  /// `/messages` for members, `/admin/messages` for the console.
+  final String basePath;
 
   Future<void> _newMessage(BuildContext context) async {
     final conv = await Navigator.of(context).push<ChatConversation>(
       MaterialPageRoute(builder: (_) => const NewMessageScreen()),
     );
     if (conv != null && context.mounted) {
-      await context.push(AppRoutes.messageThread(conv.id), extra: conv.otherName);
+      await context.push('$basePath/${Uri.encodeComponent(conv.id)}', extra: conv.otherName);
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(title: Text(tr('Messages'))),
-        body: const SafeArea(child: ChatInboxList()),
+        body: SafeArea(child: ChatInboxList(basePath: basePath)),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _newMessage(context),
           icon: const Icon(Icons.edit_square),
@@ -44,7 +48,11 @@ class MessagesScreen extends ConsumerWidget {
 /// One row per conversation, newest first, with a search box. Updates live.
 /// Used by the Messages page and the Student Connect Chats tab.
 class ChatInboxList extends ConsumerStatefulWidget {
-  const ChatInboxList({super.key});
+  const ChatInboxList({super.key, this.basePath = AppRoutes.messages});
+
+  /// Prefix the opened thread is pushed under (see [MessagesScreen.basePath]).
+  /// Student Connect's Chats tab keeps the member default.
+  final String basePath;
 
   @override
   ConsumerState<ChatInboxList> createState() => _ChatInboxListState();
@@ -108,7 +116,7 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
                     padding: const EdgeInsets.all(24),
                     child: Text(tr('No conversations match your search.'), textAlign: TextAlign.center),
                   ),
-                for (final t in shown) _InboxRow(thread: t),
+                for (final t in shown) _InboxRow(thread: t, basePath: widget.basePath),
               ]);
             },
           ),
@@ -119,9 +127,10 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
 }
 
 class _InboxRow extends ConsumerWidget {
-  const _InboxRow({required this.thread});
+  const _InboxRow({required this.thread, required this.basePath});
 
   final ChatConversation thread;
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -156,7 +165,7 @@ class _InboxRow extends ConsumerWidget {
           ],
         ),
         onTap: () async {
-          await context.push(AppRoutes.messageThread(t.id), extra: t.otherName);
+          await context.push('$basePath/${Uri.encodeComponent(t.id)}', extra: t.otherName);
           ref.invalidate(chatConversationsProvider);
         },
       ),

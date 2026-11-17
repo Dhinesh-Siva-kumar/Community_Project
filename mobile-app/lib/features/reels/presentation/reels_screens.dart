@@ -12,11 +12,19 @@ import 'reels_providers.dart';
 import 'widgets/reel_grid.dart';
 import 'widgets/reel_page.dart';
 import 'widgets/reel_sheets.dart';
+import 'widgets/reel_upload_banner.dart';
 
 /// The Reels tab: a full-screen vertical feed with For you / Trending /
 /// Latest on top. The shell hides its app bar on this tab.
+///
+/// [basePath] is where this screen's own links (create, explore) and the
+/// reels it shows (hashtag chips, owner-edit) navigate under — `/reels`
+/// normally, or `/admin/reels/watch` when the admin console reuses this
+/// screen (see AppRoutes.adminReelsWatch / app_router.dart).
 class ReelsScreen extends ConsumerWidget {
-  const ReelsScreen({super.key});
+  const ReelsScreen({super.key, this.basePath = AppRoutes.reels});
+
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,8 +46,14 @@ class ReelsScreen extends ConsumerWidget {
               : Stack(
                   children: [
                     // Keyed by tab so each tab keeps its own position.
-                    _ReelPager(key: ValueKey(tab), provider: reelFeedProvider(tab), emptyText: tr('No reels here yet.')),
-                    SafeArea(child: _FeedTopBar(tab: tab)),
+                    _ReelPager(
+                      key: ValueKey(tab),
+                      provider: reelFeedProvider(tab),
+                      emptyText: tr('No reels here yet.'),
+                      basePath: basePath,
+                    ),
+                    SafeArea(child: _FeedTopBar(tab: tab, basePath: basePath)),
+                    const SafeArea(child: Padding(padding: EdgeInsets.only(top: 52), child: ReelUploadBanner())),
                   ],
                 ),
         ),
@@ -49,9 +63,10 @@ class ReelsScreen extends ConsumerWidget {
 }
 
 class _FeedTopBar extends ConsumerWidget {
-  const _FeedTopBar({required this.tab});
+  const _FeedTopBar({required this.tab, required this.basePath});
 
   final ReelFeedTab tab;
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,13 +101,13 @@ class _FeedTopBar extends ConsumerWidget {
               tooltip: tr('Create a reel'),
               color: Colors.white,
               icon: const Icon(Icons.add_box_outlined, shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
-              onPressed: () => context.push(AppRoutes.reelCreate),
+              onPressed: () => context.push(AppRoutes.reelCreateFrom(basePath)),
             ),
           IconButton(
             tooltip: tr('Explore reels'),
             color: Colors.white,
             icon: const Icon(Icons.search, shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
-            onPressed: () => context.push(AppRoutes.reelsExplore()),
+            onPressed: () => context.push(AppRoutes.reelsExploreFrom(basePath)),
           ),
         ],
       ),
@@ -146,11 +161,18 @@ class _TopTab extends StatelessWidget {
 
 /// A vertical, snap-to-page list of reels from any [ReelListController].
 class _ReelPager extends ConsumerStatefulWidget {
-  const _ReelPager({super.key, required this.provider, required this.emptyText, this.initialIndex = 0});
+  const _ReelPager({
+    super.key,
+    required this.provider,
+    required this.emptyText,
+    this.initialIndex = 0,
+    this.basePath = AppRoutes.reels,
+  });
 
   final AsyncNotifierProvider<ReelListController, ReelListState> provider;
   final String emptyText;
   final int initialIndex;
+  final String basePath;
 
   @override
   ConsumerState<_ReelPager> createState() => _ReelPagerState();
@@ -213,7 +235,7 @@ class _ReelPagerState extends ConsumerState<_ReelPager> {
               active: i == _index,
               preload: i == _index + 1,
               bottomInset: MediaQuery.paddingOf(context).bottom,
-              actions: reelActionsFor(context, ref, controller, reel),
+              actions: reelActionsFor(context, ref, controller, reel, basePath: widget.basePath),
             );
           },
           ),
@@ -226,10 +248,11 @@ class _ReelPagerState extends ConsumerState<_ReelPager> {
 /// Full-screen player for a list opened from a grid (explore, profile) or
 /// for one reel opened by id (`/reels/:id` — notifications, share links).
 class ReelViewerScreen extends ConsumerWidget {
-  const ReelViewerScreen({super.key, required this.reelId, this.args});
+  const ReelViewerScreen({super.key, required this.reelId, this.args, this.basePath = AppRoutes.reels});
 
   final String reelId;
   final ReelViewerArgs? args;
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -244,6 +267,7 @@ class ReelViewerScreen extends ConsumerWidget {
               provider: reelViewerProvider(source),
               emptyText: tr('This reel is no longer available.'),
               initialIndex: args?.index ?? 0,
+              basePath: basePath,
             ),
             SafeArea(
               child: Padding(
@@ -252,7 +276,7 @@ class ReelViewerScreen extends ConsumerWidget {
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   color: Colors.white,
                   icon: const Icon(Icons.arrow_back, shadows: [Shadow(color: Colors.black54, blurRadius: 6)]),
-                  onPressed: () => context.canPop() ? context.pop() : context.go(AppRoutes.reels),
+                  onPressed: () => context.canPop() ? context.pop() : context.go(basePath),
                 ),
               ),
             ),
@@ -271,20 +295,21 @@ class ReelViewerArgs {
   final int index;
 }
 
-void openReelViewer(BuildContext context, List<Reel> reels, int index) {
+void openReelViewer(BuildContext context, List<Reel> reels, int index, {String basePath = AppRoutes.reels}) {
   // Only reels with a playable video go into the swipe list.
   final playable = [for (final r in reels) if (r.videoUrl != null) r];
   final start = playable.indexWhere((r) => r.id == reels[index].id);
   if (start < 0) return;
-  context.push(AppRoutes.reelDetail(reels[index].id), extra: ReelViewerArgs(playable, start));
+  context.push(AppRoutes.reelDetailFrom(basePath, reels[index].id), extra: ReelViewerArgs(playable, start));
 }
 
 // ── Explore / search ──────────────────────────────────────────────────────
 
 class ReelsExploreScreen extends ConsumerStatefulWidget {
-  const ReelsExploreScreen({super.key, this.initialHashtag});
+  const ReelsExploreScreen({super.key, this.initialHashtag, this.basePath = AppRoutes.reels});
 
   final String? initialHashtag;
+  final String basePath;
 
   @override
   ConsumerState<ReelsExploreScreen> createState() => _ReelsExploreScreenState();
@@ -348,6 +373,7 @@ class _ReelsExploreScreenState extends ConsumerState<ReelsExploreScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ReelUploadBanner(),
           if (categories.isNotEmpty)
             SizedBox(
               height: 52,
@@ -369,8 +395,8 @@ class _ReelsExploreScreenState extends ConsumerState<ReelsExploreScreen> {
             ),
           Expanded(
             child: _query.isEmpty
-                ? _ExploreHome(explore: explore, onHashtag: _pickHashtag)
-                : _SearchResults(query: _query),
+                ? _ExploreHome(explore: explore, onHashtag: _pickHashtag, basePath: widget.basePath)
+                : _SearchResults(query: _query, basePath: widget.basePath),
           ),
         ],
       ),
@@ -379,10 +405,11 @@ class _ReelsExploreScreenState extends ConsumerState<ReelsExploreScreen> {
 }
 
 class _ExploreHome extends ConsumerWidget {
-  const _ExploreHome({required this.explore, required this.onHashtag});
+  const _ExploreHome({required this.explore, required this.onHashtag, required this.basePath});
 
   final AsyncValue<ReelExplore> explore;
   final ValueChanged<String> onHashtag;
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -429,7 +456,7 @@ class _ExploreHome extends ConsumerWidget {
                       separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (context, i) => SizedBox(
                         width: 124,
-                        child: ReelGridTile(reel: data.featured[i], onTap: () => openReelViewer(context, data.featured, i)),
+                        child: ReelGridTile(reel: data.featured[i], onTap: () => openReelViewer(context, data.featured, i, basePath: basePath)),
                       ),
                     ),
                   ),
@@ -442,7 +469,7 @@ class _ExploreHome extends ConsumerWidget {
                   sliver: SliverGrid(
                     gridDelegate: reelGridDelegate,
                     delegate: SliverChildBuilderDelegate(
-                      (context, i) => ReelGridTile(reel: data.trending[i], onTap: () => openReelViewer(context, data.trending, i)),
+                      (context, i) => ReelGridTile(reel: data.trending[i], onTap: () => openReelViewer(context, data.trending, i, basePath: basePath)),
                       childCount: data.trending.length,
                     ),
                   ),
@@ -464,15 +491,17 @@ class _ExploreHome extends ConsumerWidget {
 }
 
 class _SearchResults extends ConsumerWidget {
-  const _SearchResults({required this.query});
+  const _SearchResults({required this.query, required this.basePath});
 
   final ReelQuery query;
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ReelGrid(
       provider: reelSearchProvider(query),
       emptyText: query.hashtag != null ? tr('No reels with this hashtag yet.') : tr('No reels match your search.'),
+      basePath: basePath,
     );
   }
 }
@@ -504,18 +533,25 @@ class MyReelsScreen extends ConsumerWidget {
                 label: Text(tr('New reel')),
               )
             : null,
-        body: TabBarView(
+        body: Column(
           children: [
-            ReelGrid(
-              provider: myReelsProvider(MyReelsList.mine),
-              emptyText: tr("You haven't posted any reels yet. Tap New reel to create one."),
-              showStatus: true,
-              // Drafts, failures and rejections open the editor instead of the player.
-              onOpen: (context, reels, i) => reels[i].isLive || reels[i].status == ReelStatus.pending
-                  ? openReelViewer(context, reels, i)
-                  : context.push(AppRoutes.reelEdit(reels[i].id)),
+            const ReelUploadBanner(),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  ReelGrid(
+                    provider: myReelsProvider(MyReelsList.mine),
+                    emptyText: tr("You haven't posted any reels yet. Tap New reel to create one."),
+                    showStatus: true,
+                    // Drafts, failures and rejections open the editor instead of the player.
+                    onOpen: (context, reels, i) => reels[i].isLive || reels[i].status == ReelStatus.pending
+                        ? openReelViewer(context, reels, i)
+                        : context.push(AppRoutes.reelEdit(reels[i].id)),
+                  ),
+                  ReelGrid(provider: myReelsProvider(MyReelsList.saved), emptyText: tr('Reels you save appear here.')),
+                ],
+              ),
             ),
-            ReelGrid(provider: myReelsProvider(MyReelsList.saved), emptyText: tr('Reels you save appear here.')),
           ],
         ),
       ),

@@ -5,6 +5,7 @@ import { Subscription, timer } from 'rxjs';
 import { MyReelsResponse, Reel, ReelStatus } from '../../../../core/models';
 import { ReelService } from '../../../../core/services/reel.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ReelUploadBannerComponent } from '../../../../shared/components/reel-upload-banner/reel-upload-banner.component';
 import { ReelTileComponent } from '../reel-tile/reel-tile.component';
 
 const PAGE_SIZE = 24;
@@ -19,7 +20,7 @@ const STATUS_FILTERS: ReelStatus[] = ['APPROVED', 'PENDING', 'DRAFT', 'PROCESSIN
 @Component({
   selector: 'app-my-reels',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, ReelTileComponent],
+  imports: [RouterLink, TranslatePipe, ReelTileComponent, ReelUploadBannerComponent],
   templateUrl: './my-reels.component.html',
   styleUrls: ['./my-reels.component.scss'],
 })

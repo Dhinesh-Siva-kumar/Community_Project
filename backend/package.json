@@ -18,7 +18,8 @@
     "backfill:business-latlng": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-business-latlng.ts",
     "backfill:business-hours": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-business-opening-hours.ts",
     "delete:user": "ts-node --project tsconfig.json -r dotenv/config scripts/delete-user-permanently.ts",
-    "create:tamilya-community": "ts-node --project tsconfig.json -r dotenv/config scripts/create-tamilya-community.ts"
+    "create:tamilya-community": "ts-node --project tsconfig.json -r dotenv/config scripts/create-tamilya-community.ts",
+    "backfill:reel-dimensions": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-reel-dimensions.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

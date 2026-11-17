@@ -96,7 +96,13 @@ final pushServiceProvider = Provider<PushService>((ref) {
   final service = PushService(
     ref.watch(appConfigProvider),
     ref.watch(chatRepositoryProvider),
-    (id) => ref.read(routerProvider).push(AppRoutes.messageThread(id)),
+    // Admins read the same conversation under /admin/**; pushing the member
+    // path would just bounce them back to the console dashboard.
+    (id) => ref.read(routerProvider).push(
+          (ref.read(currentUserProvider)?.isAdmin ?? false)
+              ? AppRoutes.adminMessageThread(id)
+              : AppRoutes.messageThread(id),
+        ),
   );
   ref.listen(currentUserProvider, (prev, user) {
     if (user != null && prev == null) unawaited(service.start());

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/network_image_box.dart';
 import '../../domain/reel.dart';
 import '../reels_providers.dart';
@@ -20,7 +21,14 @@ const reelGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
 /// A paged grid of reels from any [ReelListController]; tapping a tile
 /// opens the full-screen viewer on that list.
 class ReelGrid extends ConsumerWidget {
-  const ReelGrid({super.key, required this.provider, required this.emptyText, this.showStatus = false, this.onOpen});
+  const ReelGrid({
+    super.key,
+    required this.provider,
+    required this.emptyText,
+    this.showStatus = false,
+    this.onOpen,
+    this.basePath = AppRoutes.reels,
+  });
 
   final AsyncNotifierProvider<ReelListController, ReelListState> provider;
   final String emptyText;
@@ -28,8 +36,11 @@ class ReelGrid extends ConsumerWidget {
   /// Show each reel's moderation status (the member's own reels).
   final bool showStatus;
 
-  /// Overrides what tapping a tile does (default: the full-screen viewer).
+  /// Overrides what tapping a tile does (default: the full-screen viewer,
+  /// opened under [basePath]).
   final void Function(BuildContext context, List<Reel> reels, int index)? onOpen;
+
+  final String basePath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,7 +76,9 @@ class ReelGrid extends ConsumerWidget {
                             showStatus: showStatus,
                             // Own unfinished reels have no video yet but can still be opened.
                             alwaysTappable: onOpen != null,
-                            onTap: () => (onOpen ?? openReelViewer)(context, state.items, i),
+                            onTap: () => onOpen != null
+                                ? onOpen!(context, state.items, i)
+                                : openReelViewer(context, state.items, i, basePath: basePath),
                           ),
                           childCount: state.items.length,
                         ),

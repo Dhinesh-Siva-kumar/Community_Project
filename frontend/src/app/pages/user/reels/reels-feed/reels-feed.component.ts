@@ -27,7 +27,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ShareModalComponent } from '../../../../shared/components/share-modal/share-modal.component';
 import { ReportModalComponent } from '../../../../shared/components/report-modal/report-modal.component';
+import { ReelUploadBannerComponent } from '../../../../shared/components/reel-upload-banner/reel-upload-banner.component';
 import { ReportReason } from '../../../../shared/constants/report-reasons';
+import { ReelFitMode, reelFitMode } from '../../../../shared/utils/reel-fit';
 import { ReelCommentsComponent } from '../reel-comments/reel-comments.component';
 
 const MUTE_KEY = 'reels.muted';
@@ -46,7 +48,7 @@ const MUTE_KEY = 'reels.muted';
 @Component({
   selector: 'app-reels-feed',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, ImageUrlPipe, ShareModalComponent, ReportModalComponent, ReelCommentsComponent],
+  imports: [RouterLink, TranslatePipe, ImageUrlPipe, ShareModalComponent, ReportModalComponent, ReelCommentsComponent, ReelUploadBannerComponent],
   templateUrl: './reels-feed.component.html',
   styleUrls: ['./reels-feed.component.scss'],
 })
@@ -70,6 +72,9 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     { id: 'trending', label: 'user.reels.tabs.trending' },
     { id: 'latest', label: 'user.reels.tabs.latest' },
   ];
+
+  /** `/user/reels` normally; `/admin/reels/watch` when the admin console reuses this page (see app.routes.ts). */
+  base = (this.route.snapshot.data['base'] as string | undefined) ?? '/user/reels';
 
   config = this.reelService.config;
   tab = signal<ReelFeedTab>('forYou');
@@ -222,6 +227,11 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Whether this slide gets a real <video> (active reel ± 1). */
   shouldLoad(index: number): boolean {
     return Math.abs(index - this.activeIndex()) <= 1;
+  }
+
+  /** 'cover' fills the player edge-to-edge; 'contain' shows the whole frame over a blurred backdrop. */
+  fitMode(reel: Reel): ReelFitMode {
+    return reelFitMode(reel.width, reel.height);
   }
 
   private videos(): HTMLVideoElement[] {

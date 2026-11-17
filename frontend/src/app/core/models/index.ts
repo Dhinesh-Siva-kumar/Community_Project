@@ -1041,6 +1041,7 @@ export interface SharedReelCard {
   caption?: string | null;
   coverUrl?: string | null;
   durationMs?: number | null;
+  aspectRatio?: number | null;
   user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
 
@@ -1237,6 +1238,14 @@ export interface Reel {
   durationMs: number | null;
   width: number | null;
   height: number | null;
+  /** width / height of the processed video; null when unknown. Near-9:16 sources fill the player (cover); wider sources show the whole frame (contain) — see shared/utils/reel-fit.ts. */
+  aspectRatio: number | null;
+  /** Pre-transcode source dimensions (owner/admin only). */
+  sourceWidth?: number | null;
+  sourceHeight?: number | null;
+  /** Percentage (0-100) of the frame to keep centered when the player crops it (cover mode only). */
+  coverFocusX: number;
+  coverFocusY: number;
   isMuted: boolean;
   /** Background music mixed into the video (credit only; the audio is baked in). */
   music: { id: string | null; title: string; artist: string; credit: string | null } | null;
@@ -1280,6 +1289,8 @@ export interface ReelConfig {
   maxHashtags: number;
   acceptedMimeTypes: string[];
   viewMinWatchMs: number;
+  minWidth: number;
+  minHeight: number;
 }
 
 export interface ReelExplore {
@@ -1304,18 +1315,32 @@ export interface ReelAdminStats {
   ffmpegAvailable: boolean;
 }
 
-/** Edit decisions sent with the source file; the server does the actual cut. */
+/**
+ * Edit decisions sent with the source file (the server does the actual cut),
+ * plus the publish details. There is no separate draft step for a new
+ * upload: this is the only payload the create flow ever sends, and the
+ * reel auto-publishes once processing finishes.
+ */
 export interface ReelUploadOptions {
   trimStartMs: number;
   trimEndMs: number;
   muted: boolean;
   coverTimeMs: number;
+  /** Percentage (0-100), default 50 (center). Only meaningful on the axis object-fit: cover crops. */
+  coverFocusX?: number;
+  coverFocusY?: number;
   trackId?: string | null;
   trackStartMs?: number;
   /** 0–100 */
   originalVolume?: number;
   /** 0–100 */
   musicVolume?: number;
+  caption?: string;
+  hashtags?: string[];
+  categoryId?: number | null;
+  location?: string | null;
+  visibility: ReelVisibility;
+  rightsConfirmed: true;
 }
 
 /** A licensed track in the admin-curated music library. */

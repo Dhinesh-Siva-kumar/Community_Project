@@ -62,6 +62,7 @@ class NavConfig {
     more: [
       MoreItem('Reels', Icons.slow_motion_video_rounded, AppRoutes.adminReels, section: 'Moderation'),
       MoreItem('Reports', Icons.flag_rounded, AppRoutes.adminReports, section: 'Moderation'),
+      MoreItem('Messages', Icons.chat_rounded, AppRoutes.adminMessages, section: 'Manage'),
       MoreItem('Business', Icons.storefront_rounded, AppRoutes.adminBusiness, section: 'Manage'),
       MoreItem('Jobs', Icons.work_rounded, AppRoutes.adminJobs, section: 'Manage'),
       MoreItem('Events', Icons.event_rounded, AppRoutes.adminEvents, section: 'Manage'),

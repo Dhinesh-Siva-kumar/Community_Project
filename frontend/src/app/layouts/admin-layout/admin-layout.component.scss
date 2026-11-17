@@ -904,3 +904,61 @@ $_sb-active-text:    $color-primary-dark;
     animation: none;
   }
 }
+
+// ============================================================
+// CHAT THREAD MODE — an open conversation owns the phone screen
+// Mirrors the user shell: while an admin has a conversation open, the header
+// and bottom tab bar step aside so the thread runs the full height of the
+// display. Toggled by LayoutService.hideMobileNav.
+//
+// The 760px breakpoint matches the one the chat surfaces use, so the overlay
+// that takes over the screen and the chrome that hides switch at the same width.
+// ============================================================
+
+.main-wrapper--no-mobile-nav {
+  @media (max-width: 760px) {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      padding: 0;
+      min-height: 100dvh;
+    }
+  }
+}
+
+// ============================================================
+// IMMERSIVE MODE — full-bleed pages (Reels feed, reused from /user/reels)
+// The page owns the whole content area: no padding, and on phones the top
+// header steps aside so the video can run from the top of the screen down to
+// the bottom tab bar. Toggled by LayoutService.immersive. Mirrors
+// user-layout.component.scss's identical block — the sidebar is left
+// visible on desktop, unlike the member layout, which has none.
+// ============================================================
+.main-wrapper--immersive {
+  .main-content {
+    padding: 0;
+    background: #000;
+  }
+
+  @include media-lg-max {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      min-height: 100dvh;
+      padding-bottom: 0;
+    }
+  }
+}
+
+// The tab bar is a sibling of .main-wrapper, not a child, so it cannot be
+// reached from the rule above — it carries its own flag instead.
+.bottom-tab-bar--hidden {
+  @media (max-width: 760px) {
+    transform: translateY(100%) !important;
+    visibility: hidden !important;
+  }
+}

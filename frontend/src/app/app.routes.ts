@@ -1,10 +1,24 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { Router, Routes, UrlMatcher } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { userGuard } from './core/guards/user.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { noAdminGuard } from './core/guards/no-admin.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+
+/**
+ * Matches both `messages` and `messages/:conversationId` in one route, so
+ * switching conversation reuses the page (two separate routes would destroy and
+ * rebuild it, reloading the inbox each time). Shared by the member shell
+ * (`/user/messages`) and the admin console (`/admin/messages`) — it only ever
+ * sees the segments below its parent, so the same matcher serves both.
+ */
+const messagesMatcher: UrlMatcher = (segments) => {
+  if (segments[0]?.path !== 'messages' || segments.length > 2) return null;
+  return segments[1]
+    ? { consumed: segments, posParams: { conversationId: segments[1] } }
+    : { consumed: segments };
+};
 
 export const routes: Routes = [
   {
@@ -105,6 +119,19 @@ export const routes: Routes = [
             (m) => m.AdminDashboardComponent
           ),
       },
+      // Admins chat from inside the console, reusing the member Messages page.
+      // `base` tells it which prefix to navigate with (see MessagesComponent).
+      // Member discovery still goes through /users/members, which only ever
+      // returns role USER — so an admin can reach any member, but never the
+      // other way round from a search.
+      {
+        matcher: messagesMatcher,
+        data: { base: '/admin/messages' },
+        loadComponent: () =>
+          import('./pages/user/messages/messages.component').then(
+            (m) => m.MessagesComponent
+          ),
+      },
       {
         path: 'community',
         loadComponent: () =>
@@ -131,6 +158,43 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin/reels/admin-reels.component').then(
             (m) => m.AdminReelsComponent
+          ),
+      },
+      // The console's own copy of the member Reels feed/create/explore pages
+      // — same components as /user/reels, told to navigate under this prefix
+      // via `data.base` (see ReelsFeedComponent etc.). adminGuard (above)
+      // already admits only admins; no extra guard needed. Fixed paths
+      // first — ':id' would otherwise swallow 'create'/'explore'.
+      {
+        path: 'reels/watch',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
+        path: 'reels/watch/create',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reel-create/reel-create.component').then(
+            (m) => m.ReelCreateComponent
+          ),
+      },
+      {
+        path: 'reels/watch/explore',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-explore/reels-explore.component').then(
+            (m) => m.ReelsExploreComponent
+          ),
+      },
+      {
+        path: 'reels/watch/:id',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
           ),
       },
       {
@@ -331,15 +395,8 @@ export const routes: Routes = [
             (m) => m.UserJobsComponent
           ),
       },
-      // One route for `messages` and `messages/:conversationId`, so switching conversation reuses the
-      // page (two separate routes would destroy and rebuild it, reloading the inbox each time).
       {
-        matcher: (segments) => {
-          if (segments[0]?.path !== 'messages' || segments.length > 2) return null;
-          return segments[1]
-            ? { consumed: segments, posParams: { conversationId: segments[1] } }
-            : { consumed: segments };
-        },
+        matcher: messagesMatcher,
         canActivate: [userGuard],
         loadComponent: () =>
           import('./pages/user/messages/messages.component').then(

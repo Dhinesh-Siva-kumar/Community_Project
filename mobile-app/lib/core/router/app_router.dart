@@ -100,6 +100,11 @@ abstract final class AppRoutes {
   static const adminNewUser = '/admin/users/new';
   static const myPosts = '/my-posts';
   static const messages = '/messages';
+
+  /// Admins chat from inside the console. A separate `/admin/**` path (rather
+  /// than sharing `/messages`) means the global admin/member redirect below
+  /// already lets admins in and keeps members out, with no special cases.
+  static const adminMessages = '/admin/messages';
   static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
   static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
   static String adminUniversity(int id) => '/admin/students/university/$id';
@@ -110,15 +115,35 @@ abstract final class AppRoutes {
   static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
   static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
+  static String adminMessageThread(String conversationId) =>
+      '$adminMessages/${Uri.encodeComponent(conversationId)}';
   static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
-  static String reelDetail(String id) => '/reels/${Uri.encodeComponent(id)}';
   static const myReels = '/profile/reels';
-  static const reelCreate = '/reels/create';
-  static String reelEdit(String id) => '/reels/${Uri.encodeComponent(id)}/edit';
 
-  /// Reels explore / search, optionally opened on a `#hashtag`.
-  static String reelsExplore({String? hashtag}) =>
-      hashtag == null ? '/reels/explore' : '/reels/explore?tag=${Uri.encodeQueryComponent(hashtag)}';
+  /// Reels, parameterised by a `base` prefix so the admin console can reuse
+  /// the same screens under its own path (see [adminReelsWatch] below) — the
+  /// same idea as [adminMessages]/[adminMessageThread] above. The zero-arg
+  /// members keep working unchanged for every existing member call site.
+  static String reelDetailFrom(String base, String id) => '$base/${Uri.encodeComponent(id)}';
+  static String reelEditFrom(String base, String id) => '${reelDetailFrom(base, id)}/edit';
+  static String reelCreateFrom(String base) => '$base/create';
+  static String reelsExploreFrom(String base, {String? hashtag}) =>
+      hashtag == null ? '$base/explore' : '$base/explore?tag=${Uri.encodeQueryComponent(hashtag)}';
+
+  static String reelDetail(String id) => reelDetailFrom(reels, id);
+  static String reelEdit(String id) => reelEditFrom(reels, id);
+  static String get reelCreate => reelCreateFrom(reels);
+  static String reelsExplore({String? hashtag}) => reelsExploreFrom(reels, hashtag: hashtag);
+
+  /// The console's own copy of the Reels feed/create/explore/viewer. A
+  /// separate `/admin/**` path (rather than sharing `/reels`) means the
+  /// global admin/member redirect above already lets admins in and keeps
+  /// members out, with no special cases.
+  static const adminReelsWatch = '/admin/reels/watch';
+  static String get adminReelCreate => reelCreateFrom(adminReelsWatch);
+  static String adminReelsExplore({String? hashtag}) => reelsExploreFrom(adminReelsWatch, hashtag: hashtag);
+  static String adminReelDetail(String id) => reelDetailFrom(adminReelsWatch, id);
+  static String adminReelEdit(String id) => reelEditFrom(adminReelsWatch, id);
 
   /// `/jobs/:id`, `/business/:id` or `/events/:id`.
   static String newListing(ListingKind kind) => '/${kind.api}/new';
@@ -263,14 +288,71 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      // The inbox keeps the bottom navigation (it is a More destination like
+      // Events/Jobs); the thread itself is deliberately left bare so an open
+      // conversation runs the full height of the screen, with only its own
+      // header — the same split the web shell now makes on phones.
       GoRoute(
         path: AppRoutes.messages,
-        builder: (_, _) => const MessagesScreen(),
+        builder: (_, _) => _more(NavConfig.user, const MessagesScreen()),
         routes: [
           GoRoute(
             path: ':conversationId',
             builder: (_, state) =>
                 ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      // The console's own copy of the same pair. Because this is an `/admin/**`
+      // path, the global redirect already admits admins and turns members away.
+      GoRoute(
+        path: AppRoutes.adminMessages,
+        builder: (_, _) => _more(NavConfig.admin, const MessagesScreen(basePath: AppRoutes.adminMessages)),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      // The console's own copy of the Reels feed/create/explore/viewer — same
+      // screens as the member `/reels*` routes above, told to navigate under
+      // this prefix via `basePath` (see ReelsScreen etc. in reels_screens.dart).
+      // Wrapped in `_more()` (bottom tab bar) only for the feed itself,
+      // matching the member Reels tab; create/explore/viewer/edit are plain
+      // full-screen pushes with no bottom nav, matching their member routes.
+      GoRoute(
+        path: AppRoutes.adminReelsWatch,
+        builder: (_, _) => _more(NavConfig.admin, const ReelsScreen(basePath: AppRoutes.adminReelsWatch)),
+        routes: [
+          GoRoute(
+            path: 'explore',
+            builder: (_, state) => ReelsExploreScreen(
+              initialHashtag: state.uri.queryParameters['tag'],
+              basePath: AppRoutes.adminReelsWatch,
+            ),
+          ),
+          GoRoute(
+            path: 'create',
+            builder: (_, _) => const ReelCreateScreen(basePath: AppRoutes.adminReelsWatch),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => ReelViewerScreen(
+              reelId: state.pathParameters['id']!,
+              args: state.extra as ReelViewerArgs?,
+              basePath: AppRoutes.adminReelsWatch,
+            ),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, state) => ReelCreateScreen(
+                  editReelId: state.pathParameters['id']!,
+                  basePath: AppRoutes.adminReelsWatch,
+                ),
+              ),
+            ],
           ),
         ],
       ),

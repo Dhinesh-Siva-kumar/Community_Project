@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/json_utils.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/extensions.dart';
@@ -197,6 +199,20 @@ class AdminReelsScreen extends StatelessWidget {
         child: Scaffold(
           appBar: AppBar(
             title: Text(tr('Reels')),
+            // Lets an admin browse/upload exactly like a member, reusing the
+            // same screens under /admin/reels/watch (see app_router.dart).
+            actions: [
+              IconButton(
+                tooltip: tr('Watch feed'),
+                icon: const Icon(Icons.play_circle_outline),
+                onPressed: () => context.push(AppRoutes.adminReelsWatch),
+              ),
+              IconButton(
+                tooltip: tr('Create a reel'),
+                icon: const Icon(Icons.add_box_outlined),
+                onPressed: () => context.push(AppRoutes.adminReelCreate),
+              ),
+            ],
             bottom: TabBar(tabs: [
               Tab(icon: const Icon(Icons.slow_motion_video), text: tr('Reels')),
               Tab(icon: const Icon(Icons.library_music_outlined), text: tr('Music')),

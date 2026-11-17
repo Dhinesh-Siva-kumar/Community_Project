@@ -359,6 +359,7 @@
     "loadMore": "Load more",
     "optimizing": "Optimizing image…",
     "sayHello": "Say hello — no messages yet.",
+    "openPhoto": "Open photo",
     "typeMessage": "Type a message",
     "send": "Send",
     "sendFailed": "Couldn't send your message — please try again.",
@@ -462,6 +463,7 @@
     "messages": "Messages",
     "reels": "Reels",
     "pendingReels": "Reels waiting for review",
+    "unreadMessages": "Unread messages",
     "studentConnect": "Student Connect",
     "students": "Students",
     "new": "NEW",
@@ -2664,6 +2666,8 @@
           "end": "End",
           "cover": "Cover",
           "coverHint": "Drag the white frame to choose the image shown before your reel plays.",
+          "repositionHint": "Drag the slider to reposition the part of the video kept in frame.",
+          "repositionHandle": "Reposition video",
           "audioOn": "Original sound on",
           "audioOff": "Sound muted",
           "audioHint": "Tap to keep or remove the video's sound",
@@ -2673,7 +2677,8 @@
           "uploading": "Uploading… {{percent}}%",
           "processing": "Processing your video. This usually takes under a minute.",
           "chooseAnother": "Choose another video",
-          "reason": "Reason:"
+          "reason": "Reason:",
+          "done": "Done"
         },
         "details": {
           "caption": "Caption",
@@ -2707,6 +2712,7 @@
           "upload": "The upload didn't finish. Check your connection and try again.",
           "retry": "Couldn't restart processing. Please upload the video again.",
           "invalidMedia": "This file isn't a video we can read. Please choose another one.",
+          "tooLowRes": "This video's resolution is too low. Please choose a higher-quality video.",
           "processing": "We couldn't process this video. Try again, or upload a different file."
         }
       },
@@ -4057,6 +4063,8 @@
       "results": "{{count}} reel(s)",
       "title": "Reels",
       "subtitle": "Review, moderate and feature short videos.",
+      "watchFeed": "Watch feed",
+      "createReel": "Create a reel",
       "disabled": "Reels is switched off on this server (REELS_ENABLED). Turn it on to manage reels here.",
       "ffmpegMissing": "ffmpeg is not installed on the server, so new reels can't be uploaded. Existing reels still play.",
       "stat": {

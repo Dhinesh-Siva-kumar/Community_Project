@@ -27,6 +27,8 @@ import {
   REEL_CAPTION_MAX,
   REEL_COMMENT_MAX,
   REEL_HASHTAG_MAX_COUNT,
+  REEL_MIN_HEIGHT,
+  REEL_MIN_WIDTH,
   REEL_SEEN_WINDOW_DAYS,
   REEL_VIEW_DEDUPE_HOURS,
   REEL_VIEW_MIN_WATCH_MS,
@@ -84,6 +86,8 @@ export function getConfig() {
     maxHashtags: REEL_HASHTAG_MAX_COUNT,
     acceptedMimeTypes: ['video/mp4', 'video/webm', 'video/quicktime'],
     viewMinWatchMs: REEL_VIEW_MIN_WATCH_MS,
+    minWidth: REEL_MIN_WIDTH,
+    minHeight: REEL_MIN_HEIGHT,
   };
 }
 
@@ -207,12 +211,17 @@ function formatReel(row: Row, extras: ReelExtras, viewer: Viewer) {
     // Moderation detail is only for the creator and admins.
     rejectionReason: privileged ? (row['rejection_reason'] ?? null) : null,
     processingError: privileged ? (extras.processingError ?? null) : null,
+    sourceWidth: privileged ? (row['source_width'] ?? null) : null,
+    sourceHeight: privileged ? (row['source_height'] ?? null) : null,
     publishWhenReady: privileged ? !!row['publish_when_ready'] : false,
     videoUrl,
     coverUrl,
     durationMs: row['duration_ms'] ?? null,
     width: row['width'] ?? null,
     height: row['height'] ?? null,
+    aspectRatio: row['aspect_ratio'] != null ? Number(row['aspect_ratio']) : null,
+    coverFocusX: Number(row['cover_focus_x'] ?? 50),
+    coverFocusY: Number(row['cover_focus_y'] ?? 50),
     isMuted: !!row['is_muted'],
     music: row['track_title']
       ? { id: row['track_id'] ?? null, title: row['track_title'], artist: row['track_artist'], credit: row['track_credit'] ?? null }
@@ -510,7 +519,10 @@ export async function assertCanUpload(userId: string, isAdmin: boolean): Promise
 
 /**
  * Registers an uploaded source file and queues it for processing. The reel
- * starts life as PROCESSING and private; the worker turns it into a DRAFT.
+ * starts life as PROCESSING; the worker turns it into a DRAFT and then,
+ * because `publish_when_ready` is always set here, immediately publishes it
+ * (PENDING for a member's public reel, APPROVED otherwise) — there is no
+ * draft resting state for a new upload.
  */
 export async function createFromUpload(
   userId: string,
@@ -519,13 +531,18 @@ export async function createFromUpload(
   edit: UploadReelDtoType,
   onQueued: () => void,
 ) {
+  if (edit.categoryId) await assertUsableCategory(edit.categoryId);
   const track = edit.trackId ? await getUsableTrack(edit.trackId) : null;
   const reelId = await db.transaction(async (trx) => {
     const [reel] = await trx('reels')
       .insert({
         user_id: userId,
         status: 'PROCESSING',
-        visibility: 'PUBLIC',
+        visibility: edit.visibility,
+        caption: edit.caption ?? '',
+        category_id: edit.categoryId ?? null,
+        location: edit.location ?? null,
+        publish_when_ready: true,
         source_file: sourceFile,
         size_bytes: sizeBytes,
         is_muted: edit.muted && !track,
@@ -536,9 +553,12 @@ export async function createFromUpload(
         track_start_ms: track ? edit.trackStartMs : 0,
         original_volume: edit.originalVolume,
         music_volume: edit.musicVolume,
+        cover_focus_x: edit.coverFocusX,
+        cover_focus_y: edit.coverFocusY,
       })
       .returning('id');
     const id = (reel as Row)['id'] as string;
+    if (edit.hashtags?.length) await setHashtags(trx, id, edit.hashtags);
     await trx('reel_processing_jobs').insert({
       reel_id: id,
       params: JSON.stringify({
@@ -1528,13 +1548,23 @@ export async function setFeatured(reelId: string, adminId: string, featured: boo
 // ---------------------------------------------------------------------------
 
 /** Deletes files that have outlived their retention period. */
-export async function sweepExpiredFiles(failedSourceHours: number, deletedMediaDays: number): Promise<void> {
+export async function sweepExpiredFiles(failedSourceHours: number, deletedMediaDays: number, sourceRetentionDays: number): Promise<void> {
   const staleSources = (await db('reels')
     .whereNotNull('source_file')
     .where(function () {
       this.where(function () {
         this.where('status', 'FAILED').where('updated_at', '<', db.raw(`now() - interval '${failedSourceHours} hours'`));
-      }).orWhereNotNull('deleted_at');
+      })
+        .orWhereNotNull('deleted_at')
+        // The original of a successfully processed reel is kept for a while (so
+        // it can be re-processed without a re-upload), then swept like any other.
+        .orWhere(function () {
+          this.whereNotIn('status', ['PROCESSING', 'FAILED']).where(
+            'created_at',
+            '<',
+            db.raw(`now() - interval '${sourceRetentionDays} days'`),
+          );
+        });
     })
     .select('id', 'source_file')
     .limit(200)) as Row[];
@@ -1565,6 +1595,7 @@ export interface SharedReelCard {
   caption?: string | null;
   coverUrl?: string | null;
   durationMs?: number | null;
+  aspectRatio?: number | null;
   user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
 
@@ -1589,6 +1620,7 @@ export async function sharedReelCards(reelIds: string[]): Promise<Map<string, Sh
       caption: (row['caption'] as string | null) ?? null,
       coverUrl: row['is_public_media'] && isSafeReelFile(row['cover_file']) ? publicMediaUrl(row['cover_file']) : null,
       durationMs: (row['duration_ms'] as number | null) ?? null,
+      aspectRatio: row['aspect_ratio'] != null ? Number(row['aspect_ratio']) : null,
       user: {
         id: row['user_id'] as string,
         userName: (row['user_name'] as string | null) ?? null,

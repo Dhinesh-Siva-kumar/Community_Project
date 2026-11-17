@@ -10,6 +10,7 @@ import '../../../../core/utils/media_url.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../domain/reel.dart';
 import '../reels_providers.dart';
+import 'reel_video_surface.dart';
 
 /// What the reel's buttons ask of the list that owns it.
 class ReelPageActions {
@@ -209,18 +210,16 @@ class _ReelPageState extends ConsumerState<ReelPage> with WidgetsBindingObserver
     final video = _video;
     final ready = video != null && video.value.isInitialized;
     final cover = ref.watch(mediaResolverProvider)(reel.coverUrl);
+    // Where to keep framed when the source doesn't match this 9:16 box — the
+    // member picked this in the editor; 50/50 is plain center, like before.
+    final focusAlignment = Alignment((reel.coverFocusX / 100) * 2 - 1, (reel.coverFocusY / 100) * 2 - 1);
 
     return ColoredBox(
       color: Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Cover first, so something shows while the video buffers.
-          if (cover != null && !ready) Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
-          if (ready)
-            Center(
-              child: AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
-            ),
+          ReelVideoSurface(video: video, coverUrl: cover, width: reel.width, height: reel.height, focusAlignment: focusAlignment),
           // On the web the video is an HTML element that would swallow taps and
           // swipes; the interceptor hands them back to Flutter (no-op on phones).
           PointerInterceptor(

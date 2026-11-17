@@ -1219,3 +1219,38 @@ $_sb-active-text:    $color-primary-dark;
     }
   }
 }
+
+// ============================================================
+// CHAT THREAD MODE — an open conversation owns the phone screen
+// Unlike immersive mode above, this also hides the bottom tab bar, so the
+// thread runs the full height of the display (WhatsApp/Telegram behaviour).
+// Toggled by LayoutService.hideMobileNav.
+//
+// The 760px breakpoint deliberately matches the one the chat surfaces use
+// (messages/chat-panel/chat-thread .scss): the overlay that takes over the
+// screen and the chrome that steps aside have to switch at the same width,
+// otherwise the nav would vanish while the chat is still a two-pane grid.
+// ============================================================
+
+.main-wrapper--no-mobile-nav {
+  @media (max-width: 760px) {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      padding: 0;
+      min-height: 100dvh;
+    }
+  }
+}
+
+// The tab bar is a sibling of .main-wrapper, not a child, so it cannot be
+// reached from the rule above — it carries its own flag instead. `!important`
+// matches the specificity of the media query that reveals it on phones.
+.bottom-tab-bar--hidden {
+  @media (max-width: 760px) {
+    transform: translateY(100%) !important;
+    visibility: hidden !important;
+  }
+}

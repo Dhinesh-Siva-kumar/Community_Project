@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../data/reels_repository.dart';
 import '../domain/reel.dart';
 
@@ -29,6 +32,123 @@ class ReelTabController extends Notifier<ReelFeedTab> {
 }
 
 final reelTabProvider = NotifierProvider<ReelTabController, ReelFeedTab>(ReelTabController.new);
+
+// ── Background upload (Instagram-style) ─────────────────────────────────────
+
+enum ReelUploadStatus { uploading, processing, done, error }
+
+/// State of the one background upload a member can have in flight at a time.
+class ReelUploadState {
+  const ReelUploadState({required this.status, this.progress = 0, this.reel, this.error});
+
+  final ReelUploadStatus status;
+  final double progress;
+  final Reel? reel;
+  final String? error;
+}
+
+/// `ReelCreateScreen` hands the upload off here instead of awaiting it
+/// locally, so it keeps running (and this state keeps updating) after the
+/// member is redirected away to the Reels feed. There is only ever one at a
+/// time — starting a new one replaces whatever was there.
+class ReelUploadController extends Notifier<ReelUploadState?> {
+  ReelSource? _source;
+  ReelEdit? _edit;
+  ReelDetails? _details;
+  Timer? _poll;
+
+  @override
+  ReelUploadState? build() {
+    // This provider deliberately isn't autoDispose (it must outlive the
+    // create screen), so — unlike every other reels provider — it is never
+    // incidentally cleared by widget unmount on logout. Without this, User
+    // 1's upload banner would leak into User 2's session on the same device.
+    ref.listen(authControllerProvider, (previous, next) {
+      _poll?.cancel();
+      _source = null;
+      _edit = null;
+      _details = null;
+      state = null;
+    });
+    return null;
+  }
+
+  Future<void> start(ReelSource source, ReelEdit edit, ReelDetails details) async {
+    _poll?.cancel();
+    _source = source;
+    _edit = edit;
+    _details = details;
+    state = const ReelUploadState(status: ReelUploadStatus.uploading);
+    try {
+      final reel = await ref.read(reelsRepositoryProvider).upload(
+            source,
+            edit,
+            details,
+            onProgress: (sent, total) {
+              if (total > 0) state = ReelUploadState(status: ReelUploadStatus.uploading, progress: sent / total);
+            },
+          );
+      _land(reel);
+    } on ApiException catch (e) {
+      state = ReelUploadState(status: ReelUploadStatus.error, error: _uploadMessage(e));
+    }
+  }
+
+  String _uploadMessage(ApiException e) => switch (e.code) {
+        'REEL_DAILY_LIMIT' => tr("You've reached today's upload limit. Try again tomorrow."),
+        'REELS_PUBLISHING_DISABLED' || 'REELS_PROCESSING_UNAVAILABLE' => tr("Uploading reels isn't available right now."),
+        'UPLOAD_LIMIT_FILE_SIZE' => tr('This video is too large.'),
+        'UPLOAD_INVALID_TYPE' => tr('Choose an MP4, MOV or WebM video.'),
+        // reelUploadLimiter (10 uploads / 10 min) answers 429 with a plain
+        // message and no `code` — its raw message is already accurate.
+        _ => e.statusCode == 413 ? tr('This video is too large.') : e.message,
+      };
+
+  void _land(Reel reel) {
+    state = ReelUploadState(
+      status: reel.status == ReelStatus.processing ? ReelUploadStatus.processing : ReelUploadStatus.done,
+      progress: 1,
+      reel: reel,
+    );
+    ref.invalidate(myReelsProvider(MyReelsList.mine));
+    if (reel.status == ReelStatus.processing) _startPolling(reel.id);
+  }
+
+  /// Checks every 3s until the server has finished (or given up on) the video.
+  void _startPolling(String reelId) {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) async {
+      try {
+        final reel = await ref.read(reelsRepositoryProvider).reel(reelId);
+        if (state?.reel?.id != reelId) return;
+        state = ReelUploadState(
+          status: reel.status == ReelStatus.processing ? ReelUploadStatus.processing : ReelUploadStatus.done,
+          progress: 1,
+          reel: reel,
+        );
+        if (reel.status != ReelStatus.processing) {
+          _poll?.cancel();
+          ref.invalidate(myReelsProvider(MyReelsList.mine));
+        }
+      } on ApiException {
+        // A dropped poll is retried on the next tick.
+      }
+    });
+  }
+
+  /// Re-runs the same upload with whatever was last sent.
+  Future<void> retry() async {
+    if (_source == null || _edit == null || _details == null) return;
+    await start(_source!, _edit!, _details!);
+  }
+
+  void dismiss() {
+    _poll?.cancel();
+    state = null;
+  }
+}
+
+final reelUploadProvider = NotifierProvider<ReelUploadController, ReelUploadState?>(ReelUploadController.new);
 
 /// A growing list of reels loaded page by page (feed tabs, search, profile).
 class ReelListState {

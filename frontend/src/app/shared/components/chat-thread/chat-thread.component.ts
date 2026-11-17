@@ -19,6 +19,7 @@ import { UPLOAD_CONFIG } from '../../../core/constants/upload.constants';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { AutofocusDirective } from '../../directives/autofocus.directive';
 import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.component';
+import { ImageViewerComponent } from '../image-viewer/image-viewer.component';
 
 const PAGE_SIZE = 30;
 /** Largest original accepted from the picker; it is shrunk before upload, so this only guards absurd files. */
@@ -41,7 +42,10 @@ const EMOJIS = [
   selector: 'app-chat-thread',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, AutofocusDirective, InlineSpinnerComponent],
+  imports: [
+    CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, AutofocusDirective, InlineSpinnerComponent,
+    ImageViewerComponent,
+  ],
   templateUrl: './chat-thread.component.html',
   styleUrls: ['./chat-thread.component.scss'],
 })
@@ -86,6 +90,14 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
 
   isTranslating = signal(false);
   private translated = signal<Map<string, string>>(new Map());
+
+  // Tapping a photo opens the shared full-screen viewer on every photo in the
+  // conversation, so you can page through them like in any messaging app.
+  viewerOpen = signal(false);
+  viewerIndex = signal(0);
+  /** Every still-visible photo in load order — the viewer's gallery. */
+  photos = computed(() => this.messages().filter((m) => m.attachment && !m.deletedAt));
+  photoUrls = computed(() => this.photos().map((m) => m.attachment!.url));
 
   online = computed(() => this.chat.isOnline(this.conversation().otherUser.id));
   /** Rendered rows: each message plus the date to show above it when the day changes. */
@@ -358,6 +370,18 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
 
   // ── Edit / delete ──
   menuId = signal<string | null>(null);
+
+  /** Opens the full-screen viewer at the tapped photo. */
+  openPhoto(m: ChatMessage): void {
+    const index = this.photos().findIndex((p) => p.id === m.id);
+    if (index < 0) return;
+    this.viewerIndex.set(index);
+    this.viewerOpen.set(true);
+  }
+
+  closePhoto(): void {
+    this.viewerOpen.set(false);
+  }
 
   toggleMenu(id: string, event: Event): void {
     event.stopPropagation();

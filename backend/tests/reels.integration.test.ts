@@ -26,7 +26,14 @@ let base = '';
 let ffmpegReady = false;
 const created = { users: [] as string[] };
 const suffix = Date.now().toString(36);
-const videos = { short: path.join(TEST_ROOT, 'short.mp4'), long: path.join(TEST_ROOT, 'long.mp4'), junk: path.join(TEST_ROOT, 'junk.mp4') };
+const videos = {
+  short: path.join(TEST_ROOT, 'short.mp4'),
+  long: path.join(TEST_ROOT, 'long.mp4'),
+  junk: path.join(TEST_ROOT, 'junk.mp4'),
+  lowRes: path.join(TEST_ROOT, 'low_res.mp4'),
+  landscape: path.join(TEST_ROOT, 'landscape.mp4'),
+  square: path.join(TEST_ROOT, 'square.mp4'),
+};
 
 interface TestUser { id: string; userName: string; token: string }
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -61,9 +68,21 @@ async function api(method: string, url: string, token?: string, body?: unknown, 
   return { status: res.status, json, text };
 }
 
-async function uploadReel(user: TestUser, file: string, fields: Record<string, string> = {}, type = 'video/mp4') {
+/**
+ * There is no draft resting state any more: the publish details (caption,
+ * hashtags, category, location, visibility, rights confirmation) ride along
+ * with the source file in the same request, so a reel auto-publishes the
+ * moment ffmpeg finishes with it. `rightsConfirmed` defaults to 'true' here
+ * since almost every test is about something else; pass it explicitly to
+ * override.
+ */
+async function uploadReel(user: TestUser, file: string, fields: Record<string, string | string[]> = {}, type = 'video/mp4') {
   const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (!('rightsConfirmed' in fields)) form.append('rightsConfirmed', 'true');
+  for (const [k, v] of Object.entries(fields)) {
+    if (Array.isArray(v)) for (const item of v) form.append(`${k}[]`, item);
+    else form.append(k, v);
+  }
   form.append('video', new Blob([fs.readFileSync(file)], { type }), 'clip.mp4');
   return api('POST', '/reels/uploads', user.token, undefined, form);
 }
@@ -78,22 +97,17 @@ async function waitForProcessing(user: TestUser, reelId: string): Promise<Json> 
   throw new Error(`Reel ${reelId} was still PROCESSING after 2 minutes`);
 }
 
-/** Upload → processed → published, optionally approved by an admin. */
-async function publishedReel(owner: TestUser, admin: TestUser | null, patch: Json = {}): Promise<Json> {
-  const up = await uploadReel(owner, videos.short);
+/** Upload → processed → auto-published, optionally approved by an admin. */
+async function publishedReel(owner: TestUser, admin: TestUser | null, fields: Record<string, string | string[]> = {}): Promise<Json> {
+  const up = await uploadReel(owner, videos.short, { caption: 'A test reel', ...fields });
   assert.equal(up.status, 202);
-  const draft = await waitForProcessing(owner, up.json['id']);
-  assert.equal(draft['status'], 'DRAFT');
-  const edited = await api('PATCH', `/reels/${draft['id']}`, owner.token, { caption: 'A test reel', ...patch });
-  assert.equal(edited.status, 200);
-  const pub = await api('POST', `/reels/${draft['id']}/publish`, owner.token, { rightsConfirmed: true });
-  assert.equal(pub.status, 200);
-  if (admin && pub.json['status'] === 'PENDING') {
-    const ok = await api('PUT', `/reels/${draft['id']}/approve`, admin.token);
+  const pub = await waitForProcessing(owner, up.json['id']);
+  if (admin && pub['status'] === 'PENDING') {
+    const ok = await api('PUT', `/reels/${pub['id']}/approve`, admin.token);
     assert.equal(ok.status, 200);
     return ok.json;
   }
-  return pub.json;
+  return pub;
 }
 
 const feedIds = async (tab: string, token?: string): Promise<string[]> =>
@@ -112,8 +126,19 @@ before(async () => {
   const quiet = ['-y', '-loglevel', 'error'];
   execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=1080x1920:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=6',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', videos.short]);
-  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=320x568:rate=10:duration=100',
+  // 480x854 clears REEL_MIN_WIDTH/HEIGHT (480) — this clip's only job is to be
+  // too long, not too low-res.
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=480x854:rate=10:duration=100',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.long]);
+  // Below REEL_MIN_WIDTH (480) on purpose.
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=320x568:rate=10:duration=3',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.lowRes]);
+  // Landscape and square sources, used to verify the output keeps the source's
+  // own aspect ratio instead of being squeezed into a portrait box.
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30:duration=4',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.landscape]);
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=1080x1080:rate=30:duration=4',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.square]);
   fs.writeFileSync(videos.junk, Buffer.alloc(8192, 7));
 });
 
@@ -170,29 +195,43 @@ test('creating, engaging and "my" endpoints require an account', async () => {
 });
 
 // ── upload + processing ───────────────────────────────────────────────────
-needsFfmpeg('a valid video is transcoded to a private DRAFT that only its owner can see', async () => {
+needsFfmpeg('a valid video is transcoded and auto-published as a private reel only its owner can see', async () => {
   const owner = await mkUser('up_owner');
   const other = await mkUser('up_other');
 
-  const up = await uploadReel(owner, videos.short, { trimStartMs: '1000', trimEndMs: '4000', muted: 'true', coverTimeMs: '2000' });
+  // PRIVATE needs no admin review, so it goes straight to APPROVED — there is
+  // no draft resting state for a new upload any more.
+  const up = await uploadReel(owner, videos.short, { trimStartMs: '1000', trimEndMs: '4000', muted: 'true', coverTimeMs: '2000', coverFocusX: '30', coverFocusY: '70', visibility: 'PRIVATE' });
   assert.equal(up.status, 202);
   assert.equal(up.json['status'], 'PROCESSING');
+  // Default is center (50/50) until processing finishes and the row is reloaded.
+  assert.equal(up.json['coverFocusX'], 30);
+  assert.equal(up.json['coverFocusY'], 70);
 
   const reel = await waitForProcessing(owner, up.json['id']);
-  assert.equal(reel['status'], 'DRAFT');
+  assert.equal(reel['status'], 'APPROVED');
+  assert.equal(reel['visibility'], 'PRIVATE');
   assert.ok(Math.abs(reel['durationMs'] - 3000) < 400, `trimmed to ~3s, got ${reel['durationMs']}ms`);
-  assert.equal(reel['width'], 720, 'downscaled to 720 wide');
-  assert.equal(reel['height'], 1280);
+  // The 1080x1920 source already fits inside the portrait edge caps, so it comes out unscaled.
+  assert.equal(reel['width'], 1080);
+  assert.equal(reel['height'], 1920);
+  assert.ok(Math.abs(reel['aspectRatio'] - 1080 / 1920) < 0.001);
   assert.equal(reel['isMuted'], true);
+  // The focus point survives processing untouched — it's a display-only crop hint.
+  assert.equal(reel['coverFocusX'], 30);
+  assert.equal(reel['coverFocusY'], 70);
 
-  // Files are in the private folder, the source is gone, nothing is public.
+  // Files are in the private folder; the original source is kept (not deleted)
+  // so the reel can be re-processed later without a re-upload.
   const row = await db('reels').where({ id: reel['id'] }).first();
   assert.equal(row.is_public_media, false);
-  assert.equal(row.source_file, null);
+  assert.ok(row.source_file, 'original source is kept after processing');
+  assert.ok(fs.existsSync(path.join(REELS_SOURCE_DIR, row.source_file)));
+  assert.equal(row.source_width, 1080);
+  assert.equal(row.source_height, 1920);
   assert.ok(fs.existsSync(path.join(REELS_PRIVATE_MEDIA_DIR, row.video_file)));
   assert.ok(fs.existsSync(path.join(REELS_PRIVATE_MEDIA_DIR, row.cover_file)));
   assert.equal(fs.existsSync(path.join(REELS_PUBLIC_DIR, row.video_file)), false);
-  assert.equal(fs.readdirSync(REELS_SOURCE_DIR).length, 0, 'source upload was deleted after processing');
 
   // The muted output really has no audio stream.
   const streams = execFileSync(env.FFPROBE_PATH, ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', path.join(REELS_PRIVATE_MEDIA_DIR, row.video_file)]).toString();
@@ -214,6 +253,32 @@ needsFfmpeg('a valid video is transcoded to a private DRAFT that only its owner 
   assert.equal((await feedIds('latest')).includes(reel['id']), false);
 });
 
+needsFfmpeg('landscape and square sources keep their own aspect ratio, uncropped and unpadded', async () => {
+  const owner = await mkUser('aspect_owner');
+
+  const landscape = await uploadReel(owner, videos.landscape, { visibility: 'PRIVATE' });
+  assert.equal(landscape.status, 202);
+  const landscapeDone = await waitForProcessing(owner, landscape.json['id']);
+  assert.equal(landscapeDone['status'], 'APPROVED');
+  // Bounding by long/short edge rather than width/height gives a landscape
+  // source the same pixel budget as a portrait one (1920x1080 and 1080x1920
+  // are both ~2.07MP), so it comes out unscaled and uncropped.
+  assert.equal(landscapeDone['width'], 1920);
+  assert.equal(landscapeDone['height'], 1080);
+  assert.ok(Math.abs(landscapeDone['aspectRatio'] - 1920 / 1080) < 0.001);
+  const landscapeRow = await db('reels').where({ id: landscapeDone['id'] }).first();
+  assert.equal(landscapeRow.source_width, 1920);
+  assert.equal(landscapeRow.source_height, 1080);
+
+  const square = await uploadReel(owner, videos.square, { visibility: 'PRIVATE' });
+  assert.equal(square.status, 202);
+  const squareDone = await waitForProcessing(owner, square.json['id']);
+  assert.equal(squareDone['status'], 'APPROVED');
+  assert.equal(squareDone['width'], 1080);
+  assert.equal(squareDone['height'], 1080);
+  assert.ok(Math.abs(squareDone['aspectRatio'] - 1) < 0.001);
+});
+
 needsFfmpeg('corrupt files and videos longer than 90 seconds are rejected', async () => {
   const owner = await mkUser('bad_owner');
 
@@ -229,6 +294,11 @@ needsFfmpeg('corrupt files and videos longer than 90 seconds are rejected', asyn
   assert.equal(failedLong['processingError'], 'REEL_TOO_LONG');
   assert.equal((await api('POST', `/reels/${failedLong['id']}/publish`, owner.token, { rightsConfirmed: true })).status, 409);
 
+  const lowRes = await uploadReel(owner, videos.lowRes);
+  const failedLowRes = await waitForProcessing(owner, lowRes.json['id']);
+  assert.equal(failedLowRes['status'], 'FAILED');
+  assert.equal(failedLowRes['processingError'], 'REEL_TOO_LOW_RES');
+
   // A wrong MIME type never reaches the worker.
   const wrongType = await uploadReel(owner, videos.junk, {}, 'application/pdf');
   assert.equal(wrongType.status, 400);
@@ -242,19 +312,24 @@ needsFfmpeg('a public reel is invisible until an admin approves it, then appears
   const viewer = await mkUser('pub_viewer');
   const admin = await mkUser('pub_admin', 'ADMIN');
 
-  const up = await uploadReel(owner, videos.short);
-  const draft = await waitForProcessing(owner, up.json['id']);
-  const id = draft['id'] as string;
-
   const category = (await api('GET', '/reels/categories')).json as unknown as Json[];
   assert.ok(category.length >= 1);
-  const edited = await api('PATCH', `/reels/${id}`, owner.token, { caption: `Pongal kolam ${suffix}`, hashtags: ['#Pongal', 'kolam', 'KOLAM'], categoryId: category[0]!['id'], location: 'Chennai' });
-  assert.equal(edited.status, 200);
-  assert.deepEqual(edited.json['hashtags'].map((t: string) => t.toLowerCase()).sort(), ['kolam', 'pongal'], 'hashtags de-duplicated, # stripped');
 
-  assert.equal((await api('POST', `/reels/${id}/publish`, owner.token, {})).status, 400, 'rights confirmation is required');
-  const pub = await api('POST', `/reels/${id}/publish`, owner.token, { rightsConfirmed: true });
-  assert.equal(pub.json['status'], 'PENDING');
+  // The rights confirmation now has to ride along with the upload itself —
+  // there is no later publish step to check it at.
+  assert.equal((await uploadReel(owner, videos.short, { rightsConfirmed: 'false' })).status, 400, 'rights confirmation is required');
+
+  const up = await uploadReel(owner, videos.short, {
+    caption: `Pongal kolam ${suffix}`,
+    hashtags: ['#Pongal', 'kolam', 'KOLAM'],
+    categoryId: String(category[0]!['id']),
+    location: 'Chennai',
+  });
+  assert.equal(up.status, 202);
+  const pub = await waitForProcessing(owner, up.json['id']);
+  const id = pub['id'] as string;
+  assert.deepEqual(pub['hashtags'].map((t: string) => t.toLowerCase()).sort(), ['kolam', 'pongal'], 'hashtags de-duplicated, # stripped');
+  assert.equal(pub['status'], 'PENDING');
 
   assert.equal((await feedIds('latest', viewer.token)).includes(id), false);
   assert.equal((await api('GET', `/reels/${id}`, viewer.token)).status, 404);
@@ -486,7 +561,8 @@ needsFfmpeg('admins manage the music library; members only pick active tracks', 
   const withMusic = await uploadReel(member, videos.short, { trackId: id, trackStartMs: '2000', originalVolume: '0', musicVolume: '100', muted: 'false' });
   assert.equal(withMusic.status, 202);
   const done = await waitForProcessing(member, withMusic.json['id']);
-  assert.equal(done['status'], 'DRAFT');
+  // PUBLIC (the default) waits for review — there is no draft resting state.
+  assert.equal(done['status'], 'PENDING');
   assert.equal(done['music']['title'], 'Sine Song');
   assert.equal(done['isMuted'], false);
   const row = await db('reels').where({ id: done['id'] }).first();

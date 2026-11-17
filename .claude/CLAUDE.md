@@ -111,6 +111,7 @@ migrate            npm run migrate          # knex migrate:latest
 migrate:rollback   npm run migrate:rollback # knex migrate:rollback
 seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
+backfill:reel-dimensions  npm run backfill:reel-dimensions -- [--confirm] # re-probe processed reels missing width/height/aspect_ratio (dry run without --confirm)
 delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
 create:tamilya-community  npm run create:tamilya-community [-- [--admin=<email>] [--repair]] # create the official Tamilya community if missing + enrol missing users (MANUAL, one-time: NOT run by scripts/deploy.sh; idempotent; --repair re-applies its settings)
 ```
@@ -228,14 +229,27 @@ test      npm test           # ng test (Karma + Jasmine)
   `device_tokens` when the recipient has no live `/chat` socket. The mobile app only starts Firebase when built with
   `--dart-define=PUSH_ENABLED=true` AND `google-services.json` + the google-services Gradle plugin (Android) /
   `GoogleService-Info.plist` + Push capability (iOS) are added; starting it on iOS without the plist aborts the app.
-- **Reels (`modules/reels`, flag `REELS_ENABLED`, default off):** short vertical videos (<= 90 s). Upload (`POST /api/reels/uploads`,
-  multipart, trim/mute/cover choices ride along) -> `reel_processing_jobs` table polled by an in-process worker
-  (`reels.processing.ts`, started from `server.ts`, needs **ffmpeg + ffprobe on the server**; without them uploads 503) ->
-  H.264/AAC MP4 `DRAFT` -> owner publishes (rights checkbox) -> public reels wait for admin approval (PENDING -> APPROVED), private
-  ones go live for the owner only. Files are stored by name; **only APPROVED+PUBLIC reels sit under `/uploads/reels/`** -
+- **Reels (`modules/reels`, flag `REELS_ENABLED`, default off):** short vertical videos (<= 90 s, source upload capped by
+  `REEL_MAX_UPLOAD_BYTES`, default 400 MB — a ceiling on the raw file before ffmpeg compresses it, not on the output).
+  There is no draft resting state for a new upload: `POST /api/reels/uploads` (multipart) takes the trim/mute/cover/music
+  choices **and** the publish details (caption, hashtags, categoryId, location, visibility, `rightsConfirmed`) all at
+  once, queues a `reel_processing_jobs` row polled by an in-process worker (`reels.processing.ts`, started from
+  `server.ts`, needs **ffmpeg + ffprobe on the server**; without them uploads 503), and auto-publishes the moment ffmpeg
+  finishes (`publish_when_ready` is always set at creation now): public reels wait for admin approval (PENDING ->
+  APPROVED), private ones go live for the owner only. The `DRAFT` status still exists for a `FAILED` reel's retry and for
+  any pre-existing draft rows (My Reels -> "Finish" still uses the old `PATCH /api/reels/:id` + `POST /:id/publish` two-step
+  for those). Files are stored by name; **only APPROVED+PUBLIC reels sit under `/uploads/reels/`** -
   every other state lives in `private-uploads/reels/` and is streamed by `GET /api/reels/:id/media|cover?token=` with a short-lived
   signed token (`reel-storage.service.ts`). `syncMediaLocation()` moves the files whenever status/visibility changes - call it after
-  any change to those. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).
+  any change to those. **Aspect ratio is never forced to 9:16:** ffmpeg (`reels.processing.ts`) only ever downscales to fit within
+  `REEL_OUTPUT_MAX_LONG_EDGE`/`REEL_OUTPUT_MAX_SHORT_EDGE` (bound by the source's own long/short edge, not by width/height
+  positionally, so landscape and portrait get the same pixel budget) - never crop or pad. `reels.width/height/aspect_ratio` (plus
+  `source_width/source_height` from the pre-transcode probe) are stored and returned on every reel; both clients pick `cover` (fills
+  the frame, crops) vs. `contain` + a blurred cover backdrop (shows the whole frame) from that ratio - see
+  `frontend/src/app/shared/utils/reel-fit.ts` and `mobile-app/lib/features/reels/domain/reel_fit.dart` (kept in sync, same
+  0.62 threshold). The original upload is kept (not deleted) after a successful transcode, so a reel can be re-processed later;
+  `sweepExpiredFiles()` removes it after `REEL_SOURCE_RETENTION_DAYS`. Existing rows from before these columns existed can be
+  backfilled with `npm run backfill:reel-dimensions`. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).
   Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. **Sharing in Messages:** `chat:send` / `POST /chat/.../messages` take an optional `reelId` (published public reels only; counts as a share); `chat_messages.shared_reel_id` stores just the id and every read rebuilds the card via `sharedReelCards()`, so a reel hidden or deleted later shows as unavailable. Web: "Send in a message" in the reel share popup (`shared/components/send-in-chat`); mobile: `reel_share_sheet.dart` (recent chats only). Web: `/user/reels[/create|/explore|/:id]`,
   profile "Reels" tab, `/admin/reels`; the user layout has an `immersive` mode (`LayoutService.immersive`) for full-bleed pages.
   **Music:** admin-curated licensed library only (`reel_tracks`, `reels.tracks.ts`, files in public `/uploads/reel-tracks/`; members cannot upload audio -

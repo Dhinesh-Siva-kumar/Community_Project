@@ -1,6 +1,6 @@
 <section class="rcr">
   <header class="rcr__header">
-    <a class="rcr__back" routerLink="/user/reels" [attr.aria-label]="'common.back' | translate">
+    <a class="rcr__back" [routerLink]="base" [attr.aria-label]="'common.back' | translate">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
@@ -25,7 +25,7 @@
     <div class="rcr__notice">
       <i class="bi bi-tools" aria-hidden="true"></i>
       <p>{{ 'user.reels.create.error.unavailable' | translate }}</p>
-      <a class="rcr__btn rcr__btn--ghost" routerLink="/user/reels">{{ 'user.reels.create.backToFeed' | translate }}</a>
+      <a class="rcr__btn rcr__btn--ghost" [routerLink]="base">{{ 'user.reels.create.backToFeed' | translate }}</a>
     </div>
   } @else {
     <!-- ── Step 1: choose a video ─────────────────────────────────────────── -->
@@ -68,8 +68,10 @@
           <video
             #preview
             class="rcr__video"
+            [class.rcr__video--contain]="fitMode() === 'contain'"
             [src]="previewUrl()"
             [muted]="muted()"
+            [style.object-position]="objectPosition()"
             playsinline
             (loadedmetadata)="onPreviewReady()"
             (timeupdate)="onPreviewTime()"
@@ -246,6 +248,25 @@
                   </div>
                 </div>
               </div>
+
+              @if (cropAxis()) {
+                <div class="rcr__reposition">
+                  <p class="rcr__hint">
+                    <i class="bi bi-arrows-move" aria-hidden="true"></i> {{ 'user.reels.create.edit.repositionHint' | translate }}
+                  </p>
+                  <input
+                    class="rcr__reposition-range"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    [attr.aria-orientation]="cropAxis() === 'y' ? 'vertical' : 'horizontal'"
+                    [value]="focusValue()"
+                    (input)="onFocusSlider($event)"
+                    [attr.aria-label]="'user.reels.create.edit.repositionHandle' | translate"
+                  />
+                </div>
+              }
             } @else {
               <!-- Music: pick a licensed track, choose where it starts, balance the volumes. -->
               @if (selectedTrack(); as track) {
@@ -343,26 +364,10 @@
     <!-- ── Step 3: details + publish ──────────────────────────────────────── -->
     @if (step() === 'details') {
       <div class="rcr__details">
-        <!-- Upload / processing status -->
+        <!-- Upload / processing status (editing() flow only — a new upload
+             backgrounds itself and redirects away before any of this could show) -->
         <div class="rcr__status" aria-live="polite">
-          @if (uploading()) {
-            <div class="rcr__status-row">
-              <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-              <span>{{ 'user.reels.create.status.uploading' | translate: { percent: uploadPercent() } }}</span>
-            </div>
-            <div class="rcr__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="uploadPercent()">
-              <span [style.width.%]="uploadPercent()"></span>
-            </div>
-          } @else if (uploadFailed()) {
-            <div class="rcr__status-row rcr__status-row--bad">
-              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-              <span>{{ 'user.reels.create.error.upload' | translate }}</span>
-            </div>
-            <div class="rcr__actions rcr__actions--left">
-              <button type="button" class="rcr__btn rcr__btn--primary rcr__btn--small" (click)="startUpload()">{{ 'user.reels.state.retry' | translate }}</button>
-              <button type="button" class="rcr__btn rcr__btn--ghost rcr__btn--small" (click)="startOver()">{{ 'user.reels.create.edit.change' | translate }}</button>
-            </div>
-          } @else if (status() === 'PROCESSING') {
+          @if (status() === 'PROCESSING') {
             <div class="rcr__status-row">
               <span class="rcr__spinner rcr__spinner--small" aria-hidden="true"></span>
               <span>{{ 'user.reels.create.status.processing' | translate }}</span>
@@ -401,15 +406,37 @@
           <!-- Preview: local file for a new upload, processed video when editing -->
           <div class="rcr__thumb">
             @if (reel()?.videoUrl; as processed) {
-              <video class="rcr__video" [src]="processed | imageUrl" [poster]="(reel()?.coverUrl | imageUrl) || ''" controls playsinline preload="metadata"></video>
+              @if (processedFitMode(reel()) === 'contain' && reel()?.coverUrl) {
+                <img class="rcr__backdrop" [src]="reel()!.coverUrl | imageUrl" alt="" aria-hidden="true" />
+              }
+              <video
+                class="rcr__video"
+                [class.rcr__video--contain]="processedFitMode(reel()) === 'contain'"
+                [src]="processed | imageUrl"
+                [poster]="(reel()?.coverUrl | imageUrl) || ''"
+                [style.object-position]="processedFitMode(reel()) === 'cover' ? (reel()?.coverFocusX ?? 50) + '% ' + (reel()?.coverFocusY ?? 50) + '%' : null"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
             } @else if (previewUrl()) {
-              <video class="rcr__video" [src]="previewUrl()" [muted]="true" playsinline preload="metadata"></video>
+              <video
+                class="rcr__video"
+                [class.rcr__video--contain]="fitMode() === 'contain'"
+                [src]="previewUrl()"
+                [muted]="muted()"
+                [style.object-position]="objectPosition()"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
             } @else {
               <div class="rcr__thumb-empty"><i class="bi bi-camera-reels" aria-hidden="true"></i></div>
             }
           </div>
 
-          <form class="rcr__form" (ngSubmit)="publish()" novalidate>
+          <!-- A new upload has no later "finish" step: Publish here is what sends the file. -->
+          <form class="rcr__form" (ngSubmit)="editing() ? publish() : publishNew()" novalidate>
             <div class="rcr__field">
               <label for="reelCaption">{{ 'user.reels.create.details.caption' | translate }}</label>
               <textarea
@@ -507,18 +534,17 @@
             }
 
             <div class="rcr__actions">
-              <button type="button" class="rcr__btn rcr__btn--ghost" (click)="saveDraft()" [disabled]="!reel() || !!submitting() || status() === 'FAILED'">
-                {{ (editing() && !canPublish() ? 'common.save' : 'user.reels.create.details.saveDraft') | translate }}
-              </button>
+              @if (editing()) {
+                <button type="button" class="rcr__btn rcr__btn--ghost" (click)="saveDraft()" [disabled]="!reel() || !!submitting() || status() === 'FAILED'">
+                  {{ (!canPublish() ? 'common.save' : 'user.reels.create.details.saveDraft') | translate }}
+                </button>
+              }
               @if (canPublish()) {
-                <button type="submit" class="rcr__btn rcr__btn--primary" [disabled]="!reel() || !!submitting() || status() === 'FAILED'">
-                  {{ (submitting() === 'publish' ? 'user.reels.create.details.publishing' : 'user.reels.create.details.publish') | translate }}
+                <button type="submit" class="rcr__btn rcr__btn--primary" [disabled]="editing() && publishDisabled()">
+                  {{ (editing() && busyPublishing() ? 'user.reels.create.details.publishing' : 'user.reels.create.details.publish') | translate }}
                 </button>
               }
             </div>
-            @if (!reel() && uploading()) {
-              <small class="rcr__hint">{{ 'user.reels.create.details.waitUpload' | translate }}</small>
-            }
           </form>
         </div>
       </div>

@@ -63,6 +63,8 @@ export class UserLayoutComponent {
   private reelService = inject(ReelService);
   /** Full-bleed mode requested by the current page (see LayoutService.immersive). */
   immersive = this.layoutService.immersive;
+  /** An open chat thread wants the whole phone screen (see LayoutService.hideMobileNav). */
+  hideMobileNav = this.layoutService.hideMobileNav;
   // Read directly here (same services the standalone app-theme-toggle /
   // app-notification-panel header widgets use) so the mobile-only profile
   // dropdown copies below (see the template) can show the same live theme

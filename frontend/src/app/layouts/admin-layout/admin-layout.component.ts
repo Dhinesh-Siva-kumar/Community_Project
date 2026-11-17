@@ -5,6 +5,7 @@ import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } fro
 import { filter, map } from 'rxjs/operators';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { ChatService } from '../../core/services/chat.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { PostService } from '../../core/services/post.service';
 import { CommunityService } from '../../core/services/community.service';
@@ -37,6 +38,7 @@ const ROUTE_TITLES: Record<string, string> = {
   jobs:              'nav.jobs',
   events:            'nav.events',
   reels:             'nav.reels',
+  messages:          'nav.messages',
   'user-management': 'nav.userManagement',
   approval:          'nav.approval',
   reports:           'nav.reports',
@@ -55,6 +57,7 @@ const ROUTE_TITLES: Record<string, string> = {
 })
 export class AdminLayoutComponent {
   authService = inject(AuthService);
+  chat = inject(ChatService);
   private layoutService     = inject(LayoutService);
   private postService      = inject(PostService);
   private communityService = inject(CommunityService);
@@ -90,6 +93,13 @@ export class AdminLayoutComponent {
   pendingReportsCount = signal(0);
   hasPendingReports = computed(() => this.pendingReportsCount() > 0);
 
+  /** Unread chats, for the Messages nav dot. ChatService keeps it live for any signed-in user. */
+  hasUnreadMessages = computed(() => this.chat.unreadCount() > 0);
+  /** An open chat thread wants the whole phone screen (see LayoutService.hideMobileNav). */
+  hideMobileNav = this.layoutService.hideMobileNav;
+  /** The Reels feed (reused from /user/reels) wants full-bleed video, no header. */
+  immersive = this.layoutService.immersive;
+
   // `label`/`sectionLabel` hold catalog keys; the template translates them at
   // render so they react to the language toggle.
   navItems: NavItem[] = [
@@ -100,6 +110,7 @@ export class AdminLayoutComponent {
     { label: 'nav.events',         icon: 'bi-calendar-event', route: '/admin/events'                                                },
     { label: 'nav.students',       icon: 'bi-mortarboard',    route: '/admin/students'                                              },
     { label: 'nav.reels',          icon: 'bi-camera-reels',   route: '/admin/reels'                                                 },
+    { label: 'nav.messages',       icon: 'bi-chat-dots',      route: '/admin/messages'                                              },
     { label: 'nav.userManagement', icon: 'bi-person-gear',    route: '/admin/user-management', sectionLabel: 'nav.section.admin'    },
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
     { label: 'nav.reports',        icon: 'bi-flag',           route: '/admin/reports'                                               },
@@ -218,7 +229,11 @@ export class AdminLayoutComponent {
   private updatePageTitle(url: string): void {
     const path = url.split('?')[0].split('#')[0];
     const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
-    const segment = segments[segments.length - 1] ?? '';
+    // `/admin/messages/<conversationId>`: the last segment is an id, but the
+    // page is still Messages (same special case as the user shell).
+    const segment = segments[1] === 'messages'
+      ? segments[1]
+      : (segments[segments.length - 1] ?? '');
     this.pageTitle.set(ROUTE_TITLES[segment] ?? 'nav.dashboard');
   }
 

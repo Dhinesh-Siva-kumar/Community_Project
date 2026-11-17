@@ -133,11 +133,14 @@ class ReelsRepository {
         return parseList((await _dio.get<Object?>('/reels/categories')).data, ReelCategory.fromJson);
       });
 
-  /// Uploads the source video with the edit decisions. Answers 202 with the
-  /// reel in PROCESSING; the server cuts, mixes and transcodes it.
+  /// Uploads the source video with the edit decisions *and* the publish
+  /// details in one request. Answers 202 with the reel in PROCESSING; the
+  /// server cuts, mixes and transcodes it, then auto-publishes it — there is
+  /// no draft resting state for a new upload.
   Future<Reel> upload(
     ReelSource source,
-    ReelEdit edit, {
+    ReelEdit edit,
+    ReelDetails details, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
   }) =>
@@ -146,7 +149,10 @@ class ReelsRepository {
         final file = source.path != null
             ? await MultipartFile.fromFile(source.path!, filename: source.name, contentType: type)
             : MultipartFile.fromBytes(source.bytes!, filename: source.name, contentType: type);
-        final form = FormData.fromMap({...edit.toFields(), 'video': file});
+        final form = FormData()
+          ..fields.addAll(edit.toFields().entries)
+          ..fields.addAll(details.toFields())
+          ..files.add(MapEntry('video', file));
         final res = await _dio.post<Object?>(
           '/reels/uploads',
           data: form,

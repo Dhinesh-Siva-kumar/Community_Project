@@ -6,6 +6,7 @@ import '../../../core/utils/date_utils.dart';
 /// hand-written `fromJson`, like the chat feature — no code generation.
 
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+double? _doubleOrNull(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
 Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
 
 /// `reels.status`. Others only ever see APPROVED + PUBLIC reels.
@@ -96,6 +97,11 @@ class Reel {
     this.durationMs,
     this.width,
     this.height,
+    this.aspectRatio,
+    this.sourceWidth,
+    this.sourceHeight,
+    this.coverFocusX = 50,
+    this.coverFocusY = 50,
     this.music,
     this.isFeatured = false,
     this.likes = 0,
@@ -128,6 +134,11 @@ class Reel {
       durationMs: j['durationMs'] == null ? null : _int(j['durationMs']),
       width: j['width'] == null ? null : _int(j['width']),
       height: j['height'] == null ? null : _int(j['height']),
+      aspectRatio: _doubleOrNull(j['aspectRatio']),
+      sourceWidth: j['sourceWidth'] == null ? null : _int(j['sourceWidth']),
+      sourceHeight: j['sourceHeight'] == null ? null : _int(j['sourceHeight']),
+      coverFocusX: j['coverFocusX'] == null ? 50 : _int(j['coverFocusX']),
+      coverFocusY: j['coverFocusY'] == null ? 50 : _int(j['coverFocusY']),
       music: music == null
           ? null
           : ReelMusic(
@@ -161,6 +172,13 @@ class Reel {
   /// Null while processing, or for viewers who may not watch it.
   final String? videoUrl, coverUrl;
   final int? durationMs, width, height;
+  /// width / height of the processed video; null when unknown. Decides cover
+  /// vs. contain fit — see domain/reel_fit.dart.
+  final double? aspectRatio;
+  /// Pre-transcode source dimensions (owner/admin only).
+  final int? sourceWidth, sourceHeight;
+  /// Percentage (0-100) of the frame to keep centered when the player crops it (cover mode only).
+  final int coverFocusX, coverFocusY;
   final ReelMusic? music;
   final bool isFeatured;
   final int likes, comments, views, shares;
@@ -185,6 +203,11 @@ class Reel {
         durationMs: durationMs,
         width: width,
         height: height,
+        aspectRatio: aspectRatio,
+        sourceWidth: sourceWidth,
+        sourceHeight: sourceHeight,
+        coverFocusX: coverFocusX,
+        coverFocusY: coverFocusY,
         music: music,
         isFeatured: isFeatured,
         likes: likes ?? this.likes,
@@ -279,6 +302,8 @@ class ReelEdit {
     required this.trimStartMs,
     required this.trimEndMs,
     required this.coverTimeMs,
+    this.coverFocusX = 50,
+    this.coverFocusY = 50,
     this.muted = false,
     this.trackId,
     this.trackStartMs = 0,
@@ -286,7 +311,7 @@ class ReelEdit {
     this.musicVolume = 70,
   });
 
-  final int trimStartMs, trimEndMs, coverTimeMs, trackStartMs, originalVolume, musicVolume;
+  final int trimStartMs, trimEndMs, coverTimeMs, coverFocusX, coverFocusY, trackStartMs, originalVolume, musicVolume;
   final bool muted;
   final String? trackId;
 
@@ -294,6 +319,8 @@ class ReelEdit {
         'trimStartMs': '$trimStartMs',
         'trimEndMs': '$trimEndMs',
         'coverTimeMs': '$coverTimeMs',
+        'coverFocusX': '$coverFocusX',
+        'coverFocusY': '$coverFocusY',
         'muted': '$muted',
         if (trackId != null) ...{
           'trackId': trackId!,
@@ -304,7 +331,9 @@ class ReelEdit {
       };
 }
 
-/// The publish form (`PATCH /reels/:id`).
+/// The publish details: sent with the source file on a new upload
+/// (`POST /reels/uploads`), or alone when editing an existing reel
+/// (`PATCH /reels/:id`).
 class ReelDetails {
   const ReelDetails({this.caption = '', this.hashtags = const [], this.categoryId, this.location, this.isPublic = true});
 
@@ -321,6 +350,20 @@ class ReelDetails {
         'location': (location?.trim().isEmpty ?? true) ? null : location!.trim(),
         'visibility': isPublic ? 'PUBLIC' : 'PRIVATE',
       };
+
+  /// Same fields as [toJson], but as multipart form fields (repeated
+  /// `hashtags[]` entries) for sending alongside the source video on upload.
+  List<MapEntry<String, String>> toFields() {
+    final loc = location?.trim();
+    return [
+      const MapEntry('rightsConfirmed', 'true'),
+      MapEntry('caption', caption.trim()),
+      MapEntry('visibility', isPublic ? 'PUBLIC' : 'PRIVATE'),
+      if (categoryId != null) MapEntry('categoryId', '$categoryId'),
+      if (loc != null && loc.isNotEmpty) MapEntry('location', loc),
+      for (final tag in hashtags) MapEntry('hashtags[]', tag),
+    ];
+  }
 }
 
 /// Hashtag rule from the backend: letters (any script), digits, underscore.
