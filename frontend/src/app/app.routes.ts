@@ -160,6 +160,43 @@ export const routes: Routes = [
             (m) => m.AdminReelsComponent
           ),
       },
+      // The console's own copy of the member Reels feed/create/explore pages
+      // — same components as /user/reels, told to navigate under this prefix
+      // via `data.base` (see ReelsFeedComponent etc.). adminGuard (above)
+      // already admits only admins; no extra guard needed. Fixed paths
+      // first — ':id' would otherwise swallow 'create'/'explore'.
+      {
+        path: 'reels/watch',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
+        path: 'reels/watch/create',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reel-create/reel-create.component').then(
+            (m) => m.ReelCreateComponent
+          ),
+      },
+      {
+        path: 'reels/watch/explore',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-explore/reels-explore.component').then(
+            (m) => m.ReelsExploreComponent
+          ),
+      },
+      {
+        path: 'reels/watch/:id',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
       {
         path: 'reports',
         loadComponent: () =>

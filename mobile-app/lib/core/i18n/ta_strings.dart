@@ -511,6 +511,7 @@ const taStrings = <String, String>{
   'Reels aren\'t available yet.': 'ரீல்கள் இன்னும் கிடைக்கவில்லை.',
   'No reels here yet.': 'இங்கு இன்னும் ரீல்கள் இல்லை.',
   'Explore reels': 'ரீல்களை ஆராயுங்கள்',
+  'Watch feed': 'ஊட்டத்தைப் பார்க்கவும்',
   'This reel is no longer available.': 'இந்த ரீல் இனி கிடைக்காது.',
   'Search reels or #hashtags': 'ரீல்கள் அல்லது #ஹேஷ்டேக்குகளைத் தேடுங்கள்',
   'Trending hashtags': 'பிரபலமான ஹேஷ்டேக்குகள்',

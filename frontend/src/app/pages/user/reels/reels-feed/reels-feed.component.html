@@ -16,11 +16,11 @@
       }
     </div>
     <div class="reels__bar-actions">
-      <a class="reels__icon-btn" routerLink="/user/reels/explore" [attr.aria-label]="'user.reels.explore.title' | translate">
+      <a class="reels__icon-btn" [routerLink]="base + '/explore'" [attr.aria-label]="'user.reels.explore.title' | translate">
         <i class="bi bi-search" aria-hidden="true"></i>
       </a>
       @if (config()?.uploadsEnabled) {
-        <a class="reels__icon-btn reels__icon-btn--primary" routerLink="/user/reels/create" [attr.aria-label]="'user.reels.create.title' | translate">
+        <a class="reels__icon-btn reels__icon-btn--primary" [routerLink]="base + '/create'" [attr.aria-label]="'user.reels.create.title' | translate">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </a>
       }
@@ -56,7 +56,7 @@
       <h2 class="reels__state-title">{{ 'user.reels.state.emptyTitle' | translate }}</h2>
       <p class="reels__state-text">{{ 'user.reels.state.emptyText' | translate }}</p>
       @if (config()?.uploadsEnabled) {
-        <a class="reels__cta" routerLink="/user/reels/create">{{ 'user.reels.create.title' | translate }}</a>
+        <a class="reels__cta" [routerLink]="base + '/create'">{{ 'user.reels.create.title' | translate }}</a>
       }
     </div>
   } @else {
@@ -157,14 +157,14 @@
             @if (reel.hashtags.length) {
               <div class="reel__tags">
                 @for (tag of reel.hashtags; track tag) {
-                  <a class="reel__tag" routerLink="/user/reels/explore" [queryParams]="{ hashtag: tag }" (click)="$event.stopPropagation()">#{{ tag }}</a>
+                  <a class="reel__tag" [routerLink]="base + '/explore'" [queryParams]="{ hashtag: tag }" (click)="$event.stopPropagation()">#{{ tag }}</a>
                 }
               </div>
             }
 
             <div class="reel__meta">
               @if (reel.category) {
-                <a class="reel__chip" routerLink="/user/reels/explore" [queryParams]="{ categoryId: reel.category.id }" (click)="$event.stopPropagation()">
+                <a class="reel__chip" [routerLink]="base + '/explore'" [queryParams]="{ categoryId: reel.category.id }" (click)="$event.stopPropagation()">
                   <i class="bi bi-grid" aria-hidden="true"></i> {{ reel.category.name }}
                 </a>
               }

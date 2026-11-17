@@ -1,6 +1,6 @@
 <section class="rx">
   <header class="rx__header">
-    <a class="rx__back" routerLink="/user/reels" [attr.aria-label]="'common.back' | translate">
+    <a class="rx__back" [routerLink]="base" [attr.aria-label]="'common.back' | translate">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
     </a>
     <h1 class="rx__title">{{ 'user.reels.explore.title' | translate }}</h1>
@@ -66,7 +66,7 @@
       </div>
     } @else {
       <div class="rx__grid">
-        @for (reel of results(); track reel.id) { <app-reel-tile [reel]="reel" /> }
+        @for (reel of results(); track reel.id) { <app-reel-tile [reel]="reel" [base]="base" /> }
       </div>
       @if (nextCursor()) {
         <div class="rx__more">
@@ -99,7 +99,7 @@
       <section class="rx__section">
         <h2><i class="bi bi-star-fill rx__star" aria-hidden="true"></i> {{ 'user.reels.explore.featuredTitle' | translate }}</h2>
         <div class="rx__grid">
-          @for (reel of data.featured; track reel.id) { <app-reel-tile [reel]="reel" /> }
+          @for (reel of data.featured; track reel.id) { <app-reel-tile [reel]="reel" [base]="base" /> }
         </div>
       </section>
     }
@@ -108,7 +108,7 @@
       <h2>{{ 'user.reels.explore.trending' | translate }}</h2>
       @if (data.trending.length) {
         <div class="rx__grid">
-          @for (reel of data.trending; track reel.id) { <app-reel-tile [reel]="reel" /> }
+          @for (reel of data.trending; track reel.id) { <app-reel-tile [reel]="reel" [base]="base" /> }
         </div>
       } @else {
         <div class="rx__state">

@@ -97,6 +97,8 @@ export class AdminLayoutComponent {
   hasUnreadMessages = computed(() => this.chat.unreadCount() > 0);
   /** An open chat thread wants the whole phone screen (see LayoutService.hideMobileNav). */
   hideMobileNav = this.layoutService.hideMobileNav;
+  /** The Reels feed (reused from /user/reels) wants full-bleed video, no header. */
+  immersive = this.layoutService.immersive;
 
   // `label`/`sectionLabel` hold catalog keys; the template translates them at
   // render so they react to the language toggle.

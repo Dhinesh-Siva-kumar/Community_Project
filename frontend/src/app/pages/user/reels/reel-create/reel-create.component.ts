@@ -68,6 +68,9 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   /** Hidden <audio> that plays the chosen track in sync with the preview video. */
   @ViewChild('mix') private mix?: ElementRef<HTMLAudioElement>;
 
+  /** `/user/reels` normally; `/admin/reels/watch` when the admin console reuses this page (see app.routes.ts). */
+  base = (this.route.snapshot.data['base'] as string | undefined) ?? '/user/reels';
+
   config = this.reelService.config;
   isMobile = this.layout.isMobile;
   step = signal<Step>('pick');
@@ -196,7 +199,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
       this.reelService.getReel(editId).subscribe({
         next: (reel) => {
           if (!reel.isOwner) {
-            this.router.navigate(['/user/reels']);
+            this.router.navigate([this.base]);
             return;
           }
           this.editing.set(true);
@@ -846,7 +849,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
       visibility: this.visibility(),
       rightsConfirmed: true,
     });
-    this.router.navigate(['/user/reels']);
+    this.router.navigate([this.base]);
   }
 
   // ── Processing status (editing() flow only) ───────────────────────────────

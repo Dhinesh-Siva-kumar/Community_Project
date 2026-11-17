@@ -4063,6 +4063,8 @@
       "results": "{{count}} reel(s)",
       "title": "Reels",
       "subtitle": "Review, moderate and feature short videos.",
+      "watchFeed": "Watch feed",
+      "createReel": "Create a reel",
       "disabled": "Reels is switched off on this server (REELS_ENABLED). Turn it on to manage reels here.",
       "ffmpegMissing": "ffmpeg is not installed on the server, so new reels can't be uploaded. Existing reels still play.",
       "stat": {

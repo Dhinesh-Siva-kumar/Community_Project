@@ -41,6 +41,13 @@ $_t: kit.$adr-t;
   min-width: 0;
 }
 
+.adr__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  flex: none;
+}
+
 .adr__heading-icon {
   flex: none;
   display: grid;

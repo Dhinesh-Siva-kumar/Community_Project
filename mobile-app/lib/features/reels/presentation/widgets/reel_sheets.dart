@@ -20,7 +20,16 @@ import 'reel_page.dart';
 import 'reel_share_sheet.dart';
 
 /// Wires a reel's buttons to the list ([controller]) that holds it.
-ReelPageActions reelActionsFor(BuildContext context, WidgetRef ref, ReelListController controller, Reel reel) {
+/// [basePath] is where this reel's own hashtag/owner-edit navigation lands —
+/// `/reels` normally, or `/admin/reels/watch` when the admin console reuses
+/// the feed/viewer (see ReelsScreen.basePath).
+ReelPageActions reelActionsFor(
+  BuildContext context,
+  WidgetRef ref,
+  ReelListController controller,
+  Reel reel, {
+  String basePath = AppRoutes.reels,
+}) {
   Future<void> guarded(Future<void> Function() action) async {
     try {
       await action();
@@ -57,14 +66,20 @@ ReelPageActions reelActionsFor(BuildContext context, WidgetRef ref, ReelListCont
       onSentInChat: () => controller.replace(reel.id, (r) => r.copyWith(shares: r.shares + 1)),
     ),
     onMore: () => showReelReport(context, ref, reel),
-    onOwnerMenu: () => _ownerMenu(context, ref, controller, reel),
+    onOwnerMenu: () => _ownerMenu(context, ref, controller, reel, basePath: basePath),
     onAuthor: () => context.push(AppRoutes.memberProfile(reel.user.id)),
-    onHashtag: (tag) => context.push(AppRoutes.reelsExplore(hashtag: tag)),
+    onHashtag: (tag) => context.push(AppRoutes.reelsExploreFrom(basePath, hashtag: tag)),
   );
 }
 
 /// The creator's menu: edit the details or delete the reel.
-Future<void> _ownerMenu(BuildContext context, WidgetRef ref, ReelListController controller, Reel reel) async {
+Future<void> _ownerMenu(
+  BuildContext context,
+  WidgetRef ref,
+  ReelListController controller,
+  Reel reel, {
+  String basePath = AppRoutes.reels,
+}) async {
   final choice = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -88,7 +103,7 @@ Future<void> _ownerMenu(BuildContext context, WidgetRef ref, ReelListController 
   );
   if (!context.mounted || choice == null) return;
   if (choice == 'edit') {
-    final result = await context.push<ReelEditorResult>(AppRoutes.reelEdit(reel.id));
+    final result = await context.push<ReelEditorResult>(AppRoutes.reelEditFrom(basePath, reel.id));
     if (!context.mounted) return;
     if (result == ReelEditorResult.deleted) {
       controller.remove(reel.id);

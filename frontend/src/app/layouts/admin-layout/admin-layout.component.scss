@@ -928,6 +928,32 @@ $_sb-active-text:    $color-primary-dark;
   }
 }
 
+// ============================================================
+// IMMERSIVE MODE — full-bleed pages (Reels feed, reused from /user/reels)
+// The page owns the whole content area: no padding, and on phones the top
+// header steps aside so the video can run from the top of the screen down to
+// the bottom tab bar. Toggled by LayoutService.immersive. Mirrors
+// user-layout.component.scss's identical block — the sidebar is left
+// visible on desktop, unlike the member layout, which has none.
+// ============================================================
+.main-wrapper--immersive {
+  .main-content {
+    padding: 0;
+    background: #000;
+  }
+
+  @include media-lg-max {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      min-height: 100dvh;
+      padding-bottom: 0;
+    }
+  }
+}
+
 // The tab bar is a sibling of .main-wrapper, not a child, so it cannot be
 // reached from the rule above — it carries its own flag instead.
 .bottom-tab-bar--hidden {

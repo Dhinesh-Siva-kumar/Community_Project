@@ -7,6 +7,18 @@
         <p class="adr__sub">{{ 'admin.reels.subtitle' | translate }}</p>
       </div>
     </div>
+    @if (enabled()) {
+      <!-- Lets an admin browse/upload exactly like a member, reusing the
+           /user/reels pages under /admin/reels/watch (see app.routes.ts). -->
+      <div class="adr__header-actions">
+        <a class="adr__btn adr__btn--ghost" routerLink="/admin/reels/watch">
+          <i class="bi bi-play-circle" aria-hidden="true"></i> {{ 'admin.reels.watchFeed' | translate }}
+        </a>
+        <a class="adr__btn adr__btn--primary" routerLink="/admin/reels/watch/create">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ 'admin.reels.createReel' | translate }}
+        </a>
+      </div>
+    }
   </header>
 
   @if (enabled()) {

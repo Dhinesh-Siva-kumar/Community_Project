@@ -40,8 +40,9 @@ enum _EditTab { trim, music, cover }
 /// hands the file and every collected field to `reelUploadProvider`'s
 /// controller (`reels_providers.dart`), which keeps running (and
 /// auto-publishes the reel once ffmpeg finishes) independently of this
-/// screen, and immediately `context.go(AppRoutes.reels)`s to the main feed,
-/// where `ReelUploadBanner` shows the live progress/result.
+/// screen, and immediately `context.go`s to [basePath] (the main feed, or
+/// the admin console's own copy of it), where `ReelUploadBanner` shows the
+/// live progress/result.
 ///
 /// Finishing an existing reel (`/reels/:id/edit` — a legacy draft, or a
 /// rejected one being resubmitted) skips straight to `details`, which
@@ -50,11 +51,15 @@ enum _EditTab { trim, music, cover }
 ///
 /// Cutting, mixing and transcoding happen on the server, like on the web.
 class ReelCreateScreen extends ConsumerStatefulWidget {
-  const ReelCreateScreen({super.key, this.editReelId});
+  const ReelCreateScreen({super.key, this.editReelId, this.basePath = AppRoutes.reels});
 
   /// An existing reel of the member's (draft, failed, rejected…): opens on
   /// the details step.
   final String? editReelId;
+
+  /// Where a successful new upload lands — `/reels` normally, or
+  /// `/admin/reels/watch` when the admin console reuses this screen.
+  final String basePath;
 
   @override
   ConsumerState<ReelCreateScreen> createState() => _ReelCreateScreenState();
@@ -417,7 +422,7 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
       isPublic: _public,
     );
     unawaited(ref.read(reelUploadProvider.notifier).start(source, edit, details));
-    context.go(AppRoutes.reels);
+    context.go(widget.basePath);
   }
 
   /// Checks every 3 s until the server has finished (or given up on) the video.

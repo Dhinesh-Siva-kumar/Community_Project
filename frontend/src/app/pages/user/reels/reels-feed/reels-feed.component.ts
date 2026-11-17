@@ -73,6 +73,9 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     { id: 'latest', label: 'user.reels.tabs.latest' },
   ];
 
+  /** `/user/reels` normally; `/admin/reels/watch` when the admin console reuses this page (see app.routes.ts). */
+  base = (this.route.snapshot.data['base'] as string | undefined) ?? '/user/reels';
+
   config = this.reelService.config;
   tab = signal<ReelFeedTab>('forYou');
   reels = signal<Reel[]>([]);

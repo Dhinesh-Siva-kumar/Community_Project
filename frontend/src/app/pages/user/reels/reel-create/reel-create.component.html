@@ -1,6 +1,6 @@
 <section class="rcr">
   <header class="rcr__header">
-    <a class="rcr__back" routerLink="/user/reels" [attr.aria-label]="'common.back' | translate">
+    <a class="rcr__back" [routerLink]="base" [attr.aria-label]="'common.back' | translate">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
@@ -25,7 +25,7 @@
     <div class="rcr__notice">
       <i class="bi bi-tools" aria-hidden="true"></i>
       <p>{{ 'user.reels.create.error.unavailable' | translate }}</p>
-      <a class="rcr__btn rcr__btn--ghost" routerLink="/user/reels">{{ 'user.reels.create.backToFeed' | translate }}</a>
+      <a class="rcr__btn rcr__btn--ghost" [routerLink]="base">{{ 'user.reels.create.backToFeed' | translate }}</a>
     </div>
   } @else {
     <!-- ── Step 1: choose a video ─────────────────────────────────────────── -->

@@ -15,7 +15,7 @@ import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
   imports: [RouterLink, TranslatePipe, ImageUrlPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="tile" [routerLink]="playable() ? ['/user/reels', reel().id] : null" [class.tile--static]="!playable()" [attr.aria-label]="label()">
+    <a class="tile" [routerLink]="playable() ? [base(), reel().id] : null" [class.tile--static]="!playable()" [attr.aria-label]="label()">
       @if (reel().coverUrl; as cover) {
         <img class="tile__img" [src]="cover | imageUrl" alt="" loading="lazy" />
       } @else {
@@ -125,6 +125,8 @@ import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 export class ReelTileComponent {
   readonly reel = input.required<Reel>();
   readonly showStatus = input(false);
+  /** `/user/reels` normally; `/admin/reels/watch` when Explore/My reels is reused in the admin console. */
+  readonly base = input('/user/reels');
 
   /** A reel without a processed video (still processing / failed) cannot be opened. */
   playable(): boolean {

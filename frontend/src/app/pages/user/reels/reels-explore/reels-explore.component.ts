@@ -26,6 +26,9 @@ export class ReelsExploreComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
+  /** `/user/reels` normally; `/admin/reels/watch` when the admin console reuses this page (see app.routes.ts). */
+  base = (this.route.snapshot.data['base'] as string | undefined) ?? '/user/reels';
+
   explore = signal<ReelExplore | null>(null);
   exploreFailed = signal(false);
 
