@@ -18,8 +18,10 @@ import '../../../core/utils/media_url.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../data/reels_repository.dart';
 import '../domain/reel.dart';
+import '../domain/reel_fit.dart';
 import 'reels_providers.dart';
 import 'widgets/reel_details_form.dart';
+import 'widgets/reel_video_surface.dart';
 
 enum _Step { pick, edit, details }
 
@@ -358,12 +360,21 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     setState(() {});
   }
 
+  /// Whether the preview fills the player edge-to-edge (cover) or shows the
+  /// whole frame over a blurred backdrop (contain) — see domain/reel_fit.dart.
+  ReelFitMode get _fitMode {
+    final size = _video?.value.size;
+    if (size == null || size.height == 0) return ReelFitMode.cover;
+    return reelFitMode(size.width.round(), size.height.round());
+  }
+
   /// Which axis the 9:16 preview box crops: BoxFit.cover only ever has slack
   /// along ONE axis (the other is scaled to fit exactly), so there is
-  /// nothing to reposition when the source is already close to 9:16.
+  /// nothing to reposition when the source is already close to 9:16 — or,
+  /// now, when the preview shows the whole frame (contain) instead of cropping.
   String? get _cropAxis {
     final size = _video?.value.size;
-    if (size == null || size.height == 0) return null;
+    if (size == null || size.height == 0 || _fitMode == ReelFitMode.contain) return null;
     final diff = size.width / size.height - 9 / 16;
     if (diff.abs() < 0.02) return null;
     return diff > 0 ? 'x' : 'y';
@@ -568,9 +579,9 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
         if (video != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            // A fixed 9:16 box (not the source's own ratio) with the video
-            // filling it edge-to-edge, matching how the published reel is
-            // displayed everywhere else — cropping instead of letterboxing.
+            // A fixed 9:16 box the video fits into — cropped edge-to-edge
+            // when close enough to 9:16, or shown whole over a blurred
+            // backdrop otherwise, matching the published reel everywhere else.
             child: AspectRatio(
               aspectRatio: 9 / 16,
               child: ColoredBox(
@@ -579,15 +590,7 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
                   alignment: Alignment.center,
                   children: [
                     Positioned.fill(
-                      child: FittedBox(
-                        fit: BoxFit.cover,
-                        alignment: _focusAlignment,
-                        child: SizedBox(
-                          width: video.value.size.width,
-                          height: video.value.size.height,
-                          child: VideoPlayer(video),
-                        ),
-                      ),
+                      child: ReelVideoSurface(video: video, focusAlignment: _focusAlignment),
                     ),
                     Positioned.fill(
                       child: PointerInterceptor(
@@ -627,19 +630,11 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Fills the frame edge-to-edge (Instagram-style), cropping
-                // instead of letterboxing a video that isn't exactly 9:16 —
-                // matches how the published reel is displayed everywhere else.
+                // Cropped edge-to-edge when close enough to 9:16, or shown
+                // whole over a blurred backdrop otherwise — matches how the
+                // published reel is displayed everywhere else.
                 Positioned.fill(
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    alignment: _focusAlignment,
-                    child: SizedBox(
-                      width: video.value.size.width,
-                      height: video.value.size.height,
-                      child: VideoPlayer(video),
-                    ),
-                  ),
+                  child: ReelVideoSurface(video: video, focusAlignment: _focusAlignment),
                 ),
                 Positioned.fill(
                   // Web: the <video> element would swallow taps (no-op on phones).

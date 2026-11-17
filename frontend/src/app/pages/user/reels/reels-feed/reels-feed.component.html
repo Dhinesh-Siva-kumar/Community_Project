@@ -64,14 +64,18 @@
       @for (reel of reels(); track reel.id; let i = $index) {
         <article class="reel" #slide [attr.data-index]="i" [attr.aria-label]="displayName(reel)">
           <div class="reel__stage" (click)="togglePlay(reel)">
+            @if (fitMode(reel) === 'contain' && reel.coverUrl) {
+              <img class="reel__backdrop" [src]="reel.coverUrl | imageUrl" alt="" aria-hidden="true" />
+            }
             @if (shouldLoad(i) && reel.videoUrl && !playbackErrors().has(reel.id)) {
               <video
                 class="reel__video"
+                [class.reel__video--contain]="fitMode(reel) === 'contain'"
                 [attr.data-reel]="reel.id"
                 [src]="reel.videoUrl | imageUrl"
                 [poster]="(reel.coverUrl | imageUrl) || ''"
                 [muted]="muted()"
-                [style.object-position]="reel.coverFocusX + '% ' + reel.coverFocusY + '%'"
+                [style.object-position]="fitMode(reel) === 'cover' ? reel.coverFocusX + '% ' + reel.coverFocusY + '%' : null"
                 playsinline
                 [attr.preload]="i === activeIndex() ? 'auto' : 'metadata'"
                 (timeupdate)="onTimeUpdate(reel, $event)"
@@ -79,7 +83,13 @@
                 (error)="onVideoError(reel)"
               ></video>
             } @else if (reel.coverUrl) {
-              <img class="reel__video reel__video--cover" [src]="reel.coverUrl | imageUrl" [style.object-position]="reel.coverFocusX + '% ' + reel.coverFocusY + '%'" alt="" />
+              <img
+                class="reel__video reel__video--cover"
+                [class.reel__video--contain]="fitMode(reel) === 'contain'"
+                [src]="reel.coverUrl | imageUrl"
+                [style.object-position]="fitMode(reel) === 'cover' ? reel.coverFocusX + '% ' + reel.coverFocusY + '%' : null"
+                alt=""
+              />
             }
 
             @if (playbackErrors().has(reel.id)) {

@@ -10,6 +10,7 @@ import '../../../../core/utils/media_url.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../domain/reel.dart';
 import '../reels_providers.dart';
+import 'reel_video_surface.dart';
 
 /// What the reel's buttons ask of the list that owns it.
 class ReelPageActions {
@@ -218,20 +219,7 @@ class _ReelPageState extends ConsumerState<ReelPage> with WidgetsBindingObserver
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Cover first, so something shows while the video buffers.
-          if (cover != null && !ready) Image.network(cover, fit: BoxFit.cover, alignment: focusAlignment, errorBuilder: (_, _, _) => const SizedBox()),
-          // Fills the frame edge-to-edge (Instagram-style), cropping instead of
-          // letterboxing a video that isn't exactly 9:16.
-          if (ready)
-            FittedBox(
-              fit: BoxFit.cover,
-              alignment: focusAlignment,
-              child: SizedBox(
-                width: video.value.size.width,
-                height: video.value.size.height,
-                child: VideoPlayer(video),
-              ),
-            ),
+          ReelVideoSurface(video: video, coverUrl: cover, width: reel.width, height: reel.height, focusAlignment: focusAlignment),
           // On the web the video is an HTML element that would swallow taps and
           // swipes; the interceptor hands them back to Flutter (no-op on phones).
           PointerInterceptor(

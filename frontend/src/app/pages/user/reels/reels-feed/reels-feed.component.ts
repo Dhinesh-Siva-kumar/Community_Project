@@ -29,6 +29,7 @@ import { ShareModalComponent } from '../../../../shared/components/share-modal/s
 import { ReportModalComponent } from '../../../../shared/components/report-modal/report-modal.component';
 import { ReelUploadBannerComponent } from '../../../../shared/components/reel-upload-banner/reel-upload-banner.component';
 import { ReportReason } from '../../../../shared/constants/report-reasons';
+import { ReelFitMode, reelFitMode } from '../../../../shared/utils/reel-fit';
 import { ReelCommentsComponent } from '../reel-comments/reel-comments.component';
 
 const MUTE_KEY = 'reels.muted';
@@ -223,6 +224,11 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Whether this slide gets a real <video> (active reel ± 1). */
   shouldLoad(index: number): boolean {
     return Math.abs(index - this.activeIndex()) <= 1;
+  }
+
+  /** 'cover' fills the player edge-to-edge; 'contain' shows the whole frame over a blurred backdrop. */
+  fitMode(reel: Reel): ReelFitMode {
+    return reelFitMode(reel.width, reel.height);
   }
 
   private videos(): HTMLVideoElement[] {

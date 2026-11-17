@@ -8,6 +8,7 @@ import { ReelService } from '../../../../core/services/reel.service';
 import { LayoutService } from '../../../../core/services/layout.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
+import { ReelFitMode, reelFitMode } from '../../../../shared/utils/reel-fit';
 
 type Step = 'pick' | 'edit' | 'details';
 
@@ -119,22 +120,31 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   clipLength = computed(() => Math.max(0, this.trimEnd() - this.trimStart()));
   needsTrim = computed(() => this.sourceDuration() > this.maxDuration() + 0.05);
 
+  /** Local source dims decide cover (crop to fill) vs. contain (whole frame, no crop). */
+  fitMode = computed<ReelFitMode>(() => reelFitMode(this.sourceWidth(), this.sourceHeight()));
+
   /**
    * Which axis the 9:16 player box crops: object-fit: cover only ever has
    * slack along ONE axis (the other is scaled to fit exactly), so there is
-   * nothing to reposition when the source is already close to 9:16.
+   * nothing to reposition when the source is already close to 9:16 — or,
+   * now, when the player shows the whole frame (contain) instead of cropping.
    */
   cropAxis = computed<'x' | 'y' | null>(() => {
     const w = this.sourceWidth();
     const h = this.sourceHeight();
-    if (!w || !h) return null;
+    if (!w || !h || this.fitMode() === 'contain') return null;
     const diff = w / h - 9 / 16;
     if (Math.abs(diff) < 0.02) return null;
     return diff > 0 ? 'x' : 'y';
   });
   /** The slider always edits whichever axis currently has crop slack. */
   focusValue = computed(() => (this.cropAxis() === 'y' ? this.coverFocusY() : this.coverFocusX()));
-  objectPosition = computed(() => `${this.coverFocusX()}% ${this.coverFocusY()}%`);
+  objectPosition = computed(() => (this.fitMode() === 'cover' ? `${this.coverFocusX()}% ${this.coverFocusY()}%` : null));
+
+  /** Same rule, applied to an already-processed reel's own width/height (editing an existing reel). */
+  processedFitMode(reel: Reel | null | undefined): ReelFitMode {
+    return reelFitMode(reel?.width ?? null, reel?.height ?? null);
+  }
 
   // ── Upload / processing (editing() flow only — a new upload backgrounds
   // itself via ReelService and this component never sees it again) ─────────
@@ -721,8 +731,9 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
       const span = Math.max(0.1, to - from);
       const vw = video.videoWidth || FRAME_W;
       const vh = video.videoHeight || FRAME_H;
-      // "cover" fit, so a landscape source fills the portrait thumbnail.
-      const scale = Math.max(FRAME_W / vw, FRAME_H / vh);
+      // "contain" fit, so the strip shows the real, uncropped frame being cut —
+      // matching how the published reel displays a non-9:16 source.
+      const scale = Math.min(FRAME_W / vw, FRAME_H / vh);
       const dw = vw * scale;
       const dh = vh * scale;
 

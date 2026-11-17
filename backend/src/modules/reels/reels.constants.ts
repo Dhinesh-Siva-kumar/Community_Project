@@ -60,11 +60,14 @@ export const FOR_YOU_PER_CREATOR = 2;
 
 // ── Processing ──────────────────────────────────────────────────────────────
 export const REEL_JOB_MAX_ATTEMPTS = 3;
-// Instagram-style target canvas (1080x1920 / 9:16). The source is scaled down
-// to fit inside this without upscaling, cropping or distorting — never forced
-// to exactly this size (see reels.processing.ts's scale filter).
-export const REEL_OUTPUT_MAX_WIDTH = 1080;
-export const REEL_OUTPUT_MAX_HEIGHT = 1920;
+// The source is scaled down to fit within these edge caps without upscaling,
+// cropping, padding or distorting — the player, not ffmpeg, adapts a non-9:16
+// result to the vertical feed (see reels.processing.ts's scale filter).
+// Bounding by long/short edge rather than by width/height keeps a landscape
+// reel's pixel budget comparable to a portrait one (a 1920x1080 source would
+// otherwise collapse to 1080x607 against a positional 1080x1920 box).
+export const REEL_OUTPUT_MAX_LONG_EDGE = 1920;
+export const REEL_OUTPUT_MAX_SHORT_EDGE = 1080;
 /** Below this on either side, the source is treated as too low quality to publish. */
 export const REEL_MIN_WIDTH = 480;
 export const REEL_MIN_HEIGHT = 480;
@@ -74,3 +77,5 @@ export const REEL_FFMPEG_TIMEOUT_MS = 5 * 60 * 1000;
 export const REEL_FAILED_SOURCE_RETENTION_HOURS = 48;
 /** Media of deleted reels is removed from disk after this long. */
 export const REEL_DELETED_MEDIA_RETENTION_DAYS = 30;
+/** Originals of successfully processed reels are kept this long before deletion. */
+export const REEL_SOURCE_RETENTION_DAYS = 30;

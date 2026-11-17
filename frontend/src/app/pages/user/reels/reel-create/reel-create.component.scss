@@ -282,6 +282,7 @@ $_card: var(--color-bg-card, #fff);
 
 .rcr__player,
 .rcr__thumb {
+  position: relative;
   aspect-ratio: 9 / 16;
   border-radius: $radius-lg;
   background: #0c0a09;
@@ -294,7 +295,24 @@ $_card: var(--color-bg-card, #fff);
   }
 }
 
+// Blurred cover behind a letterboxed (contain) video, matching the feed
+// player. Only used in the details-step thumb, which has a processed cover;
+// the live edit-step preview has no cover yet, so it falls back to the flat
+// background above instead.
+.rcr__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(25px) brightness(0.6);
+  transform: scale(1.1);
+}
+
 .rcr__video {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   // Instagram-style: fills the 9:16 box edge-to-edge, cropping a video that
@@ -303,6 +321,11 @@ $_card: var(--color-bg-card, #fff);
   // file itself keeps its full, uncropped frame).
   object-fit: cover;
   display: block;
+
+  // Landscape/square sources: show the whole frame instead of cropping it.
+  &--contain {
+    object-fit: contain;
+  }
 }
 
 .rcr__thumb-empty {
@@ -644,6 +667,7 @@ $_card: var(--color-bg-card, #fff);
   position: absolute;
   top: 50%;
   left: 50%;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 64px;
@@ -666,6 +690,7 @@ $_card: var(--color-bg-card, #fff);
   position: absolute;
   top: 10px;
   right: 10px;
+  z-index: 2;
   display: grid;
   place-items: center;
   // 44px minimum touch target.
@@ -692,6 +717,7 @@ $_card: var(--color-bg-card, #fff);
   position: absolute;
   bottom: 10px;
   left: 10px;
+  z-index: 2;
   padding: 2px 10px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);

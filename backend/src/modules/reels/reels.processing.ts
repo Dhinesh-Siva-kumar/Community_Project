@@ -24,8 +24,9 @@ import {
   REEL_MIN_DURATION_MS,
   REEL_MIN_HEIGHT,
   REEL_MIN_WIDTH,
-  REEL_OUTPUT_MAX_HEIGHT,
-  REEL_OUTPUT_MAX_WIDTH,
+  REEL_OUTPUT_MAX_LONG_EDGE,
+  REEL_OUTPUT_MAX_SHORT_EDGE,
+  REEL_SOURCE_RETENTION_DAYS,
 } from './reels.constants';
 import { publishWhenReady, setFfmpegAvailable, sweepExpiredFiles } from './reels.service';
 
@@ -104,7 +105,7 @@ interface ProbeResult {
 }
 
 /** Reads the real container/stream facts; this is what "validate actual media content" means here. */
-function probe(filePath: string): Promise<ProbeResult> {
+export function probe(filePath: string): Promise<ProbeResult> {
   return new Promise((resolve, reject) => {
     execFile(
       env.FFPROBE_PATH,
@@ -220,8 +221,14 @@ async function processReel(job: Row): Promise<void> {
   const withMusic = !!trackFile && musicVolume > 0;
   const muted = !keepOriginal && !withMusic;
 
-  // Fit inside 720x1280 without upscaling or distorting; even dimensions for H.264.
-  const videoFilter = `scale=w='min(${REEL_OUTPUT_MAX_WIDTH},iw)':h='min(${REEL_OUTPUT_MAX_HEIGHT},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=fps='min(30,source_fps)'`;
+  // Fit inside the long/short edge caps without upscaling, cropping, padding or
+  // distorting; even dimensions for H.264. Which cap applies to width vs. height
+  // depends on the source's own orientation, so a landscape clip gets the same
+  // pixel budget as a portrait one instead of being squeezed into a portrait box.
+  const sourceIsPortrait = info.height >= info.width;
+  const widthCap = sourceIsPortrait ? REEL_OUTPUT_MAX_SHORT_EDGE : REEL_OUTPUT_MAX_LONG_EDGE;
+  const heightCap = sourceIsPortrait ? REEL_OUTPUT_MAX_LONG_EDGE : REEL_OUTPUT_MAX_SHORT_EDGE;
+  const videoFilter = `scale=w='min(${widthCap},iw)':h='min(${heightCap},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=fps='min(30,source_fps)'`;
   const aacArgs = ['-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100'];
 
   // Input 1 is the music: looped when shorter than the clip, started where the
@@ -307,15 +314,17 @@ async function processReel(job: Row): Promise<void> {
         duration_ms: out.durationMs,
         width: out.width,
         height: out.height,
+        source_width: info.width,
+        source_height: info.height,
+        aspect_ratio: out.height > 0 ? out.width / out.height : null,
         size_bytes: size,
         is_muted: muted,
-        source_file: null,
         updated_at: db.fn.now(),
       });
     if (!updated) throw new ReelProcessingError('REEL_DELETED', 'The reel was deleted');
-
-    // Retention: the original upload is not kept once a playable version exists.
-    deleteReelSource(reel['source_file']);
+    // The original is kept (not deleted here) so a reel can be re-processed —
+    // new music, a different crop — without asking the member to re-upload.
+    // `sweepExpiredFiles` removes it after REEL_SOURCE_RETENTION_DAYS.
   } catch (err) {
     deleteReelMedia([videoFile, coverFile]);
     throw err;
@@ -422,7 +431,7 @@ async function drain(): Promise<void> {
 
     if (Date.now() - lastSweep > SWEEP_INTERVAL_MS) {
       lastSweep = Date.now();
-      await sweepExpiredFiles(REEL_FAILED_SOURCE_RETENTION_HOURS, REEL_DELETED_MEDIA_RETENTION_DAYS);
+      await sweepExpiredFiles(REEL_FAILED_SOURCE_RETENTION_HOURS, REEL_DELETED_MEDIA_RETENTION_DAYS, REEL_SOURCE_RETENTION_DAYS);
     }
   } catch (err) {
     console.error('[Reels] Worker error:', err);

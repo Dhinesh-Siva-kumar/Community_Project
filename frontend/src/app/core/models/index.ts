@@ -1041,6 +1041,7 @@ export interface SharedReelCard {
   caption?: string | null;
   coverUrl?: string | null;
   durationMs?: number | null;
+  aspectRatio?: number | null;
   user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
 
@@ -1237,7 +1238,12 @@ export interface Reel {
   durationMs: number | null;
   width: number | null;
   height: number | null;
-  /** Percentage (0-100) of the frame to keep centered when the player's 9:16 box crops it. */
+  /** width / height of the processed video; null when unknown. Near-9:16 sources fill the player (cover); wider sources show the whole frame (contain) — see shared/utils/reel-fit.ts. */
+  aspectRatio: number | null;
+  /** Pre-transcode source dimensions (owner/admin only). */
+  sourceWidth?: number | null;
+  sourceHeight?: number | null;
+  /** Percentage (0-100) of the frame to keep centered when the player crops it (cover mode only). */
   coverFocusX: number;
   coverFocusY: number;
   isMuted: boolean;
@@ -1283,6 +1289,8 @@ export interface ReelConfig {
   maxHashtags: number;
   acceptedMimeTypes: string[];
   viewMinWatchMs: number;
+  minWidth: number;
+  minHeight: number;
 }
 
 export interface ReelExplore {

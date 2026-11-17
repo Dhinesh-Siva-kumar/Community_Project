@@ -6,6 +6,7 @@ import '../../../core/utils/date_utils.dart';
 /// hand-written `fromJson`, like the chat feature — no code generation.
 
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+double? _doubleOrNull(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
 Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
 
 /// `reels.status`. Others only ever see APPROVED + PUBLIC reels.
@@ -96,6 +97,9 @@ class Reel {
     this.durationMs,
     this.width,
     this.height,
+    this.aspectRatio,
+    this.sourceWidth,
+    this.sourceHeight,
     this.coverFocusX = 50,
     this.coverFocusY = 50,
     this.music,
@@ -130,6 +134,9 @@ class Reel {
       durationMs: j['durationMs'] == null ? null : _int(j['durationMs']),
       width: j['width'] == null ? null : _int(j['width']),
       height: j['height'] == null ? null : _int(j['height']),
+      aspectRatio: _doubleOrNull(j['aspectRatio']),
+      sourceWidth: j['sourceWidth'] == null ? null : _int(j['sourceWidth']),
+      sourceHeight: j['sourceHeight'] == null ? null : _int(j['sourceHeight']),
       coverFocusX: j['coverFocusX'] == null ? 50 : _int(j['coverFocusX']),
       coverFocusY: j['coverFocusY'] == null ? 50 : _int(j['coverFocusY']),
       music: music == null
@@ -165,7 +172,12 @@ class Reel {
   /// Null while processing, or for viewers who may not watch it.
   final String? videoUrl, coverUrl;
   final int? durationMs, width, height;
-  /// Percentage (0-100) of the frame to keep centered when BoxFit.cover crops it.
+  /// width / height of the processed video; null when unknown. Decides cover
+  /// vs. contain fit — see domain/reel_fit.dart.
+  final double? aspectRatio;
+  /// Pre-transcode source dimensions (owner/admin only).
+  final int? sourceWidth, sourceHeight;
+  /// Percentage (0-100) of the frame to keep centered when the player crops it (cover mode only).
   final int coverFocusX, coverFocusY;
   final ReelMusic? music;
   final bool isFeatured;
@@ -191,6 +203,9 @@ class Reel {
         durationMs: durationMs,
         width: width,
         height: height,
+        aspectRatio: aspectRatio,
+        sourceWidth: sourceWidth,
+        sourceHeight: sourceHeight,
         coverFocusX: coverFocusX,
         coverFocusY: coverFocusY,
         music: music,

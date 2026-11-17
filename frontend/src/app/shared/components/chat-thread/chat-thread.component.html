@@ -71,7 +71,7 @@
                     @if (row.m.sharedReel; as reel) {
                       @if (reel.available) {
                         <a class="ct__reel" [routerLink]="['/user/reels', reel.id]" [attr.aria-label]="'messages.reel.open' | translate">
-                          <span class="ct__reel-cover">
+                          <span class="ct__reel-cover" [style.aspect-ratio]="reel.aspectRatio || (9 / 16)">
                             @if (reel.coverUrl) { <img [src]="reel.coverUrl | imageUrl" alt="" loading="lazy" /> }
                             <i class="bi bi-play-fill ct__reel-play" aria-hidden="true"></i>
                             @if (reel.durationMs) { <span class="ct__reel-time">{{ reelTime(reel.durationMs) }}</span> }

@@ -31,6 +31,8 @@ const videos = {
   long: path.join(TEST_ROOT, 'long.mp4'),
   junk: path.join(TEST_ROOT, 'junk.mp4'),
   lowRes: path.join(TEST_ROOT, 'low_res.mp4'),
+  landscape: path.join(TEST_ROOT, 'landscape.mp4'),
+  square: path.join(TEST_ROOT, 'square.mp4'),
 };
 
 interface TestUser { id: string; userName: string; token: string }
@@ -131,6 +133,12 @@ before(async () => {
   // Below REEL_MIN_WIDTH (480) on purpose.
   execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=320x568:rate=10:duration=3',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.lowRes]);
+  // Landscape and square sources, used to verify the output keeps the source's
+  // own aspect ratio instead of being squeezed into a portrait box.
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30:duration=4',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.landscape]);
+  execFileSync(env.FFMPEG_PATH, [...quiet, '-f', 'lavfi', '-i', 'testsrc2=size=1080x1080:rate=30:duration=4',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', videos.square]);
   fs.writeFileSync(videos.junk, Buffer.alloc(8192, 7));
 });
 
@@ -204,22 +212,26 @@ needsFfmpeg('a valid video is transcoded and auto-published as a private reel on
   assert.equal(reel['status'], 'APPROVED');
   assert.equal(reel['visibility'], 'PRIVATE');
   assert.ok(Math.abs(reel['durationMs'] - 3000) < 400, `trimmed to ~3s, got ${reel['durationMs']}ms`);
-  // The 1080x1920 source already fits the 1080x1920 cap, so it comes out unscaled.
+  // The 1080x1920 source already fits inside the portrait edge caps, so it comes out unscaled.
   assert.equal(reel['width'], 1080);
   assert.equal(reel['height'], 1920);
+  assert.ok(Math.abs(reel['aspectRatio'] - 1080 / 1920) < 0.001);
   assert.equal(reel['isMuted'], true);
   // The focus point survives processing untouched — it's a display-only crop hint.
   assert.equal(reel['coverFocusX'], 30);
   assert.equal(reel['coverFocusY'], 70);
 
-  // Files are in the private folder, the source is gone, nothing is public.
+  // Files are in the private folder; the original source is kept (not deleted)
+  // so the reel can be re-processed later without a re-upload.
   const row = await db('reels').where({ id: reel['id'] }).first();
   assert.equal(row.is_public_media, false);
-  assert.equal(row.source_file, null);
+  assert.ok(row.source_file, 'original source is kept after processing');
+  assert.ok(fs.existsSync(path.join(REELS_SOURCE_DIR, row.source_file)));
+  assert.equal(row.source_width, 1080);
+  assert.equal(row.source_height, 1920);
   assert.ok(fs.existsSync(path.join(REELS_PRIVATE_MEDIA_DIR, row.video_file)));
   assert.ok(fs.existsSync(path.join(REELS_PRIVATE_MEDIA_DIR, row.cover_file)));
   assert.equal(fs.existsSync(path.join(REELS_PUBLIC_DIR, row.video_file)), false);
-  assert.equal(fs.readdirSync(REELS_SOURCE_DIR).length, 0, 'source upload was deleted after processing');
 
   // The muted output really has no audio stream.
   const streams = execFileSync(env.FFPROBE_PATH, ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', path.join(REELS_PRIVATE_MEDIA_DIR, row.video_file)]).toString();
@@ -239,6 +251,32 @@ needsFfmpeg('a valid video is transcoded and auto-published as a private reel on
   assert.equal((await api('GET', `/reels/${reel['id']}`, other.token)).status, 404);
   assert.equal((await api('GET', `/reels/${reel['id']}`)).status, 404);
   assert.equal((await feedIds('latest')).includes(reel['id']), false);
+});
+
+needsFfmpeg('landscape and square sources keep their own aspect ratio, uncropped and unpadded', async () => {
+  const owner = await mkUser('aspect_owner');
+
+  const landscape = await uploadReel(owner, videos.landscape, { visibility: 'PRIVATE' });
+  assert.equal(landscape.status, 202);
+  const landscapeDone = await waitForProcessing(owner, landscape.json['id']);
+  assert.equal(landscapeDone['status'], 'APPROVED');
+  // Bounding by long/short edge rather than width/height gives a landscape
+  // source the same pixel budget as a portrait one (1920x1080 and 1080x1920
+  // are both ~2.07MP), so it comes out unscaled and uncropped.
+  assert.equal(landscapeDone['width'], 1920);
+  assert.equal(landscapeDone['height'], 1080);
+  assert.ok(Math.abs(landscapeDone['aspectRatio'] - 1920 / 1080) < 0.001);
+  const landscapeRow = await db('reels').where({ id: landscapeDone['id'] }).first();
+  assert.equal(landscapeRow.source_width, 1920);
+  assert.equal(landscapeRow.source_height, 1080);
+
+  const square = await uploadReel(owner, videos.square, { visibility: 'PRIVATE' });
+  assert.equal(square.status, 202);
+  const squareDone = await waitForProcessing(owner, square.json['id']);
+  assert.equal(squareDone['status'], 'APPROVED');
+  assert.equal(squareDone['width'], 1080);
+  assert.equal(squareDone['height'], 1080);
+  assert.ok(Math.abs(squareDone['aspectRatio'] - 1) < 0.001);
 });
 
 needsFfmpeg('corrupt files and videos longer than 90 seconds are rejected', async () => {

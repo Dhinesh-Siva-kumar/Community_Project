@@ -68,6 +68,7 @@
           <video
             #preview
             class="rcr__video"
+            [class.rcr__video--contain]="fitMode() === 'contain'"
             [src]="previewUrl()"
             [muted]="muted()"
             [style.object-position]="objectPosition()"
@@ -405,9 +406,30 @@
           <!-- Preview: local file for a new upload, processed video when editing -->
           <div class="rcr__thumb">
             @if (reel()?.videoUrl; as processed) {
-              <video class="rcr__video" [src]="processed | imageUrl" [poster]="(reel()?.coverUrl | imageUrl) || ''" [style.object-position]="(reel()?.coverFocusX ?? 50) + '% ' + (reel()?.coverFocusY ?? 50) + '%'" controls playsinline preload="metadata"></video>
+              @if (processedFitMode(reel()) === 'contain' && reel()?.coverUrl) {
+                <img class="rcr__backdrop" [src]="reel()!.coverUrl | imageUrl" alt="" aria-hidden="true" />
+              }
+              <video
+                class="rcr__video"
+                [class.rcr__video--contain]="processedFitMode(reel()) === 'contain'"
+                [src]="processed | imageUrl"
+                [poster]="(reel()?.coverUrl | imageUrl) || ''"
+                [style.object-position]="processedFitMode(reel()) === 'cover' ? (reel()?.coverFocusX ?? 50) + '% ' + (reel()?.coverFocusY ?? 50) + '%' : null"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
             } @else if (previewUrl()) {
-              <video class="rcr__video" [src]="previewUrl()" [muted]="muted()" [style.object-position]="objectPosition()" controls playsinline preload="metadata"></video>
+              <video
+                class="rcr__video"
+                [class.rcr__video--contain]="fitMode() === 'contain'"
+                [src]="previewUrl()"
+                [muted]="muted()"
+                [style.object-position]="objectPosition()"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
             } @else {
               <div class="rcr__thumb-empty"><i class="bi bi-camera-reels" aria-hidden="true"></i></div>
             }
