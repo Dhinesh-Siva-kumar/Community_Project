@@ -1633,7 +1633,19 @@ export async function sharedReelCards(reelIds: string[]): Promise<Map<string, Sh
 }
 
 /** Checks a reel can be sent in a chat (published, public, visible to the sender) and counts the share. */
-export async function shareInChat(reelId: string, senderId: string): Promise<void> {
+/** Throws unless `senderId` may share this reel in a message (published, public, reels enabled). Counts nothing. */
+export async function assertShareableInChat(reelId: string, senderId: string): Promise<void> {
   if (!env.REELS_ENABLED) throw NOT_FOUND();
-  await recordShare(reelId, { id: senderId, isAdmin: false });
+  const row = await loadViewableRow(reelId, { id: senderId, isAdmin: false });
+  if (!isPubliclyVisibleRow(row)) throw new AppError(409, 'Only published public reels can be shared', 'REEL_NOT_SHAREABLE');
+}
+
+/** Counts one share. Chat calls it only after the message is stored, so a failed send never inflates the count. */
+export async function countChatShare(reelId: string): Promise<void> {
+  await db('reels').where({ id: reelId }).increment('share_count', 1);
+}
+
+export async function shareInChat(reelId: string, senderId: string): Promise<void> {
+  await assertShareableInChat(reelId, senderId);
+  await countChatShare(reelId);
 }

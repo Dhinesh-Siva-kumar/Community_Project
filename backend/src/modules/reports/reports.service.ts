@@ -15,10 +15,11 @@ const TARGET_TABLE: Record<CreateReportDtoType['targetType'], string> = {
   EVENT: 'events',
   REEL: 'reels',
   REEL_COMMENT: 'reel_comments',
+  CHAT_MESSAGE: 'chat_messages',
 };
 
 // Reels and their comments are soft-deleted, so "exists" has to mean "not deleted".
-const SOFT_DELETED_TARGETS = new Set<string>(['REEL', 'REEL_COMMENT']);
+const SOFT_DELETED_TARGETS = new Set<string>(['REEL', 'REEL_COMMENT', 'CHAT_MESSAGE']);
 
 export async function createReport(reporterId: string, dto: CreateReportDtoType) {
   const table = TARGET_TABLE[dto.targetType];
@@ -29,6 +30,17 @@ export async function createReport(reporterId: string, dto: CreateReportDtoType)
     })
     .first();
   if (!target) throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
+
+  // Private messages can only be reported by the person they were sent to (never by outsiders or the sender).
+  if (dto.targetType === 'CHAT_MESSAGE') {
+    const m = target as { conversation_id: string; sender_id: string };
+    const conv = await db('chat_conversations').where({ id: m.conversation_id }).first() as
+      { user_a_id: string; user_b_id: string } | undefined;
+    const inConversation = !!conv && (conv.user_a_id === reporterId || conv.user_b_id === reporterId);
+    if (!inConversation || m.sender_id === reporterId) {
+      throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
+    }
+  }
 
   const existing = await db('reports')
     .where({ target_type: dto.targetType, target_id: dto.targetId, reporter_id: reporterId, status: 'PENDING' })
@@ -81,6 +93,10 @@ async function resolveTargetLabel(targetType: string, targetId: string): Promise
       if (!row) return null;
       const caption = String(row.caption ?? '').slice(0, 80);
       return caption || `Reel by ${row.display_name ?? row.user_name ?? 'a member'}`;
+    }
+    case 'CHAT_MESSAGE': {
+      const row = await db('chat_messages').where({ id: targetId }).first('body');
+      return row ? String(row.body ?? '').slice(0, 80) : null;
     }
     case 'REEL_COMMENT': {
       const row = await db('reel_comments').where({ id: targetId }).first('content');

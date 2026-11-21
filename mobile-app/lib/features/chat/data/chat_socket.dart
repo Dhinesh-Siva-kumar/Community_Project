@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,13 @@ class ChatSocket {
   final ChatRepository _repo;
 
   io.Socket? _socket;
+  DateTime _lastAuthProbe = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Random key identifying one send, so a retry (ack timeout -> REST) can't post the message twice.
+  static String newClientId() {
+    final r = Random.secure();
+    return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
 
   final _messages = StreamController<ChatMessage>.broadcast();
   final _reads = StreamController<ReadReceipt>.broadcast();
@@ -102,6 +110,12 @@ class ChatSocket {
     });
     socket.onConnectError((e) {
       if (kDebugMode) debugPrint('[chat] socket connect error: $e');
+      // A rejected handshake usually means an expired access token, and only REST refreshes it. One cheap
+      // authenticated call (at most every 30 s) lets the REST layer refresh; the next reconnect reads the new token.
+      final now = DateTime.now();
+      if (now.difference(_lastAuthProbe) < const Duration(seconds: 30)) return;
+      _lastAuthProbe = now;
+      unawaited(_repo.unreadCount().then((_) {}, onError: (Object _) {}));
     });
 
     _socket = socket..connect();
@@ -121,9 +135,10 @@ class ChatSocket {
 
   /// Sends over the socket (acknowledged by the server), or REST when offline.
   Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
+    final clientId = newClientId();
     final socket = _socket;
     if (socket == null || !socket.connected) {
-      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment, clientId: clientId);
     }
 
     final done = Completer<ChatMessage>();
@@ -132,6 +147,7 @@ class ChatSocket {
       'text': text.trim(),
       'reelId': ?reelId,
       'attachment': ?attachment?.toJson(),
+      'clientId': clientId,
     }, ack: (Object? res) {
       final r = _map(res);
       final data = _map(r?['data']);
@@ -144,7 +160,8 @@ class ChatSocket {
     try {
       return await done.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
+      // Same clientId: if the first attempt did reach the server, it returns that message rather than a copy.
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment, clientId: clientId);
     }
   }
 

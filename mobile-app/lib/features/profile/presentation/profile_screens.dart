@@ -133,6 +133,22 @@ class ProfileScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('$basePath/notifications'),
                       ),
+                      if (!p.isAdmin)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.chat_bubble_outline),
+                          title: Text(tr('Allow chats')),
+                          subtitle: Text(tr(p.chatAllowed
+                              ? 'Anyone can message you'
+                              : "You're hidden from member search and nobody can message you")),
+                          value: p.chatAllowed,
+                          onChanged: (on) async {
+                            try {
+                              await ref.read(profileProvider.notifier).setChatAllowed(on);
+                            } on ApiException catch (e) {
+                              if (context.mounted) context.showSnack(e.message, error: true);
+                            }
+                          },
+                        ),
                       ListTile(
                         leading: const Icon(Icons.block),
                         title: Text(tr('Blocked users')),

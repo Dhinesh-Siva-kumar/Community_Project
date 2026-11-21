@@ -53,6 +53,8 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       notification: { title: payload.title, body: payload.body },
       data: payload.data,
       android: { priority: 'high' },
+      // iOS: deliver immediately with sound; apns-priority 10 = send now.
+      apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
     });
 
     const dead = tokens.filter((_, i) => {

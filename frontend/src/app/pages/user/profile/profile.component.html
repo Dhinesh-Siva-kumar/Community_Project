@@ -808,6 +808,21 @@
         }
       </app-profile-info-card>
 
+      <app-profile-info-card [title]="'user.profile.chatAllowed.title' | translate" icon="bi-chat-dots" [showEdit]="false">
+        <div class="ntf-prefs-digest">
+          <app-toggle
+            [ngModel]="chatAllowed()"
+            (ngModelChange)="toggleChatAllowed()"
+            [ngModelOptions]="{ standalone: true }"
+            [ariaLabel]="'user.profile.chatAllowed.label' | translate">
+          </app-toggle>
+          <div>
+            <span class="ntf-prefs-digest-title">{{ 'user.profile.chatAllowed.label' | translate }}</span>
+            <span class="ntf-prefs-digest-sub">{{ (chatAllowed() ? 'user.profile.chatAllowed.onHint' : 'user.profile.chatAllowed.offHint') | translate }}</span>
+          </div>
+        </div>
+      </app-profile-info-card>
+
       <app-profile-info-card [title]="'shared.block.blockedMembers' | translate" icon="bi-person-slash" [showEdit]="false">
         @if (blockedMembers().length === 0) {
           <p class="prf-muted mb-0">{{ 'shared.block.noBlockedMembers' | translate }}</p>

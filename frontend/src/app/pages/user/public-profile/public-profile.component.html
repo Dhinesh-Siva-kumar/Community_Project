@@ -83,7 +83,7 @@
                 <a class="pp-btn pp-btn--primary" routerLink="/user/profile">
                   <i class="bi bi-pencil-square"></i> {{ 'profile.public.edit' | translate }}
                 </a>
-              } @else {
+              } @else if (profile()?.chatAllowed !== false) {
                 <button type="button" class="pp-btn pp-btn--primary" [disabled]="starting()" (click)="message()">
                   <i class="bi bi-chat-dots"></i> {{ 'messages.message' | translate }}
                 </button>

@@ -17,8 +17,10 @@ import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/network_image_box.dart';
+import '../../../core/widgets/reason_dialog.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../community/presentation/screens/create_post_screen.dart' show imagePickerProvider;
+import '../../reels/domain/reel.dart' show ReelReportReason;
 import '../data/chat_repository.dart';
 import '../data/chat_socket.dart';
 import 'chat_providers.dart';
@@ -55,7 +57,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -72,6 +74,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _emojiOpen = false;
   int _unseen = 0;
   ChatMessage? _editing;
+  /// What was typed before starting an edit, restored when the edit ends.
+  String _draft = '';
   ChatConversation? _conv;
   Timer? _typingTimer;
   DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
@@ -83,6 +87,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // A leftover snack would sit on top of the message box.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -100,9 +105,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }),
       socket.reads.listen((r) {
         if (r.conversationId != widget.threadId || r.readerId == _me) return;
+        // Only messages that existed when the reader caught up are read; later ones are still unread.
+        final readAt = r.readAt;
         _mapMine(
-          (m) => m.readAt == null
-              ? m.copyWith(readAt: r.readAt ?? DateTime.now(), deliveredAt: m.deliveredAt ?? r.readAt)
+          (m) => m.readAt == null && (readAt == null || (m.createdAt != null && !m.createdAt!.isAfter(readAt)))
+              ? m.copyWith(readAt: readAt ?? DateTime.now(), deliveredAt: m.deliveredAt ?? readAt)
               : m,
         );
       }),
@@ -130,8 +137,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ]);
   }
 
+  /// Back from the background: the socket may have dropped meanwhile, so catch up and mark what's visible as read.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) unawaited(_load());
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopTyping();
     for (final s in _subs) {
       unawaited(s.cancel());
     }
@@ -171,7 +186,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_loadingOlder || !_hasOlder || list == null || oldest == null) return;
     setState(() => _loadingOlder = true);
     try {
-      final page = await _repo.messages(widget.threadId, before: oldest.toUtc().toIso8601String());
+      final page = await _repo.messages(widget.threadId, beforeId: list.first.id);
       if (!mounted) return;
       setState(() {
         final known = list.map((m) => m.id).toSet();
@@ -265,7 +280,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (value.isNotEmpty && now.difference(_lastTypingSent) > const Duration(milliseconds: 2500)) {
       _lastTypingSent = now;
       _socket.setTyping(widget.threadId, typing: true);
+    } else if (value.isEmpty) {
+      _stopTyping();
     }
+  }
+
+  /// Tells the other side we stopped typing (box cleared, message sent, or leaving the thread).
+  void _stopTyping() {
+    if (_lastTypingSent.millisecondsSinceEpoch == 0) return;
+    _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+    _socket.setTyping(widget.threadId, typing: false);
   }
 
   Future<void> _send() async {
@@ -281,8 +305,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final m = await _socket.send(widget.threadId, text);
         _input.clear();
         _add(m);
-        _socket.setTyping(widget.threadId, typing: false);
-        _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+        _stopTyping();
       }
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
@@ -393,6 +416,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 title: Text(tr('Edit')),
                 onTap: () => Navigator.of(context).pop('edit'),
               ),
+            if (!mine)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(tr('Report message')),
+                onTap: () => Navigator.of(context).pop('report'),
+              ),
             if (mine)
               ListTile(
                 leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
@@ -409,6 +438,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await Clipboard.setData(ClipboardData(text: m.text));
         if (mounted) context.showSnack(tr('Copied'));
       case 'edit':
+        if (_editing == null) _draft = _input.text;
         setState(() => _editing = m);
         _input
           ..text = m.text
@@ -416,6 +446,85 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _focus.requestFocus();
       case 'delete':
         await _delete(m);
+      case 'report':
+        await _report(m);
+    }
+  }
+
+  Future<void> _report(ChatMessage m) async {
+    final reason = await showModalBottomSheet<ReelReportReason>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(tr('Report this message'), style: Theme.of(context).textTheme.titleMedium),
+            ),
+            for (final r in ReelReportReason.values.where((r) => r != ReelReportReason.copyright))
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(tr(r.label)),
+                onTap: () => Navigator.of(context).pop(r),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    String? details;
+    if (reason == ReelReportReason.other) {
+      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'));
+      if (details == null || !mounted) return;
+    }
+    try {
+      await _repo.reportMessage(m.id, reason.api, details: details);
+      if (mounted) context.showSnack(tr('Report submitted — our team will review it'));
+    } on ApiException catch (e) {
+      // Already reported counts as done.
+      if (mounted) context.showSnack(e.statusCode == 409 ? tr('Report submitted — our team will review it') : e.message, error: e.statusCode != 409);
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    final conv = _conv;
+    if (conv == null) return;
+    final next = !conv.muted;
+    try {
+      await _repo.setMuted(widget.threadId, muted: next);
+      if (!mounted) return;
+      setState(() => _conv = conv.copyWith(muted: next));
+      ref.invalidate(chatConversationsProvider);
+      context.showSnack(next ? tr('Notifications muted for this chat') : tr('Notifications turned back on'));
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _hideConversation() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Delete this conversation?')),
+        content: Text(tr('It is removed for you only, and comes back if they message you again.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _repo.hideConversation(widget.threadId);
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatUnreadProvider);
+      if (mounted) context.pop();
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
     }
   }
 
@@ -458,7 +567,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _cancelEdit() {
     setState(() => _editing = null);
-    _input.clear();
+    // Give back whatever was being typed before the edit started instead of wiping it.
+    _input.value = TextEditingValue(text: _draft, selection: TextSelection.collapsed(offset: _draft.length));
+    _draft = '';
   }
 
   void _openProfile() {
@@ -540,6 +651,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           ),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: tr('More'),
+              onSelected: (v) => unawaited(v == 'mute' ? _toggleMute() : _hideConversation()),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'mute',
+                  child: Text(conv?.muted == true ? tr('Unmute notifications') : tr('Mute notifications')),
+                ),
+                PopupMenuItem(value: 'hide', child: Text(tr('Delete conversation'))),
+              ],
+            ),
+          ],
         ),
         body: SafeArea(
           child: Column(
@@ -629,6 +753,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   );
 
   Widget _composer(ThemeData theme) {
+    if (_conv?.otherChatAllowed == false) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Text(
+          tr("This member isn't accepting messages"),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
     final canSend = _input.text.trim().isNotEmpty && !_sending;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),

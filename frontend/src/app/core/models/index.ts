@@ -88,6 +88,7 @@ export interface interests {
 
 export interface User {
   id: string;
+  chatAllowed?: boolean;
   email: string | null;
   userName: string;
   displayName: string;
@@ -800,6 +801,7 @@ export interface MemberPreview {
 
 /** Public profile from GET /users/members/:id (explicit allow-list: no email/phone/role). */
 export interface MemberProfile extends MemberPreview {
+  chatAllowed?: boolean;
   joinedAt?: string | null;
   professionalCategory?: string | null;
   bio?: string | null;
@@ -1014,10 +1016,12 @@ export interface StudentReport {
 export interface ChatConversation {
   id: string;
   contextType: string | null;
-  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null };
+  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null; chatAllowed?: boolean };
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
+  /** Push is silenced for this conversation (this user only). */
+  muted?: boolean;
 }
 
 export interface ChatMessage {
@@ -1030,6 +1034,7 @@ export interface ChatMessage {
   readAt: string | null;
   editedAt?: string | null;
   deletedAt?: string | null;
+  clientId?: string | null;
   attachment?: { url: string; type: 'image'; name: string | null } | null;
   /** A reel sent from its Share menu. `available` is false once it is no longer public. */
   sharedReel?: SharedReelCard | null;
@@ -1163,7 +1168,7 @@ export interface AdminCourse {
   studentCount: number;
 }
 
-export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT';
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT' | 'CHAT_MESSAGE';
 export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
 
 export interface Report {

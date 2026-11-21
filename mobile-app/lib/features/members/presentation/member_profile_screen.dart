@@ -77,7 +77,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  if (m.id != me)
+                  if (m.id != me && m.chatAllowed)
                     FilledButton.icon(
                       onPressed: _starting ? null : () => _message(m),
                       icon: const Icon(Icons.chat_bubble_outline),

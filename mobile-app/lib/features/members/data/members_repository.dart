@@ -14,6 +14,7 @@ class Member {
     this.occupation,
     this.place,
     this.joinedAt,
+    this.chatAllowed = true,
   });
 
   factory Member.fromJson(Map<String, dynamic> j) {
@@ -26,12 +27,14 @@ class Member {
       occupation: s(j['occupation']),
       place: [s(j['city']), s(j['state']), s(j['country'])].whereType<String>().join(', '),
       joinedAt: DateTime.tryParse('${j['joinedAt']}'),
+      chatAllowed: j['chatAllowed'] != false,
     );
   }
 
   final String id, displayName, userName;
   final String? avatar, occupation, place;
   final DateTime? joinedAt;
+  final bool chatAllowed;
 }
 
 abstract interface class MembersRepository {

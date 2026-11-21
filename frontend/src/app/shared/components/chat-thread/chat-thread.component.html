@@ -24,6 +24,23 @@
         @else { {{ 'messages.offline' | translate }} }
       </span>
     </div>
+    <div class="ct__headmenu-wrap">
+      <button type="button" class="ct__icon-btn" (click)="toggleHeadMenu($event)" aria-haspopup="menu"
+        [attr.aria-expanded]="headMenuOpen()" [attr.aria-label]="'messages.options' | translate">
+        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+      </button>
+      @if (headMenuOpen()) {
+        <div class="ct__menu ct__menu--head" role="menu">
+          <button type="button" role="menuitem" (click)="toggleMute()">
+            <i class="bi" [class.bi-bell-slash]="!conversation().muted" [class.bi-bell]="conversation().muted"></i>
+            {{ (conversation().muted ? 'messages.unmute' : 'messages.mute') | translate }}
+          </button>
+          <button type="button" role="menuitem" class="ct__menu-danger" (click)="hideConversation()">
+            <i class="bi bi-trash"></i> {{ 'messages.hideConversation' | translate }}
+          </button>
+        </div>
+      }
+    </div>
     @if (showInfoToggle()) {
       <button type="button" class="ct__icon-btn ct__info-btn" (click)="toggleInfo.emit()" [title]="'messages.details' | translate" [attr.aria-label]="'messages.details' | translate">
         <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i>
@@ -120,8 +137,8 @@
               }
             </div>
           </div>
-          @if (reportable() && row.m.senderId !== myId && !row.m.deletedAt) {
-            <button type="button" class="ct__report" (click)="report.emit(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+          @if (row.m.senderId !== myId && !row.m.deletedAt) {
+            <button type="button" class="ct__report" (click)="reportable() ? report.emit(row.m) : openReport(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
               <i class="bi bi-flag"></i>
             </button>
           }
@@ -161,6 +178,11 @@
         }
       </div>
     }
+    @if (chatBlockedReason(); as reason) {
+      <p class="ct__disabled-note" role="status">
+        {{ (reason === 'self' ? 'messages.chatDisabledSelf' : 'messages.chatDisabled') | translate }}
+      </p>
+    } @else {
     <div class="ct__bar">
       <label class="ct__icon-btn" [title]="'messages.attachImage' | translate" [attr.aria-label]="'messages.attachImage' | translate">
         <i class="bi bi-paperclip" aria-hidden="true"></i>
@@ -176,6 +198,7 @@
         <i class="bi" [class.bi-send-fill]="!sending()" [class.bi-hourglass-split]="sending()" aria-hidden="true"></i>
       </button>
     </div>
+    }
   </footer>
 
   <!-- Full-screen photo viewer: every photo in the conversation, opened at the tapped one. -->
@@ -183,3 +206,9 @@
     <app-image-viewer [images]="photoUrls()" [isOpen]="true" [initialIndex]="viewerIndex()" (close)="closePhoto()" />
   }
 </section>
+
+@if (reportingMessage()) {
+  <app-report-modal [open]="true" [heading]="'messages.reportMessage' | translate"
+    [submitting]="reportSubmitting()" (closed)="reportingMessage.set(null)" (submit)="submitReport($event)">
+  </app-report-modal>
+}

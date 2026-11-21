@@ -642,6 +642,20 @@ export class UserProfileComponent implements OnInit {
     });
   }
 
+  chatAllowed = computed(() => this.user()?.chatAllowed !== false);
+
+  toggleChatAllowed(): void {
+    const prev = this.chatAllowed();
+    const apply = (v: boolean) => {
+      const u = this.user();
+      if (u) { const updated = { ...u, chatAllowed: v }; this.user.set(updated); this.authService.currentUser.set(updated); }
+    };
+    apply(!prev);
+    this.userService.setChatAllowed(!prev).subscribe({
+      error: () => { apply(prev); this.toast.error('user.profile.chatAllowed.failed'); },
+    });
+  }
+
   toggleEmailDigest(): void {
     const next = !this.emailDigestEnabled();
     this.emailDigestEnabled.set(next);

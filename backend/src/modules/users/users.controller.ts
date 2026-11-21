@@ -4,6 +4,7 @@ import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto,
   AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
+  ChatSettingsDto,
 } from './users.dto';
 import * as usersService from './users.service';
 import { FileValidationService } from '../../services/file-validation.service';
@@ -34,6 +35,13 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     }
 
     res.json(await usersService.updateProfile(req.user!.sub, UpdateUserDto.parse(rawBody)));
+  } catch (e) { next(e); }
+}
+
+export async function setChatSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { chatAllowed } = ChatSettingsDto.parse(req.body);
+    res.json(await usersService.setChatAllowed(req.user!.sub, chatAllowed));
   } catch (e) { next(e); }
 }
 

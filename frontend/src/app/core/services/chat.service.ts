@@ -22,6 +22,8 @@ export class ChatService {
   private auth = inject(AuthService);
 
   private socket: Socket | null = null;
+  private hasConnectedBefore = false;
+  private lastAuthProbe = 0;
 
   conversations = signal<ChatConversation[]>([]);
   unreadCount = signal(0);
@@ -40,6 +42,8 @@ export class ChatService {
   updated$ = new Subject<ChatMessage>();
   delivered$ = new Subject<{ conversationId: string; deliveredAt: string }>();
   typing$ = new Subject<{ conversationId: string; userId: string; typing: boolean }>();
+  /** The socket reconnected after a drop (not the first connect): open threads should resync what they missed. */
+  reconnected$ = new Subject<void>();
 
   /** The conversation the user is looking at; its incoming messages are not counted unread. */
   activeConversationId: string | null = null;
@@ -77,30 +81,21 @@ export class ChatService {
     this.socket.on('connect', () => {
       this.connected.set(true);
       this.refresh();
+      if (this.hasConnectedBefore) this.reconnected$.next();
+      this.hasConnectedBefore = true;
     });
     this.socket.on('disconnect', () => this.connected.set(false));
+    // A rejected handshake usually means an expired access token. Only the REST layer refreshes tokens, so make
+    // one cheap authenticated call (the interceptor refreshes on 401); the next reconnect then reads the new token.
+    this.socket.on('connect_error', () => {
+      const now = Date.now();
+      if (now - this.lastAuthProbe < 30_000) return;
+      this.lastAuthProbe = now;
+      this.refreshUnread().subscribe({ error: () => {} });
+    });
 
     this.socket.on('chat:message', (m: ChatMessage) => {
-      const mine = m.senderId === this.myId;
-      const known = this.conversations().some((c) => c.id === m.conversationId);
-      if (!known) {
-        this.refresh();
-      } else {
-        // A new message makes its conversation the newest: move it to the front (O(n), no re-sort).
-        this.conversations.update((list) => {
-          const i = list.findIndex((c) => c.id === m.conversationId);
-          if (i < 0) return list;
-          const c = list[i];
-          const moved: ChatConversation = {
-            ...c,
-            lastMessagePreview: m.text ? m.text.slice(0, 200) : '📷 Photo',
-            lastMessageAt: m.createdAt,
-            unreadCount: !mine && this.activeConversationId !== m.conversationId ? c.unreadCount + 1 : c.unreadCount,
-          };
-          return [moved, ...list.slice(0, i), ...list.slice(i + 1)];
-        });
-        if (!mine && this.activeConversationId !== m.conversationId) this.unreadCount.update((n) => n + 1);
-      }
+      this.touchConversation(m);
       this.message$.next(m);
     });
 
@@ -127,9 +122,38 @@ export class ChatService {
     this.socket.on('chat:typing', (e: { conversationId: string; userId: string; typing: boolean }) => this.typing$.next(e));
   }
 
+  /** True when the user can actually see this conversation (open AND the tab is in front). */
+  private isViewing(conversationId: string): boolean {
+    return this.activeConversationId === conversationId
+      && (typeof document === 'undefined' || document.visibilityState === 'visible');
+  }
+
+  /** Moves a conversation to the front of the inbox for a new message and bumps unread counts. */
+  private touchConversation(m: ChatMessage): void {
+    const mine = m.senderId === this.myId;
+    const known = this.conversations().some((c) => c.id === m.conversationId);
+    if (!known) { this.refresh(); return; }
+    const unread = !mine && !this.isViewing(m.conversationId);
+    // A new message makes its conversation the newest: move it to the front (O(n), no re-sort).
+    this.conversations.update((list) => {
+      const i = list.findIndex((c) => c.id === m.conversationId);
+      if (i < 0) return list;
+      const c = list[i];
+      const moved: ChatConversation = {
+        ...c,
+        lastMessagePreview: m.text ? m.text.slice(0, 200) : m.sharedReel ? '🎬 Reel' : '📷 Photo',
+        lastMessageAt: m.createdAt,
+        unreadCount: unread ? c.unreadCount + 1 : c.unreadCount,
+      };
+      return [moved, ...list.slice(0, i), ...list.slice(i + 1)];
+    });
+    if (unread) this.unreadCount.update((n) => n + 1);
+  }
+
   private disconnect(): void {
     this.socket?.disconnect();
     this.socket = null;
+    this.hasConnectedBefore = false;
     this.connected.set(false);
   }
 
@@ -156,8 +180,15 @@ export class ChatService {
   /** First page of the inbox (replaces what is loaded). `loadMoreConversations` appends older pages. */
   listConversations(): Observable<ChatConversation[]> {
     return this.api.get<ChatConversation[]>('/chat/conversations', { limit: CONVERSATION_PAGE }).pipe(tap((list) => {
-      this.conversations.set(list);
-      this.hasMoreConversations.set(list.length >= CONVERSATION_PAGE);
+      // Refreshing (e.g. after a reconnect) must not throw away older pages the user already scrolled through:
+      // keep loaded rows that are older than everything in the fresh first page.
+      const prev = this.conversations();
+      const oldest = list.length >= CONVERSATION_PAGE ? list.at(-1)?.lastMessageAt ?? null : null;
+      const tail = oldest
+        ? prev.filter((c) => c.lastMessageAt && c.lastMessageAt < oldest && !list.some((l) => l.id === c.id))
+        : [];
+      this.conversations.set([...list, ...tail]);
+      this.hasMoreConversations.set(tail.length > 0 ? this.hasMoreConversations() : list.length >= CONVERSATION_PAGE);
       // Replace (not merge) so a partner who went offline while we were away is cleared too.
       this.onlineIds.set(new Set(list.filter((c) => c.otherUser.online).map((c) => c.otherUser.id)));
     }));
@@ -194,20 +225,34 @@ export class ChatService {
     return this.api.post<ChatConversation>('/chat/conversations', { otherUserId, contextType });
   }
 
-  listMessages(conversationId: string, before?: string, limit = 30): Observable<ChatMessage[]> {
-    return this.api.get<ChatMessage[]>(`/chat/conversations/${conversationId}/messages`, { before, limit });
+  /**
+   * `beforeId` pages older than that message, `afterId` returns what came after it (oldest first, for resync).
+   * Both compare (created_at, id) on the server, so equal timestamps are never skipped or repeated.
+   */
+  listMessages(conversationId: string, opts: { beforeId?: string; afterId?: string; limit?: number } = {}): Observable<ChatMessage[]> {
+    return this.api.get<ChatMessage[]>(`/chat/conversations/${conversationId}/messages`, {
+      beforeId: opts.beforeId, afterId: opts.afterId, limit: opts.limit ?? 30,
+    });
   }
 
   // ── Realtime actions (REST fallback when the socket is down) ──
+  /**
+   * Sends over the socket, falling back to REST. Every attempt carries the same `clientId`, so when a socket ack
+   * times out and the REST retry runs, the server returns the already-stored message instead of posting twice.
+   */
   send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' }, reelId?: string): Promise<ChatMessage> {
-    if (!this.socket?.connected) {
-      return new Promise((resolve, reject) =>
-        this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment, reelId })
-          .subscribe({ next: resolve, error: reject }));
-    }
+    const clientId = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const viaRest = (): Promise<ChatMessage> => new Promise((resolve, reject) =>
+      this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment, reelId, clientId })
+        .subscribe({
+          next: (m) => { this.touchConversation(m); resolve(m); },
+          error: reject,
+        }));
+    if (!this.socket?.connected) return viaRest();
     return new Promise((resolve, reject) => {
-      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text, attachment, reelId }, (err: Error | null, res: Ack<ChatMessage>) => {
-        if (err || !res?.ok || !res.data) reject(err ?? new Error(res?.error ?? 'send failed'));
+      this.socket!.timeout(10_000).emit('chat:send', { conversationId, text, attachment, reelId, clientId }, (err: Error | null, res: Ack<ChatMessage>) => {
+        if (err) { viaRest().then(resolve, reject); return; } // no ack in time: retry idempotently
+        if (!res?.ok || !res.data) reject(new Error(res?.error ?? 'send failed'));
         else resolve(res.data);
       });
     });
@@ -224,6 +269,20 @@ export class ChatService {
   /** Uploads one image for a message; the returned path goes into `send(..., attachment)`. */
   uploadAttachment(file: File): Observable<{ path: string; originalname: string }> {
     return this.api.postWithFile<{ path: string; originalname: string }>('/upload', { folder: 'chat' }, [{ field: 'file', file }]);
+  }
+
+  /** Silences push for one conversation (this user only). */
+  setMuted(conversationId: string, muted: boolean): Observable<{ muted: boolean }> {
+    return this.api.put<{ muted: boolean }>(`/chat/conversations/${conversationId}/mute`, { muted }).pipe(tap(() =>
+      this.conversations.update((list) => list.map((c) => c.id === conversationId ? { ...c, muted } : c))));
+  }
+
+  /** "Delete for me": removes the conversation from this user's inbox until a newer message arrives. */
+  hideConversation(conversationId: string): Observable<unknown> {
+    return this.api.delete(`/chat/conversations/${conversationId}`).pipe(tap(() => {
+      this.clearUnread(conversationId);
+      this.conversations.update((list) => list.filter((c) => c.id !== conversationId));
+    }));
   }
 
   markRead(conversationId: string): void {

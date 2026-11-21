@@ -1,7 +1,7 @@
 import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
-import { getOnlineUserIds } from '../chat/chat.gateway';
+import { getOnlineUserIds, disconnectChatUser } from '../chat/chat.gateway';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import fs from 'fs';
@@ -57,6 +57,7 @@ interface UserRow {
   is_trusted: boolean;
   is_blocked: boolean;
   is_active: boolean;
+  chat_allowed: boolean;
   profile_completion: number;
   last_active_at?: Date | null;
   created_at: Date;
@@ -107,6 +108,7 @@ function toClientUser(user: UserRow) {
     isTrusted:            user.is_trusted,
     isBlocked:            user.is_blocked,
     isActive:             user.is_active,
+    chatAllowed:          user.chat_allowed !== false,
     // Derived from the live row, not the stored column (see profile-completion.ts).
     profileCompletion:    calculateProfileCompletion(user),
     profileCompletionBreakdown: getProfileCompletionBreakdown(user),
@@ -348,7 +350,7 @@ function blockedWith(viewerId: string) {
 
 function applyMemberFilters(q: ReturnType<typeof db>, options: SearchMembersOptions): void {
   const { search, countryId, stateId, cityId, excludeUserId } = options;
-  q.where('u.is_active', true).andWhere('u.is_blocked', false).andWhere('u.role', 'USER');
+  q.where('u.is_active', true).andWhere('u.is_blocked', false).andWhere('u.role', 'USER').andWhere('u.chat_allowed', true);
   if (excludeUserId) q.whereNotExists(blockedWith(excludeUserId));
   if (search) {
     q.andWhere(function () {
@@ -438,7 +440,7 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     .select(
       'u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category', 'u.created_at',
       'u.bio', 'u.company', 'u.website', 'u.linkedin_url', 'u.occupation_type', 'u.institution', 'u.course',
-      'u.graduation_year', 'u.interests', 'u.is_trusted',
+      'u.graduation_year', 'u.interests', 'u.is_trusted', 'u.chat_allowed',
       'mc.name as country_name', 'ms.name as state_name', 'mci.name as city_name',
     )
     .first() as Record<string, unknown> | undefined;
@@ -475,6 +477,7 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     graduationYear: r['graduation_year'] ?? null,
     interests: (r['interests'] as string[] | null) ?? [],
     isTrusted: !!r['is_trusted'],
+    chatAllowed: r['chat_allowed'] !== false,
     city: r['city_name'] ?? null,
     state: r['state_name'] ?? null,
     country: r['country_name'] ?? null,
@@ -483,6 +486,14 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     isBlockedByMe: !!blockRow,
     stats: { posts: Number(postCount), communities: communityRows.length },
   };
+}
+
+/** Turns "accept chats" on/off for the caller. Off hides them from member search/suggestions and blocks new messages. */
+export async function setChatAllowed(userId: string, chatAllowed: boolean) {
+  const n = await db('users').where({ id: userId }).update({ chat_allowed: chatAllowed });
+  if (!n) throw new AppError(404, 'User not found', 'USER_NOT_FOUND');
+  suggestionCache.clear();
+  return { chatAllowed };
 }
 
 /** Communities a member belongs to, limited to those the viewer may see. */
@@ -635,6 +646,7 @@ export async function softDeleteUser(adminId: string, userId: string, callerRole
   await db('users').where({ id: userId }).update({ is_active: false, is_blocked: true, refresh_token: null });
   invalidateAccountState(userId);
   disconnectUser(userId);
+  disconnectChatUser(userId);
   await logAudit(adminId, 'USER_DELETED', { deletedUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated by an administrator.', undefined, undefined, {});
 
@@ -713,6 +725,7 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   // The row is gone: drop the cached account state and live sockets so a still-valid token stops working at once.
   invalidateAccountState(userId);
   disconnectUser(userId);
+  disconnectChatUser(userId);
 
   for (const f of files) await fs.promises.rm(f, { force: true }).catch(() => undefined);
   await fs.promises.rm(path.join(VERIFICATION_DOCS_DIR, userId), { recursive: true, force: true }).catch(() => undefined);
@@ -751,6 +764,7 @@ export async function adminResetPassword(adminId: string, userId: string, data: 
   await db('users').where({ id: userId }).update({ password: hashed, refresh_token: null });
   invalidateAccountState(userId);
   disconnectUser(userId);
+  disconnectChatUser(userId);
   await logAudit(adminId, 'PASSWORD_RESET', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(
     userId, 'PASSWORD_RESET_BY_ADMIN',
@@ -813,6 +827,7 @@ export async function blockUser(userId: string, adminId?: string, callerRole?: s
 
   invalidateAccountState(userId);
   disconnectUser(userId);
+  disconnectChatUser(userId);
   if (adminId) await logAudit(adminId, 'USER_BLOCKED', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'USER_BLOCKED', 'Your account has been blocked by an administrator.');
 
@@ -1077,6 +1092,7 @@ export async function getMemberSuggestions(viewerId: string, limit: number, offs
       .where('u.is_active', true)
       .andWhere('u.is_blocked', false)
       .andWhere('u.role', 'USER')
+      .andWhere('u.chat_allowed', true)
       .whereNotIn('u.id', [...excluded])
       .groupBy('u.id')
       .select('u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category')

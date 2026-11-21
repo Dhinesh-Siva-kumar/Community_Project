@@ -131,6 +131,7 @@
 // ── Composer ──
 .ct__composer { position: relative; flex-shrink: 0; border-top: 1px solid $color-border; padding: 10px 12px; background: $color-bg-card; }
 .ct__bar { display: flex; align-items: flex-end; gap: 4px; }
+.ct__disabled-note { margin: 0; padding: 10px 12px; text-align: center; font-size: 0.85rem; color: #6b7280; background: rgba(0,0,0,0.04); border-radius: 8px; }
 .ct__input {
   flex: 1; min-width: 0; resize: none; border: 1px solid $color-border; border-radius: 20px; padding: 9px 14px; font-size: 13.5px; line-height: 1.4; max-height: 140px;
   background: $color-bg-page; color: $color-text-primary; outline: none; font-family: inherit;
@@ -147,3 +148,6 @@
 .ct__prep { font-size: 12px; color: $color-text-muted; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
 .ct__preview { display: inline-flex; align-items: flex-end; gap: 8px; }
 .ct__saved { font-size: 11px; color: $color-text-muted; align-self: flex-end; }
+
+.ct__headmenu-wrap { position: relative; margin-left: auto; }
+.ct__menu--head { right: 0; left: auto; top: 100%; min-width: 190px; z-index: 30; }

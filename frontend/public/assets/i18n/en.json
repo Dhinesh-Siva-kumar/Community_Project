@@ -310,6 +310,14 @@
     "select": "Select..."
   },
   "messages": {
+    "mute": "Mute notifications",
+    "unmute": "Unmute notifications",
+    "mutedToast": "Notifications muted for this chat",
+    "unmutedToast": "Notifications turned back on",
+    "hideConversation": "Delete conversation",
+    "hideConfirm": "Delete this conversation for you? It comes back if they message you again.",
+    "hiddenToast": "Conversation deleted for you",
+    "reportMessage": "Report this message",
     "reel": { "open": "Open reel", "unavailable": "This reel is no longer available" },
     "title": "Messages",
     "noThreads": "No conversations yet. Open a member's profile and tap Message to start one.",
@@ -351,6 +359,8 @@
     "sharedCommunities": "communities in common",
     "noSuggestions": "No suggestions right now.",
     "startFailed": "Couldn't start the conversation.",
+    "chatDisabled": "This member isn't accepting messages.",
+    "chatDisabledSelf": "Chat is turned off in your Settings, so you can't send messages.",
     "selectHint": "Pick a conversation, or search for someone to message.",
     "sharedMedia": "Shared media",
     "noMedia": "No shared images yet.",
@@ -3998,6 +4008,13 @@
       "confirmDeleteJob": "Delete this job?",
       "confirmDeletePost": "Delete this post?",
       "confirmDeleteEvent": "Delete this event?",
+      "chatAllowed": {
+        "title": "Chat",
+        "label": "Allow chats",
+        "onHint": "Anyone can message you.",
+        "offHint": "You're hidden from member search and nobody can message you.",
+        "failed": "Couldn't update your chat setting."
+      },
       "deleteAccount": {
         "title": "Delete account",
         "warning": "This permanently deletes your account, profile, posts, comments, communities and listings you created. This cannot be undone.",
@@ -5589,6 +5606,7 @@
       "targetType": {
         "REEL": "Reel",
         "REEL_COMMENT": "Reel comment",
+        "CHAT_MESSAGE": "Chat message",
         "USER": "User",
         "POST": "Post",
         "BUSINESS": "Business",

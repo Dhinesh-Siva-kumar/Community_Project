@@ -11,6 +11,8 @@ enum MessageStatus { sent, delivered, read }
 /// How many messages one page of a conversation holds (the API's default).
 const chatPageSize = 30;
 
+const chatInboxPageSize = 30;
+
 class ChatConversation {
   const ChatConversation({
     required this.id,
@@ -22,6 +24,8 @@ class ChatConversation {
     this.unread = 0,
     this.online = false,
     this.lastActiveAt,
+    this.otherChatAllowed = true,
+    this.muted = false,
   });
 
   factory ChatConversation.fromJson(Map<String, dynamic> j) {
@@ -36,6 +40,8 @@ class ChatConversation {
       unread: (j['unreadCount'] as num?)?.toInt() ?? 0,
       online: other['online'] == true,
       lastActiveAt: parseServerDate(other['lastActiveAt'] as String?),
+      otherChatAllowed: other['chatAllowed'] != false,
+      muted: j['muted'] == true,
     );
   }
 
@@ -47,12 +53,19 @@ class ChatConversation {
   /// The other person has the app open right now.
   final bool online;
 
+  /// false = the other member turned chat off; the composer is locked.
+  final bool otherChatAllowed;
+
+  /// Push is silenced for this conversation (this user only).
+  final bool muted;
+
   ChatConversation copyWith({
     String? lastMessage,
     DateTime? lastMessageAt,
     int? unread,
     bool? online,
     DateTime? lastActiveAt,
+    bool? muted,
   }) =>
       ChatConversation(
         id: id,
@@ -64,6 +77,8 @@ class ChatConversation {
         unread: unread ?? this.unread,
         online: online ?? this.online,
         lastActiveAt: lastActiveAt ?? this.lastActiveAt,
+        otherChatAllowed: otherChatAllowed,
+        muted: muted ?? this.muted,
       );
 }
 
@@ -201,7 +216,8 @@ class ChatContact {
 
 /// One-to-one chat REST API (`/api/chat`). Every method throws `ApiException`.
 abstract interface class ChatRepository {
-  Future<List<ChatConversation>> conversations();
+  /// Newest first; [before] (the last row's `lastMessageAt`, ISO) loads the next page.
+  Future<List<ChatConversation>> conversations({String? before});
 
   /// One conversation (with the other person's online state), for a chat
   /// opened from a notification or link.
@@ -211,12 +227,15 @@ abstract interface class ChatRepository {
   /// member; `student_connect` needs an accepted connection).
   Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'});
 
-  /// Oldest first; [before] (ISO time) pages back.
-  Future<List<ChatMessage>> messages(String conversationId, {String? before});
+  /// Oldest first. [beforeId] pages back from that message (compared as time + id on the server, so equal
+  /// timestamps are never skipped); [afterId] returns what came after it, for catching up after a reconnect.
+  /// [before] (ISO time) is the older, less exact cursor.
+  Future<List<ChatMessage>> messages(String conversationId, {String? before, String? beforeId, String? afterId, int? limit});
 
   /// [reelId] sends that reel as a card and [attachment] a photo (text may
-  /// then be empty).
-  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment});
+  /// then be empty). A retry with the same [clientId] returns the stored
+  /// message instead of posting twice.
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment, String? clientId});
 
   Future<ChatMessage> edit(String conversationId, String messageId, String text);
 
@@ -232,6 +251,15 @@ abstract interface class ChatRepository {
   Future<List<ChatContact>> suggestions();
 
   Future<void> markRead(String conversationId);
+
+  /// Silences push for one conversation (this user only).
+  Future<void> setMuted(String conversationId, {required bool muted});
+
+  /// "Delete for me": hides the conversation until a newer message arrives.
+  Future<void> hideConversation(String conversationId);
+
+  /// Reports a message received in a conversation (`reason` is a backend REPORT_REASONS value).
+  Future<void> reportMessage(String messageId, String reason, {String? details});
 
   Future<int> unreadCount();
 
@@ -250,10 +278,32 @@ class ChatRepositoryImpl implements ChatRepository {
   static String _id(String id) => Uri.encodeComponent(id);
 
   @override
-  Future<List<ChatConversation>> conversations() => guardApi(() async {
-        final res = await _dio.get<Object?>('$_base/conversations');
+  Future<List<ChatConversation>> conversations({String? before}) => guardApi(() async {
+        final res = await _dio.get<Object?>(
+          '$_base/conversations',
+          queryParameters: {'limit': chatInboxPageSize, 'before': ?before},
+        );
         return parseList(res.data, ChatConversation.fromJson);
       });
+
+  @override
+  Future<void> setMuted(String conversationId, {required bool muted}) => guardApi(
+        () => _dio.put<Object?>('$_base/conversations/${_id(conversationId)}/mute', data: {'muted': muted}),
+      );
+
+  @override
+  Future<void> hideConversation(String conversationId) =>
+      guardApi(() => _dio.delete<Object?>('$_base/conversations/${_id(conversationId)}'));
+
+  @override
+  Future<void> reportMessage(String messageId, String reason, {String? details}) => guardApi(
+        () => _dio.post<Object?>('/reports', data: {
+          'targetType': 'CHAT_MESSAGE',
+          'targetId': messageId,
+          'reason': reason,
+          if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        }),
+      );
 
   @override
   Future<ChatConversation> conversation(String id) => guardApi(() async {
@@ -272,20 +322,25 @@ class ChatRepositoryImpl implements ChatRepository {
       });
 
   @override
-  Future<List<ChatMessage>> messages(String conversationId, {String? before}) => guardApi(() async {
+  Future<List<ChatMessage>> messages(String conversationId, {String? before, String? beforeId, String? afterId, int? limit}) =>
+      guardApi(() async {
         final res = await _dio.get<Object?>(
           '$_base/conversations/${_id(conversationId)}/messages',
-          queryParameters: {'limit': chatPageSize, 'before': ?before},
+          queryParameters: {
+            'limit': limit ?? chatPageSize,
+            if (beforeId != null) 'beforeId': beforeId else 'before': ?before,
+            'afterId': ?afterId,
+          },
         );
         return parseList(res.data, ChatMessage.fromJson);
       });
 
   @override
-  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) =>
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment, String? clientId}) =>
       guardApi(() async {
         final res = await _dio.post<Object?>(
           '$_base/conversations/${_id(conversationId)}/messages',
-          data: {'text': text.trim(), 'reelId': ?reelId, 'attachment': ?attachment?.toJson()},
+          data: {'text': text.trim(), 'reelId': ?reelId, 'attachment': ?attachment?.toJson(), 'clientId': ?clientId},
         );
         return ChatMessage.fromJson(jsonObject(res.data));
       });

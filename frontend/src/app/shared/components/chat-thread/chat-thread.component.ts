@@ -5,12 +5,15 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { ChatService } from '../../../core/services/chat.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ReportService } from '../../../core/services/report.service';
+import { ReportModalComponent } from '../report-modal/report-modal.component';
+import { ReportReason } from '../../constants/report-reasons';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ChatConversation, ChatMessage } from '../../../core/models';
@@ -22,6 +25,8 @@ import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.compone
 import { ImageViewerComponent } from '../image-viewer/image-viewer.component';
 
 const PAGE_SIZE = 30;
+/** Most messages one reconnect resync will fetch before falling back to reloading the thread. */
+const RESYNC_LIMIT = 100;
 /** Largest original accepted from the picker; it is shrunk before upload, so this only guards absurd files. */
 const MAX_IMAGE_BYTES = UPLOAD_CONFIG.MAX_FILE_SIZE_MB * 1024 * 1024;
 /** Chat photos are sized for a phone screen (same limits the server enforces for the chat folder). */
@@ -44,7 +49,7 @@ const EMOJIS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, AutofocusDirective, InlineSpinnerComponent,
-    ImageViewerComponent,
+    ImageViewerComponent, ReportModalComponent,
   ],
   templateUrl: './chat-thread.component.html',
   styleUrls: ['./chat-thread.component.scss'],
@@ -53,6 +58,8 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   chat = inject(ChatService);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
+  private reports = inject(ReportService);
+  private translate = inject(TranslateService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
   private imageCompression = inject(ImageCompressionService);
@@ -83,6 +90,11 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   preparingImage = signal(false);
   emojiOpen = signal(false);
   emojis = EMOJIS;
+
+  // Conversation actions (header menu) and message report.
+  headMenuOpen = signal(false);
+  reportingMessage = signal<ChatMessage | null>(null);
+  reportSubmitting = signal(false);
 
   editingId = signal<string | null>(null);
   editText = signal('');
@@ -143,7 +155,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
       if (!mine(m.conversationId)) return;
       this.upsert(m);
       this.scrollToBottomSoon(m.senderId === this.myId);
-      if (m.senderId !== this.myId) this.chat.markRead(m.conversationId);
+      if (m.senderId !== this.myId && this.tabVisible()) this.chat.markRead(m.conversationId);
     }));
     this.subs.add(this.chat.updated$.subscribe((m) => {
       if (!mine(m.conversationId)) return;
@@ -152,8 +164,10 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     }));
     this.subs.add(this.chat.read$.subscribe((e) => {
       if (!mine(e.conversationId) || e.readerId === this.myId) return;
+      // Only messages that existed when the reader caught up are read; later ones are still unread.
       this.messages.update((l) => l.map((m) =>
-        m.senderId === this.myId && !m.readAt ? { ...m, readAt: e.readAt, deliveredAt: m.deliveredAt ?? e.readAt } : m));
+        m.senderId === this.myId && !m.readAt && m.createdAt <= e.readAt
+          ? { ...m, readAt: e.readAt, deliveredAt: m.deliveredAt ?? e.readAt } : m));
     }));
     this.subs.add(this.chat.delivered$.subscribe((e) => {
       if (!mine(e.conversationId)) return;
@@ -166,7 +180,47 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
       // A lost "stopped typing" event must not leave the indicator stuck.
       if (e.typing) this.typingTimer = setTimeout(() => this.otherTyping.set(false), 5000);
     }));
+    this.subs.add(this.chat.reconnected$.subscribe(() => this.resync()));
     this.open();
+  }
+
+  private tabVisible(): boolean {
+    return typeof document === 'undefined' || document.visibilityState === 'visible';
+  }
+
+  /** Back in front: everything that arrived while the tab was hidden is now seen. */
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (this.tabVisible()) this.chat.markRead(this.conversation().id);
+  }
+
+  /**
+   * After a socket reconnect, fetch what was missed while offline. Asking for everything after a message a
+   * little way back also refreshes recent edits/deletes; if the gap is bigger than one request, reload the thread.
+   */
+  private resync(): void {
+    const id = this.conversation().id;
+    const list = this.messages();
+    if (list.length === 0) { this.open(); return; }
+    const anchor = list[Math.max(0, list.length - PAGE_SIZE)];
+    this.chat.listMessages(id, { afterId: anchor.id, limit: RESYNC_LIMIT }).subscribe({
+      next: (fresh) => {
+        if (id !== this.conversation().id) return;
+        if (fresh.length >= RESYNC_LIMIT) { this.open(); return; }
+        this.messages.update((l) => this.mergeById(l, fresh));
+        this.emitMedia();
+        this.scrollToBottomSoon(false);
+        if (this.tabVisible()) this.chat.markRead(id);
+      },
+      error: () => undefined,
+    });
+  }
+
+  /** Union by id (the incoming copy wins), ordered by time. */
+  private mergeById(existing: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+    const byId = new Map(existing.map((m) => [m.id, m]));
+    for (const m of incoming) byId.set(m.id, { ...byId.get(m.id), ...m });
+    return [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -175,6 +229,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopTyping();
     this.subs.unsubscribe();
     clearTimeout(this.typingTimer);
     this.chat.activeConversationId = null;
@@ -182,6 +237,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private open(): void {
+    this.stopTyping();
     const id = this.conversation().id;
     this.chat.activeConversationId = id;
     this.messages.set([]);
@@ -193,10 +249,11 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     this.clearImage();
     this.loading.set(true);
     this.stickToBottom = true;
-    this.chat.listMessages(id, undefined, PAGE_SIZE).subscribe({
+    this.chat.listMessages(id, { limit: PAGE_SIZE }).subscribe({
       next: (list) => {
         if (id !== this.conversation().id) return;
-        this.messages.set(list);
+        // Keep any live message that arrived while this request was in flight.
+        this.messages.update((live) => this.mergeById(list, live));
         this.hasMore.set(list.length >= PAGE_SIZE);
         this.loading.set(false);
         this.emitMedia();
@@ -214,7 +271,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     const el = this.scroller?.nativeElement;
     const prevHeight = el?.scrollHeight ?? 0;
     this.loadingMore.set(true);
-    this.chat.listMessages(id, first.createdAt, PAGE_SIZE).subscribe({
+    this.chat.listMessages(id, { beforeId: first.id, limit: PAGE_SIZE }).subscribe({
       next: (older) => {
         if (id !== this.conversation().id) return;
         this.messages.update((l) => [...older.filter((o) => !l.some((x) => x.id === o.id)), ...l]);
@@ -272,7 +329,16 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     if (value && now - this.lastTypingSent > 2500) {
       this.lastTypingSent = now;
       this.chat.setTyping(this.conversation().id, true);
+    } else if (!value && this.lastTypingSent) {
+      this.stopTyping();
     }
+  }
+
+  /** Tells the other side we stopped typing (cleared box, sent, switched thread or left). */
+  stopTyping(): void {
+    if (!this.lastTypingSent) return;
+    this.lastTypingSent = 0;
+    this.chat.setTyping(this.conversation().id, false);
   }
 
   /** Enter sends; Shift+Enter inserts a newline. */
@@ -336,8 +402,14 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     if (p) URL.revokeObjectURL(p.preview);
   }
 
+  /** Why the composer is locked: the partner turned chat off, or the viewer did. */
+  chatBlockedReason = computed<'partner' | 'self' | null>(() => {
+    if (this.auth.currentUser()?.chatAllowed === false) return 'self';
+    return this.conversation().otherUser.chatAllowed === false ? 'partner' : null;
+  });
+
   canSend(): boolean {
-    return !this.sending() && !this.preparingImage() && (!!this.text().trim() || !!this.pendingImage());
+    return !this.chatBlockedReason() && !this.sending() && !this.preparingImage() && (!!this.text().trim() || !!this.pendingImage());
   }
 
   async send(): Promise<void> {
@@ -358,11 +430,11 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
       this.clearImage();
       this.emojiOpen.set(false);
       setTimeout(() => this.autosize());
-      this.chat.setTyping(id, false);
-      this.lastTypingSent = 0;
+      this.stopTyping();
       this.scrollToBottomSoon(true);
-    } catch {
-      this.toast.error('messages.sendFailed');
+    } catch (err) {
+      const code = (err as { error?: { code?: string }; code?: string } | undefined);
+      this.toast.error((code?.error?.code ?? code?.code) === 'CHAT_DISABLED' ? 'messages.chatDisabled' : 'messages.sendFailed');
     } finally {
       this.sending.set(false);
     }
@@ -392,6 +464,50 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   @HostListener('document:keydown.escape')
   closeMenu(): void {
     if (this.menuId()) this.menuId.set(null);
+    if (this.headMenuOpen()) this.headMenuOpen.set(false);
+  }
+
+  toggleHeadMenu(event: Event): void {
+    event.stopPropagation();
+    this.headMenuOpen.set(!this.headMenuOpen());
+  }
+
+  toggleMute(): void {
+    const conv = this.conversation();
+    const next = !conv.muted;
+    this.headMenuOpen.set(false);
+    this.chat.setMuted(conv.id, next).subscribe({
+      next: () => this.toast.success(next ? 'messages.mutedToast' : 'messages.unmutedToast'),
+      error: () => this.toast.error('messages.updateFailed'),
+    });
+  }
+
+  /** "Delete for me": confirms, hides the conversation from this user's inbox and closes it. */
+  hideConversation(): void {
+    this.headMenuOpen.set(false);
+    if (!window.confirm(this.translate.instant('messages.hideConfirm'))) return;
+    this.chat.hideConversation(this.conversation().id).subscribe({
+      next: () => { this.toast.success('messages.hiddenToast'); this.back.emit(); },
+      error: () => this.toast.error('messages.updateFailed'),
+    });
+  }
+
+  openReport(m: ChatMessage): void {
+    this.reportingMessage.set(m);
+  }
+
+  submitReport(e: { reason: ReportReason; details?: string }): void {
+    const m = this.reportingMessage();
+    if (!m || this.reportSubmitting()) return;
+    this.reportSubmitting.set(true);
+    this.reports.createReport('CHAT_MESSAGE', m.id, e.reason, e.details).subscribe({
+      next: () => { this.reportSubmitting.set(false); this.reportingMessage.set(null); this.toast.success('shared.report.toastSubmitted'); },
+      error: (err) => {
+        this.reportSubmitting.set(false);
+        if (err?.status === 409) { this.reportingMessage.set(null); this.toast.success('shared.report.toastSubmitted'); return; }
+        this.toast.error('shared.report.toastFailed');
+      },
+    });
   }
 
   startEdit(m: ChatMessage): void {

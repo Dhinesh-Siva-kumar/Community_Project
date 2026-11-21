@@ -222,7 +222,10 @@ export class PublicProfileComponent {
     this.starting.set(true);
     this.chat.startConversation(p.id, 'direct').subscribe({
       next: (conv) => { this.starting.set(false); this.router.navigate(['/user/messages', conv.id]); },
-      error: () => { this.starting.set(false); this.toast.error('messages.startFailed'); },
+      error: (err) => {
+        this.starting.set(false);
+        this.toast.error(err?.error?.code === 'CHAT_DISABLED' ? 'messages.chatDisabled' : 'messages.startFailed');
+      },
     });
   }
 

@@ -15,6 +15,8 @@ router.post('/conversations/:id/messages', chatMessageLimiter, ctrl.sendMessage)
 router.patch('/conversations/:id/messages/:messageId', chatMessageLimiter, ctrl.editMessage);
 router.delete('/conversations/:id/messages/:messageId', ctrl.deleteMessage);
 router.post('/conversations/:id/read', ctrl.markRead);
+router.put('/conversations/:id/mute', ctrl.setMuted);
+router.delete('/conversations/:id', ctrl.hideConversation);
 router.get('/unread-count', ctrl.getUnreadCount);
 
 router.post('/devices', ctrl.registerDevice);

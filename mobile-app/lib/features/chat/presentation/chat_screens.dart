@@ -58,8 +58,36 @@ class ChatInboxList extends ConsumerStatefulWidget {
   ConsumerState<ChatInboxList> createState() => _ChatInboxListState();
 }
 
+enum _InboxFilter { all, unread, online }
+
 class _ChatInboxListState extends ConsumerState<ChatInboxList> {
   final _query = TextEditingController();
+  _InboxFilter _filter = _InboxFilter.all;
+
+  /// Older pages loaded with "Load older"; the provider itself always holds the newest page.
+  final _older = <ChatConversation>[];
+  bool _hasMore = true;
+  bool _loadingMore = false;
+
+  Future<void> _loadMore(List<ChatConversation> first) async {
+    final last = _older.isNotEmpty ? _older.last : first.last;
+    final before = last.lastMessageAt?.toUtc().toIso8601String();
+    if (before == null || _loadingMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await ref.read(chatRepositoryProvider).conversations(before: before);
+      if (!mounted) return;
+      setState(() {
+        final known = {...first.map((c) => c.id), ..._older.map((c) => c.id)};
+        _older.addAll(page.where((c) => !known.contains(c.id)));
+        _hasMore = page.length >= chatInboxPageSize;
+      });
+    } on Object {
+      if (mounted) context.showSnack(tr("Couldn't load more conversations."), error: true);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -80,18 +108,24 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
           AsyncSection<List<ChatConversation>>(
             value: threads,
             onRetry: () => ref.invalidate(chatConversationsProvider),
-            data: (items) {
+            data: (firstPage) {
+              // The newest page replaces its own range; older pages already loaded stay below it.
+              final ids = firstPage.map((c) => c.id).toSet();
+              final items = [...firstPage, ..._older.where((c) => !ids.contains(c.id))];
               if (items.isEmpty) {
                 return EmptyHint(
                   message: tr('No conversations yet. Open a member\'s profile and tap Message to start one.'),
                   icon: Icons.chat_bubble_outline,
                 );
               }
-              final shown = q.isEmpty
-                  ? items
-                  : items
-                      .where((t) => t.otherName.toLowerCase().contains(q) || (t.lastMessage ?? '').toLowerCase().contains(q))
-                      .toList();
+              final shown = items
+                  .where((t) => switch (_filter) {
+                        _InboxFilter.all => true,
+                        _InboxFilter.unread => t.unread > 0,
+                        _InboxFilter.online => t.online,
+                      })
+                  .where((t) => q.isEmpty || t.otherName.toLowerCase().contains(q) || (t.lastMessage ?? '').toLowerCase().contains(q))
+                  .toList();
               return Column(children: [
                 TextField(
                   controller: _query,
@@ -110,13 +144,39 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
                           ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(spacing: 8, children: [
+                    for (final f in _InboxFilter.values)
+                      ChoiceChip(
+                        label: Text(tr(switch (f) {
+                          _InboxFilter.all => 'All',
+                          _InboxFilter.unread => 'Unread',
+                          _InboxFilter.online => 'Online',
+                        })),
+                        selected: _filter == f,
+                        onSelected: (_) => setState(() => _filter = f),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 8),
                 if (shown.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(tr('No conversations match your search.'), textAlign: TextAlign.center),
                   ),
                 for (final t in shown) _InboxRow(thread: t, basePath: widget.basePath),
+                if (_hasMore && firstPage.length >= chatInboxPageSize)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: TextButton(
+                      onPressed: _loadingMore ? null : () => unawaited(_loadMore(firstPage)),
+                      child: _loadingMore
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(tr('Load older conversations')),
+                    ),
+                  ),
               ]);
             },
           ),

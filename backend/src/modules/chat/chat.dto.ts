@@ -3,8 +3,12 @@ import { z } from 'zod';
 // 'direct' = member-to-member chat started from a profile; the others come from a feature.
 export const CHAT_CONTEXT_TYPES = ['direct', 'student_connect'] as const;
 
+// Postgres uuids are lowercase and the pair CHECK compares them as uuids; normalise so
+// uppercase input can't break the ordering or slip past the self-chat guard.
+const uuid = (): z.ZodType<string> => z.string().uuid().transform((s) => s.toLowerCase());
+
 export const StartConversationDto = z.object({
-  otherUserId: z.string().uuid(),
+  otherUserId: uuid(),
   contextType: z.enum(CHAT_CONTEXT_TYPES).default('direct'),
 });
 
@@ -17,16 +21,22 @@ export const SendMessageDto = z.object({
     type: z.enum(['image']).default('image'),
   }).optional(),
   // A reel sent from its Share menu. The card is built from the reel itself on read.
-  reelId: z.string().uuid().optional(),
+  reelId: uuid().optional(),
+  // Client-generated key making a retried send idempotent.
+  clientId: z.string().trim().min(8).max(64).optional(),
 });
 
 export const EditMessageDto = z.object({
   text: z.string().trim().min(1).max(2000),
 });
-export const MessageIdDto = z.string().uuid();
+export const MessageIdDto = uuid();
 
 export const ListMessagesQueryDto = z.object({
   before: z.string().datetime({ offset: true }).optional(),
+  // Preferred cursors: a message id, compared as (created_at, id) so equal timestamps are never skipped.
+  // `beforeId` pages older; `afterId` returns messages newer than it (oldest first) for resync after a reconnect.
+  beforeId: uuid().optional(),
+  afterId: uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
@@ -44,7 +54,9 @@ export const UnregisterDeviceDto = z.object({
   token: z.string().trim().min(10).max(512),
 });
 
-export const ConversationIdDto = z.string().uuid();
+export const ConversationIdDto = uuid();
+
+export const MuteConversationDto = z.object({ muted: z.boolean() });
 
 export type SendMessageDtoType = z.infer<typeof SendMessageDto>;
 export type StartConversationDtoType = z.infer<typeof StartConversationDto>;

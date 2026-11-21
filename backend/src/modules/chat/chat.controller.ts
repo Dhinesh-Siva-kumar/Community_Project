@@ -10,6 +10,7 @@ import {
   RegisterDeviceDto,
   UnregisterDeviceDto,
   ConversationIdDto,
+  MuteConversationDto,
 } from './chat.dto';
 
 const convId = (req: Request): string => ConversationIdDto.parse(req.params['id']);
@@ -43,7 +44,7 @@ export async function listMessages(req: Request, res: Response, next: NextFuncti
 export async function sendMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = SendMessageDto.parse(req.body);
-    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment, body.reelId));
+    res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment, body.reelId, body.clientId));
   } catch (err) { next(err); }
 }
 
@@ -84,5 +85,17 @@ export async function unregisterDevice(req: Request, res: Response, next: NextFu
   try {
     const body = UnregisterDeviceDto.parse(req.body);
     res.json(await chatService.unregisterDevice(req.user!.sub, body.token));
+  } catch (err) { next(err); }
+}
+
+export async function setMuted(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.setMuted(req.user!.sub, convId(req), MuteConversationDto.parse(req.body).muted));
+  } catch (err) { next(err); }
+}
+
+export async function hideConversation(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.hideConversation(req.user!.sub, convId(req)));
   } catch (err) { next(err); }
 }

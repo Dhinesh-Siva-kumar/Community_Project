@@ -647,6 +647,9 @@ class FakeProfileRepository implements ProfileRepository {
         );
 
   UserProfile profile;
+  bool? chatAllowedSet;
+  @override
+  Future<void> setChatAllowed(bool value) async => chatAllowedSet = value;
   ProfileUpdate? lastUpdate;
   bool avatarSent = false;
   NotificationPreferences prefs = const NotificationPreferences(mutedTypes: {'COMMUNITY_POST'});
@@ -1118,13 +1121,14 @@ List<Override> signedInOverrides(
 
 class FakeChatRepository implements ChatRepository {
   final sentMessages = <String>[];
+  final sentClientIds = <String?>[];
   final sentReels = <String>[];
   var chat = <ChatMessage>[
     const ChatMessage(id: 'm1', conversationId: 't1', senderId: 's2', text: 'Vanakkam! How can I help?'),
   ];
 
   @override
-  Future<List<ChatConversation>> conversations() async => [
+  Future<List<ChatConversation>> conversations({String? before}) async => before != null ? [] : [
         ChatConversation(id: 't1', otherUserId: 's2', otherName: 'Anbu', lastMessage: chat.last.text, unread: 1),
       ];
 
@@ -1133,7 +1137,7 @@ class FakeChatRepository implements ChatRepository {
       ChatConversation(id: 't1', otherUserId: otherUserId, otherName: 'Anbu');
 
   @override
-  Future<List<ChatMessage>> messages(String conversationId, {String? before}) async => List.of(chat);
+  Future<List<ChatMessage>> messages(String conversationId, {String? before, String? beforeId, String? afterId, int? limit}) async => List.of(chat);
 
   @override
   Future<ChatConversation> conversation(String id) async =>
@@ -1170,8 +1174,9 @@ class FakeChatRepository implements ChatRepository {
       [const ChatContact(id: 's4', name: 'Meena', sharedCommunities: 2, online: true)];
 
   @override
-  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment, String? clientId}) async {
     sentMessages.add(text);
+    sentClientIds.add(clientId);
     if (reelId != null) sentReels.add(reelId);
     final m = ChatMessage(
       id: 'm${chat.length + 1}',
@@ -1186,6 +1191,19 @@ class FakeChatRepository implements ChatRepository {
 
   @override
   Future<void> markRead(String conversationId) async {}
+
+  final mutedCalls = <bool>[];
+  final hidden = <String>[];
+  final reportedMessages = <String>[];
+
+  @override
+  Future<void> setMuted(String conversationId, {required bool muted}) async => mutedCalls.add(muted);
+
+  @override
+  Future<void> hideConversation(String conversationId) async => hidden.add(conversationId);
+
+  @override
+  Future<void> reportMessage(String messageId, String reason, {String? details}) async => reportedMessages.add('$messageId:$reason');
 
   @override
   Future<int> unreadCount() async => 1;

@@ -521,6 +521,81 @@ test('chat: any two active members can chat directly; self, inactive and blocked
   assert.equal((await api('POST', '/chat/conversations', c.token, { otherUserId: a.id })).status, 403);
 });
 
+test('chat: uppercase ids are normalised, sends are idempotent by clientId, edit/delete and cursors work', async () => {
+  const a = await mkUser('idxa');
+  const b = await mkUser('idxb');
+
+  const started = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id.toUpperCase() });
+  assert.equal(started.status, 200, 'uppercase otherUserId must not 500');
+  assert.equal((await api('POST', '/chat/conversations', a.token, { otherUserId: a.id.toUpperCase() })).status, 400);
+  const id = started.json['id'] as string;
+
+  const m1 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'one', clientId: 'client-key-0001' });
+  const retry = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'one', clientId: 'client-key-0001' });
+  assert.equal(m1.status, 201);
+  assert.equal(retry.json['id'], m1.json['id'], 'a retried send returns the stored message');
+  const m2 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'two' });
+  const m3 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'three' });
+
+  type Msg = { id: string; text: string };
+  const all = (await api('GET', `/chat/conversations/${id}/messages`, b.token)).json as unknown as Msg[];
+  assert.deepEqual(all.map((m) => m.text), ['one', 'two', 'three']);
+  const older = (await api('GET', `/chat/conversations/${id}/messages?beforeId=${m3.json['id']}`, b.token)).json as unknown as Msg[];
+  assert.deepEqual(older.map((m) => m.text), ['one', 'two']);
+  const newer = (await api('GET', `/chat/conversations/${id}/messages?afterId=${m1.json['id']}`, b.token)).json as unknown as Msg[];
+  assert.deepEqual(newer.map((m) => m.text), ['two', 'three']);
+
+  const edited = await api('PATCH', `/chat/conversations/${id}/messages/${m2.json['id']}`, a.token, { text: 'two!' });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.json['text'], 'two!');
+  assert.equal((await api('PATCH', `/chat/conversations/${id}/messages/${m2.json['id']}`, b.token, { text: 'hack' })).status, 404);
+
+  assert.equal((await api('GET', '/chat/unread-count', b.token)).json['count'], 3);
+  assert.equal((await api('DELETE', `/chat/conversations/${id}/messages/${m3.json['id']}`, a.token)).status, 200);
+  assert.equal((await api('GET', '/chat/unread-count', b.token)).json['count'], 2, 'deleted messages are not unread');
+  const row = await db('chat_messages').where({ id: m3.json['id'] as string }).first();
+  assert.equal(row.attachment_url, null);
+
+  // Blocks: no editing, and an inactive sender is refused even though the conversation exists.
+  assert.ok((await api('POST', `/users/blocks/${b.id}`, a.token)).status < 300);
+  assert.equal((await api('PATCH', `/chat/conversations/${id}/messages/${m2.json['id']}`, a.token, { text: 'blocked edit' })).status, 403);
+  await db('users').where({ id: b.id }).update({ is_active: false });
+  const c = await mkUser('idxc');
+  const conv2 = await api('POST', '/chat/conversations', c.token, { otherUserId: a.id });
+  await db('users').where({ id: c.id }).update({ is_active: false });
+  // REST may stop it at authenticate (401/403); the service check is what protects already-open sockets.
+  const ghost = await api('POST', `/chat/conversations/${conv2.json['id']}/messages`, c.token, { text: 'ghost' });
+  assert.ok([401, 403].includes(ghost.status), `inactive sender got ${ghost.status}`);
+});
+
+test('chat: mute and hide are per user, hidden conversations return on a new message, messages can be reported by the recipient only', async () => {
+  const a = await mkUser('setxa');
+  const b = await mkUser('setxb');
+  const outsider = await mkUser('setxo');
+  const started = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id });
+  const id = started.json['id'] as string;
+  const sent = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'report me' });
+  type Row = { id: string; muted: boolean; unreadCount: number };
+  const inbox = async (t: string) => (await api('GET', '/chat/conversations', t)).json as unknown as Row[];
+
+  assert.equal((await api('PUT', `/chat/conversations/${id}/mute`, b.token, { muted: true })).status, 200);
+  assert.equal((await inbox(b.token)).find((c) => c.id === id)?.muted, true);
+  assert.equal((await inbox(a.token)).find((c) => c.id === id)?.muted, false, 'mute is per user');
+  assert.equal((await api('PUT', `/chat/conversations/${id}/mute`, outsider.token, { muted: true })).status, 404);
+
+  assert.equal((await api('DELETE', `/chat/conversations/${id}`, b.token)).status, 200);
+  assert.equal((await inbox(b.token)).some((c) => c.id === id), false, 'hidden from my inbox');
+  assert.equal((await inbox(a.token)).some((c) => c.id === id), true, 'still in the other inbox');
+  assert.equal((await api('GET', '/chat/unread-count', b.token)).json['count'], 0, 'hiding clears the badge');
+  await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'back again' });
+  assert.equal((await inbox(b.token)).some((c) => c.id === id), true, 'a newer message brings it back');
+
+  const target = { targetType: 'CHAT_MESSAGE', targetId: sent.json['id'], reason: 'HARASSMENT' };
+  assert.equal((await api('POST', '/reports', outsider.token, target)).status, 404, 'outsiders cannot report it');
+  assert.equal((await api('POST', '/reports', a.token, target)).status, 404, 'the sender cannot report their own message');
+  assert.ok((await api('POST', '/reports', b.token, target)).status < 300, 'the recipient can');
+});
+
 test('member lookup returns only public fields and hides inactive members', async () => {
   const viewer = await mkUser('mlv');
   const member = await mkUser('mlm');

@@ -11,6 +11,7 @@ router.use(authenticate);
 // ── Self-service ─────────────────────────────────────────────────────────────
 router.get('/profile',  usersController.getProfile);
 router.put('/profile',  uploadProfile.single('avatar'), usersController.updateProfile);
+router.put('/chat-settings', usersController.setChatSettings);
 router.get('/dashboard', usersController.getDashboard);
 // Permanent self-deletion (Play / App Store requirement). Must stay above '/:id'.
 router.delete('/me',    usersController.deleteOwnAccount);
