@@ -141,6 +141,11 @@ export class UserService {
     return this.api.post<{ success: boolean }>(`/users/${id}/reset-password`, { newPassword });
   }
 
+  // Super-admin only — the backend rejects this for any other caller.
+  changeUserRole(id: string, role: 'USER' | 'ADMIN'): Observable<Partial<User>> {
+    return this.api.put<Partial<User>>(`/users/${id}/role`, { role });
+  }
+
   // ── Admin — block / trust ─────────────────────────────────────────────────
   blockUser(id: string): Observable<Partial<User>> {
     return this.api.put<Partial<User>>(`/users/${id}/block`);

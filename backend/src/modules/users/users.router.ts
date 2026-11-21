@@ -41,6 +41,7 @@ router.get('/:id',                    authorize('ADMIN', 'SUPER_ADMIN'), usersCo
 router.post('/',                      authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminCreateUser);
 router.delete('/:id',                 authorize('ADMIN', 'SUPER_ADMIN'), usersController.softDeleteUser);
 router.post('/:id/reset-password',    authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminResetPassword);
+router.put('/:id/role',               authorize('SUPER_ADMIN'),          usersController.changeUserRole);
 router.put('/:id/block',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.blockUser);
 router.put('/:id/unblock',            authorize('ADMIN', 'SUPER_ADMIN'), usersController.unblockUser);
 router.put('/:id/trust',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.trustUser);

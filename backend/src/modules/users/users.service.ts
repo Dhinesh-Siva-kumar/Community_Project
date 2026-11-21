@@ -17,6 +17,7 @@ import type {
   UpdateUserDtoType,
   AdminCreateUserDtoType,
   AdminResetPasswordDtoType,
+  ChangeUserRoleDtoType,
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
@@ -772,6 +773,45 @@ export async function adminResetPassword(adminId: string, userId: string, data: 
   );
 
   return { success: true, message: 'Password reset successfully' };
+}
+
+// ---------------------------------------------------------------------------
+// Admin — change role (promote USER -> ADMIN / demote ADMIN -> USER)
+// ---------------------------------------------------------------------------
+export async function changeUserRole(adminId: string, userId: string, data: ChangeUserRoleDtoType, callerRole: string) {
+  // Only a super admin may promote/demote — the router also gates this, but every other
+  // tier-guarded action in this file re-checks callerRole, so this stays consistent.
+  if (callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Only a super admin can change user roles', 'FORBIDDEN_CHANGE_ROLE');
+
+  const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
+  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+
+  // SUPER_ADMIN is seed-only and immutable via the API — on either side of this action.
+  if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot change the role of a super admin', 'CHANGE_SUPER_ADMIN_ROLE');
+  if (user.role === data.role) throw new AppError(409, `User already has the role ${data.role}`, 'ROLE_ALREADY_SET');
+
+  const [updated] = await db('users').where({ id: userId })
+    .update({ role: data.role, role_level: data.role === 'ADMIN' ? 100 : 1 })
+    .returning(['id', 'user_name', 'display_name', 'role', 'role_level']);
+
+  invalidateAccountState(userId);
+  disconnectUser(userId);
+  disconnectChatUser(userId);
+  await logAudit(adminId, 'ROLE_CHANGED', { targetUser: user.user_name, from: user.role, to: data.role }, 'users', userId);
+  await notificationsService.create(
+    userId, 'ROLE_CHANGED',
+    data.role === 'ADMIN'
+      ? "You've been made an administrator."
+      : 'Your administrator access has been removed.',
+  );
+
+  return {
+    id:          updated.id,
+    userName:    updated.user_name,
+    displayName: updated.display_name,
+    role:        updated.role,
+    roleLevel:   updated.role_level,
+  };
 }
 
 // ---------------------------------------------------------------------------

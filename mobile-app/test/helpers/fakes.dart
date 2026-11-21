@@ -741,6 +741,9 @@ class FakeAdminToolsRepository implements AdminToolsRepository {
   Future<void> setTrusted(String userId, bool trusted) async => calls.add('trust:$userId:$trusted');
 
   @override
+  Future<void> setRole(String userId, String role) async => calls.add('role:$userId:$role');
+
+  @override
   Future<({List<int> bytes, int count})> exportUsersCsv() async {
     calls.add('export');
     return (bytes: 'ID,Name'.codeUnits, count: people.length);

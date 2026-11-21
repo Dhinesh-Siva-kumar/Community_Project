@@ -17,7 +17,7 @@ import { InlineSpinnerComponent } from '../../../../../shared/components/inline-
 
 type DrawerTab = 'overview' | 'activity' | 'actions';
 /** Actions that change access get an inline "are you sure?" step first. */
-type ConfirmAction = 'block' | 'deactivate';
+type ConfirmAction = 'block' | 'deactivate' | 'role';
 
 const DRAWER_TABS: DrawerTab[] = ['overview', 'activity', 'actions'];
 
@@ -90,9 +90,6 @@ export class UserDetailDrawerComponent implements OnInit {
   activeTab = signal<DrawerTab>('overview');
   working   = signal<string | null>(null);
 
-  /** Admin and super admin accounts can't be blocked or deactivated (the API rejects it too). */
-  isAdminAccount = computed(() => this.user()?.role === 'ADMIN' || this.user()?.role === 'SUPER_ADMIN');
-
   /**
    * Mirrors the backend's role-tier rules in users.service.ts: nobody acts on
    * a super admin via this UI; an admin target can only be acted on by a
@@ -104,6 +101,11 @@ export class UserDetailDrawerComponent implements OnInit {
     if (targetRole === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
     return true;
   });
+
+  /** Only a super admin may promote/demote, and a super admin is never a valid target. */
+  canChangeRole = computed(() =>
+    this.authService.currentUser()?.role === 'SUPER_ADMIN' && this.user()?.role !== 'SUPER_ADMIN',
+  );
 
   /** Posts / comments / communities — returned by the API, shown as a stat strip. */
   stats = computed(() => {
@@ -286,6 +288,29 @@ export class UserDetailDrawerComponent implements OnInit {
         this.user.set(updated as UserDetail);
         this.userUpdated.emit(updated as User);
         this.toast.success(u.isTrusted ? 'admin.userDetail.toast.trustRemoved' : 'admin.userDetail.toast.userTrusted');
+        this.working.set(null);
+      },
+      error: () => { this.toast.error('admin.userDetail.toast.actionFailed'); this.working.set(null); },
+    });
+  }
+
+  requestRoleChange(): void {
+    if (!this.canChangeRole()) return;
+    this.confirming.set('role');
+  }
+
+  changeRole(): void {
+    const u = this.user();
+    if (!u || !this.canChangeRole()) return;
+    this.confirming.set(null);
+    const nextRole: 'USER' | 'ADMIN' = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
+    this.working.set('role');
+    this.userService.changeUserRole(u.id, nextRole).subscribe({
+      next: () => {
+        const updated = { ...u, role: nextRole, roleLevel: nextRole === 'ADMIN' ? 100 : 1 };
+        this.user.set(updated as UserDetail);
+        this.userUpdated.emit(updated as User);
+        this.toast.success(nextRole === 'ADMIN' ? 'admin.userDetail.toast.userPromoted' : 'admin.userDetail.toast.userDemoted');
         this.working.set(null);
       },
       error: () => { this.toast.error('admin.userDetail.toast.actionFailed'); this.working.set(null); },

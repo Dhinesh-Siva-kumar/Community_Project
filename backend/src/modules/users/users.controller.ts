@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
-  AdminCreateUserDto, AdminResetPasswordDto,
+  AdminCreateUserDto, AdminResetPasswordDto, ChangeUserRoleDto,
   AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
   ChatSettingsDto,
 } from './users.dto';
@@ -143,6 +143,13 @@ export async function adminResetPassword(req: Request, res: Response, next: Next
   try {
     const dto = AdminResetPasswordDto.parse(req.body);
     res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
+  } catch (e) { next(e); }
+}
+
+export async function changeUserRole(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const dto = ChangeUserRoleDto.parse(req.body);
+    res.json(await usersService.changeUserRole(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 

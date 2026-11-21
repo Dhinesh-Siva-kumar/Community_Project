@@ -6042,6 +6042,13 @@
       "interests": "Interests",
       "noRecordedActivityUserYet": "No recorded activity for this user yet.",
       "trustStatus": "Trust Status",
+      "roleStatus": "Admin Role",
+      "roleAdminDesc": "This user is an administrator and can moderate the platform.",
+      "roleUserDesc": "This user is a regular member with no admin access.",
+      "promoteToAdmin": "Promote to Admin",
+      "demoteToUser": "Demote to User",
+      "confirmPromote": "Make {{name}} an administrator? They'll gain full moderation access immediately.",
+      "confirmDemote": "Remove {{name}}'s administrator access? They'll immediately lose all admin permissions.",
       "resetPassword": "Reset Password",
       "setNewPasswordUser": "Set a new password for this user",
       "deactivateAccount": "Deactivate Account",
@@ -6059,7 +6066,9 @@
         "userTrusted": "User marked as trusted",
         "trustRemoved": "Trust removed",
         "userBlocked": "User blocked",
-        "userUnblocked": "User unblocked"
+        "userUnblocked": "User unblocked",
+        "userPromoted": "User promoted to admin",
+        "userDemoted": "Admin access removed"
       },
       "completion": {
         "title": "Profile Completion Breakdown",
