@@ -8,7 +8,8 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
-import { ChatService } from '../../../core/services/chat.service';
+import { ChatService, ChatUploadResult } from '../../../core/services/chat.service';
+import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ReportService } from '../../../core/services/report.service';
@@ -91,6 +92,11 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   /** A video or document waiting to be sent (photos use `pendingImage`). */
   pendingFile = signal<{ file: File; kind: 'video' | 'file' } | null>(null);
   attachMenuOpen = signal(false);
+  /** 0..1 while a video/document uploads; null otherwise. */
+  uploadProgress = signal<number | null>(null);
+  /** Fresh links for attachments whose message token expired (message id -> url). */
+  private freshUrls = signal<Map<string, string>>(new Map());
+  private refreshing = new Set<string>();
   readonly fileConfig = CHAT_FILE_CONFIG;
   emojiOpen = signal(false);
   emojis = EMOJIS;
@@ -499,8 +505,12 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     try {
       let attachment: { url: string; name?: string; type: 'image' | 'video' | 'file' } | undefined;
       if (doc) {
-        const up = await new Promise<{ url: string; type: 'video' | 'file'; name: string }>((resolve, reject) =>
-          this.chat.uploadChatFile(doc.file).subscribe({ next: resolve, error: reject }));
+        this.uploadProgress.set(0);
+        const up = await new Promise<ChatUploadResult>((resolve, reject) =>
+          this.chat.uploadChatFile(doc.file).subscribe({
+            next: (e) => { if ('progress' in e) this.uploadProgress.set(e.progress); else resolve(e.done); },
+            error: reject,
+          }));
         attachment = { url: up.url, name: up.name, type: up.type };
       } else if (image) {
         const up = await new Promise<{ path: string; originalname: string }>((resolve, reject) =>
@@ -522,6 +532,52 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
         : errCode === 'UPLOAD_INVALID_TYPE' ? 'messages.fileUnsupported' : 'messages.sendFailed');
     } finally {
       this.sending.set(false);
+      this.uploadProgress.set(null);
+    }
+  }
+
+  // ── Expiring attachment links ──
+  /** The link to use for a video/document: a refreshed one if the original expired. */
+  attachmentUrl(m: ChatMessage): string {
+    return this.freshUrls().get(m.id) ?? m.attachment?.url ?? '';
+  }
+
+  private fetchFresh(m: ChatMessage, then?: (url: string) => void): void {
+    if (this.refreshing.has(m.id)) return;
+    this.refreshing.add(m.id);
+    this.chat.refreshAttachment(m.id).pipe(finalize(() => this.refreshing.delete(m.id))).subscribe({
+      next: ({ url }) => {
+        this.freshUrls.update((map) => new Map(map).set(m.id, url));
+        then?.(url);
+      },
+      error: () => this.toast.error('messages.attachmentUnavailable'),
+    });
+  }
+
+  /** A video whose token expired fails to load: fetch a new link once and retry. */
+  onVideoError(m: ChatMessage): void {
+    if (!this.freshUrls().has(m.id)) this.fetchFresh(m);
+  }
+
+  /** Opens a document; if its link is about to expire, mint a new one first. */
+  onFileClick(event: Event, m: ChatMessage): void {
+    if (!this.tokenExpiringSoon(this.attachmentUrl(m))) return;
+    event.preventDefault();
+    this.fetchFresh(m, (url) => window.open(this.absoluteUrl(url), '_blank', 'noopener'));
+  }
+
+  private absoluteUrl(path: string): string {
+    return path.startsWith('http') ? path : `${environment.wsUrl}${path}`;
+  }
+
+  /** Reads `exp` from the `token` query param (a JWT) without verifying it; true when under 10 minutes remain. */
+  private tokenExpiringSoon(url: string): boolean {
+    try {
+      const token = new URL(url, 'http://x').searchParams.get('token');
+      const payload = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : null;
+      return !!payload?.exp && payload.exp * 1000 - Date.now() < 10 * 60 * 1000;
+    } catch {
+      return false;
     }
   }
 

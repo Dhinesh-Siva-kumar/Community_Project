@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subject, tap } from 'rxjs';
+import { HttpEventType } from '@angular/common/http';
+import { Observable, Subject, filter, map, tap } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
@@ -7,6 +8,9 @@ import { ChatConversation, ChatMessage } from '../models';
 import { environment } from '../../../environments/environment';
 
 const CONVERSATION_PAGE = 30;
+
+export interface ChatUploadResult { url: string; type: 'video' | 'file'; name: string; size: number; mime: string }
+export type ChatUploadEvent = { progress: number } | { done: ChatUploadResult };
 
 interface Ack<T> { ok: boolean; data?: T; error?: string; code?: string }
 
@@ -318,8 +322,20 @@ export class ChatService {
   }
 
   /** Uploads a video or document (private storage); the returned `url` goes into `send(..., attachment)`. */
-  uploadChatFile(file: File): Observable<{ url: string; type: 'video' | 'file'; name: string; size: number; mime: string }> {
-    return this.api.postWithFile('/chat/uploads', {}, [{ field: 'file', file }]);
+  uploadChatFile(file: File): Observable<ChatUploadEvent> {
+    return this.api.postFileWithProgress<ChatUploadResult>('/chat/uploads', [{ field: 'file', file }]).pipe(
+      map((e): ChatUploadEvent | null => {
+        if (e.type === HttpEventType.UploadProgress) return { progress: e.total ? e.loaded / e.total : 0 };
+        if (e.type === HttpEventType.Response && e.body) return { done: e.body };
+        return null;
+      }),
+      filter((e): e is ChatUploadEvent => e !== null),
+    );
+  }
+
+  /** A fresh link for a video/document (the one in the message expires after a few hours). */
+  refreshAttachment(messageId: string): Observable<{ url: string }> {
+    return this.api.get<{ url: string }>(`/chat/messages/${messageId}/attachment`);
   }
 
   /** Inbox preview for a message that has no text (mirrors the server's fallback). */

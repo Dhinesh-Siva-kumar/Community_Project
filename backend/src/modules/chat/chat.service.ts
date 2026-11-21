@@ -4,6 +4,7 @@ import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { deleteUploadedFile } from '../../services/upload-storage.service';
 import {
   CHAT_PRIVATE_PREFIX,
   chatAttachmentUrl,
@@ -547,6 +548,15 @@ export async function editMessage(userId: string, conversationId: string, messag
   return message;
 }
 
+/** Deletes a chat photo (and its ownership row) once no message references it any more. */
+async function removeChatPhotoIfUnused(ref: unknown): Promise<void> {
+  if (typeof ref !== 'string' || !ref.startsWith('/uploads/chat/')) return;
+  const stillUsed = await db('chat_messages').where({ attachment_url: ref }).first('id');
+  if (stillUsed) return;
+  deleteUploadedFile(ref);
+  await db('upload_ownership').where({ path: ref }).del();
+}
+
 export async function deleteMessage(userId: string, conversationId: string, messageId: string) {
   const { conv, row: existing } = await loadOwnMessage(userId, conversationId, messageId);
   const [row] = await db('chat_messages')
@@ -565,6 +575,7 @@ export async function deleteMessage(userId: string, conversationId: string, mess
     .returning('*') as Row[];
   // Private videos/documents are removed from disk with the message (photos keep today's behaviour).
   deleteChatFile(existing['attachment_url']);
+  await removeChatPhotoIfUnused(existing['attachment_url']);
   await refreshLastPreview(conversationId, messageId, 'Message deleted');
   const message = mapMessage(row);
   broadcastUpdate(conv, userId, message);
@@ -741,4 +752,18 @@ export async function getAttachmentFile(messageId: string) {
     mime: (row['attachment_mime'] as string | null) ?? 'application/octet-stream',
     kind: row['attachment_type'] as string,
   };
+}
+
+/** A fresh tokenised link for a message's video/document (or the photo path), for participants only. */
+export async function refreshAttachmentUrl(userId: string, messageId: string): Promise<{ url: string }> {
+  const row = await db('chat_messages').where({ id: messageId }).first() as Row | undefined;
+  if (!row || row['deleted_at'] || !row['attachment_url']) {
+    throw new AppError(404, 'Attachment not found', 'CHAT_ATTACHMENT_INVALID');
+  }
+  // Same answer for "missing" and "not yours" so ids can't be probed.
+  await assertParticipant(userId, row['conversation_id'] as string).catch(() => {
+    throw new AppError(404, 'Attachment not found', 'CHAT_ATTACHMENT_INVALID');
+  });
+  const url = String(row['attachment_url']);
+  return { url: url.startsWith(CHAT_PRIVATE_PREFIX) ? chatAttachmentUrl(messageId) : url };
 }

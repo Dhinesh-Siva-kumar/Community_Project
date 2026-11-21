@@ -107,9 +107,9 @@
                     }
                     @if (row.m.attachment; as att) {
                       @if (att.type === 'video') {
-                        <video class="ct__video" controls preload="metadata" playsinline [src]="att.url | imageUrl"></video>
+                        <video class="ct__video" controls preload="metadata" playsinline [src]="attachmentUrl(row.m) | imageUrl" (error)="onVideoError(row.m)"></video>
                       } @else if (att.type === 'file') {
-                        <a class="ct__file" [href]="att.url | imageUrl" target="_blank" rel="noopener" [attr.download]="att.name || ''">
+                        <a class="ct__file" [href]="attachmentUrl(row.m) | imageUrl" target="_blank" rel="noopener" [attr.download]="att.name || ''" (click)="onFileClick($event, row.m)">
                           <i class="bi ct__file-icon" [ngClass]="fileIcon(att.name)" aria-hidden="true"></i>
                           <span class="ct__file-meta">
                             <span class="ct__file-name">{{ att.name || ('messages.document' | translate) }}</span>
@@ -196,6 +196,12 @@
         @if (img.file.size < img.originalBytes) {
           <span class="ct__saved">{{ sizeLabel(img.originalBytes) }} → {{ sizeLabel(img.file.size) }}</span>
         }
+      </div>
+    }
+    @if (uploadProgress() !== null) {
+      <div class="ct__upload" role="progressbar" [attr.aria-valuenow]="(uploadProgress()! * 100) | number:'1.0-0'" aria-valuemin="0" aria-valuemax="100">
+        <div class="ct__upload-fill" [style.width.%]="uploadProgress()! * 100"></div>
+        <span>{{ 'messages.uploading' | translate }} {{ uploadProgress()! * 100 | number:'1.0-0' }}%</span>
       </div>
     }
     @if (pendingFile(); as pf) {

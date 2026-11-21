@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import db from '../config/db';
 import { env } from '../config/env';
-import { UPLOADS_BASE } from './upload-storage.service';
+import { UPLOADS_BASE, deleteUploadedFile } from './upload-storage.service';
 
 /**
  * Chat videos and documents.
@@ -170,15 +170,48 @@ export function chatAttachmentUrl(messageId: string): string {
 const SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let sweepHandle: ReturnType<typeof setInterval> | null = null;
 
-/** Deletes private chat files older than `olderThanHours` that no message references (and their ownership rows). */
+/** Deletes private chat files (and unsent chat photos) older than `olderThanHours` that no message references. */
 export async function sweepOrphanChatUploads(olderThanHours: number = env.CHAT_ORPHAN_UPLOAD_HOURS): Promise<number> {
+  const cutoff = Date.now() - olderThanHours * 60 * 60 * 1000;
+  return (await sweepPrivateFiles(cutoff)) + (await sweepPhotos(cutoff));
+}
+
+const SAFE_PHOTO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg|jpeg|png|gif)$/;
+
+/** Chat photos are public (/uploads/chat); one uploaded but never sent is just as unreachable as a private one. */
+async function sweepPhotos(cutoff: number): Promise<number> {
+  const dir = path.join(UPLOADS_BASE, 'chat');
+  let names: string[];
+  try {
+    names = await fs.promises.readdir(dir);
+  } catch {
+    return 0;
+  }
+  const old: string[] = [];
+  for (const name of names) {
+    if (!SAFE_PHOTO.test(name)) continue;
+    try {
+      const stat = await fs.promises.stat(path.join(dir, name));
+      if (stat.isFile() && stat.mtimeMs < cutoff) old.push(`/uploads/chat/${name}`);
+    } catch {
+      // vanished meanwhile
+    }
+  }
+  if (old.length === 0) return 0;
+  const used = new Set(await db('chat_messages').whereIn('attachment_url', old).pluck('attachment_url') as string[]);
+  const orphans = old.filter((r) => !used.has(r));
+  for (const ref of orphans) deleteUploadedFile(ref);
+  if (orphans.length) await db('upload_ownership').whereIn('path', orphans).del();
+  return orphans.length;
+}
+
+async function sweepPrivateFiles(cutoff: number): Promise<number> {
   let names: string[];
   try {
     names = await fs.promises.readdir(CHAT_PRIVATE_DIR);
   } catch {
     return 0; // directory not created yet: nothing to sweep
   }
-  const cutoff = Date.now() - olderThanHours * 60 * 60 * 1000;
   const candidates: string[] = [];
   for (const name of names) {
     if (!isSafeChatFile(name)) continue; // never touch anything this service did not write

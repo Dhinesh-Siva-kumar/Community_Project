@@ -11,6 +11,7 @@ router.get('/attachments/:messageId', ctrl.streamAttachment);
 
 router.use(authenticate);
 
+router.get('/messages/:messageId/attachment', ctrl.refreshAttachmentUrl);
 router.post('/uploads', uploadLimiter, uploadChatAttachment.single('file'), ctrl.uploadAttachment);
 
 router.get('/conversations', ctrl.listConversations);

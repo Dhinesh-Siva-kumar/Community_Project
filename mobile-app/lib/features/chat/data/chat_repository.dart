@@ -315,6 +315,9 @@ abstract interface class ChatRepository {
     void Function(int sent, int total)? onProgress,
   });
 
+  /// A fresh link for a message's video/document: the one delivered with the message expires after a few hours.
+  Future<String> attachmentUrl(String messageId);
+
   /// Members matching [query] (name or username), excluding the user.
   Future<List<ChatContact>> searchMembers(String query);
 
@@ -495,6 +498,12 @@ class ChatRepositoryImpl implements ChatRepository {
           options: Options(sendTimeout: const Duration(minutes: 10), receiveTimeout: const Duration(minutes: 2)),
         );
         return ChatAttachment.fromJson(jsonObject(res.data));
+      });
+
+  @override
+  Future<String> attachmentUrl(String messageId) => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/messages/${_id(messageId)}/attachment');
+        return jsonObject(res.data)['url'] as String;
       });
 
   @override

@@ -107,6 +107,9 @@ void main() {
       expect((parsed.isVideo, parsed.size, formatFileSize(parsed.size)), (true, 2048, '2 KB'));
       expect(ChatAttachment.fromJson({'url': '/uploads/chat/a.jpg'}).isImage, isTrue);
 
+      api.on('GET /chat/messages/m1/attachment', [(200, {'url': '/api/chat/attachments/m1?token=new'})]);
+      expect(await repo.attachmentUrl('m1'), '/api/chat/attachments/m1?token=new');
+
       final found = await repo.searchMembers('kav');
       expect(api.requests.last.queryParameters, {'search': 'kav', 'page': 1, 'limit': 20});
       expect((found.single.name, found.single.subtitle), ('Kavya', 'Designer'));

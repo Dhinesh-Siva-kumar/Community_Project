@@ -346,6 +346,8 @@
     "removeImage": "Remove image",
     "attachImage": "Attach an image",
     "attach": "Attach",
+    "uploading": "Uploading",
+    "attachmentUnavailable": "This file is no longer available.",
     "attachVideo": "Video",
     "attachDocument": "Document",
     "document": "Document",

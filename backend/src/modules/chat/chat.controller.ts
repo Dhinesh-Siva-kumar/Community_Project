@@ -24,6 +24,12 @@ import {
   MuteConversationDto,
 } from './chat.dto';
 
+/** Multipart file names arrive latin1-decoded, so a Tamil/accented name would be garbled; re-read the bytes as UTF-8. */
+function decodeUploadName(name: string): string {
+  const utf8 = Buffer.from(name, 'latin1').toString('utf8');
+  return utf8.includes('�') ? name : utf8;
+}
+
 const convId = (req: Request): string => ConversationIdDto.parse(req.params['id']);
 
 export async function listConversations(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -156,7 +162,7 @@ export async function uploadAttachment(req: Request, res: Response, next: NextFu
     res.status(201).json({
       url: ref,
       type: rule.kind,
-      name: file.originalname.slice(0, 200),
+      name: decodeUploadName(file.originalname).slice(0, 200),
       size: file.size,
       mime: file.mimetype,
     });
@@ -164,6 +170,13 @@ export async function uploadAttachment(req: Request, res: Response, next: NextFu
     if (file?.path) deleteChatFile(`${CHAT_PRIVATE_PREFIX}${file.filename}`);
     next(err);
   }
+}
+
+/** GET /chat/messages/:messageId/attachment — a fresh link for an attachment (the 6 h token in the message may have expired). */
+export async function refreshAttachmentUrl(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.refreshAttachmentUrl(req.user!.sub, MessageIdDto.parse(req.params['messageId'])));
+  } catch (err) { next(err); }
 }
 
 /** GET /chat/attachments/:messageId?token= — token-gated (a <video>/<a> cannot send a Bearer header). */

@@ -1187,6 +1187,9 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
+  Future<String> attachmentUrl(String messageId) async => '/api/chat/attachments/$messageId?token=fresh';
+
+  @override
   Future<ChatAttachment> uploadChatFile({
     String? path,
     List<int>? bytes,

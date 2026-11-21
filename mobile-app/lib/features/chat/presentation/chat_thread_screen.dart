@@ -1245,9 +1245,9 @@ class _MessageBubble extends StatelessWidget {
                         if (m.sharedReel != null) SharedReelBubble(card: m.sharedReel!, mine: mine),
                         if (m.attachment != null)
                           if (m.attachment!.isVideo)
-                            _VideoAttachment(attachment: m.attachment!)
+                            _VideoAttachment(attachment: m.attachment!, messageId: m.id)
                           else if (m.attachment!.isFile)
-                            _FileAttachment(attachment: m.attachment!, color: fg)
+                            _FileAttachment(attachment: m.attachment!, messageId: m.id, color: fg)
                           else
                             _PhotoAttachment(attachment: m.attachment!),
                         if (m.text.isNotEmpty)
@@ -1302,18 +1302,24 @@ class _PhotoAttachment extends StatelessWidget {
 }
 
 /// A video in a chat: a poster tile that opens the player.
-class _VideoAttachment extends StatelessWidget {
-  const _VideoAttachment({required this.attachment});
+class _VideoAttachment extends ConsumerWidget {
+  const _VideoAttachment({required this.attachment, required this.messageId});
 
   final ChatAttachment attachment;
+  final String messageId;
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
     button: true,
     label: tr('Video. Tap to play.'),
     child: GestureDetector(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => ChatVideoScreen(path: attachment.url))),
+      onTap: () async {
+        // The link in the message expires after a few hours: ask for a fresh one each time it is opened.
+        final path = await ref.read(chatRepositoryProvider).attachmentUrl(messageId).catchError((Object _) => attachment.url);
+        if (!context.mounted) return;
+        await Navigator.of(context)
+            .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => ChatVideoScreen(path: path)));
+      },
       child: Container(
         width: 220,
         height: 140,
@@ -1342,9 +1348,10 @@ class _VideoAttachment extends StatelessWidget {
 
 /// A document in a chat: icon, name and size; tap opens it in another app.
 class _FileAttachment extends ConsumerWidget {
-  const _FileAttachment({required this.attachment, required this.color});
+  const _FileAttachment({required this.attachment, required this.messageId, required this.color});
 
   final ChatAttachment attachment;
+  final String messageId;
   final Color color;
 
   @override
@@ -1355,9 +1362,10 @@ class _FileAttachment extends ConsumerWidget {
       label: '${tr('Document')}: $name',
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () {
-          final url = ref.read(mediaResolverProvider)(attachment.url);
-          if (url != null) openExternal(context, Uri.parse(url));
+        onTap: () async {
+          final path = await ref.read(chatRepositoryProvider).attachmentUrl(messageId).catchError((Object _) => attachment.url);
+          final url = ref.read(mediaResolverProvider)(path);
+          if (url != null && context.mounted) await openExternal(context, Uri.parse(url));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),

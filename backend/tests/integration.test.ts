@@ -535,6 +535,58 @@ test('chat: unsent private uploads are swept, sent ones are kept', async () => {
     { text: '', attachment: { type: 'file', url: orphanRef } })).status, 400);
 });
 
+test('chat: links refresh on demand, UTF-8 names survive, chat photos are cleaned up', async () => {
+  const { a, b } = await mkConnectedPair('chp');
+  const outsider = await mkUser('chpout');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const id = conv.json['id'] as string;
+  const fs = await import('fs');
+  const { UPLOADS_BASE } = await import('../src/services/upload-storage.service');
+  const { sweepOrphanChatUploads } = await import('../src/services/chat-storage.service');
+
+  // A Tamil file name is stored and returned intact.
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(100, 0x20)]);
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), 'அறிக்கை.pdf');
+  const up = await api('POST', '/chat/uploads', a.token, undefined, form);
+  assert.equal(up.json['name'], 'அறிக்கை.pdf');
+  const sent = await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'file', url: up.json['url'], name: up.json['name'] } });
+  const messageId = sent.json['id'] as string;
+
+  // The recipient can mint a fresh link; an outsider cannot.
+  const fresh = await api('GET', `/chat/messages/${messageId}/attachment`, b.token);
+  assert.equal(fresh.status, 200);
+  assert.equal((await fetch(`${base}${fresh.json['url']}`)).status, 200);
+  assert.equal((await api('GET', `/chat/messages/${messageId}/attachment`, outsider.token)).status, 404);
+
+  // A chat photo: removed with its message, kept while another message still uses the same file.
+  const png = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#f00' } }).png().toBuffer();
+  const photo = async () => {
+    const f = new FormData();
+    f.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+    f.append('folder', 'chat');
+    return (await api('POST', '/upload', a.token, undefined, f)).json['path'] as string;
+  };
+  const abs = (ref: string) => `${UPLOADS_BASE}/${ref.slice('/uploads/'.length)}`;
+  const p1 = await photo();
+  const m1 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: '', attachment: { type: 'image', url: p1 } });
+  const m2 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: '', attachment: { type: 'image', url: p1 } });
+  await api('DELETE', `/chat/conversations/${id}/messages/${m1.json['id']}`, a.token);
+  assert.ok(fs.existsSync(abs(p1)), 'still used by the second message');
+  await api('DELETE', `/chat/conversations/${id}/messages/${m2.json['id']}`, a.token);
+  assert.ok(!fs.existsSync(abs(p1)), 'removed once no message uses it');
+
+  // An old unsent photo is swept; a recent one is not.
+  const oldPhoto = await photo();
+  const newPhoto = await photo();
+  const past = new Date(Date.now() - 48 * 3600 * 1000);
+  fs.utimesSync(abs(oldPhoto), past, past);
+  await sweepOrphanChatUploads(24);
+  assert.ok(!fs.existsSync(abs(oldPhoto)));
+  assert.ok(fs.existsSync(abs(newPhoto)));
+});
+
 test('chat sockets: message and read receipt arrive live, outsiders receive nothing', async () => {
   const { io: connect } = await import('socket.io-client');
   const { createSocketIOServer } = await import('../src/services/notifications.gateway');

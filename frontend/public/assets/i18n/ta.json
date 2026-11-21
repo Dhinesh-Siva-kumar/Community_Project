@@ -346,6 +346,8 @@
     "removeImage": "படத்தை நீக்கு",
     "attachImage": "படத்தை இணை",
     "attach": "இணை",
+    "uploading": "பதிவேற்றுகிறது",
+    "attachmentUnavailable": "இந்தக் கோப்பு இனி கிடைக்காது.",
     "attachVideo": "காணொளி",
     "attachDocument": "ஆவணம்",
     "document": "ஆவணம்",
