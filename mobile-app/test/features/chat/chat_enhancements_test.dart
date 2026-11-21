@@ -97,6 +97,16 @@ void main() {
         'attachment': {'url': '/uploads/chat/a.jpg', 'name': 'a.jpg', 'type': 'image'},
       });
 
+      // Videos and documents keep their type; old payloads without one are photos.
+      await repo.send('c1', '', attachment: const ChatAttachment(url: 'chat-private/x.pdf', name: 'x.pdf', type: 'file'));
+      expect(ApiHarness.bodyOf(api.requests.last), {
+        'text': '',
+        'attachment': {'url': 'chat-private/x.pdf', 'name': 'x.pdf', 'type': 'file'},
+      });
+      final parsed = ChatAttachment.fromJson({'url': '/api/chat/attachments/1?token=t', 'type': 'video', 'size': 2048, 'mime': 'video/mp4'});
+      expect((parsed.isVideo, parsed.size, formatFileSize(parsed.size)), (true, 2048, '2 KB'));
+      expect(ChatAttachment.fromJson({'url': '/uploads/chat/a.jpg'}).isImage, isTrue);
+
       final found = await repo.searchMembers('kav');
       expect(api.requests.last.queryParameters, {'search': 'kav', 'page': 1, 'limit': 20});
       expect((found.single.name, found.single.subtitle), ('Kavya', 'Designer'));
@@ -177,7 +187,9 @@ void main() {
       await _pumpApp(tester, chat, picker: picker);
       await _open(tester, '/messages/t1');
 
-      await tester.tap(find.byTooltip('Send a photo'));
+      await tester.tap(find.byTooltip('Attach'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose from gallery'));
       await tester.pumpAndSettle();

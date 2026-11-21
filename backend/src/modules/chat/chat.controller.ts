@@ -1,5 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import * as chatService from './chat.service';
+import { AppError } from '../../middleware/errorHandler';
+import { recordUpload } from '../../services/upload-ownership.service';
+import {
+  CHAT_MIME_RULES,
+  CHAT_PRIVATE_PREFIX,
+  chatFilePath,
+  chatMaxBytes,
+  deleteChatFile,
+  verifyChatFileContent,
+  verifyChatMediaToken,
+} from '../../services/chat-storage.service';
 import {
   StartConversationDto,
   SendMessageDto,
@@ -122,4 +133,62 @@ export async function hideConversation(req: Request, res: Response, next: NextFu
   try {
     res.json(await chatService.hideConversation(req.user!.sub, convId(req)));
   } catch (err) { next(err); }
+}
+
+/**
+ * POST /chat/uploads — a video or document for a chat message. Multer has already streamed it to the
+ * private chat directory; here we enforce the per-kind size cap and check the real bytes.
+ */
+export async function uploadAttachment(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const file = req.file;
+  try {
+    if (!file) throw new AppError(400, 'No file uploaded', 'UPLOAD_NO_FILE');
+    const rule = CHAT_MIME_RULES[file.mimetype];
+    if (!rule) throw new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE');
+    if (file.size > chatMaxBytes(rule.kind)) {
+      throw new AppError(413, 'File is too large', 'UPLOAD_TOO_LARGE');
+    }
+    if (!(await verifyChatFileContent(file.path, file.mimetype))) {
+      throw new AppError(400, 'File content does not match its type', 'UPLOAD_INVALID_TYPE');
+    }
+    const ref = `${CHAT_PRIVATE_PREFIX}${file.filename}`;
+    await recordUpload(ref, req.user!.sub);
+    res.status(201).json({
+      url: ref,
+      type: rule.kind,
+      name: file.originalname.slice(0, 200),
+      size: file.size,
+      mime: file.mimetype,
+    });
+  } catch (err) {
+    if (file?.path) deleteChatFile(`${CHAT_PRIVATE_PREFIX}${file.filename}`);
+    next(err);
+  }
+}
+
+/** GET /chat/attachments/:messageId?token= — token-gated (a <video>/<a> cannot send a Bearer header). */
+export async function streamAttachment(req: Request, res: Response): Promise<void> {
+  const notFound = (): void => { res.status(404).json({ message: 'Not found' }); };
+  try {
+    const messageId = MessageIdDto.parse(req.params['messageId']);
+    if (!verifyChatMediaToken(req.query['token'], messageId)) return notFound();
+    const att = await chatService.getAttachmentFile(messageId);
+    if (!att) return notFound();
+    const inline = att.kind === 'video' || att.mime === 'application/pdf';
+    // RFC 5987 filename*, with a plain-ASCII fallback.
+    const ascii = att.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    res.setHeader('Content-Type', att.mime);
+    res.setHeader(
+      'Content-Disposition',
+      `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(att.name)}`,
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.sendFile(chatFilePath(att.file), { acceptRanges: true, dotfiles: 'deny' }, (err) => {
+      if (err && !res.headersSent) notFound();
+    });
+  } catch {
+    notFound();
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,12 +9,15 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
+import '../../../core/utils/launcher.dart';
+import '../../../core/utils/media_url.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/network_image_box.dart';
@@ -294,6 +298,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _socket.setTyping(widget.threadId, typing: false);
   }
 
+  /// 0..1 while a video/document uploads (null otherwise).
+  double? _uploadProgress;
+
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
@@ -315,6 +322,161 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       if (mounted) context.showSnack(tr("Couldn't send your message — please try again."), error: true);
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Paperclip: photo, video or document.
+  Future<void> _showAttachSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_outlined),
+              title: Text(tr('Photo')),
+              onTap: () => Navigator.of(context).pop('photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(tr('Video')),
+              onTap: () => Navigator.of(context).pop('video'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(tr('Document')),
+              onTap: () => Navigator.of(context).pop('file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'photo':
+        await _pickPhoto();
+      case 'video':
+        await _pickVideo();
+      case 'file':
+        await _pickDocument();
+    }
+  }
+
+  static const _videoMaxBytes = 50 * 1024 * 1024;
+  static const _fileMaxBytes = 20 * 1024 * 1024;
+  static const _videoMimes = {'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
+  static const _fileMimes = {
+    'pdf': 'application/pdf',
+    'doc': 'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls': 'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ppt': 'application/vnd.ms-powerpoint',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'txt': 'text/plain',
+    'csv': 'text/csv',
+    'zip': 'application/zip',
+  };
+
+  static String _extOf(String name) => name.contains('.') ? name.split('.').last.toLowerCase() : '';
+
+  Future<void> _pickVideo() async {
+    final XFile? file;
+    try {
+      file = await ref.read(imagePickerProvider).pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 120));
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't open the gallery."), error: true);
+      return;
+    }
+    if (file == null || !mounted) return;
+    final mime = _videoMimes[_extOf(file.name)] ?? _videoMimes[_extOf(file.path)];
+    if (mime == null) {
+      context.showSnack(tr('Only MP4, WebM or MOV videos can be sent.'), error: true);
+      return;
+    }
+    final size = await file.length();
+    if (!mounted) return;
+    if (size > _videoMaxBytes) {
+      context.showSnack(tr('That video is too large (50 MB maximum).'), error: true);
+      return;
+    }
+    await _confirmAndSendFile(
+      kind: 'video',
+      name: file.name.isEmpty ? 'video.${_extOf(file.path)}' : file.name,
+      size: size,
+      mime: mime,
+      path: kIsWeb ? null : file.path,
+      readBytes: file.readAsBytes,
+    );
+  }
+
+  Future<void> _pickDocument() async {
+    final PlatformFile? f;
+    try {
+      f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _fileMimes.keys.toList());
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't open the file picker."), error: true);
+      return;
+    }
+    if (f == null || !mounted) return;
+    final mime = _fileMimes[_extOf(f.name)];
+    if (mime == null) {
+      context.showSnack(tr("That file type can't be sent. Use PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP."), error: true);
+      return;
+    }
+    final size = await f.length() ?? 0;
+    if (!mounted) return;
+    if (size > _fileMaxBytes) {
+      context.showSnack(tr('That file is too large (20 MB maximum).'), error: true);
+      return;
+    }
+    await _confirmAndSendFile(kind: 'file', name: f.name, size: size, mime: mime, readBytes: f.readAsBytes);
+  }
+
+  Future<void> _confirmAndSendFile({
+    required String kind,
+    required String name,
+    required int size,
+    required String mime,
+    required Future<Uint8List> Function() readBytes,
+    String? path,
+  }) async {
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (_) => _FilePreviewDialog(kind: kind, name: name, size: size, initialCaption: _input.text.trim()),
+    );
+    if (caption == null || !mounted) return;
+    setState(() {
+      _sending = true;
+      _uploadProgress = 0;
+    });
+    try {
+      final bytes = path == null ? await readBytes() : null;
+      final att = await _repo.uploadChatFile(
+        path: path,
+        bytes: bytes,
+        filename: name,
+        mime: mime,
+        onProgress: (sent, total) {
+          if (mounted && total > 0) setState(() => _uploadProgress = sent / total);
+        },
+      );
+      final m = await _socket.send(widget.threadId, caption, attachment: att);
+      if (caption.isNotEmpty && _input.text.trim() == caption) _input.clear();
+      _add(m);
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't send the file — please try again."), error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _uploadProgress = null;
+        });
+      }
     }
   }
 
@@ -854,14 +1016,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final canSend = _input.text.trim().isNotEmpty && !_sending;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_uploadProgress != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: LinearProgressIndicator(value: _uploadProgress == 0 ? null : _uploadProgress),
+            ),
+          Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (_editing == null && !(conv?.isPendingOutgoing ?? false))
             IconButton(
-              tooltip: tr('Send a photo'),
-              onPressed: _sending ? null : _pickPhoto,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: tr('Attach'),
+              onPressed: _sending ? null : _showAttachSheet,
+              icon: const Icon(Icons.attach_file_rounded),
             ),
           Expanded(
             child: TextField(
@@ -899,6 +1069,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : Icon(_editing != null ? Icons.check_rounded : Icons.send_rounded),
           ),
+        ],
+      ),
         ],
       ),
     );
@@ -1012,7 +1184,7 @@ class _MessageBubble extends StatelessWidget {
     // A photo fills the bubble completely — no tinted frame around it. The
     // shared-reel card keeps its small inset: it is a card in its own right,
     // with its own corner rounding that reads wrong flush against the edge.
-    final flushPhoto = !m.isDeleted && m.attachment != null;
+    final flushPhoto = !m.isDeleted && (m.attachment?.isImage ?? false);
 
     final footer = Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -1071,7 +1243,13 @@ class _MessageBubble extends StatelessWidget {
                         )
                       else ...[
                         if (m.sharedReel != null) SharedReelBubble(card: m.sharedReel!, mine: mine),
-                        if (m.attachment != null) _PhotoAttachment(attachment: m.attachment!),
+                        if (m.attachment != null)
+                          if (m.attachment!.isVideo)
+                            _VideoAttachment(attachment: m.attachment!)
+                          else if (m.attachment!.isFile)
+                            _FileAttachment(attachment: m.attachment!, color: fg)
+                          else
+                            _PhotoAttachment(attachment: m.attachment!),
                         if (m.text.isNotEmpty)
                           Padding(
                             padding: flushPhoto
@@ -1120,6 +1298,212 @@ class _PhotoAttachment extends StatelessWidget {
         child: NetworkImageBox(path: attachment.url, width: 240, fit: BoxFit.cover),
       ),
     ),
+  );
+}
+
+/// A video in a chat: a poster tile that opens the player.
+class _VideoAttachment extends StatelessWidget {
+  const _VideoAttachment({required this.attachment});
+
+  final ChatAttachment attachment;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: tr('Video. Tap to play.'),
+    child: GestureDetector(
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => ChatVideoScreen(path: attachment.url))),
+      child: Container(
+        width: 220,
+        height: 140,
+        color: Colors.black,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Icon(Icons.play_circle_fill_rounded, size: 52, color: Colors.white70),
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 6,
+              child: Text(
+                [attachment.name ?? tr('Video'), formatFileSize(attachment.size)].where((s) => s.isNotEmpty).join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A document in a chat: icon, name and size; tap opens it in another app.
+class _FileAttachment extends ConsumerWidget {
+  const _FileAttachment({required this.attachment, required this.color});
+
+  final ChatAttachment attachment;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = attachment.name ?? tr('Document');
+    return Semantics(
+      button: true,
+      label: '${tr('Document')}: $name',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          final url = ref.read(mediaResolverProvider)(attachment.url);
+          if (url != null) openExternal(context, Uri.parse(url));
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.insert_drive_file_outlined, size: 32, color: color),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+                    if (formatFileSize(attachment.size).isNotEmpty)
+                      Text(formatFileSize(attachment.size), style: TextStyle(color: color.withValues(alpha: 0.7), fontSize: 11)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.download_rounded, size: 20, color: color.withValues(alpha: 0.7)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen video player for a chat video (plays/pauses on tap).
+class ChatVideoScreen extends ConsumerStatefulWidget {
+  const ChatVideoScreen({super.key, required this.path});
+
+  final String path;
+
+  @override
+  ConsumerState<ChatVideoScreen> createState() => _ChatVideoScreenState();
+}
+
+class _ChatVideoScreenState extends ConsumerState<ChatVideoScreen> {
+  VideoPlayerController? _video;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = ref.read(mediaResolverProvider)(widget.path);
+    if (url == null) {
+      _failed = true;
+      return;
+    }
+    final video = VideoPlayerController.networkUrl(Uri.parse(url));
+    _video = video;
+    video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() {});
+      video.play();
+    }).catchError((Object _) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = _video;
+    final ready = video != null && video.value.isInitialized;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+      body: Center(
+        child: _failed
+            ? Text(tr("Couldn't play this video."), style: const TextStyle(color: Colors.white))
+            : !ready
+                ? const CircularProgressIndicator()
+                : GestureDetector(
+                    onTap: () => setState(() => video.value.isPlaying ? video.pause() : video.play()),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
+                        if (!video.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, size: 64, color: Colors.white70),
+                      ],
+                    ),
+                  ),
+      ),
+      bottomNavigationBar: ready ? VideoProgressIndicator(video, allowScrubbing: true) : null,
+    );
+  }
+}
+
+/// Confirms a picked video/document with an optional caption; pops the caption to send.
+class _FilePreviewDialog extends StatefulWidget {
+  const _FilePreviewDialog({required this.kind, required this.name, required this.size, required this.initialCaption});
+
+  final String kind, name, initialCaption;
+  final int size;
+
+  @override
+  State<_FilePreviewDialog> createState() => _FilePreviewDialogState();
+}
+
+class _FilePreviewDialogState extends State<_FilePreviewDialog> {
+  late final _caption = TextEditingController(text: widget.initialCaption);
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.kind == 'video' ? tr('Send video') : tr('Send document')),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(widget.kind == 'video' ? Icons.videocam_outlined : Icons.insert_drive_file_outlined, size: 32),
+          title: Text(widget.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(formatFileSize(widget.size)),
+        ),
+        TextField(
+          controller: _caption,
+          maxLength: 2000,
+          minLines: 1,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(hintText: tr('Add a caption (optional)'), counterText: ''),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Cancel'))),
+      FilledButton.icon(
+        onPressed: () => Navigator.of(context).pop(_caption.text.trim()),
+        icon: const Icon(Icons.send_rounded, size: 18),
+        label: Text(tr('Send')),
+      ),
+    ],
   );
 }
 

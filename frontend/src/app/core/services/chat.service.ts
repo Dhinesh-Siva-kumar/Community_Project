@@ -154,7 +154,7 @@ export class ChatService {
       const c = list[i];
       const moved: ChatConversation = {
         ...c,
-        lastMessagePreview: m.text ? m.text.slice(0, 200) : m.sharedReel ? '🎬 Reel' : '📷 Photo',
+        lastMessagePreview: m.text ? m.text.slice(0, 200) : m.sharedReel ? '🎬 Reel' : this.attachmentPreview(m),
         lastMessageAt: m.createdAt,
         unreadCount: unread ? c.unreadCount + 1 : c.unreadCount,
       };
@@ -286,7 +286,7 @@ export class ChatService {
    * Sends over the socket, falling back to REST. Every attempt carries the same `clientId`, so when a socket ack
    * times out and the REST retry runs, the server returns the already-stored message instead of posting twice.
    */
-  send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' }, reelId?: string): Promise<ChatMessage> {
+  send(conversationId: string, text: string, attachment?: { url: string; name?: string; type: 'image' | 'video' | 'file' }, reelId?: string): Promise<ChatMessage> {
     const clientId = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const viaRest = (): Promise<ChatMessage> => new Promise((resolve, reject) =>
       this.api.post<ChatMessage>(`/chat/conversations/${conversationId}/messages`, { text, attachment, reelId, clientId })
@@ -315,6 +315,19 @@ export class ChatService {
   /** Uploads one image for a message; the returned path goes into `send(..., attachment)`. */
   uploadAttachment(file: File): Observable<{ path: string; originalname: string }> {
     return this.api.postWithFile<{ path: string; originalname: string }>('/upload', { folder: 'chat' }, [{ field: 'file', file }]);
+  }
+
+  /** Uploads a video or document (private storage); the returned `url` goes into `send(..., attachment)`. */
+  uploadChatFile(file: File): Observable<{ url: string; type: 'video' | 'file'; name: string; size: number; mime: string }> {
+    return this.api.postWithFile('/chat/uploads', {}, [{ field: 'file', file }]);
+  }
+
+  /** Inbox preview for a message that has no text (mirrors the server's fallback). */
+  private attachmentPreview(m: ChatMessage): string {
+    const a = m.attachment;
+    if (a?.type === 'video') return '🎥 Video';
+    if (a?.type === 'file') return `📄 ${(a.name ?? 'Document').slice(0, 60)}`;
+    return '📷 Photo';
   }
 
   /** Silences push for one conversation (this user only). */

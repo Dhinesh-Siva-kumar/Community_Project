@@ -1187,6 +1187,21 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
+  Future<ChatAttachment> uploadChatFile({
+    String? path,
+    List<int>? bytes,
+    required String filename,
+    required String mime,
+    void Function(int sent, int total)? onProgress,
+  }) async =>
+      ChatAttachment(
+        url: 'chat-private/$filename',
+        name: filename,
+        type: mime.startsWith('video/') ? 'video' : 'file',
+        mime: mime,
+      );
+
+  @override
   Future<List<ChatContact>> searchMembers(String query) async =>
       [const ChatContact(id: 's3', name: 'Kavya Raman', subtitle: 'Designer')];
 

@@ -18,7 +18,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ChatConversation, ChatMessage } from '../../../core/models';
 import { ImageCompressionService } from '../../../core/services/image-compression.service';
-import { UPLOAD_CONFIG } from '../../../core/constants/upload.constants';
+import { CHAT_FILE_CONFIG, UPLOAD_CONFIG } from '../../../core/constants/upload.constants';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { AutofocusDirective } from '../../directives/autofocus.directive';
 import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.component';
@@ -88,6 +88,10 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   sending = signal(false);
   pendingImage = signal<{ file: File; preview: string; originalBytes: number } | null>(null);
   preparingImage = signal(false);
+  /** A video or document waiting to be sent (photos use `pendingImage`). */
+  pendingFile = signal<{ file: File; kind: 'video' | 'file' } | null>(null);
+  attachMenuOpen = signal(false);
+  readonly fileConfig = CHAT_FILE_CONFIG;
   emojiOpen = signal(false);
   emojis = EMOJIS;
 
@@ -108,7 +112,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   viewerOpen = signal(false);
   viewerIndex = signal(0);
   /** Every still-visible photo in load order — the viewer's gallery. */
-  photos = computed(() => this.messages().filter((m) => m.attachment && !m.deletedAt));
+  photos = computed(() => this.messages().filter((m) => this.isImage(m) && !m.deletedAt));
   photoUrls = computed(() => this.photos().map((m) => m.attachment!.url));
 
   online = computed(() => this.chat.isOnline(this.conversation().otherUser.id));
@@ -388,6 +392,41 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
+  isImage(m: ChatMessage): boolean {
+    return !!m.attachment && (m.attachment.type ?? 'image') === 'image';
+  }
+
+  /** Validates a picked video / document against the same allow-list and caps the server enforces. */
+  onAttachPicked(event: Event, kind: 'video' | 'file'): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    this.attachMenuOpen.set(false);
+    if (!file) return;
+    const ext = (file.name.split('.').pop() ?? '').toLowerCase();
+    const allowed: readonly string[] = kind === 'video' ? CHAT_FILE_CONFIG.VIDEO_EXTENSIONS : CHAT_FILE_CONFIG.FILE_EXTENSIONS;
+    if (!allowed.includes(ext)) { this.toast.error(kind === 'video' ? 'messages.videoUnsupported' : 'messages.fileUnsupported'); return; }
+    const maxMb = kind === 'video' ? CHAT_FILE_CONFIG.VIDEO_MAX_MB : CHAT_FILE_CONFIG.FILE_MAX_MB;
+    if (file.size > maxMb * 1024 * 1024) { this.toast.error(kind === 'video' ? 'messages.videoTooLarge' : 'messages.fileTooLarge'); return; }
+    this.clearImage();
+    this.pendingFile.set({ file, kind });
+  }
+
+  clearFile(): void {
+    this.pendingFile.set(null);
+  }
+
+  /** Bootstrap icon for a document, by extension. */
+  fileIcon(name: string | null | undefined): string {
+    const ext = (name?.split('.').pop() ?? '').toLowerCase();
+    if (ext === 'pdf') return 'bi-file-earmark-pdf';
+    if (['doc', 'docx'].includes(ext)) return 'bi-file-earmark-word';
+    if (['xls', 'xlsx', 'csv'].includes(ext)) return 'bi-file-earmark-excel';
+    if (['ppt', 'pptx'].includes(ext)) return 'bi-file-earmark-ppt';
+    if (ext === 'zip') return 'bi-file-earmark-zip';
+    return 'bi-file-earmark-text';
+  }
+
   sizeLabel(bytes: number): string {
     return this.imageCompression.getFileSizeString(bytes);
   }
@@ -395,6 +434,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   clearImage(): void {
     this.releasePreview();
     this.pendingImage.set(null);
+    this.pendingFile.set(null);
   }
 
   private releasePreview(): void {
@@ -446,7 +486,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   canSend(): boolean {
-    return !this.chatBlockedReason() && !this.sending() && !this.preparingImage() && (!!this.text().trim() || !!this.pendingImage());
+    return !this.chatBlockedReason() && !this.sending() && !this.preparingImage() && (!!this.text().trim() || !!this.pendingImage() || !!this.pendingFile());
   }
 
   async send(): Promise<void> {
@@ -454,10 +494,15 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
     const id = this.conversation().id;
     const text = this.text().trim();
     const image = this.pendingImage();
+    const doc = this.pendingFile();
     this.sending.set(true);
     try {
-      let attachment: { url: string; name?: string; type: 'image' } | undefined;
-      if (image) {
+      let attachment: { url: string; name?: string; type: 'image' | 'video' | 'file' } | undefined;
+      if (doc) {
+        const up = await new Promise<{ url: string; type: 'video' | 'file'; name: string }>((resolve, reject) =>
+          this.chat.uploadChatFile(doc.file).subscribe({ next: resolve, error: reject }));
+        attachment = { url: up.url, name: up.name, type: up.type };
+      } else if (image) {
         const up = await new Promise<{ path: string; originalname: string }>((resolve, reject) =>
           this.chat.uploadAttachment(image.file).subscribe({ next: resolve, error: reject }));
         attachment = { url: up.path, name: up.originalname, type: 'image' };
@@ -471,7 +516,10 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
       this.scrollToBottomSoon(true);
     } catch (err) {
       const code = (err as { error?: { code?: string }; code?: string } | undefined);
-      this.toast.error((code?.error?.code ?? code?.code) === 'CHAT_DISABLED' ? 'messages.chatDisabled' : 'messages.sendFailed');
+      const errCode = code?.error?.code ?? code?.code;
+      this.toast.error(errCode === 'CHAT_DISABLED' ? 'messages.chatDisabled'
+        : errCode === 'UPLOAD_TOO_LARGE' ? 'messages.fileTooLarge'
+        : errCode === 'UPLOAD_INVALID_TYPE' ? 'messages.fileUnsupported' : 'messages.sendFailed');
     } finally {
       this.sending.set(false);
     }
@@ -502,6 +550,7 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   closeMenu(): void {
     if (this.menuId()) this.menuId.set(null);
     if (this.headMenuOpen()) this.headMenuOpen.set(false);
+    if (this.attachMenuOpen()) this.attachMenuOpen.set(false);
   }
 
   toggleHeadMenu(event: Event): void {

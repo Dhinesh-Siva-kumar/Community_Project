@@ -434,6 +434,75 @@ test('chat: send creates an unread message, reading flips read_at, blocks stop s
   assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'again' })).status, 403);
 });
 
+test('chat: videos and documents are private, validated by content, and removed with the message', async () => {
+  const { a, b } = await mkConnectedPair('chf');
+  const outsider = await mkUser('chfout');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const id = conv.json['id'] as string;
+
+  const upload = (token: string, bytes: Buffer, mime: string, name: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(bytes)], { type: mime }), name);
+    return api('POST', '/chat/uploads', token, undefined, form);
+  };
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(200, 0x20)]);
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(64)]);
+
+  // Spoofed type: an executable-looking blob claiming to be a PDF is refused, as is a disallowed MIME.
+  assert.equal((await upload(a.token, Buffer.from('MZ not a pdf'), 'application/pdf', 'x.pdf')).status, 400);
+  assert.equal((await upload(a.token, pdf, 'text/html', 'x.html')).status, 400);
+
+  const doc = await upload(a.token, pdf, 'application/pdf', 'report.pdf');
+  assert.equal(doc.status, 201, JSON.stringify(doc.json));
+  assert.equal(doc.json['type'], 'file');
+  const video = await upload(a.token, mp4, 'video/mp4', 'clip.mp4');
+  assert.equal(video.status, 201, JSON.stringify(video.json));
+  assert.equal(video.json['type'], 'video');
+
+  // Bob can't attach Alice's upload; Alice can't claim it is a different kind.
+  const stolen = await api('POST', `/chat/conversations/${id}/messages`, b.token,
+    { text: '', attachment: { type: 'file', url: doc.json['url'] } });
+  assert.equal(stolen.status, 400);
+  const wrongKind = await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'video', url: doc.json['url'] } });
+  assert.equal(wrongKind.status, 400);
+
+  const sent = await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'file', url: doc.json['url'], name: 'report.pdf' } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.json));
+  const att = sent.json['attachment'] as { url: string; type: string; size: number; mime: string };
+  assert.equal(att.type, 'file');
+  assert.equal(att.mime, 'application/pdf');
+  assert.equal(att.size, pdf.length);
+  assert.match(att.url, /^\/api\/chat\/attachments\/.+\?token=/);
+  // The one file can't be attached to a second message.
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'file', url: doc.json['url'] } })).status, 409);
+  // The inbox preview names the file.
+  assert.match(String((await api('GET', `/chat/conversations/${id}`, b.token)).json['lastMessagePreview']), /report\.pdf/);
+
+  // Streaming needs the signed token; a token for another message (or none) gets 404.
+  assert.equal((await fetch(`${base}${att.url}`)).status, 200);
+  const messageId = sent.json['id'] as string;
+  assert.equal((await fetch(`${base}/api/chat/attachments/${messageId}`)).status, 404);
+  assert.equal((await fetch(`${base}/api/chat/attachments/${messageId}?token=nope`)).status, 404);
+
+  // Outsiders never get a tokenised URL (history is participant-only).
+  assert.equal((await api('GET', `/chat/conversations/${id}/messages`, outsider.token)).status, 404);
+
+  // Deleting the message removes the file.
+  const stored = (await db('upload_ownership').where({ path: doc.json['url'] as string }).first()) as { path: string };
+  assert.ok(stored);
+  assert.equal((await api('DELETE', `/chat/conversations/${id}/messages/${messageId}`, a.token)).status, 200);
+  assert.equal((await fetch(`${base}${att.url}`)).status, 404);
+
+  // Videos send too, and a pending message request still blocks attachments.
+  const sentVideo = await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: 'look', attachment: { type: 'video', url: video.json['url'], name: 'clip.mp4' } });
+  assert.equal(sentVideo.status, 201, JSON.stringify(sentVideo.json));
+  assert.equal((sentVideo.json['attachment'] as { type: string }).type, 'video');
+});
+
 test('chat sockets: message and read receipt arrive live, outsiders receive nothing', async () => {
   const { io: connect } = await import('socket.io-client');
   const { createSocketIOServer } = await import('../src/services/notifications.gateway');

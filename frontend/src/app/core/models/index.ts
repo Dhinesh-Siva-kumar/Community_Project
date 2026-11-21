@@ -1028,6 +1028,15 @@ export interface ChatConversation {
   requestedByMe?: boolean;
 }
 
+/** `image` is public and re-encoded; `video` and `file` are private, streamed through a short-lived tokenised URL. */
+export interface ChatAttachment {
+  url: string;
+  type: 'image' | 'video' | 'file';
+  name: string | null;
+  size?: number | null;
+  mime?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -1039,7 +1048,7 @@ export interface ChatMessage {
   editedAt?: string | null;
   deletedAt?: string | null;
   clientId?: string | null;
-  attachment?: { url: string; type: 'image'; name: string | null } | null;
+  attachment?: ChatAttachment | null;
   /** A reel sent from its Share menu. `available` is false once it is no longer public. */
   sharedReel?: SharedReelCard | null;
 }

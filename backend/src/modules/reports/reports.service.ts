@@ -95,8 +95,12 @@ async function resolveTargetLabel(targetType: string, targetId: string): Promise
       return caption || `Reel by ${row.display_name ?? row.user_name ?? 'a member'}`;
     }
     case 'CHAT_MESSAGE': {
-      const row = await db('chat_messages').where({ id: targetId }).first('body');
-      return row ? String(row.body ?? '').slice(0, 80) : null;
+      const row = await db('chat_messages').where({ id: targetId }).first('body', 'attachment_type', 'attachment_name');
+      if (!row) return null;
+      const body = String(row.body ?? '').slice(0, 80);
+      if (body) return body;
+      // An attachment-only message would otherwise show an empty label to admins.
+      return row.attachment_type ? `[${row.attachment_type}] ${String(row.attachment_name ?? '').slice(0, 60)}`.trim() : '';
     }
     case 'REEL_COMMENT': {
       const row = await db('reel_comments').where({ id: targetId }).first('content');

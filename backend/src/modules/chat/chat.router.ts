@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { chatMessageLimiter, chatStartLimiter } from '../../middleware/rateLimiter';
+import { uploadChatAttachment } from '../../config/multer';
+import { chatMessageLimiter, chatStartLimiter, uploadLimiter } from '../../middleware/rateLimiter';
 import * as ctrl from './chat.controller';
 
 const router = Router();
 
+// Token-gated stream for private videos/documents: <video>/<a> can't send a Bearer header, so it sits before authenticate.
+router.get('/attachments/:messageId', ctrl.streamAttachment);
+
 router.use(authenticate);
+
+router.post('/uploads', uploadLimiter, uploadChatAttachment.single('file'), ctrl.uploadAttachment);
 
 router.get('/conversations', ctrl.listConversations);
 router.post('/conversations', chatStartLimiter, ctrl.startConversation);

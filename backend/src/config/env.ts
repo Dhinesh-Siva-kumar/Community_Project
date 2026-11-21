@@ -133,6 +133,9 @@ const envSchema = z.object({
   // is never size-checked, so a generous ceiling here just gives higher-
   // bitrate source clips room to be accepted before compression shrinks them.
   REEL_MAX_UPLOAD_BYTES: z.coerce.number().default(400 * 1024 * 1024),
+  // Chat attachments other than photos (private storage, streamed to participants only).
+  CHAT_VIDEO_MAX_BYTES: z.coerce.number().default(50 * 1024 * 1024),
+  CHAT_FILE_MAX_BYTES: z.coerce.number().default(20 * 1024 * 1024),
   REEL_MAX_DURATION_SEC: z.coerce.number().default(90),
   // Uploads one member may start per rolling 24h (admins are exempt).
   REEL_DAILY_UPLOAD_LIMIT: z.coerce.number().default(10),

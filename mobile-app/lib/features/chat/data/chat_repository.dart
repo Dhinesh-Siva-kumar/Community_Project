@@ -135,17 +135,41 @@ class SharedReelCard {
   final int? durationMs;
 }
 
-/// A photo sent with a message (`/uploads/chat/...`).
+/// What a message carries besides text. A photo is public (`/uploads/chat/...`); a video or
+/// document is private and arrives as a short-lived tokenised stream URL.
 class ChatAttachment {
-  const ChatAttachment({required this.url, this.name});
+  const ChatAttachment({required this.url, this.name, this.type = 'image', this.size, this.mime});
 
-  factory ChatAttachment.fromJson(Map<String, dynamic> j) =>
-      ChatAttachment(url: '${j['url']}', name: j['name'] as String?);
+  factory ChatAttachment.fromJson(Map<String, dynamic> j) => ChatAttachment(
+        url: '${j['url']}',
+        name: j['name'] as String?,
+        // Older rows and clients have no type: they are photos.
+        type: (j['type'] as String?) ?? 'image',
+        size: (j['size'] as num?)?.toInt(),
+        mime: j['mime'] as String?,
+      );
 
   final String url;
   final String? name;
 
-  Map<String, dynamic> toJson() => {'url': url, 'name': ?name, 'type': 'image'};
+  /// `image`, `video` or `file`.
+  final String type;
+  final int? size;
+  final String? mime;
+
+  bool get isImage => type == 'image';
+  bool get isVideo => type == 'video';
+  bool get isFile => type == 'file';
+
+  Map<String, dynamic> toJson() => {'url': url, 'name': ?name, 'type': type};
+}
+
+/// "1.2 MB" style size for a file card.
+String formatFileSize(int? bytes) {
+  if (bytes == null || bytes <= 0) return '';
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 class ChatMessage {
@@ -280,6 +304,16 @@ abstract interface class ChatRepository {
 
   /// Uploads a photo for a message and returns its `/uploads/...` path.
   Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'});
+
+  /// Uploads a video or document (private storage) and returns the attachment to pass to [send].
+  /// Give a [path] to stream from disk (phones) or [bytes] (web).
+  Future<ChatAttachment> uploadChatFile({
+    String? path,
+    List<int>? bytes,
+    required String filename,
+    required String mime,
+    void Function(int sent, int total)? onProgress,
+  });
 
   /// Members matching [query] (name or username), excluding the user.
   Future<List<ChatContact>> searchMembers(String query);
@@ -438,6 +472,29 @@ class ChatRepositoryImpl implements ChatRepository {
           ));
         final res = await _dio.post<Object?>('/upload', data: form);
         return jsonObject(res.data)['path'] as String;
+      });
+
+  @override
+  Future<ChatAttachment> uploadChatFile({
+    String? path,
+    List<int>? bytes,
+    required String filename,
+    required String mime,
+    void Function(int sent, int total)? onProgress,
+  }) =>
+      guardApi(() async {
+        final slash = mime.indexOf('/');
+        final type = DioMediaType(mime.substring(0, slash), mime.substring(slash + 1));
+        final file = path != null
+            ? await MultipartFile.fromFile(path, filename: filename, contentType: type)
+            : MultipartFile.fromBytes(bytes!, filename: filename, contentType: type);
+        final res = await _dio.post<Object?>(
+          '$_base/uploads',
+          data: FormData()..files.add(MapEntry('file', file)),
+          onSendProgress: onProgress,
+          options: Options(sendTimeout: const Duration(minutes: 10), receiveTimeout: const Duration(minutes: 2)),
+        );
+        return ChatAttachment.fromJson(jsonObject(res.data));
       });
 
   @override

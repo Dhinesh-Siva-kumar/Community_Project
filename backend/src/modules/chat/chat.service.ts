@@ -4,6 +4,13 @@ import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import {
+  CHAT_PRIVATE_PREFIX,
+  chatAttachmentUrl,
+  chatFileFromRef,
+  chatFileInfo,
+  deleteChatFile,
+} from '../../services/chat-storage.service';
 import { blockMember, unblockMember } from '../users/users.service';
 import { isChatModel } from '../student-connect/student-connect.service';
 import { assertShareableInChat, countChatShare, sharedReelCards, type SharedReelCard } from '../reels/reels.service';
@@ -25,7 +32,16 @@ function mapMessage(row: Row, reels?: Map<string, SharedReelCard>) {
     text: row['deleted_at'] ? '' : row['body'],
     createdAt: row['created_at'],
     attachment: row['attachment_url'] && !row['deleted_at']
-      ? { url: row['attachment_url'], type: row['attachment_type'] ?? 'image', name: row['attachment_name'] ?? null }
+      ? {
+        // Videos/documents are private: the client gets a short-lived tokenised stream URL, never the stored ref.
+        url: String(row['attachment_url']).startsWith(CHAT_PRIVATE_PREFIX)
+          ? chatAttachmentUrl(row['id'] as string)
+          : row['attachment_url'],
+        type: row['attachment_type'] ?? 'image',
+        name: row['attachment_name'] ?? null,
+        size: row['attachment_size'] != null ? Number(row['attachment_size']) : null,
+        mime: row['attachment_mime'] ?? null,
+      }
       : null,
     sharedReel: reelId ? (reels?.get(reelId) ?? { id: reelId, available: false }) : null,
     editedAt: row['edited_at'] ?? null,
@@ -304,6 +320,35 @@ async function mapMessages(rows: Row[]) {
   return rows.map((r) => mapMessage(r, reels));
 }
 
+function attachmentPreview(type?: string, name?: string): string {
+  if (type === 'video') return '🎥 Video';
+  if (type === 'file') return `📄 ${(name ?? 'Document').slice(0, 60)}`;
+  return '📷 Photo';
+}
+
+/**
+ * Validates a private video/document reference: it must be a stored chat file this user uploaded,
+ * not already attached to another message, and its real type must match what the client claims.
+ * Size and MIME come from the server's own copy of the file.
+ */
+async function assertPrivateAttachment(
+  userId: string,
+  ref: string,
+  type: 'video' | 'file',
+): Promise<{ size: number; mime: string }> {
+  const file = chatFileFromRef(ref);
+  const info = file ? await chatFileInfo(file) : null;
+  if (!file || !info || info.kind !== type) {
+    throw new AppError(400, 'Attachment not found', 'CHAT_ATTACHMENT_INVALID');
+  }
+  const owned = await db('upload_ownership').where({ path: ref, user_id: userId }).first();
+  if (!owned) throw new AppError(400, 'One or more files were not uploaded by you', 'UPLOAD_NOT_OWNED');
+  // One file, one message: deleting a message removes its file, so it must not be shared.
+  const used = await db('chat_messages').where({ attachment_url: ref }).first('id');
+  if (used) throw new AppError(409, 'Attachment already sent', 'CHAT_ATTACHMENT_USED');
+  return { size: info.size, mime: info.mime };
+}
+
 export async function sendMessage(
   userId: string,
   conversationId: string,
@@ -322,7 +367,12 @@ export async function sendMessage(
     if (existing) return (await mapMessages([existing]))[0];
   }
   // Admins are never chat participants' uploaders of record here: ownership always applies.
-  if (attachment) await assertOwnsUploads(userId, false, attachment.url);
+  let attachmentMeta: { size: number | null; mime: string | null } = { size: null, mime: null };
+  if (attachment?.type === 'image') {
+    await assertOwnsUploads(userId, false, attachment.url);
+  } else if (attachment) {
+    attachmentMeta = await assertPrivateAttachment(userId, attachment.url, attachment.type);
+  }
   const recipientId = otherParticipant(conv, userId);
   // An open socket outlives the handshake check, so re-verify both accounts on every send.
   const accounts = await db('users').whereIn('id', [userId, recipientId]).select('id', 'is_blocked', 'is_active', 'chat_allowed') as
@@ -352,7 +402,7 @@ export async function sendMessage(
   }
   if (status === 'PENDING' && iAmRequester) {
     if (attachment || reelId) {
-      throw new AppError(409, 'Photos and reels can be sent once your message request is accepted', 'CHAT_REQUEST_PENDING');
+      throw new AppError(409, 'Attachments and reels can be sent once your message request is accepted', 'CHAT_REQUEST_PENDING');
     }
     const [sent] = await db('chat_messages')
       .where({ conversation_id: conversationId, sender_id: userId }).whereNull('deleted_at')
@@ -364,7 +414,7 @@ export async function sendMessage(
   // A DECLINED conversation can only be written to by the decliner, which re-opens it.
   const reopens = status === 'DECLINED' && !iAmRequester;
 
-  const fallbackPreview = reelId ? '🎬 Reel' : '📷 Photo';
+  const fallbackPreview = reelId ? '🎬 Reel' : attachmentPreview(attachment?.type, attachment?.name);
   const online = isUserOnline(recipientId);
   const preview = text ? text.slice(0, 200) : fallbackPreview;
   let row: Row;
@@ -378,6 +428,8 @@ export async function sendMessage(
           attachment_url: attachment?.url ?? null,
           attachment_type: attachment ? attachment.type : null,
           attachment_name: attachment?.name ?? null,
+          attachment_size: attachmentMeta.size,
+          attachment_mime: attachmentMeta.mime,
           shared_reel_id: reelId ?? null,
           client_message_id: clientId ?? null,
           delivered_at: online ? db.fn.now() : null,
@@ -496,12 +548,23 @@ export async function editMessage(userId: string, conversationId: string, messag
 }
 
 export async function deleteMessage(userId: string, conversationId: string, messageId: string) {
-  const { conv } = await loadOwnMessage(userId, conversationId, messageId);
+  const { conv, row: existing } = await loadOwnMessage(userId, conversationId, messageId);
   const [row] = await db('chat_messages')
     .where({ id: messageId })
     // Drop the attachment/reel references too, so nothing about a deleted message survives in the row.
-    .update({ body: '', deleted_at: db.fn.now(), attachment_url: null, attachment_type: null, attachment_name: null, shared_reel_id: null })
+    .update({
+      body: '',
+      deleted_at: db.fn.now(),
+      attachment_url: null,
+      attachment_type: null,
+      attachment_name: null,
+      attachment_size: null,
+      attachment_mime: null,
+      shared_reel_id: null,
+    })
     .returning('*') as Row[];
+  // Private videos/documents are removed from disk with the message (photos keep today's behaviour).
+  deleteChatFile(existing['attachment_url']);
   await refreshLastPreview(conversationId, messageId, 'Message deleted');
   const message = mapMessage(row);
   broadcastUpdate(conv, userId, message);
@@ -660,4 +723,22 @@ export async function registerDevice(userId: string, dto: RegisterDeviceDtoType)
 export async function unregisterDevice(userId: string, token: string) {
   await db('device_tokens').where({ user_id: userId, token }).delete();
   return { message: 'Device unregistered' };
+}
+
+// ------------------------------------------------------------------
+// Private attachments (videos / documents)
+// ------------------------------------------------------------------
+
+/** Resolves the stored file behind a message's private attachment, or null (missing, deleted, not private). */
+export async function getAttachmentFile(messageId: string) {
+  const row = await db('chat_messages').where({ id: messageId }).first() as Row | undefined;
+  if (!row || row['deleted_at']) return null;
+  const file = chatFileFromRef(row['attachment_url']);
+  if (!file) return null;
+  return {
+    file,
+    name: (row['attachment_name'] as string | null) ?? file,
+    mime: (row['attachment_mime'] as string | null) ?? 'application/octet-stream',
+    kind: row['attachment_type'] as string,
+  };
 }

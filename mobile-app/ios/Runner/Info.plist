@@ -69,9 +69,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Tamilya needs access to your photos and videos so you can add them to community posts and reels.</string>
+	<string>Tamilya needs access to your photos and videos so you can add them to community posts, reels and chat messages.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Tamilya needs the camera so you can take photos for community posts and record reels.</string>
+	<string>Tamilya needs the camera so you can take photos for community posts and chat messages and record reels.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Tamilya needs the microphone to record sound with your reels.</string>
 </dict>
