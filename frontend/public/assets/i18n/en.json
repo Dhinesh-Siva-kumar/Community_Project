@@ -2852,6 +2852,8 @@
           "privateHint": "Only you",
           "rights": "I confirm I own this video and its audio, or have permission to share them.",
           "rightsRequired": "Please confirm you have the rights to share this video.",
+          "termsPrefix": "By posting, you agree to our",
+          "termsLink": "Terms & Conditions",
           "saveDraft": "Save draft",
           "publish": "Publish",
           "publishing": "Publishing…",

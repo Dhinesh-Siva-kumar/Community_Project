@@ -636,6 +636,17 @@ $_card: var(--color-bg-card, #fff);
   }
 }
 
+.rcr__terms {
+  margin: -4px 0 0;
+  font-size: 0.78rem;
+  color: $color-text-muted;
+
+  a {
+    color: $color-primary-dark;
+    text-decoration: underline;
+  }
+}
+
 @keyframes rcr-spin {
   to {
     transform: rotate(360deg);
