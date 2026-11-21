@@ -22,6 +22,7 @@ void _refreshOnChatEvents(Ref ref) {
     socket.updates.listen((_) => refreshSoon()),
     socket.presence.listen((_) => refreshSoon()),
     socket.connections.listen((_) => refreshSoon()),
+    socket.requests.listen((_) => refreshSoon()),
   ];
   ref.onDispose(() {
     pending?.cancel();
@@ -35,6 +36,18 @@ void _refreshOnChatEvents(Ref ref) {
 final chatConversationsProvider = FutureProvider.autoDispose<List<ChatConversation>>((ref) {
   _refreshOnChatEvents(ref);
   return ref.watch(chatRepositoryProvider).conversations();
+});
+
+/// Incoming message requests waiting for an answer (Accept / Decline / Block).
+final chatRequestsProvider = FutureProvider.autoDispose<List<ChatConversation>>((ref) {
+  _refreshOnChatEvents(ref);
+  return ref.watch(chatRepositoryProvider).requests();
+});
+
+/// Number of waiting message requests (for the Requests chip badge).
+final chatRequestCountProvider = FutureProvider.autoDispose<int>((ref) {
+  _refreshOnChatEvents(ref);
+  return ref.watch(chatRepositoryProvider).requestCount();
 });
 
 /// Total unread messages (for badges).

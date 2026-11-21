@@ -1022,6 +1022,10 @@ export interface ChatConversation {
   unreadCount: number;
   /** Push is silenced for this conversation (this user only). */
   muted?: boolean;
+  /** Message-request state: PENDING until the recipient accepts (or replies); DECLINED refuses the sender. */
+  requestStatus?: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  /** True when this user sent the request (so it is waiting on the other member). */
+  requestedByMe?: boolean;
 }
 
 export interface ChatMessage {

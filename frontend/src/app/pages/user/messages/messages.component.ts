@@ -14,7 +14,7 @@ import { ChatConversation, ChatMessage, MemberPreview, MemberProfile, MemberSugg
 import { ChatThreadComponent } from '../../../shared/components/chat-thread/chat-thread.component';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 
-type Filter = 'all' | 'unread' | 'online';
+type Filter = 'all' | 'unread' | 'online' | 'requests';
 const SUGGEST_PAGE = 6;
 const SUGGEST_EXPANDED = 18;
 /** Filters only see loaded pages, so keep pulling pages until a filter shows at least this many rows. */
@@ -78,7 +78,9 @@ export class MessagesComponent {
   active = computed<ChatConversation | null>(() => {
     const id = this.conversationId();
     if (!id) return null;
-    return this.chat.conversations().find((c) => c.id === id) ?? (this.extraConversation()?.id === id ? this.extraConversation() : null);
+    return this.chat.conversations().find((c) => c.id === id)
+      ?? this.chat.requests().find((c) => c.id === id)
+      ?? (this.extraConversation()?.id === id ? this.extraConversation() : null);
   });
 
   /** Only changes when the chat partner does, so list updates (unread, previews) don't reset the details panel. */
@@ -89,7 +91,7 @@ export class MessagesComponent {
   filtered = computed(() => {
     const q = this.query().trim().toLowerCase();
     const f = this.filter();
-    return this.chat.conversations().filter((c) => {
+    return (f === 'requests' ? this.chat.requests() : this.chat.conversations()).filter((c) => {
       if (f === 'unread' && c.unreadCount === 0) return false;
       if (f === 'online' && !this.chat.isOnline(c.otherUser.id)) return false;
       return !q || (c.otherUser.displayName ?? '').toLowerCase().includes(q) || (c.lastMessagePreview ?? '').toLowerCase().includes(q);
@@ -108,7 +110,7 @@ export class MessagesComponent {
 
     // Unread / Online are client-side filters over the loaded pages: fetch more until they have enough to show.
     effect(() => {
-      if (this.filter() === 'all' || this.searchMode() || this.loadingList()) return;
+      if (this.filter() === 'all' || this.filter() === 'requests' || this.searchMode() || this.loadingList()) return;
       if (this.filtered().length < FILTER_MIN_ROWS && this.chat.hasMoreConversations()) this.chat.loadMoreConversations();
     });
 

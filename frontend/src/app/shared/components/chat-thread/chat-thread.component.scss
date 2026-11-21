@@ -151,3 +151,12 @@
 
 .ct__headmenu-wrap { position: relative; margin-left: auto; }
 .ct__menu--head { right: 0; left: auto; top: 100%; min-width: 190px; z-index: 30; }
+
+.ct__request {
+  padding: 12px 16px;
+  border-top: 1px solid var(--bs-border-color, #e5e7eb);
+  background: rgba(99, 102, 241, 0.08);
+
+  &-text { margin: 0 0 8px; font-size: 0.9rem; }
+  &-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}

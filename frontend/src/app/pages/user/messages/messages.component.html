@@ -68,9 +68,10 @@
         }
 
         <div class="mh__filters" role="tablist">
-          @for (f of ['all', 'unread', 'online']; track f) {
+          @for (f of (chat.requestCount() > 0 || filter() === 'requests' ? ['all', 'unread', 'online', 'requests'] : ['all', 'unread', 'online']); track f) {
             <button type="button" role="tab" [class.on]="filter() === f" [attr.aria-selected]="filter() === f" (click)="filter.set($any(f))">
               {{ 'messages.filter.' + f | translate }}
+              @if (f === 'requests' && chat.requestCount() > 0) { ({{ chat.requestCount() }}) }
             </button>
           }
         </div>
@@ -85,7 +86,7 @@
           @if (!filtered().length && !chat.loadingMoreConversations()) {
             <div class="mh__empty">
               <i class="bi bi-chat-dots" aria-hidden="true"></i>
-              <p>{{ (filter() === 'all' ? 'messages.noThreads' : filter() === 'unread' ? 'messages.noUnread' : 'messages.noOnline') | translate }}</p>
+              <p>{{ (filter() === 'all' ? 'messages.noThreads' : filter() === 'unread' ? 'messages.noUnread' : filter() === 'requests' ? 'messages.noRequests' : 'messages.noOnline') | translate }}</p>
             </div>
           }
         }

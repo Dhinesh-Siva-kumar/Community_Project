@@ -27,6 +27,9 @@ export class ChatService {
 
   conversations = signal<ChatConversation[]>([]);
   unreadCount = signal(0);
+  /** Incoming message requests (not yet accepted), shown under the "Requests" tab. */
+  requests = signal<ChatConversation[]>([]);
+  requestCount = signal(0);
   connected = signal(false);
   /** True while the server may hold older conversations than the ones loaded. */
   hasMoreConversations = signal(false);
@@ -44,6 +47,8 @@ export class ChatService {
   typing$ = new Subject<{ conversationId: string; userId: string; typing: boolean }>();
   /** The socket reconnected after a drop (not the first connect): open threads should resync what they missed. */
   reconnected$ = new Subject<void>();
+  /** A request was accepted / declined / re-opened (either side). */
+  requestUpdated$ = new Subject<{ conversationId: string; status: string }>();
 
   /** The conversation the user is looking at; its incoming messages are not counted unread. */
   activeConversationId: string | null = null;
@@ -56,6 +61,8 @@ export class ChatService {
       } else {
         this.disconnect();
         this.conversations.set([]);
+        this.requests.set([]);
+        this.requestCount.set(0);
         this.unreadCount.set(0);
       }
     });
@@ -67,6 +74,7 @@ export class ChatService {
 
   refresh(): void {
     this.listConversations().subscribe({ error: () => {} });
+    this.listRequests().subscribe({ error: () => {} });
     this.refreshUnread().subscribe({ error: () => {} });
   }
 
@@ -117,6 +125,11 @@ export class ChatService {
     this.socket.on('chat:read', (e: { conversationId: string; readerId: string; readAt: string }) => {
       if (e.readerId === this.myId) this.clearUnread(e.conversationId);
       this.read$.next(e);
+    });
+    this.socket.on('chat:request', () => this.refresh());
+    this.socket.on('chat:request-updated', (e: { conversationId: string; status: string }) => {
+      this.refresh();
+      this.requestUpdated$.next(e);
     });
     this.socket.on('chat:delivered', (e: { conversationId: string; deliveredAt: string }) => this.delivered$.next(e));
     this.socket.on('chat:typing', (e: { conversationId: string; userId: string; typing: boolean }) => this.typing$.next(e));
@@ -213,8 +226,41 @@ export class ChatService {
     });
   }
 
-  refreshUnread(): Observable<{ count: number }> {
-    return this.api.get<{ count: number }>('/chat/unread-count').pipe(tap((r) => this.unreadCount.set(r.count)));
+  /** Incoming message requests, newest first. */
+  listRequests(): Observable<ChatConversation[]> {
+    return this.api.get<ChatConversation[]>('/chat/conversations', { limit: CONVERSATION_PAGE, box: 'requests' })
+      .pipe(tap((list) => this.requests.set(list)));
+  }
+
+  refreshUnread(): Observable<{ count: number; requestCount: number }> {
+    return this.api.get<{ count: number; requestCount: number }>('/chat/unread-count').pipe(tap((r) => {
+      this.unreadCount.set(r.count);
+      this.requestCount.set(r.requestCount ?? 0);
+    }));
+  }
+
+  acceptRequest(conversationId: string): Observable<ChatConversation> {
+    return this.api.post<ChatConversation>(`/chat/conversations/${conversationId}/accept`).pipe(tap(() => this.refresh()));
+  }
+
+  declineRequest(conversationId: string): Observable<unknown> {
+    return this.api.post(`/chat/conversations/${conversationId}/decline`).pipe(tap(() => {
+      this.requests.update((list) => list.filter((c) => c.id !== conversationId));
+      this.refresh();
+    }));
+  }
+
+  /** Blocks the other member from inside the thread (also declines a pending request and hides it). */
+  blockFromChat(conversationId: string): Observable<unknown> {
+    return this.api.post(`/chat/conversations/${conversationId}/block`).pipe(tap(() => {
+      this.conversations.update((list) => list.filter((c) => c.id !== conversationId));
+      this.requests.update((list) => list.filter((c) => c.id !== conversationId));
+      this.refresh();
+    }));
+  }
+
+  unblockFromChat(conversationId: string): Observable<unknown> {
+    return this.api.delete(`/chat/conversations/${conversationId}/block`);
   }
 
   getConversation(id: string): Observable<ChatConversation> {

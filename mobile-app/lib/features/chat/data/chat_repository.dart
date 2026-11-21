@@ -26,6 +26,8 @@ class ChatConversation {
     this.lastActiveAt,
     this.otherChatAllowed = true,
     this.muted = false,
+    this.requestStatus = 'ACCEPTED',
+    this.requestedByMe = false,
   });
 
   factory ChatConversation.fromJson(Map<String, dynamic> j) {
@@ -42,6 +44,8 @@ class ChatConversation {
       lastActiveAt: parseServerDate(other['lastActiveAt'] as String?),
       otherChatAllowed: other['chatAllowed'] != false,
       muted: j['muted'] == true,
+      requestStatus: (j['requestStatus'] as String?) ?? 'ACCEPTED',
+      requestedByMe: j['requestedByMe'] == true,
     );
   }
 
@@ -59,6 +63,21 @@ class ChatConversation {
   /// Push is silenced for this conversation (this user only).
   final bool muted;
 
+  /// Message-request state: `PENDING` until the recipient accepts (or replies), `DECLINED` refuses the sender.
+  final String requestStatus;
+
+  /// True when this user sent the request (so it is waiting on the other member).
+  final bool requestedByMe;
+
+  /// The other member asked to message me and I haven't answered yet.
+  bool get isIncomingRequest => requestStatus == 'PENDING' && !requestedByMe;
+
+  /// I sent a request that is not accepted yet: plain text only, one message.
+  bool get isPendingOutgoing => requestStatus == 'PENDING' && requestedByMe;
+
+  /// The other member declined my request.
+  bool get isDeclinedByThem => requestStatus == 'DECLINED' && requestedByMe;
+
   ChatConversation copyWith({
     String? lastMessage,
     DateTime? lastMessageAt,
@@ -66,6 +85,7 @@ class ChatConversation {
     bool? online,
     DateTime? lastActiveAt,
     bool? muted,
+    String? requestStatus,
   }) =>
       ChatConversation(
         id: id,
@@ -79,6 +99,8 @@ class ChatConversation {
         lastActiveAt: lastActiveAt ?? this.lastActiveAt,
         otherChatAllowed: otherChatAllowed,
         muted: muted ?? this.muted,
+        requestStatus: requestStatus ?? this.requestStatus,
+        requestedByMe: requestedByMe,
       );
 }
 
@@ -219,6 +241,21 @@ abstract interface class ChatRepository {
   /// Newest first; [before] (the last row's `lastMessageAt`, ISO) loads the next page.
   Future<List<ChatConversation>> conversations({String? before});
 
+  /// Incoming message requests (not yet accepted), newest first.
+  Future<List<ChatConversation>> requests();
+
+  /// How many incoming requests are waiting.
+  Future<int> requestCount();
+
+  Future<void> acceptRequest(String conversationId);
+
+  Future<void> declineRequest(String conversationId);
+
+  /// Blocks the other member from inside the thread (also declines a pending request and hides it).
+  Future<void> blockFromChat(String conversationId);
+
+  Future<void> unblockFromChat(String conversationId);
+
   /// One conversation (with the other person's online state), for a chat
   /// opened from a notification or link.
   Future<ChatConversation> conversation(String id);
@@ -285,6 +322,37 @@ class ChatRepositoryImpl implements ChatRepository {
         );
         return parseList(res.data, ChatConversation.fromJson);
       });
+
+  @override
+  Future<List<ChatConversation>> requests() => guardApi(() async {
+        final res = await _dio.get<Object?>(
+          '$_base/conversations',
+          queryParameters: {'limit': chatInboxPageSize, 'box': 'requests'},
+        );
+        return parseList(res.data, ChatConversation.fromJson);
+      });
+
+  @override
+  Future<int> requestCount() => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/unread-count');
+        return (jsonObject(res.data)['requestCount'] as num?)?.toInt() ?? 0;
+      });
+
+  @override
+  Future<void> acceptRequest(String conversationId) =>
+      guardApi(() => _dio.post<Object?>('$_base/conversations/${_id(conversationId)}/accept'));
+
+  @override
+  Future<void> declineRequest(String conversationId) =>
+      guardApi(() => _dio.post<Object?>('$_base/conversations/${_id(conversationId)}/decline'));
+
+  @override
+  Future<void> blockFromChat(String conversationId) =>
+      guardApi(() => _dio.post<Object?>('$_base/conversations/${_id(conversationId)}/block'));
+
+  @override
+  Future<void> unblockFromChat(String conversationId) =>
+      guardApi(() => _dio.delete<Object?>('$_base/conversations/${_id(conversationId)}/block'));
 
   @override
   Future<void> setMuted(String conversationId, {required bool muted}) => guardApi(

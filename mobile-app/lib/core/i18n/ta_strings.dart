@@ -904,6 +904,16 @@ const taStrings = <String, String>{
   'Mute notifications': 'அறிவிப்புகளை முடக்கு',
   'Unmute notifications': 'அறிவிப்புகளை இயக்கு',
   'Delete conversation': 'உரையாடலை நீக்கு',
+  'Block member': 'உறுப்பினரைத் தடு',
+  'Block this member?': 'இந்த உறுப்பினரைத் தடுக்கவா?',
+  'They will no longer be able to message you.': 'அவர்கள் இனி உங்களுக்கு செய்தி அனுப்ப முடியாது.',
+  'Member blocked': 'உறுப்பினர் தடுக்கப்பட்டார்',
+  'No message requests.': 'செய்தி கோரிக்கைகள் இல்லை.',
+  'wants to send you a message. They will not know you have seen it until you reply.':
+      'உங்களுக்கு செய்தி அனுப்ப விரும்புகிறார். நீங்கள் பதிலளிக்கும் வரை அவர்களுக்குத் தெரியாது.',
+  "This member isn't accepting messages from you.": 'இந்த உறுப்பினர் உங்களிடமிருந்து செய்திகளை ஏற்கவில்லை.',
+  'Your message request was sent. You can chat further once they accept.':
+      'உங்கள் செய்தி கோரிக்கை அனுப்பப்பட்டது. அவர்கள் ஏற்றதும் தொடர்ந்து அரட்டையடிக்கலாம்.',
   'Delete this conversation?': 'இந்த உரையாடலை நீக்கவா?',
   'It is removed for you only, and comes back if they message you again.': 'இது உங்களுக்காக மட்டும் நீக்கப்படும்; அவர்கள் மீண்டும் செய்தி அனுப்பினால் திரும்ப வரும்.',
   'Report message': 'செய்தியைப் புகாரளி',

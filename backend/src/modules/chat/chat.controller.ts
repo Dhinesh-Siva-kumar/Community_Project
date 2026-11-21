@@ -94,6 +94,30 @@ export async function setMuted(req: Request, res: Response, next: NextFunction):
   } catch (err) { next(err); }
 }
 
+export async function acceptRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.acceptRequest(req.user!.sub, convId(req)));
+  } catch (err) { next(err); }
+}
+
+export async function declineRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.declineRequest(req.user!.sub, convId(req)));
+  } catch (err) { next(err); }
+}
+
+export async function blockFromChat(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.blockFromChat(req.user!.sub, convId(req)));
+  } catch (err) { next(err); }
+}
+
+export async function unblockFromChat(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await chatService.unblockFromChat(req.user!.sub, convId(req)));
+  } catch (err) { next(err); }
+}
+
 export async function hideConversation(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     res.json(await chatService.hideConversation(req.user!.sub, convId(req)));

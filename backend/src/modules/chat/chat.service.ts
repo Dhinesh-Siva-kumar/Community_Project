@@ -4,6 +4,7 @@ import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { blockMember, unblockMember } from '../users/users.service';
 import { isChatModel } from '../student-connect/student-connect.service';
 import { assertShareableInChat, countChatShare, sharedReelCards, type SharedReelCard } from '../reels/reels.service';
 import type {
@@ -134,13 +135,27 @@ export async function getOrCreateConversation(userId: string, otherUserId: strin
   let conv = await db('chat_conversations').where({ user_a_id: a, user_b_id: b }).first() as Row | undefined;
   if (!conv) {
     const { contextId } = await canStartConversation(userId, otherUserId, contextType);
+    // Member-to-member chats need the recipient's consent; feature-gated ones (student connect) are pre-approved.
+    const isRequest = contextType === 'direct';
     [conv] = await db('chat_conversations')
-      .insert({ user_a_id: a, user_b_id: b, context_type: contextType, context_id: contextId })
+      .insert({
+        user_a_id: a,
+        user_b_id: b,
+        context_type: contextType,
+        context_id: contextId,
+        status: isRequest ? 'PENDING' : 'ACCEPTED',
+        requested_by: isRequest ? userId : null,
+      })
       .onConflict(['user_a_id', 'user_b_id'])
       .ignore()
       .returning('*') as Row[];
     // Lost a creation race: the other request already inserted it.
     conv ??= await db('chat_conversations').where({ user_a_id: a, user_b_id: b }).first() as Row;
+  } else if (conv['status'] === 'DECLINED' && conv['requested_by'] !== userId) {
+    // The member who declined now reaches out themselves: that re-opens the chat both ways.
+    [conv] = await db('chat_conversations').where({ id: conv['id'] })
+      .update({ status: 'ACCEPTED', responded_at: db.fn.now() }).returning('*') as Row[];
+    emitRequestUpdated(conv);
   }
   return summarise(conv, userId);
 }
@@ -189,6 +204,8 @@ async function summariseMany(convs: Row[], userId: string) {
       },
       lastMessagePreview: conv['last_message_preview'] ?? null,
       lastMessageAt: conv['last_message_at'] ?? null,
+      requestStatus: (conv['status'] as string | undefined) ?? 'ACCEPTED',
+      requestedByMe: conv['requested_by'] === userId,
       unreadCount: unreadBy.get(conv['id'] as string) ?? 0,
       muted: mutedBy.has(conv['id'] as string),
     };
@@ -204,6 +221,14 @@ export async function listConversations(userId: string, query: ListConversations
   const qb = db('chat_conversations')
     .where((b) => b.where('user_a_id', userId).orWhere('user_b_id', userId))
     .whereNotNull('last_message_at')
+    .where((b) => {
+      if (query.box === 'requests') {
+        b.where('status', 'PENDING').whereNot('requested_by', userId);
+      } else {
+        // Accepted chats, plus requests I sent (so I can see "waiting for them"); never ones I received or declined.
+        b.where('status', 'ACCEPTED').orWhere((s) => s.where('status', 'PENDING').where('requested_by', userId));
+      }
+    })
     // "Deleted for me" conversations come back when a newer message arrives.
     .whereNotExists(db('chat_conversation_settings as s')
       .whereRaw('s.conversation_id = chat_conversations.id AND s.user_id = ? AND s.hidden_at IS NOT NULL AND s.hidden_at >= chat_conversations.last_message_at', [userId])
@@ -226,8 +251,18 @@ export async function getUnreadCount(userId: string) {
     .whereNull('m.deleted_at')
     .whereNot('m.sender_id', userId)
     .whereNotExists(db('user_blocks as b').whereRaw('b.blocker_id = ? AND b.blocked_id = m.sender_id', [userId]).select(db.raw('1')))
+    // Requests I haven't accepted (or declined ones) never light the unread badge; they have their own count.
+    .where((q) => q.where('c.status', 'ACCEPTED').orWhere('c.requested_by', userId))
     .count({ total: '*' }) as Array<{ total: string | number }>;
-  return { count: Number(row?.total ?? 0) };
+
+  const [req] = await db('chat_conversations as c')
+    .where((b) => b.where('c.user_a_id', userId).orWhere('c.user_b_id', userId))
+    .where('c.status', 'PENDING')
+    .whereNot('c.requested_by', userId)
+    .whereNotNull('c.last_message_at')
+    .whereNotExists(db('user_blocks as b').whereRaw('b.blocker_id = ? AND b.blocked_id = c.requested_by', [userId]).select(db.raw('1')))
+    .count({ total: '*' }) as Array<{ total: string | number }>;
+  return { count: Number(row?.total ?? 0), requestCount: Number(req?.total ?? 0) };
 }
 
 // ------------------------------------------------------------------
@@ -308,6 +343,27 @@ export async function sendMessage(
   // Only published public reels the sender can see; sending one counts as a share.
   if (reelId) await assertShareableInChat(reelId, userId);
 
+  // Message-request rules. The requester gets one plain text message until the recipient accepts or replies.
+  const status = (conv['status'] as string | undefined) ?? 'ACCEPTED';
+  const iAmRequester = conv['requested_by'] === userId;
+  const acceptsByReplying = status === 'PENDING' && !iAmRequester;
+  if (status === 'DECLINED' && iAmRequester) {
+    throw new AppError(403, 'This member is not accepting messages from you', 'CHAT_REQUEST_DECLINED');
+  }
+  if (status === 'PENDING' && iAmRequester) {
+    if (attachment || reelId) {
+      throw new AppError(409, 'Photos and reels can be sent once your message request is accepted', 'CHAT_REQUEST_PENDING');
+    }
+    const [sent] = await db('chat_messages')
+      .where({ conversation_id: conversationId, sender_id: userId }).whereNull('deleted_at')
+      .count({ total: '*' }) as Array<{ total: string | number }>;
+    if (Number(sent?.total ?? 0) >= 1) {
+      throw new AppError(409, 'Wait for them to accept your message request', 'CHAT_REQUEST_PENDING');
+    }
+  }
+  // A DECLINED conversation can only be written to by the decliner, which re-opens it.
+  const reopens = status === 'DECLINED' && !iAmRequester;
+
   const fallbackPreview = reelId ? '🎬 Reel' : '📷 Photo';
   const online = isUserOnline(recipientId);
   const preview = text ? text.slice(0, 200) : fallbackPreview;
@@ -337,6 +393,11 @@ export async function sendMessage(
             AND (c.last_message_at IS NULL OR c.last_message_at <= m.created_at)`,
         [preview, inserted['id'] as string],
       );
+      // Replying to a request (or writing to someone you declined) accepts the chat.
+      if (acceptsByReplying || reopens) {
+        await trx('chat_conversations').where({ id: conversationId })
+          .update({ status: 'ACCEPTED', responded_at: trx.fn.now() });
+      }
       return inserted;
     });
   } catch (err) {
@@ -357,8 +418,18 @@ export async function sendMessage(
   // Recipient gets the message; the sender's other devices stay in sync.
   emitToUser(recipientId, 'chat:message', message);
   emitToUser(userId, 'chat:message', message);
+  if (acceptsByReplying || reopens) {
+    emitRequestUpdated({ ...conv, status: 'ACCEPTED' });
+  } else if (status === 'PENDING' && iAmRequester) {
+    emitToUser(recipientId, 'chat:request', { conversationId });
+  }
 
-  if (!online) pushIncoming(userId, recipientId, conversationId, text || fallbackPreview).catch(() => undefined);
+  // A request never shows its text in a push: the recipient hasn't agreed to hear from the sender yet.
+  const isIncomingRequest = status === 'PENDING' && iAmRequester;
+  if (!online) {
+    pushIncoming(userId, recipientId, conversationId, isIncomingRequest ? 'sent you a message request' : (text || fallbackPreview))
+      .catch(() => undefined);
+  }
   void logAudit(userId, 'CHAT_MESSAGE_SENT', {}, 'chat_messages', row['id'] as string);
   return message;
 }
@@ -453,6 +524,62 @@ async function pushIncoming(senderId: string, recipientId: string, conversationI
     body: text.length > 120 ? `${text.slice(0, 117)}...` : text,
     data: { type: 'CHAT_MESSAGE', conversationId, senderId },
   });
+}
+
+// ------------------------------------------------------------------
+// Message requests
+// ------------------------------------------------------------------
+function emitRequestUpdated(conv: Row): void {
+  const payload = { conversationId: conv['id'], status: conv['status'] };
+  emitToUser(conv['user_a_id'] as string, 'chat:request-updated', payload);
+  emitToUser(conv['user_b_id'] as string, 'chat:request-updated', payload);
+}
+
+/** Only the recipient (not the requester) may answer a PENDING request. */
+async function loadAnswerableRequest(userId: string, conversationId: string): Promise<Row> {
+  const conv = await assertParticipant(userId, conversationId);
+  if (conv['status'] !== 'PENDING' || conv['requested_by'] === userId) {
+    throw new AppError(409, 'There is no message request to answer', 'CHAT_NO_REQUEST');
+  }
+  return conv;
+}
+
+export async function acceptRequest(userId: string, conversationId: string) {
+  await loadAnswerableRequest(userId, conversationId);
+  const [conv] = await db('chat_conversations').where({ id: conversationId })
+    .update({ status: 'ACCEPTED', responded_at: db.fn.now() }).returning('*') as Row[];
+  emitRequestUpdated(conv);
+  void logAudit(userId, 'CHAT_REQUEST_ACCEPTED', {}, 'chat_conversations', conversationId);
+  return summarise(conv, userId);
+}
+
+export async function declineRequest(userId: string, conversationId: string) {
+  await loadAnswerableRequest(userId, conversationId);
+  const [conv] = await db('chat_conversations').where({ id: conversationId })
+    .update({ status: 'DECLINED', responded_at: db.fn.now() }).returning('*') as Row[];
+  await markRead(userId, conversationId); // a declined request must not keep a badge alive
+  emitRequestUpdated(conv);
+  void logAudit(userId, 'CHAT_REQUEST_DECLINED', {}, 'chat_conversations', conversationId);
+  return { message: 'Request declined' };
+}
+
+/** Block the other member from inside a thread (also declines a pending request and hides the thread). */
+export async function blockFromChat(userId: string, conversationId: string) {
+  const conv = await assertParticipant(userId, conversationId);
+  const otherId = otherParticipant(conv, userId);
+  const result = await blockMember(userId, otherId);
+  if (conv['status'] === 'PENDING' && conv['requested_by'] !== userId) {
+    const [updated] = await db('chat_conversations').where({ id: conversationId })
+      .update({ status: 'DECLINED', responded_at: db.fn.now() }).returning('*') as Row[];
+    emitRequestUpdated(updated);
+  }
+  await hideConversation(userId, conversationId);
+  return result;
+}
+
+export async function unblockFromChat(userId: string, conversationId: string) {
+  const conv = await assertParticipant(userId, conversationId);
+  return unblockMember(userId, otherParticipant(conv, userId));
 }
 
 /** Silences push for one conversation (this user only). Messages still arrive and count as unread. */

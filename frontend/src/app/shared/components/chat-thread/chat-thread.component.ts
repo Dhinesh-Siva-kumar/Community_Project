@@ -403,10 +403,47 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** Why the composer is locked: the partner turned chat off, or the viewer did. */
-  chatBlockedReason = computed<'partner' | 'self' | null>(() => {
+  chatBlockedReason = computed<'partner' | 'self' | 'waiting' | 'declined' | null>(() => {
     if (this.auth.currentUser()?.chatAllowed === false) return 'self';
-    return this.conversation().otherUser.chatAllowed === false ? 'partner' : null;
+    if (this.conversation().otherUser.chatAllowed === false) return 'partner';
+    const c = this.conversation();
+    if (c.requestStatus === 'DECLINED' && c.requestedByMe) return 'declined';
+    // The requester gets one message; after that they wait for the recipient to accept or reply.
+    if (c.requestStatus === 'PENDING' && c.requestedByMe && this.messages().some((m) => m.senderId === this.myId && !m.deletedAt)) return 'waiting';
+    return null;
   });
+
+  /** The other member asked to message me and I haven't answered: show Accept / Decline / Block. */
+  incomingRequest = computed(() => this.conversation().requestStatus === 'PENDING' && !this.conversation().requestedByMe);
+  /** While my request is pending only plain text is allowed (no photos). */
+  attachmentsLocked = computed(() => this.conversation().requestStatus === 'PENDING' && !!this.conversation().requestedByMe);
+  requestBusy = signal(false);
+
+  acceptRequest(): void {
+    this.requestBusy.set(true);
+    this.chat.acceptRequest(this.conversation().id).pipe(finalize(() => this.requestBusy.set(false))).subscribe({
+      next: () => this.toast.success('messages.request.accepted'),
+      error: () => this.toast.error('messages.updateFailed'),
+    });
+  }
+
+  declineRequest(): void {
+    this.requestBusy.set(true);
+    this.chat.declineRequest(this.conversation().id).pipe(finalize(() => this.requestBusy.set(false))).subscribe({
+      next: () => { this.toast.success('messages.request.declined'); this.back.emit(); },
+      error: () => this.toast.error('messages.updateFailed'),
+    });
+  }
+
+  blockMember(): void {
+    this.headMenuOpen.set(false);
+    if (!window.confirm(this.translate.instant('messages.request.blockConfirm'))) return;
+    this.requestBusy.set(true);
+    this.chat.blockFromChat(this.conversation().id).pipe(finalize(() => this.requestBusy.set(false))).subscribe({
+      next: () => { this.toast.success('messages.request.blocked'); this.back.emit(); },
+      error: () => this.toast.error('messages.updateFailed'),
+    });
+  }
 
   canSend(): boolean {
     return !this.chatBlockedReason() && !this.sending() && !this.preparingImage() && (!!this.text().trim() || !!this.pendingImage());

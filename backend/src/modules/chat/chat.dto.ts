@@ -41,6 +41,8 @@ export const ListMessagesQueryDto = z.object({
 });
 
 export const ListConversationsQueryDto = z.object({
+  // 'inbox' = accepted chats + requests I sent; 'requests' = incoming pending requests.
+  box: z.enum(['inbox', 'requests']).default('inbox'),
   before: z.string().datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });

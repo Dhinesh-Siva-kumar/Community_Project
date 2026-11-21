@@ -16,6 +16,10 @@ router.patch('/conversations/:id/messages/:messageId', chatMessageLimiter, ctrl.
 router.delete('/conversations/:id/messages/:messageId', ctrl.deleteMessage);
 router.post('/conversations/:id/read', ctrl.markRead);
 router.put('/conversations/:id/mute', ctrl.setMuted);
+router.post('/conversations/:id/accept', ctrl.acceptRequest);
+router.post('/conversations/:id/decline', ctrl.declineRequest);
+router.post('/conversations/:id/block', ctrl.blockFromChat);
+router.delete('/conversations/:id/block', ctrl.unblockFromChat);
 router.delete('/conversations/:id', ctrl.hideConversation);
 router.get('/unread-count', ctrl.getUnreadCount);
 

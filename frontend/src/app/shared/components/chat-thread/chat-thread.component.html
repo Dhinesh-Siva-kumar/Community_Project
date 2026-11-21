@@ -35,6 +35,9 @@
             <i class="bi" [class.bi-bell-slash]="!conversation().muted" [class.bi-bell]="conversation().muted"></i>
             {{ (conversation().muted ? 'messages.unmute' : 'messages.mute') | translate }}
           </button>
+          <button type="button" role="menuitem" class="ct__menu-danger" (click)="blockMember()">
+            <i class="bi bi-slash-circle"></i> {{ 'messages.request.block' | translate }}
+          </button>
           <button type="button" role="menuitem" class="ct__menu-danger" (click)="hideConversation()">
             <i class="bi bi-trash"></i> {{ 'messages.hideConversation' | translate }}
           </button>
@@ -158,6 +161,17 @@
     }
   </div>
 
+  @if (incomingRequest()) {
+    <div class="ct__request" role="region" [attr.aria-label]="'messages.request.title' | translate">
+      <p class="ct__request-text">{{ 'messages.request.incoming' | translate:{ name: conversation().otherUser.displayName } }}</p>
+      <div class="ct__request-actions">
+        <button type="button" class="ct__btn ct__btn--primary" (click)="acceptRequest()" [disabled]="requestBusy()">{{ 'messages.request.accept' | translate }}</button>
+        <button type="button" class="ct__btn" (click)="declineRequest()" [disabled]="requestBusy()">{{ 'messages.request.decline' | translate }}</button>
+        <button type="button" class="ct__btn ct__btn--danger" (click)="blockMember()" [disabled]="requestBusy()">{{ 'messages.request.block' | translate }}</button>
+      </div>
+    </div>
+  }
+
   <footer class="ct__composer">
     @if (preparingImage()) {
       <div class="ct__prep"><span class="spinner-border spinner-border-sm"></span> {{ 'messages.optimizing' | translate }}</div>
@@ -180,14 +194,18 @@
     }
     @if (chatBlockedReason(); as reason) {
       <p class="ct__disabled-note" role="status">
-        {{ (reason === 'self' ? 'messages.chatDisabledSelf' : 'messages.chatDisabled') | translate }}
+        {{ (reason === 'self' ? 'messages.chatDisabledSelf'
+          : reason === 'waiting' ? 'messages.request.waiting'
+          : reason === 'declined' ? 'messages.request.refused' : 'messages.chatDisabled') | translate }}
       </p>
     } @else {
     <div class="ct__bar">
-      <label class="ct__icon-btn" [title]="'messages.attachImage' | translate" [attr.aria-label]="'messages.attachImage' | translate">
-        <i class="bi bi-paperclip" aria-hidden="true"></i>
-        <input type="file" accept="image/*" hidden (change)="onFilePicked($event)" />
-      </label>
+      @if (!attachmentsLocked()) {
+        <label class="ct__icon-btn" [title]="'messages.attachImage' | translate" [attr.aria-label]="'messages.attachImage' | translate">
+          <i class="bi bi-paperclip" aria-hidden="true"></i>
+          <input type="file" accept="image/*" hidden (change)="onFilePicked($event)" />
+        </label>
+      }
       <button type="button" class="ct__icon-btn" (click)="emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
         [title]="'messages.emoji' | translate" [attr.aria-label]="'messages.emoji' | translate">
         <i class="bi bi-emoji-smile" aria-hidden="true"></i>

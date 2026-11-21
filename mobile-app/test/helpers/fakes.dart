@@ -1132,6 +1132,27 @@ class FakeChatRepository implements ChatRepository {
         ChatConversation(id: 't1', otherUserId: 's2', otherName: 'Anbu', lastMessage: chat.last.text, unread: 1),
       ];
 
+  var incomingRequests = <ChatConversation>[];
+  final answeredRequests = <String>[];
+
+  @override
+  Future<List<ChatConversation>> requests() async => List.of(incomingRequests);
+
+  @override
+  Future<int> requestCount() async => incomingRequests.length;
+
+  @override
+  Future<void> acceptRequest(String conversationId) async => answeredRequests.add('accept:$conversationId');
+
+  @override
+  Future<void> declineRequest(String conversationId) async => answeredRequests.add('decline:$conversationId');
+
+  @override
+  Future<void> blockFromChat(String conversationId) async => answeredRequests.add('block:$conversationId');
+
+  @override
+  Future<void> unblockFromChat(String conversationId) async => answeredRequests.add('unblock:$conversationId');
+
   @override
   Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'}) async =>
       ChatConversation(id: 't1', otherUserId: otherUserId, otherName: 'Anbu');

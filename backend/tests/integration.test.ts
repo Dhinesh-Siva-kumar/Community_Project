@@ -521,6 +521,50 @@ test('chat: any two active members can chat directly; self, inactive and blocked
   assert.equal((await api('POST', '/chat/conversations', c.token, { otherUserId: a.id })).status, 403);
 });
 
+test('chat requests: first message waits for accept, replying accepts, decline refuses, block from thread', async () => {
+  type Row = { id: string; requestStatus: string; requestedByMe: boolean };
+  const list = async (t: string, box: string) => (await api('GET', `/chat/conversations?box=${box}`, t)).json as unknown as Row[];
+
+  // A -> B: one text message allowed, then locked; B sees it only under Requests and without a badge.
+  const a = await mkUser('rqa');
+  const b = await mkUser('rqb');
+  const id = (await api('POST', '/chat/conversations', a.token, { otherUserId: b.id })).json['id'] as string;
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'hello' })).status, 201);
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'hello?' })).status, 409);
+  assert.equal((await list(b.token, 'requests')).some((c) => c.id === id), true);
+  assert.equal((await list(b.token, 'inbox')).some((c) => c.id === id), false);
+  assert.equal((await list(a.token, 'inbox')).find((c) => c.id === id)?.requestStatus, 'PENDING');
+  const unread = (await api('GET', '/chat/unread-count', b.token)).json;
+  assert.equal(unread['count'], 0);
+  assert.equal(unread['requestCount'], 1);
+  assert.equal((await api('POST', `/chat/conversations/${id}/accept`, a.token)).status, 409, 'the requester cannot accept');
+
+  // B replying accepts implicitly.
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, b.token, { text: 'hi' })).status, 201);
+  assert.equal((await list(b.token, 'inbox')).find((c) => c.id === id)?.requestStatus, 'ACCEPTED');
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'thanks' })).status, 201);
+
+  // C -> D, declined: C is refused, D's list is clean, D writing to C re-opens it.
+  const c = await mkUser('rqc');
+  const d = await mkUser('rqd');
+  const id2 = (await api('POST', '/chat/conversations', c.token, { otherUserId: d.id })).json['id'] as string;
+  await api('POST', `/chat/conversations/${id2}/messages`, c.token, { text: 'yo' });
+  assert.equal((await api('POST', `/chat/conversations/${id2}/decline`, d.token)).status, 200);
+  assert.equal((await api('POST', `/chat/conversations/${id2}/messages`, c.token, { text: 'again' })).status, 403);
+  assert.equal((await list(d.token, 'requests')).length, 0);
+  assert.equal((await api('POST', '/chat/conversations', d.token, { otherUserId: c.id })).json['requestStatus'], 'ACCEPTED');
+
+  // E -> F, F blocks from the thread: E can no longer send; F can unblock.
+  const e = await mkUser('rqe');
+  const f = await mkUser('rqf');
+  const id3 = (await api('POST', '/chat/conversations', e.token, { otherUserId: f.id })).json['id'] as string;
+  await api('POST', `/chat/conversations/${id3}/messages`, e.token, { text: 'spam' });
+  assert.ok((await api('POST', `/chat/conversations/${id3}/block`, f.token)).status < 300);
+  assert.equal((await api('POST', `/chat/conversations/${id3}/messages`, e.token, { text: 'more' })).status, 403);
+  assert.equal((await list(f.token, 'requests')).length, 0);
+  assert.ok((await api('DELETE', `/chat/conversations/${id3}/block`, f.token)).status < 300);
+});
+
 test('chat: uppercase ids are normalised, sends are idempotent by clientId, edit/delete and cursors work', async () => {
   const a = await mkUser('idxa');
   const b = await mkUser('idxb');
@@ -529,6 +573,7 @@ test('chat: uppercase ids are normalised, sends are idempotent by clientId, edit
   assert.equal(started.status, 200, 'uppercase otherUserId must not 500');
   assert.equal((await api('POST', '/chat/conversations', a.token, { otherUserId: a.id.toUpperCase() })).status, 400);
   const id = started.json['id'] as string;
+  assert.equal((await api('POST', `/chat/conversations/${id}/accept`, b.token)).status, 200);
 
   const m1 = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'one', clientId: 'client-key-0001' });
   const retry = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'one', clientId: 'client-key-0001' });
@@ -574,6 +619,7 @@ test('chat: mute and hide are per user, hidden conversations return on a new mes
   const outsider = await mkUser('setxo');
   const started = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id });
   const id = started.json['id'] as string;
+  assert.equal((await api('POST', `/chat/conversations/${id}/accept`, b.token)).status, 200);
   const sent = await api('POST', `/chat/conversations/${id}/messages`, a.token, { text: 'report me' });
   type Row = { id: string; muted: boolean; unreadCount: number };
   const inbox = async (t: string) => (await api('GET', '/chat/conversations', t)).json as unknown as Row[];

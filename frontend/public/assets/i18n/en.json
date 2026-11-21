@@ -318,7 +318,10 @@
     "hideConfirm": "Delete this conversation for you? It comes back if they message you again.",
     "hiddenToast": "Conversation deleted for you",
     "reportMessage": "Report this message",
-    "reel": { "open": "Open reel", "unavailable": "This reel is no longer available" },
+    "reel": {
+      "open": "Open reel",
+      "unavailable": "This reel is no longer available"
+    },
     "title": "Messages",
     "noThreads": "No conversations yet. Open a member's profile and tap Message to start one.",
     "noMessagesYet": "No messages yet",
@@ -358,13 +361,18 @@
     "showLess": "Show less",
     "sharedCommunities": "communities in common",
     "noSuggestions": "No suggestions right now.",
-    "startFailed": "Couldn't start the conversation.",
+    "startFailed": "Couldn't open the conversation — please try again.",
     "chatDisabled": "This member isn't accepting messages.",
     "chatDisabledSelf": "Chat is turned off in your Settings, so you can't send messages.",
     "selectHint": "Pick a conversation, or search for someone to message.",
     "sharedMedia": "Shared media",
     "noMedia": "No shared images yet.",
-    "filter": { "all": "All", "unread": "Unread", "online": "Online" },
+    "filter": {
+      "all": "All",
+      "unread": "Unread",
+      "online": "Online",
+      "requests": "Requests"
+    },
     "options": "Message options",
     "loadMore": "Load more",
     "optimizing": "Optimizing image…",
@@ -377,12 +385,26 @@
     "statusSent": "Sent",
     "statusDelivered": "Delivered",
     "statusRead": "Seen",
-    "message": "Message",
-    "startFailed": "Couldn't open the conversation — please try again.",
     "member": {
       "notFound": "This member isn't available.",
       "joined": "Joined {{date}}",
       "back": "Back"
+    },
+    "tabChats": "Chats",
+    "tabRequests": "Requests",
+    "noRequests": "No message requests.",
+    "request": {
+      "title": "Message request",
+      "incoming": "{{name}} wants to send you a message. They will not know you have seen it until you reply.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "block": "Block",
+      "blockConfirm": "Block this member? They will no longer be able to message you.",
+      "accepted": "Request accepted",
+      "declined": "Request declined",
+      "blocked": "Member blocked",
+      "waiting": "Your message request was sent. You can chat further once they accept.",
+      "refused": "This member is not accepting messages from you."
     }
   },
   "profile": {
@@ -746,12 +768,48 @@
     "hero_joined_label": "Tamils joined recently",
     "hero_stage_badge": "One platform, every page",
     "heroChips": [
-      { "t": "Jobs", "x": "10%", "y": "19.5%", "grad": "linear-gradient(135deg,#34D399,#059669)", "icon": "bi-briefcase-fill" },
-      { "t": "Communities", "x": "7.5%", "y": "53%", "grad": "linear-gradient(135deg,#FCD34D,#D97706)", "icon": "bi-people-fill" },
-      { "t": "Events", "x": "10.5%", "y": "88%", "grad": "linear-gradient(135deg,#A78BFA,#6D28D9)", "icon": "bi-calendar-event-fill" },
-      { "t": "Support", "x": "88.4%", "y": "22%", "grad": "linear-gradient(135deg,#60A5FA,#2563EB)", "icon": "bi-question-circle-fill" },
-      { "t": "Business", "x": "93.4%", "y": "56%", "grad": "linear-gradient(135deg,#FDBA74,#EA580C)", "icon": "bi-shop" },
-      { "t": "Help", "x": "89.6%", "y": "88%", "grad": "linear-gradient(135deg,#FB7185,#E11D48)", "icon": "bi-heart-fill" }
+      {
+        "t": "Jobs",
+        "x": "10%",
+        "y": "19.5%",
+        "grad": "linear-gradient(135deg,#34D399,#059669)",
+        "icon": "bi-briefcase-fill"
+      },
+      {
+        "t": "Communities",
+        "x": "7.5%",
+        "y": "53%",
+        "grad": "linear-gradient(135deg,#FCD34D,#D97706)",
+        "icon": "bi-people-fill"
+      },
+      {
+        "t": "Events",
+        "x": "10.5%",
+        "y": "88%",
+        "grad": "linear-gradient(135deg,#A78BFA,#6D28D9)",
+        "icon": "bi-calendar-event-fill"
+      },
+      {
+        "t": "Support",
+        "x": "88.4%",
+        "y": "22%",
+        "grad": "linear-gradient(135deg,#60A5FA,#2563EB)",
+        "icon": "bi-question-circle-fill"
+      },
+      {
+        "t": "Business",
+        "x": "93.4%",
+        "y": "56%",
+        "grad": "linear-gradient(135deg,#FDBA74,#EA580C)",
+        "icon": "bi-shop"
+      },
+      {
+        "t": "Help",
+        "x": "89.6%",
+        "y": "88%",
+        "grad": "linear-gradient(135deg,#FB7185,#E11D48)",
+        "icon": "bi-heart-fill"
+      }
     ],
     "hero_stage_home_label": "Home",
     "hero_stage_communities_label": "Communities",
@@ -780,15 +838,43 @@
       }
     ],
     "hero_stage_demo_communities": [
-      { "name": "UK Tamils Community", "members": "2.4K", "country": "United Kingdom" },
-      { "name": "Toronto Tamil Network", "members": "1.8K", "country": "Canada" },
-      { "name": "Berlin Tamil Society", "members": "920", "country": "Germany" },
-      { "name": "Sydney Tamil Connect", "members": "1.3K", "country": "Australia" }
+      {
+        "name": "UK Tamils Community",
+        "members": "2.4K",
+        "country": "United Kingdom"
+      },
+      {
+        "name": "Toronto Tamil Network",
+        "members": "1.8K",
+        "country": "Canada"
+      },
+      {
+        "name": "Berlin Tamil Society",
+        "members": "920",
+        "country": "Germany"
+      },
+      {
+        "name": "Sydney Tamil Connect",
+        "members": "1.3K",
+        "country": "Australia"
+      }
     ],
     "hero_stage_demo_business": [
-      { "name": "Saravana Bhavan", "category": "Restaurant", "city": "London" },
-      { "name": "Tamil Legal Associates", "category": "Solicitor", "city": "Toronto" },
-      { "name": "Chennai Silks", "category": "Grocery & Fashion", "city": "Berlin" }
+      {
+        "name": "Saravana Bhavan",
+        "category": "Restaurant",
+        "city": "London"
+      },
+      {
+        "name": "Tamil Legal Associates",
+        "category": "Solicitor",
+        "city": "Toronto"
+      },
+      {
+        "name": "Chennai Silks",
+        "category": "Grocery & Fashion",
+        "city": "Berlin"
+      }
     ],
     "hero_how_it_works": "How it Works",
     "pill_jobs_label": "Jobs",
@@ -1742,9 +1828,21 @@
         "c3": "#0891B2",
         "link": "/user/community",
         "stepCards": [
-          { "icon": "bi-geo-alt-fill", "title": "Find Your Country Group", "desc": "Connect with Tamils in your city" },
-          { "icon": "bi-chat-dots-fill", "title": "Ask & Get Real Answers", "desc": "Post questions, get help fast" },
-          { "icon": "bi-megaphone-fill", "title": "Share Events & Jobs", "desc": "Keep your community in the loop" }
+          {
+            "icon": "bi-geo-alt-fill",
+            "title": "Find Your Country Group",
+            "desc": "Connect with Tamils in your city"
+          },
+          {
+            "icon": "bi-chat-dots-fill",
+            "title": "Ask & Get Real Answers",
+            "desc": "Post questions, get help fast"
+          },
+          {
+            "icon": "bi-megaphone-fill",
+            "title": "Share Events & Jobs",
+            "desc": "Keep your community in the loop"
+          }
         ]
       },
       {
@@ -1763,9 +1861,21 @@
         "c3": "#7C3AED",
         "link": "/user/events",
         "stepCards": [
-          { "icon": "bi-calendar2-week-fill", "title": "Discover Meetups", "desc": "Festivals, meetups and gatherings" },
-          { "icon": "bi-check2-circle", "title": "RSVP In One Tap", "desc": "Save your spot instantly" },
-          { "icon": "bi-camera-fill", "title": "Relive The Moments", "desc": "Photos shared after every event" }
+          {
+            "icon": "bi-calendar2-week-fill",
+            "title": "Discover Meetups",
+            "desc": "Festivals, meetups and gatherings"
+          },
+          {
+            "icon": "bi-check2-circle",
+            "title": "RSVP In One Tap",
+            "desc": "Save your spot instantly"
+          },
+          {
+            "icon": "bi-camera-fill",
+            "title": "Relive The Moments",
+            "desc": "Photos shared after every event"
+          }
         ]
       },
       {
@@ -1784,9 +1894,21 @@
         "c3": "#D97706",
         "link": "/user/jobs",
         "stepCards": [
-          { "icon": "bi-briefcase-fill", "title": "Postings From The Community", "desc": "Real openings shared by members" },
-          { "icon": "bi-funnel-fill", "title": "Filter By City & Type", "desc": "Find roles that fit you" },
-          { "icon": "bi-send-fill", "title": "Apply Directly", "desc": "Reach out to the poster right away" }
+          {
+            "icon": "bi-briefcase-fill",
+            "title": "Postings From The Community",
+            "desc": "Real openings shared by members"
+          },
+          {
+            "icon": "bi-funnel-fill",
+            "title": "Filter By City & Type",
+            "desc": "Find roles that fit you"
+          },
+          {
+            "icon": "bi-send-fill",
+            "title": "Apply Directly",
+            "desc": "Reach out to the poster right away"
+          }
         ]
       },
       {
@@ -1805,9 +1927,21 @@
         "c3": "#7C3AED",
         "link": "/user/business",
         "stepCards": [
-          { "icon": "bi-shop", "title": "Tamil-Owned Shops & Services", "desc": "Discover businesses run by the community" },
-          { "icon": "bi-telephone-fill", "title": "Verified Contact Details", "desc": "Reach owners directly" },
-          { "icon": "bi-star-fill", "title": "Member Reviews", "desc": "Hear from other Tamils first" }
+          {
+            "icon": "bi-shop",
+            "title": "Tamil-Owned Shops & Services",
+            "desc": "Discover businesses run by the community"
+          },
+          {
+            "icon": "bi-telephone-fill",
+            "title": "Verified Contact Details",
+            "desc": "Reach owners directly"
+          },
+          {
+            "icon": "bi-star-fill",
+            "title": "Member Reviews",
+            "desc": "Hear from other Tamils first"
+          }
         ]
       },
       {
@@ -1826,9 +1960,21 @@
         "c3": "#059669",
         "link": "/user/student-connect",
         "stepCards": [
-          { "icon": "bi-signpost-split-fill", "title": "Country To University Guidance", "desc": "A step-by-step study-abroad journey" },
-          { "icon": "bi-person-check-fill", "title": "Connect With Mentors", "desc": "Verified students who've been there" },
-          { "icon": "bi-question-circle-fill", "title": "Ask Before You Apply", "desc": "Real answers from real students" }
+          {
+            "icon": "bi-signpost-split-fill",
+            "title": "Country To University Guidance",
+            "desc": "A step-by-step study-abroad journey"
+          },
+          {
+            "icon": "bi-person-check-fill",
+            "title": "Connect With Mentors",
+            "desc": "Verified students who've been there"
+          },
+          {
+            "icon": "bi-question-circle-fill",
+            "title": "Ask Before You Apply",
+            "desc": "Real answers from real students"
+          }
         ]
       }
     ]

@@ -122,3 +122,32 @@
 .sc-chat-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; input { flex: 1; min-width: 140px; } &__q { font-size: 12px; } }
 
 .sc-chat-more { border: 0; background: none; color: $color-primary-darker; font-size: 12px; font-weight: 600; padding: 10px; cursor: pointer; }
+
+.sc-chat-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 8px 4px;
+  border-bottom: 1px solid var(--bs-border-color, #e5e7eb);
+}
+
+.sc-chat-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+
+  &--active {
+    background: rgba(99, 102, 241, 0.12);
+    opacity: 1;
+  }
+}

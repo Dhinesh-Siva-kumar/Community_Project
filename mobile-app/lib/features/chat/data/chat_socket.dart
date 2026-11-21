@@ -41,6 +41,7 @@ class ChatSocket {
   final _updates = StreamController<ChatMessage>.broadcast();
   final _presence = StreamController<PresenceEvent>.broadcast();
   final _connected = StreamController<void>.broadcast();
+  final _requests = StreamController<void>.broadcast();
 
   /// Sent or received messages, including ones from the user's other devices.
   Stream<ChatMessage> get messages => _messages.stream;
@@ -53,6 +54,9 @@ class ChatSocket {
 
   /// Someone the user has a conversation with came online or went offline.
   Stream<PresenceEvent> get presence => _presence.stream;
+
+  /// A message request arrived or was accepted / declined / re-opened (either side).
+  Stream<void> get requests => _requests.stream;
 
   /// Fires on the first connect and every reconnect, so listeners can resync.
   Stream<void> get connections => _connected.stream;
@@ -99,6 +103,8 @@ class ChatSocket {
       final m = _map(d);
       if (m != null) _updates.add(ChatMessage.fromJson(m));
     });
+    socket.on('chat:request', (_) => _requests.add(null));
+    socket.on('chat:request-updated', (_) => _requests.add(null));
     socket.on('chat:presence', (d) {
       final m = _map(d);
       if (m == null) return;
@@ -128,7 +134,7 @@ class ChatSocket {
 
   Future<void> dispose() async {
     disconnect();
-    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _updates.close(), _presence.close(), _connected.close()]);
+    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _updates.close(), _presence.close(), _connected.close(), _requests.close()]);
   }
 
   static Map<String, dynamic>? _map(Object? d) => d is Map ? d.cast<String, dynamic>() : null;

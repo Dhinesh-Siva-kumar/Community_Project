@@ -134,6 +134,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       }),
       // Anything missed while offline.
       socket.connections.listen((_) => unawaited(_load())),
+      // The other member accepted / declined, or a reply re-opened the chat: pick up the new request state.
+      socket.requests.listen((_) => unawaited(_loadConversation())),
     ]);
   }
 
@@ -504,6 +506,54 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
+  Future<void> _answerRequest({required bool accept}) async {
+    try {
+      if (accept) {
+        await _repo.acceptRequest(widget.threadId);
+        if (mounted) setState(() => _conv = _conv?.copyWith(requestStatus: 'ACCEPTED'));
+      } else {
+        await _repo.declineRequest(widget.threadId);
+      }
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatRequestsProvider)
+        ..invalidate(chatRequestCountProvider)
+        ..invalidate(chatUnreadProvider);
+      if (!accept && mounted) context.pop();
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _blockMember() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Block this member?')),
+        content: Text(tr('They will no longer be able to message you.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Block'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _repo.blockFromChat(widget.threadId);
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatRequestsProvider)
+        ..invalidate(chatRequestCountProvider)
+        ..invalidate(chatUnreadProvider);
+      if (mounted) {
+        context.showSnack(tr('Member blocked'));
+        context.pop();
+      }
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
   Future<void> _hideConversation() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -654,12 +704,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           actions: [
             PopupMenuButton<String>(
               tooltip: tr('More'),
-              onSelected: (v) => unawaited(v == 'mute' ? _toggleMute() : _hideConversation()),
+              onSelected: (v) => unawaited(switch (v) {
+                'mute' => _toggleMute(),
+                'block' => _blockMember(),
+                _ => _hideConversation(),
+              }),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'mute',
                   child: Text(conv?.muted == true ? tr('Unmute notifications') : tr('Mute notifications')),
                 ),
+                PopupMenuItem(value: 'block', child: Text(tr('Block member'))),
                 PopupMenuItem(value: 'hide', child: Text(tr('Delete conversation'))),
               ],
             ),
@@ -697,6 +752,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                       ),
               ),
               if (_editing != null) _editBanner(theme),
+              if (conv?.isIncomingRequest ?? false) _requestBanner(theme, conv!),
               _composer(theme),
               if (_emojiOpen) EmojiPanel(onPick: _pickEmoji),
             ],
@@ -752,16 +808,48 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     ),
   );
 
+  /// Accept / Decline / Block for a message request someone sent me.
+  Widget _requestBanner(ThemeData theme, ChatConversation conv) => Container(
+    color: theme.colorScheme.surfaceContainerHigh,
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${conv.otherName} ${tr('wants to send you a message. They will not know you have seen it until you reply.')}',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          FilledButton(onPressed: () => unawaited(_answerRequest(accept: true)), child: Text(tr('Accept'))),
+          OutlinedButton(onPressed: () => unawaited(_answerRequest(accept: false)), child: Text(tr('Decline'))),
+          TextButton(onPressed: () => unawaited(_blockMember()), child: Text(tr('Block'))),
+        ]),
+      ],
+    ),
+  );
+
+  Widget _lockedNote(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    ),
+  );
+
   Widget _composer(ThemeData theme) {
     if (_conv?.otherChatAllowed == false) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Text(
-          tr("This member isn't accepting messages"),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-      );
+      return _lockedNote(theme, tr("This member isn't accepting messages"));
+    }
+    final conv = _conv;
+    if (conv != null && conv.isDeclinedByThem) {
+      return _lockedNote(theme, tr("This member isn't accepting messages from you."));
+    }
+    // A request allows one plain text message; after that the sender waits for the recipient.
+    final sentOne = (_messages ?? const <ChatMessage>[]).any((m) => m.senderId == _me && m.deletedAt == null);
+    if (conv != null && conv.isPendingOutgoing && sentOne) {
+      return _lockedNote(theme, tr('Your message request was sent. You can chat further once they accept.'));
     }
     final canSend = _input.text.trim().isNotEmpty && !_sending;
     return Padding(
@@ -769,7 +857,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (_editing == null)
+          if (_editing == null && !(conv?.isPendingOutgoing ?? false))
             IconButton(
               tooltip: tr('Send a photo'),
               onPressed: _sending ? null : _pickPhoto,

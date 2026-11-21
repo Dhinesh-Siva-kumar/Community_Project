@@ -58,7 +58,7 @@ class ChatInboxList extends ConsumerStatefulWidget {
   ConsumerState<ChatInboxList> createState() => _ChatInboxListState();
 }
 
-enum _InboxFilter { all, unread, online }
+enum _InboxFilter { all, unread, online, requests }
 
 class _ChatInboxListState extends ConsumerState<ChatInboxList> {
   final _query = TextEditingController();
@@ -97,22 +97,27 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
 
   @override
   Widget build(BuildContext context) {
-    final threads = ref.watch(chatConversationsProvider);
+    final showingRequests = _filter == _InboxFilter.requests;
+    final threads = ref.watch(showingRequests ? chatRequestsProvider : chatConversationsProvider);
+    final requestCount = ref.watch(chatRequestCountProvider).value ?? 0;
     final q = _query.text.trim().toLowerCase();
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(chatConversationsProvider.future),
+      onRefresh: () {
+        ref.invalidate(chatRequestCountProvider);
+        return ref.refresh((showingRequests ? chatRequestsProvider : chatConversationsProvider).future);
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         children: [
           AsyncSection<List<ChatConversation>>(
             value: threads,
-            onRetry: () => ref.invalidate(chatConversationsProvider),
+            onRetry: () => ref.invalidate(showingRequests ? chatRequestsProvider : chatConversationsProvider),
             data: (firstPage) {
               // The newest page replaces its own range; older pages already loaded stay below it.
               final ids = firstPage.map((c) => c.id).toSet();
               final items = [...firstPage, ..._older.where((c) => !ids.contains(c.id))];
-              if (items.isEmpty) {
+              if (items.isEmpty && !showingRequests && requestCount == 0) {
                 return EmptyHint(
                   message: tr('No conversations yet. Open a member\'s profile and tap Message to start one.'),
                   icon: Icons.chat_bubble_outline,
@@ -123,6 +128,7 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
                         _InboxFilter.all => true,
                         _InboxFilter.unread => t.unread > 0,
                         _InboxFilter.online => t.online,
+                        _InboxFilter.requests => true,
                       })
                   .where((t) => q.isEmpty || t.otherName.toLowerCase().contains(q) || (t.lastMessage ?? '').toLowerCase().contains(q))
                   .toList();
@@ -149,12 +155,16 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
                   alignment: Alignment.centerLeft,
                   child: Wrap(spacing: 8, children: [
                     for (final f in _InboxFilter.values)
+                      if (f != _InboxFilter.requests || requestCount > 0 || showingRequests)
                       ChoiceChip(
-                        label: Text(tr(switch (f) {
-                          _InboxFilter.all => 'All',
-                          _InboxFilter.unread => 'Unread',
-                          _InboxFilter.online => 'Online',
-                        })),
+                        label: Text(f == _InboxFilter.requests && requestCount > 0
+                            ? '${tr('Requests')} ($requestCount)'
+                            : tr(switch (f) {
+                                _InboxFilter.all => 'All',
+                                _InboxFilter.unread => 'Unread',
+                                _InboxFilter.online => 'Online',
+                                _InboxFilter.requests => 'Requests',
+                              })),
                         selected: _filter == f,
                         onSelected: (_) => setState(() => _filter = f),
                       ),
@@ -164,10 +174,13 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
                 if (shown.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(tr('No conversations match your search.'), textAlign: TextAlign.center),
+                    child: Text(
+                      showingRequests ? tr('No message requests.') : tr('No conversations match your search.'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 for (final t in shown) _InboxRow(thread: t, basePath: widget.basePath),
-                if (_hasMore && firstPage.length >= chatInboxPageSize)
+                if (!showingRequests && _hasMore && firstPage.length >= chatInboxPageSize)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: TextButton(
@@ -226,7 +239,10 @@ class _InboxRow extends ConsumerWidget {
         ),
         onTap: () async {
           await context.push('$basePath/${Uri.encodeComponent(t.id)}', extra: t.otherName);
-          ref.invalidate(chatConversationsProvider);
+          ref
+            ..invalidate(chatConversationsProvider)
+            ..invalidate(chatRequestsProvider)
+            ..invalidate(chatRequestCountProvider);
         },
       ),
     );
