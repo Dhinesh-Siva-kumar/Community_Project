@@ -877,7 +877,7 @@ export async function addComment(postId: string, userId: string, content: string
     const commentCount = await countComments(postId);
     emitToPost(postId, 'comment:created', { comment: result, commentCount, actorId: userId });
     if (post['status'] === 'APPROVED') {
-      emitToCommunity(post['community_id'] as string, 'post:comments', { postId, commentCount });
+      emitToCommunity(post['community_id'] as string, 'post:comments', { postId, commentCount, actorId: userId });
     }
   });
   return result;

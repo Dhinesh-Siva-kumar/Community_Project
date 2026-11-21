@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/json_utils.dart';
 import '../../../../core/widgets/paged_list.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../feed/data/repositories/feed_repository_impl.dart';
 import '../../../feed/domain/entities/post.dart';
 import '../../../feed/domain/repositories/feed_repository.dart';
 import '../../../feed/presentation/controllers/feed_controller.dart';
 import '../../../feed/presentation/controllers/post_actions.dart';
 import '../../../home/presentation/controllers/home_providers.dart';
+import '../../data/community_socket.dart';
 import '../../data/repositories/community_repository_impl.dart';
 import '../../domain/entities/community.dart';
 import '../../domain/repositories/community_repository.dart';
@@ -157,6 +160,44 @@ class CommunityPostsController extends _PagedPostsController {
   CommunityPostsController(this.communityId);
 
   final String communityId;
+
+  /// Joins the community's live room while this list is alive (see `CommunitySocket`).
+  @override
+  Future<Paged<Post>> build() {
+    final socket = ref.read(communitySocketProvider);
+    final myId = ref.read(currentUserProvider)?.id;
+    socket.joinCommunity(communityId);
+
+    final subs = <StreamSubscription<Object?>>[
+      socket.postCreated.listen((p) {
+        if (p.communityId != communityId) return;
+        updateItems((items) => items.any((x) => x.id == p.id) ? items : [p, ...items]);
+      }),
+      socket.postUpdated.listen((p) {
+        // The broadcast is viewer-neutral: keep this user's own like/save state.
+        replacePost(p.id, (old) => p.copyWith(isLiked: old.isLiked, isSaved: old.isSaved));
+      }),
+      socket.postRemoved.listen((id) => updateItems((items) => [for (final p in items) if (p.id != id) p])),
+      socket.postLikes.listen((e) {
+        // The actor's own toggleLike is already optimistic; don't fight it.
+        if (e.actorId == myId) return;
+        replacePost(e.postId, (p) => p.copyWith(likeCount: e.likeCount));
+      }),
+      socket.postComments.listen((e) {
+        if (e.actorId == myId) return; // the comment box already bumped it
+        replacePost(e.postId, (p) => p.copyWith(commentCount: e.commentCount));
+      }),
+      // Anything missed while offline.
+      socket.reconnections.listen((_) => unawaited(refresh())),
+    ];
+    ref.onDispose(() {
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
+      socket.leaveCommunity(communityId);
+    });
+    return fetchPage(1);
+  }
 
   @override
   Future<Paged<Post>> fetchPage(int page) => communities.communityPosts(communityId, page: page);
