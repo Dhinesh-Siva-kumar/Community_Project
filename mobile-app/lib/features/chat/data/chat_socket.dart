@@ -63,6 +63,31 @@ class ChatSocket {
 
   bool get isConnected => _socket?.connected ?? false;
 
+  final _binders = <void Function(io.Socket)>[];
+
+  /// Lets another feature (community group chat) attach its own events to this
+  /// connection. [binder] runs now if the socket exists and again for every new
+  /// socket (sign-out then sign-in builds a fresh one).
+  void bind(void Function(io.Socket socket) binder) {
+    _binders.add(binder);
+    final s = _socket;
+    if (s != null) binder(s);
+  }
+
+  /// Sends [event] with an ack; null while offline.
+  Future<Object?>? emitAck(String event, Map<String, dynamic> data) {
+    final socket = _socket;
+    if (socket == null || !socket.connected) return null;
+    final done = Completer<Object?>();
+    socket.emitWithAck(event, data, ack: (Object? res) => done.complete(res));
+    return done.future.timeout(const Duration(seconds: 10));
+  }
+
+  /// Fire-and-forget emit (typing hints); dropped while offline.
+  void emitQuiet(String event, Map<String, dynamic> data) {
+    if (isConnected) _socket!.emit(event, data);
+  }
+
   void connect() {
     if (_socket != null) return;
     final socket = io.io(
@@ -124,6 +149,9 @@ class ChatSocket {
       unawaited(_repo.unreadCount().then((_) {}, onError: (Object _) {}));
     });
 
+    for (final b in _binders) {
+      b(socket);
+    }
     _socket = socket..connect();
   }
 

@@ -4,6 +4,7 @@ import { AppError } from '../../middleware/errorHandler';
 import { verifySocketToken } from '../../services/notifications.gateway';
 import { SendMessageDto, ConversationIdDto } from './chat.dto';
 import * as chatService from './chat.service';
+import { registerCommunityChatHandlers } from '../community-chat/community-chat.gateway';
 
 let chatNs: Namespace | null = null;
 
@@ -11,6 +12,20 @@ const room = (userId: string): string => `user:${userId}`;
 
 export function emitToUser(userId: string, event: string, payload: unknown): void {
   chatNs?.to(room(userId)).emit(event, payload);
+}
+
+/** Emits to a Socket.IO room of the /chat namespace (used by community group chat: `cchat:<communityId>`). */
+export function emitToRoom(roomName: string, event: string, payload: unknown): void {
+  try {
+    chatNs?.to(roomName).emit(event, payload);
+  } catch (err) {
+    console.error('[Chat] room emit failed:', event, err);
+  }
+}
+
+/** Removes one user's sockets from a room (they left a community / were banned from its chat). */
+export function evictFromRoom(userId: string, roomName: string): void {
+  chatNs?.in(room(userId)).socketsLeave(roomName);
 }
 
 // Presence lives in memory: O(1) reads instead of asking Socket.IO to enumerate sockets on every list/search call.
@@ -27,7 +42,9 @@ export function isUserOnline(userId: string): boolean {
   return onlineIds.has(userId);
 }
 
-type Ack = (res: { ok: boolean; data?: unknown; error?: string; code?: string }) => void;
+export type Ack = (res: { ok: boolean; data?: unknown; error?: string; code?: string }) => void;
+export type SocketLimiter = (kind: 'send' | 'read' | 'typing') => boolean;
+export type Responder = (ack: Ack | undefined, fn: () => Promise<unknown>) => Promise<void>;
 
 // Runs a handler and reports the outcome through the client's ack callback;
 // every handler re-validates input and re-checks participation in the service.
@@ -89,6 +106,9 @@ export function initChatGateway(io: SocketIOServer): void {
     });
 
     const allow = makeSocketLimiter();
+
+    // Community group chat events (cchat:*) share this connection and its rate budget.
+    registerCommunityChatHandlers(socket, allow, respond);
 
     socket.on('chat:send', (payload: unknown, ack?: Ack) => {
       void respond(ack, async () => {

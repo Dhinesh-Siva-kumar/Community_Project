@@ -1005,3 +1005,205 @@ test('community sockets: posts, comments and likes arrive live to members; outsi
     await new Promise((r) => httpServer.close(r));
   }
 });
+
+// ── community group chat ─────────────────────────────────────────────────
+// The whole suite shares one client IP and the per-IP API limiter allows 200 requests/minute; the community chat
+// tests make many calls, so they start from a fresh budget (test-only: the limiter itself is untouched).
+async function freshApiBudget() {
+  const { apiLimiter } = await import('../src/middleware/rateLimiter');
+  for (const ip of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) await apiLimiter.resetKey(ip);
+}
+async function mkChatCommunity(ownerId: string, extra: Record<string, unknown> = {}) {
+  return mkCommunity(ownerId, { status: 'APPROVED', is_active: true, is_global: true, is_private: false, ...extra });
+}
+async function addMember(communityId: string, userId: string) {
+  await db('community_members').insert({ community_id: communityId, user_id: userId });
+}
+
+test('community chat: only members (and admins) can use it; read-only and disabled communities refuse', async () => {
+  await freshApiBudget();
+  const owner = await mkUser('ccowner');
+  const member = await mkUser('ccmember');
+  const outsider = await mkUser('ccout');
+  const admin = await mkUser('ccadmin', { role: 'ADMIN' });
+  const cid = await mkChatCommunity(owner.id);
+  await addMember(cid, owner.id);
+  await addMember(cid, member.id);
+
+  const sent = await api('POST', `/community-chat/communities/${cid}/messages`, member.token, { text: 'hello room' });
+  assert.equal(sent.status, 201);
+  assert.equal((sent.json['sender'] as { id: string }).id, member.id);
+
+  assert.equal((await api('GET', `/community-chat/communities/${cid}/messages`, outsider.token)).status, 403);
+  assert.equal((await api('POST', `/community-chat/communities/${cid}/messages`, outsider.token, { text: 'x' })).status, 403);
+  assert.equal((await api('GET', `/community-chat/communities/${cid}/messages`, admin.token)).status, 200);
+
+  const list = await api('GET', `/community-chat/communities/${cid}/messages`, member.token);
+  assert.equal((list.json as unknown as unknown[]).length, 1);
+
+  // The official read-only community has no chat at all.
+  const ro = await mkChatCommunity(owner.id, { is_readonly: true });
+  await addMember(ro, member.id);
+  assert.equal((await api('GET', `/community-chat/communities/${ro}/messages`, member.token)).status, 404);
+  assert.equal((await api('GET', `/community-chat/communities/${ro}/state`, member.token)).json['available'], false);
+
+  // Only the owner/admin can switch chat off; members then get 403.
+  assert.equal((await api('PUT', `/community-chat/communities/${cid}/settings`, member.token, { chatEnabled: false })).status, 403);
+  assert.equal((await api('PUT', `/community-chat/communities/${cid}/settings`, owner.token, { chatEnabled: false })).status, 200);
+  assert.equal((await api('GET', `/community-chat/communities/${cid}/messages`, member.token)).status, 403);
+  assert.equal((await api('GET', `/community-chat/communities/${cid}/state`, owner.token)).json['isModerator'], true);
+  assert.equal((await api('PUT', `/community-chat/communities/${cid}/settings`, owner.token, { chatEnabled: true })).status, 200);
+});
+
+test('community chat: replies, mentions, idempotent clientId, edit and moderated delete', async () => {
+  await freshApiBudget();
+  const owner = await mkUser('cc2owner');
+  const a = await mkUser('cc2a');
+  const b = await mkUser('cc2b');
+  const outsider = await mkUser('cc2out');
+  const cid = await mkChatCommunity(owner.id);
+  for (const u of [owner, a, b]) await addMember(cid, u.id);
+  const url = `/community-chat/communities/${cid}/messages`;
+
+  const first = await api('POST', url, a.token, { text: 'first', clientId: 'client-key-0001' });
+  const again = await api('POST', url, a.token, { text: 'first', clientId: 'client-key-0001' });
+  assert.equal(first.json['id'], again.json['id'], 'a retried send must not post twice');
+
+  const reply = await api('POST', url, b.token, { text: 'replying', replyToId: first.json['id'], mentionIds: [a.id] });
+  assert.equal(reply.status, 201);
+  assert.equal((reply.json['replyTo'] as { text: string }).text, 'first');
+  assert.deepEqual(reply.json['mentionIds'], [a.id]);
+
+  assert.equal((await api('POST', url, b.token, { text: 'x', mentionIds: [outsider.id] })).status, 400, 'non-members cannot be mentioned');
+  assert.equal((await api('POST', url, b.token, { text: 'x', replyToId: '00000000-0000-4000-8000-000000000000' })).status, 404);
+
+  const edited = await api('PATCH', `${url}/${reply.json['id']}`, b.token, { text: 'edited reply' });
+  assert.equal(edited.status, 200);
+  assert.ok(edited.json['editedAt']);
+  assert.equal((await api('PATCH', `${url}/${reply.json['id']}`, a.token, { text: 'hijack' })).status, 404);
+
+  // A member can't delete someone else's message; the owner can, and it is marked as moderated.
+  assert.equal((await api('DELETE', `${url}/${first.json['id']}`, b.token)).status, 404);
+  const removed = await api('DELETE', `${url}/${first.json['id']}`, owner.token);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.json['text'], '');
+  assert.equal(removed.json['deletedByModerator'], true);
+});
+
+test('community chat: unread counts, read cursor, seen-by and mute', async () => {
+  await freshApiBudget();
+  const owner = await mkUser('cc3owner');
+  const a = await mkUser('cc3a');
+  const b = await mkUser('cc3b');
+  const cid = await mkChatCommunity(owner.id);
+  for (const u of [owner, a, b]) await addMember(cid, u.id);
+  const base = `/community-chat/communities/${cid}`;
+  const byCommunity = async (token: string) =>
+    (await api('GET', '/community-chat/unread-count', token)).json['byCommunity'] as Record<string, { unread: number; mentions: number }>;
+
+  const msg = await api('POST', `${base}/messages`, a.token, { text: 'anyone there?', mentionIds: [b.id] });
+  const roomB = (await byCommunity(b.token))[cid];
+  assert.equal(roomB.unread, 1);
+  assert.equal(roomB.mentions, 1);
+  // The sender's own message is never unread for them.
+  assert.equal((await byCommunity(a.token))[cid], undefined);
+
+  assert.equal((await api('POST', `${base}/read`, b.token)).status, 200);
+  assert.equal((await byCommunity(b.token))[cid], undefined);
+
+  const seen = await api('GET', `${base}/messages/${msg.json['id']}/seen`, a.token);
+  assert.deepEqual((seen.json as unknown as Array<{ id: string }>).map((m) => m.id), [b.id]);
+  // Others can't see who saw a message they did not send.
+  assert.equal((await api('GET', `${base}/messages/${msg.json['id']}/seen`, b.token)).status, 404);
+  const mine = await api('GET', `${base}/messages`, a.token);
+  assert.equal((mine.json as unknown as Array<{ seenCount: number }>)[0].seenCount, 1);
+
+  // Muting removes the room from the badge total.
+  assert.equal((await api('PUT', `${base}/mute`, owner.token, { muted: true })).status, 200);
+  await api('POST', `${base}/messages`, a.token, { text: 'second' });
+  assert.equal((await api('GET', '/community-chat/unread-count', owner.token)).json['count'], 0);
+});
+
+test('community chat: removed-from-chat and departed members lose access; owner cannot be removed', async () => {
+  await freshApiBudget();
+  const owner = await mkUser('cc4owner');
+  const a = await mkUser('cc4a');
+  const b = await mkUser('cc4b');
+  const cid = await mkChatCommunity(owner.id);
+  for (const u of [owner, a, b]) await addMember(cid, u.id);
+  const base = `/community-chat/communities/${cid}`;
+
+  assert.equal((await api('POST', `${base}/members/${a.id}/chat-ban`, b.token)).status, 403, 'members cannot moderate');
+  assert.equal((await api('POST', `${base}/members/${owner.id}/chat-ban`, owner.token)).status, 400);
+  assert.equal((await api('POST', `${base}/members/${a.id}/chat-ban`, owner.token)).status, 200);
+  assert.equal((await api('POST', `${base}/messages`, a.token, { text: 'still here?' })).status, 403);
+  assert.equal((await api('GET', `${base}/messages`, a.token)).status, 403);
+  assert.equal((await api('DELETE', `${base}/members/${a.id}/chat-ban`, owner.token)).status, 200);
+  assert.equal((await api('POST', `${base}/messages`, a.token, { text: 'back' })).status, 201);
+
+  // Leaving the community closes the chat for that member.
+  assert.equal((await api('POST', `/communities/${cid}/leave`, b.token)).status < 300, true);
+  assert.equal((await api('GET', `${base}/messages`, b.token)).status, 403);
+});
+
+test('community chat sockets: members get messages live, typing and read events; outsiders and leavers get nothing', async () => {
+  await freshApiBudget();
+  const { io: connect } = await import('socket.io-client');
+  const { createSocketIOServer } = await import('../src/services/notifications.gateway');
+  const { initChatGateway } = await import('../src/modules/chat/chat.gateway');
+  const http = await import('http');
+
+  const owner = await mkUser('cc5owner');
+  const a = await mkUser('cc5a');
+  const b = await mkUser('cc5b');
+  const outsider = await mkUser('cc5out');
+  const cid = await mkChatCommunity(owner.id);
+  for (const u of [owner, a, b]) await addMember(cid, u.id);
+
+  const httpServer = http.createServer();
+  initChatGateway(createSocketIOServer(httpServer));
+  await new Promise<void>((r) => httpServer.listen(0, r));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/chat`;
+  const open = (token: string) => new Promise<ReturnType<typeof connect>>((resolve, reject) => {
+    const s = connect(url, { auth: { token }, transports: ['websocket'] });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+  const sockA = await open(a.token);
+  const sockB = await open(b.token);
+  const sockOut = await open(outsider.token);
+  const outsiderEvents: string[] = [];
+  sockOut.onAny((e) => outsiderEvents.push(e));
+
+  try {
+    assert.equal((await sockA.emitWithAck('cchat:join', { communityId: cid })).ok, true);
+    assert.equal((await sockB.emitWithAck('cchat:join', { communityId: cid })).ok, true);
+    assert.equal((await sockOut.emitWithAck('cchat:join', { communityId: cid })).ok, false);
+    assert.equal((await sockOut.emitWithAck('cchat:send', { communityId: cid, text: 'intrude' })).ok, false);
+
+    const gotMessage = new Promise<{ text: string }>((r) => sockB.once('cchat:message', r));
+    const ack = await sockA.emitWithAck('cchat:send', { communityId: cid, text: 'live room hello', clientId: 'sock-key-0001' });
+    assert.equal(ack.ok, true);
+    assert.equal((await gotMessage).text, 'live room hello');
+
+    const gotTyping = new Promise<{ userId: string; typing: boolean }>((r) => sockB.once('cchat:typing', r));
+    sockA.emit('cchat:typing', { communityId: cid, typing: true });
+    assert.equal((await gotTyping).userId, a.id);
+
+    const gotRead = new Promise<{ readerId: string }>((r) => sockA.once('cchat:read', r));
+    assert.equal((await sockB.emitWithAck('cchat:read', { communityId: cid })).ok, true);
+    assert.equal((await gotRead).readerId, b.id);
+
+    // After leaving the community, B's socket is evicted from the room and stops receiving.
+    assert.equal((await api('POST', `/communities/${cid}/leave`, b.token)).status < 300, true);
+    const bEvents: string[] = [];
+    sockB.onAny((e) => bEvents.push(e));
+    await sockA.emitWithAck('cchat:send', { communityId: cid, text: 'after b left' });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(bEvents.filter((e) => e === 'cchat:message'), []);
+    assert.deepEqual(outsiderEvents, []);
+  } finally {
+    sockA.close(); sockB.close(); sockOut.close();
+    await new Promise((r) => httpServer.close(r));
+  }
+});

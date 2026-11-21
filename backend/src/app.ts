@@ -33,6 +33,7 @@ import analyticsRouter from './modules/analytics/analytics.router';
 import studentConnectRouter from './modules/student-connect/student-connect.router';
 import translationRouter from './modules/translation/translation.router';
 import chatRouter from './modules/chat/chat.router';
+import communityChatRouter from './modules/community-chat/community-chat.router';
 import reelsRouter from './modules/reels/reels.router';
 
 const app = express();
@@ -129,6 +130,7 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api/student-connect', studentConnectRouter);
 app.use('/api/translation', translationRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/community-chat', communityChatRouter);
 app.use('/api/reels', reelsRouter);
 // OTP standalone endpoints were at /api/send-otp and /api/verify-otp in NestJS
 app.use('/api', otpRouter);

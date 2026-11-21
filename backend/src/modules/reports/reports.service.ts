@@ -16,10 +16,11 @@ const TARGET_TABLE: Record<CreateReportDtoType['targetType'], string> = {
   REEL: 'reels',
   REEL_COMMENT: 'reel_comments',
   CHAT_MESSAGE: 'chat_messages',
+  COMMUNITY_CHAT_MESSAGE: 'community_chat_messages',
 };
 
 // Reels and their comments are soft-deleted, so "exists" has to mean "not deleted".
-const SOFT_DELETED_TARGETS = new Set<string>(['REEL', 'REEL_COMMENT', 'CHAT_MESSAGE']);
+const SOFT_DELETED_TARGETS = new Set<string>(['REEL', 'REEL_COMMENT', 'CHAT_MESSAGE', 'COMMUNITY_CHAT_MESSAGE']);
 
 export async function createReport(reporterId: string, dto: CreateReportDtoType) {
   const table = TARGET_TABLE[dto.targetType];
@@ -40,6 +41,14 @@ export async function createReport(reporterId: string, dto: CreateReportDtoType)
     if (!inConversation || m.sender_id === reporterId) {
       throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
     }
+  }
+
+  // Group chat messages can be reported by any other member of that community's chat.
+  if (dto.targetType === 'COMMUNITY_CHAT_MESSAGE') {
+    const m = target as { community_id: string; sender_id: string };
+    const member = m.sender_id !== reporterId
+      && await db('community_members').where({ community_id: m.community_id, user_id: reporterId }).first('id');
+    if (!member) throw new AppError(404, `${dto.targetType} not found`, 'REPORT_TARGET_NOT_FOUND');
   }
 
   const existing = await db('reports')
@@ -94,8 +103,9 @@ async function resolveTargetLabel(targetType: string, targetId: string): Promise
       const caption = String(row.caption ?? '').slice(0, 80);
       return caption || `Reel by ${row.display_name ?? row.user_name ?? 'a member'}`;
     }
-    case 'CHAT_MESSAGE': {
-      const row = await db('chat_messages').where({ id: targetId }).first('body', 'attachment_type', 'attachment_name');
+    case 'CHAT_MESSAGE':
+    case 'COMMUNITY_CHAT_MESSAGE': {
+      const row = await db(TARGET_TABLE[targetType as keyof typeof TARGET_TABLE]).where({ id: targetId }).first('body', 'attachment_type', 'attachment_name');
       if (!row) return null;
       const body = String(row.body ?? '').slice(0, 80);
       if (body) return body;

@@ -210,7 +210,9 @@ export type NotificationType =
   | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE'
   | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED'
   // One-to-one chat
-  | 'CHAT_MESSAGE';
+  | 'CHAT_MESSAGE'
+  // Community group chat: someone @mentioned you
+  | 'COMMUNITY_CHAT_MENTION';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -228,7 +230,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
-  'CHAT_MESSAGE',
+  'CHAT_MESSAGE', 'COMMUNITY_CHAT_MENTION',
 ];
 
 export interface NotificationPreferences {
@@ -1065,6 +1067,45 @@ export interface SharedReelCard {
   user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
 
+/** One message of a community's group chat (`/api/community-chat`). */
+export interface CommunityChatMessage {
+  id: string;
+  communityId: string;
+  senderId: string;
+  sender: { id: string; displayName: string | null; avatar: string | null };
+  text: string;
+  createdAt: string;
+  replyToId?: string | null;
+  /** Snippet of the message this one answers (blank text once that message was deleted). */
+  replyTo?: { id: string; senderId: string; senderName: string | null; text: string; attachmentType: string | null; deleted: boolean } | null;
+  mentionIds: string[];
+  /** The @mentioned members with their names, for highlighting. */
+  mentions?: Array<{ id: string; displayName: string | null }>;
+  attachment?: ChatAttachment | null;
+  sharedReel?: SharedReelCard | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  /** Removed by the community owner/an admin rather than the sender. */
+  deletedByModerator?: boolean;
+  /** How many other members have read up to this message (only filled for the viewer's own messages). */
+  seenCount: number;
+  clientId?: string | null;
+}
+
+/** GET /community-chat/communities/:id/state: drives the Chat tab. */
+export interface CommunityChatState {
+  available: boolean;
+  reason: 'NOT_AVAILABLE' | 'NOT_MEMBER' | 'BANNED' | 'DISABLED' | null;
+  chatEnabled: boolean;
+  isModerator: boolean;
+  muted: boolean;
+  unread: number;
+  mentions: number;
+}
+
+export interface CommunityChatMentionable { id: string; displayName: string | null; userName: string; avatar: string | null }
+export interface CommunityChatSeen { id: string; displayName: string | null; avatar: string | null; seenAt: string }
+
 /** One row of GET /users/members/suggestions. */
 export interface MemberSuggestion extends Pick<MemberPreview, 'id' | 'displayName' | 'userName' | 'avatar' | 'occupation'> {
   sharedCommunities: number;
@@ -1183,7 +1224,7 @@ export interface AdminCourse {
   studentCount: number;
 }
 
-export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT' | 'CHAT_MESSAGE';
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT' | 'CHAT_MESSAGE' | 'COMMUNITY_CHAT_MESSAGE';
 export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
 
 export interface Report {

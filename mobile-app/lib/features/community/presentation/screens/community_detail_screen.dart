@@ -16,6 +16,7 @@ import '../../../../core/widgets/network_image_box.dart';
 import '../../../../core/widgets/paged_list.dart';
 import '../../../../core/widgets/reason_dialog.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../community_chat/data/community_chat_socket.dart';
 import '../../../feed/data/repositories/feed_repository_impl.dart';
 import '../../../feed/domain/entities/post.dart';
 import '../../../feed/presentation/widgets/post_card.dart';
@@ -137,6 +138,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final userId = ref.watch(currentUserProvider.select((u) => u?.id));
     final owner = c.isOwnedBy(userId);
     final canPost = !admin && (c.isJoined || owner);
+    final chat = ref.watch(communityChatStateProvider(c.id)).value;
     final tabs = admin ? const ['Posts', 'Members', 'About'] : const ['Posts', 'My posts', 'Members', 'About'];
 
     return DefaultTabController(
@@ -150,6 +152,19 @@ class _LoadedState extends ConsumerState<_Loaded> {
               icon: const Icon(Icons.share_outlined),
               onPressed: () => shareItem(context, ShareType.community, c.id, title: c.name),
             ),
+            if (chat != null && chat.visible)
+              IconButton(
+                tooltip: tr('Community chat'),
+                icon: Badge(
+                  isLabelVisible: chat.available && !chat.muted && chat.unread > 0,
+                  label: Text(chat.unread > 99 ? '99+' : '${chat.unread}'),
+                  child: const Icon(Icons.forum_outlined),
+                ),
+                onPressed: () async {
+                  await context.push(admin ? AppRoutes.adminCommunityChat(c.id) : AppRoutes.communityChat(c.id), extra: c.name);
+                  if (context.mounted) ref.invalidate(communityChatStateProvider(c.id));
+                },
+              ),
             if (admin) ...[
               IconButton(tooltip: tr('Edit'), onPressed: _adminEdit, icon: const Icon(Icons.edit_outlined)),
               IconButton(tooltip: tr('Delete'), onPressed: _adminDelete, icon: const Icon(Icons.delete_outline)),

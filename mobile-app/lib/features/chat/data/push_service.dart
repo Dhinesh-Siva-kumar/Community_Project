@@ -16,11 +16,12 @@ import 'chat_repository.dart';
 /// notification is tapped. A silent no-op unless the build sets
 /// `PUSH_ENABLED=true` (see [AppConfig.pushEnabled]) and Firebase is set up.
 class PushService {
-  PushService(this._config, this._repo, this._openConversation);
+  PushService(this._config, this._repo, this._openConversation, [this._openCommunityChat]);
 
   final AppConfig _config;
   final ChatRepository _repo;
   final void Function(String conversationId) _openConversation;
+  final void Function(String communityId)? _openCommunityChat;
 
   String? _token;
   bool _started = false;
@@ -67,6 +68,11 @@ class PushService {
   }
 
   void _onOpened(RemoteMessage m) {
+    if (m.data['type'] == 'COMMUNITY_CHAT') {
+      final community = m.data['communityId'];
+      if (community is String && community.isNotEmpty) _openCommunityChat?.call(community);
+      return;
+    }
     if (m.data['type'] != 'CHAT_MESSAGE') return;
     final id = m.data['conversationId'];
     if (id is String && id.isNotEmpty) _openConversation(id);
@@ -102,6 +108,11 @@ final pushServiceProvider = Provider<PushService>((ref) {
           (ref.read(currentUserProvider)?.isAdmin ?? false)
               ? AppRoutes.adminMessageThread(id)
               : AppRoutes.messageThread(id),
+        ),
+    (id) => ref.read(routerProvider).push(
+          (ref.read(currentUserProvider)?.isAdmin ?? false)
+              ? AppRoutes.adminCommunityChat(id)
+              : AppRoutes.communityChat(id),
         ),
   );
   ref.listen(currentUserProvider, (prev, user) {

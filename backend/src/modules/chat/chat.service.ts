@@ -325,7 +325,7 @@ async function mapMessages(rows: Row[]) {
   return rows.map((r) => mapMessage(r, reels));
 }
 
-function attachmentPreview(type?: string, name?: string): string {
+export function attachmentPreview(type?: string, name?: string): string {
   if (type === 'video') return '🎥 Video';
   if (type === 'file') return `📄 ${truncateText(name ?? 'Document', 60)}`;
   return '📷 Photo';
@@ -336,7 +336,7 @@ function attachmentPreview(type?: string, name?: string): string {
  * not already attached to another message, and its real type must match what the client claims.
  * Size and MIME come from the server's own copy of the file.
  */
-async function assertPrivateAttachment(
+export async function assertPrivateAttachment(
   userId: string,
   ref: string,
   type: 'video' | 'file',
@@ -349,7 +349,8 @@ async function assertPrivateAttachment(
   const owned = await db('upload_ownership').where({ path: ref, user_id: userId }).first();
   if (!owned) throw new AppError(400, 'One or more files were not uploaded by you', 'UPLOAD_NOT_OWNED');
   // One file, one message: deleting a message removes its file, so it must not be shared.
-  const used = await db('chat_messages').where({ attachment_url: ref }).first('id');
+  const used = await db('chat_messages').where({ attachment_url: ref }).first('id')
+    ?? await db('community_chat_messages').where({ attachment_url: ref }).first('id');
   if (used) throw new AppError(409, 'Attachment already sent', 'CHAT_ATTACHMENT_USED');
   return { size: info.size, mime: info.mime, thumb: type === 'video' ? await takeVideoThumbnail(file) : null };
 }
@@ -554,9 +555,10 @@ export async function editMessage(userId: string, conversationId: string, messag
 }
 
 /** Deletes a chat photo (and its ownership row) once no message references it any more. */
-async function removeChatPhotoIfUnused(ref: unknown): Promise<void> {
+export async function removeChatPhotoIfUnused(ref: unknown): Promise<void> {
   if (typeof ref !== 'string' || !ref.startsWith('/uploads/chat/')) return;
-  const stillUsed = await db('chat_messages').where({ attachment_url: ref }).first('id');
+  const stillUsed = await db('chat_messages').where({ attachment_url: ref }).first('id')
+    ?? await db('community_chat_messages').where({ attachment_url: ref }).first('id');
   if (stillUsed) return;
   deleteUploadedFile(ref);
   await db('upload_ownership').where({ path: ref }).del();
@@ -748,7 +750,9 @@ export async function unregisterDevice(userId: string, token: string) {
 
 /** Resolves the stored file behind a message's private attachment, or null (missing, deleted, not private). */
 export async function getAttachmentFile(messageId: string) {
-  const row = await db('chat_messages').where({ id: messageId }).first() as Row | undefined;
+  // Message ids are uuids, so the same signed link also serves community group chat attachments.
+  const row = (await db('chat_messages').where({ id: messageId }).first()
+    ?? await db('community_chat_messages').where({ id: messageId }).first()) as Row | undefined;
   if (!row || row['deleted_at']) return null;
   const file = chatFileFromRef(row['attachment_url']);
   if (!file) return null;

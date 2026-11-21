@@ -23,6 +23,7 @@ import '../../features/community/presentation/screens/community_form_screen.dart
 import '../../features/community/presentation/screens/community_list_screen.dart';
 import '../../features/community/presentation/screens/create_post_screen.dart';
 import '../../features/community/presentation/screens/my_posts_screen.dart';
+import '../../features/community_chat/presentation/community_chat_screen.dart';
 import '../../features/feed/domain/entities/post.dart';
 import '../../features/feed/presentation/screens/post_detail_screen.dart';
 import '../../features/greeting/presentation/greeting_screen.dart';
@@ -94,6 +95,8 @@ abstract final class AppRoutes {
 
   static String communityDetail(String id) => '/community/${Uri.encodeComponent(id)}';
   static const newCommunity = '/community/new';
+  static String communityChat(String id) => '${communityDetail(id)}/chat';
+  static String adminCommunityChat(String id) => '${adminCommunityDetail(id)}/chat';
   static String adminCommunityDetail(String id) => '/admin/community/${Uri.encodeComponent(id)}';
   static const adminNewCommunity = '/admin/community/new';
   static String adminUserDetail(String id) => '/admin/users/${Uri.encodeComponent(id)}';
@@ -236,6 +239,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!, admin: true),
         routes: [
           GoRoute(
+            path: 'chat',
+            builder: (_, state) =>
+                CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
+          ),
+          GoRoute(
             path: 'edit',
             builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?, admin: true),
           ),
@@ -245,6 +253,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/community/:id',
         builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!),
         routes: [
+          GoRoute(
+            path: 'chat',
+            builder: (_, state) =>
+                CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
+          ),
           GoRoute(
             path: 'edit',
             builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?),

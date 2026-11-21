@@ -420,6 +420,17 @@
           }
         </button>
 
+        @if (showChatTab()) {
+          <button class="cd-tab-btn cd-tab-btn--chat" role="tab" [class.cd-tab-btn--active]="displayTab() === 'chat'"
+            (click)="setTab('chat')" [attr.aria-selected]="displayTab() === 'chat'">
+            <i class="bi bi-chat-square-text-fill"></i>
+            <span class="cd-tab-label">{{ 'communityChat.tab' | translate }}</span>
+            @if (chatUnread() > 0 && !chatState()?.muted) {
+              <span class="cd-tab-badge cd-tab-badge--posts" [attr.aria-label]="chatUnread() + ' unread'">{{ chatUnread() > 99 ? '99+' : chatUnread() }}</span>
+            }
+          </button>
+        }
+
         @if (showHelpTab()) {
           <button class="cd-tab-btn cd-tab-btn--help" role="tab" [class.cd-tab-btn--active]="displayTab() === 'help'"
             (click)="setTab('help')" [attr.aria-selected]="displayTab() === 'help'">
@@ -2086,6 +2097,33 @@
             </div>
 
           </div>
+        </div>
+      }
+
+      <!-- ══════════════════════════════════════════════════════
+           CHAT TAB — the community's group chat
+      ══════════════════════════════════════════════════════════ -->
+      @case ('chat') {
+        <div class="tab-enter" data-tab-panel="chat">
+          <ng-container [ngTemplateOutlet]="communityTabs"></ng-container>
+          <span class="cd-tab-panel-start" aria-hidden="true"></span>
+
+          @if (chatState(); as chat) {
+            @if (chat.available || chat.reason === 'BANNED') {
+              <div class="cd-chat-host">
+                <app-community-chat [communityId]="communityId()" [state]="chat" (stateChange)="onChatStateChange($event)" />
+              </div>
+            } @else {
+              <div class="cd-surface-card cd-chat-off">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                <h3>{{ 'communityChat.offTitle' | translate }}</h3>
+                <p>{{ (chat.isModerator ? 'communityChat.ownerTurnOn' : 'communityChat.offBody') | translate }}</p>
+                @if (chat.isModerator) {
+                  <button type="button" class="btn btn-primary" (click)="turnChatOn()">{{ 'communityChat.turnOn' | translate }}</button>
+                }
+              </div>
+            }
+          }
         </div>
       }
 

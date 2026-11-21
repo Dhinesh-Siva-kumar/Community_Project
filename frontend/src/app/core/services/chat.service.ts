@@ -82,12 +82,29 @@ export class ChatService {
     this.refreshUnread().subscribe({ error: () => {} });
   }
 
+  private socketBinders: Array<(socket: Socket) => void> = [];
+
+  /**
+   * Lets another service (community group chat) attach its own listeners to this `/chat` connection instead of opening
+   * a second socket. Runs now when the socket exists, and again every time a new socket is created (e.g. after sign-in).
+   */
+  bindSocket(binder: (socket: Socket) => void): void {
+    this.socketBinders.push(binder);
+    if (this.socket) binder(this.socket);
+  }
+
+  /** The live socket, or null while signed out. */
+  get liveSocket(): Socket | null {
+    return this.socket;
+  }
+
   private connect(): void {
     if (this.socket) return;
     this.socket = io(`${environment.wsUrl}/chat`, {
       auth: (cb) => cb({ token: this.auth.getAccessToken() }),
       transports: ['websocket', 'polling'],
     });
+    for (const bind of this.socketBinders) bind(this.socket);
 
     // First connect and every reconnect: catch up on anything missed offline.
     this.socket.on('connect', () => {

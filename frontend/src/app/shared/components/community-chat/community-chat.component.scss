@@ -1,0 +1,61 @@
+@use '../../../../assets/styles/index' as *;
+
+// The base look (bubbles, composer, menus, attachments) comes from chat-thread.component.scss, which this
+// component also loads; only what a group chat adds is styled here.
+:host { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
+.cc { position: relative; border: 1px solid $color-border; border-radius: $radius-lg; overflow: hidden; }
+
+.cc__head { gap: 12px; }
+.cc__head-icon { font-size: 1.3rem; color: $color-primary-dark; }
+
+.cc__row { align-items: flex-end; gap: 8px; max-width: min(86%, 620px); }
+.cc__avatar {
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  font-family: $font-family-header; font-weight: 700; font-size: 12px; color: $color-on-primary; background: $gradient-primary; text-decoration: none;
+  img { width: 100%; height: 100%; object-fit: cover; }
+  &--hidden { visibility: hidden; }
+  &--sm { width: 26px; height: 26px; font-size: 11px; }
+}
+.cc__sender { font-size: 12px; font-weight: 700; color: $color-primary-dark; text-decoration: none; margin: 0 4px 2px; &:hover { text-decoration: underline; } }
+
+.cc__quote {
+  display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; cursor: pointer;
+  margin: 0 0 6px; padding: 4px 8px; border: 0; border-left: 3px solid $color-primary-dark; border-radius: 6px;
+  background: rgba(0, 0, 0, .05); color: inherit; font: inherit; font-size: 12px;
+}
+.cc__quote-name { font-weight: 700; }
+.cc__quote-text { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+
+.cc__mention { font-weight: 700; color: $color-primary-dark; &--me { background: $color-primary-light; border-radius: 4px; padding: 0 2px; } }
+.cc__bubble--mention { box-shadow: 0 0 0 2px $color-primary-dark; }
+:host ::ng-deep .cc__flash .ct__bubble { animation: cc-flash 1.4s ease-out; }
+@keyframes cc-flash { 0%, 40% { box-shadow: 0 0 0 3px $color-primary-dark; } 100% { box-shadow: none; } }
+
+.cc__seen { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; font-size: 10.5px; }
+
+.cc__replybar {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 4px 4px 10px;
+  border-left: 3px solid $color-primary-dark; border-radius: 6px; background: $color-bg-hover; font-size: 12.5px; color: $color-text-body;
+}
+.cc__replybar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; strong { margin-right: 6px; } }
+
+.cc__mentions {
+  list-style: none; margin: 0 0 8px; padding: 4px; max-height: 220px; overflow-y: auto;
+  background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg; box-shadow: $shadow-4;
+  li { margin: 0; }
+  button {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: $radius-md;
+    background: transparent; color: $color-text-body; font-size: 13px; text-align: left; cursor: pointer;
+    &:hover, &.cc__mentions-on { background: $color-bg-hover; color: $color-text-primary; }
+  }
+}
+
+.cc__seen-panel { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .35); }
+.cc__seen-card {
+  width: min(360px, 100%); max-height: 70%; overflow-y: auto; padding: 8px 12px 12px; background: $color-bg-card; border-radius: $radius-lg; box-shadow: $shadow-4;
+  header { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; time { margin-left: auto; font-size: 11px; color: $color-text-muted; } }
+}
+.cc__seen-name { font-weight: 600; color: $color-text-primary; }
+.cc__seen-empty { margin: 12px 0; text-align: center; font-size: 13px; color: $color-text-muted; }

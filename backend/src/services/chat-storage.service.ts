@@ -243,7 +243,10 @@ async function sweepPhotos(cutoff: number): Promise<number> {
     }
   }
   if (old.length === 0) return 0;
-  const used = new Set(await db('chat_messages').whereIn('attachment_url', old).pluck('attachment_url') as string[]);
+  const used = new Set([
+    ...(await db('chat_messages').whereIn('attachment_url', old).pluck('attachment_url') as string[]),
+    ...(await db('community_chat_messages').whereIn('attachment_url', old).pluck('attachment_url') as string[]),
+  ]);
   const orphans = old.filter((r) => !used.has(r));
   for (const ref of orphans) deleteUploadedFile(ref);
   if (orphans.length) await db('upload_ownership').whereIn('path', orphans).del();
@@ -270,7 +273,10 @@ async function sweepPrivateFiles(cutoff: number): Promise<number> {
   if (candidates.length === 0) return 0;
 
   const refs = candidates.map((n) => `${CHAT_PRIVATE_PREFIX}${n}`);
-  const used = await db('chat_messages').whereIn('attachment_url', refs).pluck('attachment_url') as string[];
+  const used = [
+    ...(await db('chat_messages').whereIn('attachment_url', refs).pluck('attachment_url') as string[]),
+    ...(await db('community_chat_messages').whereIn('attachment_url', refs).pluck('attachment_url') as string[]),
+  ];
   const usedSet = new Set(used);
   const orphanRefs = refs.filter((r) => !usedSet.has(r));
   for (const ref of orphanRefs) deleteChatFile(ref);
