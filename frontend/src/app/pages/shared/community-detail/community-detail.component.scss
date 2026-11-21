@@ -1625,9 +1625,30 @@
 }
 
 .cd-input-meta-row {
+  position: relative;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 6px;
+}
+
+.cd-emoji-btn {
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: $color-stone-400;
+  cursor: pointer;
+
+  &:hover { color: $color-stone-800; }
+}
+
+.cd-emoji-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
 }
 
 .cd-input-counter {

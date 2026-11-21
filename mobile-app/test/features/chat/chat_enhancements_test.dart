@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,8 @@ import '../../helpers/fakes.dart';
 
 class _MockPicker extends Mock implements ImagePicker {}
 
+final _emojiGroups = parseEmojiData(File('assets/emoji/emoji.json').readAsStringSync());
+
 // A valid 1×1 PNG, so the preview dialog can decode it.
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
@@ -35,6 +38,8 @@ Future<void> _pumpApp(WidgetTester tester, FakeChatRepository chat, {ImagePicker
       overrides: [
         ...signedInOverrides(testUser, chat: chat),
         if (picker != null) imagePickerProvider.overrideWithValue(picker),
+        // Read the asset from disk: a real rootBundle load never settles under pumpAndSettle's fake clock.
+        emojiDataProvider.overrideWith((ref) async => _emojiGroups),
       ],
       child: const TamilyaApp(),
     ),
@@ -127,6 +132,19 @@ void main() {
       expect(presenceLabel(online: false, lastActiveAt: DateTime.now().subtract(const Duration(minutes: 5))), 'Last seen 5m ago');
     });
 
+    test('emoji data: every group filled, no duplicates, search ranks keywords', () {
+      expect(_emojiGroups.length, 8);
+      expect(_emojiGroups.every((g) => g.entries.isNotEmpty), isTrue);
+      final all = [for (final g in _emojiGroups) ...g.entries.map((e) => e.e)];
+      expect(all.toSet().length, all.length);
+      expect(all.length, greaterThan(1500));
+      expect(searchEmojis(_emojiGroups, 'pray').map((e) => e.e), contains('🙏'));
+      expect(searchEmojis(_emojiGroups, '  '), isEmpty);
+      final thumbs = _emojiGroups.expand((g) => g.entries).firstWhere((e) => e.name == 'thumbs up');
+      expect(thumbs.withSkin(0), thumbs.e);
+      expect(thumbs.withSkin(3), isNot(thumbs.e));
+    });
+
     test('emojis go in at the cursor, replacing a selection', () {
       final c = TextEditingController(text: 'Hi there')..selection = const TextSelection.collapsed(offset: 2);
       insertEmoji(c, '👋');
@@ -134,7 +152,9 @@ void main() {
       c.selection = const TextSelection(baseOffset: 5, extentOffset: 10);
       insertEmoji(c, '🎉');
       expect(c.text, 'Hi👋 🎉');
-      expect(emojiSections.every((s) => s.emojis.isNotEmpty), isTrue);
+      // Over the limit: nothing changes.
+      expect(insertEmoji(c, '😀', maxLength: 3), isFalse);
+      expect(c.text, 'Hi👋 🎉');
     });
   });
 
@@ -249,11 +269,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(EmojiPanel), findsOneWidget);
       await tester.tap(find.text('😂'));
-      await tester.tap(find.byTooltip('Gestures'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('🙏'));
+      await tester.tap(find.byTooltip('Animals & nature'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('🐶'));
       await tester.pump();
-      expect(find.widgetWithText(TextField, '😂🙏'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '😂🐶'), findsOneWidget);
+
+      // Search finds an emoji by keyword.
+      await tester.enterText(find.descendant(of: find.byType(EmojiPanel), matching: find.byType(TextField)), 'pray');
+      await tester.pumpAndSettle();
+      expect(find.text('🙏'), findsWidgets);
+      await tester.enterText(find.descendant(of: find.byType(EmojiPanel), matching: find.byType(TextField)), 'qqqq');
+      await tester.pumpAndSettle();
+      expect(find.text('No emoji found'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Show keyboard'));
       await tester.pumpAndSettle();
@@ -261,7 +290,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Send'));
       await tester.pumpAndSettle();
-      expect(chat.sentMessages, ['😂🙏']);
+      expect(chat.sentMessages, ['😂🐶']);
     });
 
     testWidgets('inbox search filters conversations', (tester) async {

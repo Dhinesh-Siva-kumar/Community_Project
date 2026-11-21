@@ -356,6 +356,26 @@
     "fileUnsupported": "That file type can't be sent. Use PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP.",
     "fileTooLarge": "That file is too large (20 MB maximum).",
     "emoji": "Emoji",
+    "emojiPicker": {
+      "search": "Search emoji",
+      "clear": "Clear search",
+      "noResults": "No emoji found",
+      "loadFailed": "Couldn't load emojis.",
+      "retry": "Try again",
+      "skinTone": "Skin tone",
+      "clearRecents": "Clear",
+      "groups": {
+        "recent": "Recently used",
+        "people": "Smileys & people",
+        "animals": "Animals & nature",
+        "food": "Food & drink",
+        "travel": "Travel & places",
+        "activities": "Activities",
+        "objects": "Objects",
+        "symbols": "Symbols",
+        "flags": "Flags"
+      }
+    },
     "newMessage": "New message",
     "searchPlaceholder": "Search people or conversations",
     "people": "People",

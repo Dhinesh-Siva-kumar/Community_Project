@@ -1,0 +1,9 @@
+{
+  "name": "tamilya-tools",
+  "private": true,
+  "description": "Dev-only scripts (not shipped). Run `npm install` here, then `node build-emoji-data.mjs`.",
+  "type": "module",
+  "devDependencies": {
+    "emojibase-data": "^16.0.0"
+  }
+}

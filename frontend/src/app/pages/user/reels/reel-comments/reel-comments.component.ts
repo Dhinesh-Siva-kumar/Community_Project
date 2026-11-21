@@ -1,4 +1,4 @@
-import { Component, HostListener, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -11,6 +11,8 @@ import { ReportService } from '../../../../core/services/report.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ScrollLockDirective } from '../../../../shared/directives/scroll-lock.directive';
+import { EmojiPickerComponent } from '../../../../shared/components/emoji-picker/emoji-picker.component';
+import { insertAtCursor } from '../../../../shared/utils/insert-at-cursor';
 
 /**
  * Comments for one reel, as a bottom sheet on phones and a side panel on
@@ -21,7 +23,7 @@ import { ScrollLockDirective } from '../../../../shared/directives/scroll-lock.d
 @Component({
   selector: 'app-reel-comments',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, ScrollLockDirective],
+  imports: [FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, ScrollLockDirective, EmojiPickerComponent],
   templateUrl: './reel-comments.component.html',
   styleUrls: ['./reel-comments.component.scss'],
 })
@@ -169,7 +171,23 @@ export class ReelCommentsComponent {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    // Escape first closes the emoji picker, then the panel.
+    if (this.emojiOpen()) return;
     if (this.reel()) this.close();
+  }
+
+  @ViewChild('commentInput') commentInput?: ElementRef<HTMLInputElement>;
+  emojiOpen = signal(false);
+
+  addEmoji(emoji: string): void {
+    const el = this.commentInput?.nativeElement;
+    const r = insertAtCursor(this.draft(), emoji, el?.selectionStart, el?.selectionEnd, this.maxLength());
+    if (!r) return;
+    this.draft.set(r.value);
+    setTimeout(() => {
+      el?.focus();
+      el?.setSelectionRange(r.caret, r.caret);
+    });
   }
 
   onDraft(value: string): void {

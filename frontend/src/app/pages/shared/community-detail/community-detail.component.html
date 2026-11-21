@@ -589,6 +589,7 @@
         <!-- Textarea -->
         <div class="cd-compose-body">
           <textarea
+            #postBox
             class="cd-compose-textarea"
             formControlName="content"
             rows="3"
@@ -597,6 +598,15 @@
             [class.is-invalid]="postForm.get('content')?.touched && postForm.get('content')?.invalid"
           ></textarea>
           <div class="cd-input-meta-row">
+            <button type="button" class="cd-emoji-btn" (click)="$event.stopPropagation(); postEmojiOpen.set(!postEmojiOpen())"
+              [attr.aria-label]="'messages.emoji' | translate" [attr.aria-expanded]="postEmojiOpen()">
+              <i class="bi bi-emoji-smile" aria-hidden="true"></i>
+            </button>
+            @if (postEmojiOpen()) {
+              <div class="cd-emoji-pop">
+                <app-emoji-picker (pick)="addPostEmoji($event)" (closed)="postEmojiOpen.set(false)" />
+              </div>
+            }
             <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
           </div>
           @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {

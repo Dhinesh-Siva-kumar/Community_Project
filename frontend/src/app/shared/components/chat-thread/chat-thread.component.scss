@@ -155,9 +155,7 @@
   &:focus { border-color: $color-primary-dark; box-shadow: 0 0 0 3px rgba(251, 191, 36, .18); }
 }
 .ct__send { flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%; background: $gradient-primary; color: $color-on-primary; cursor: pointer; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; &:disabled { opacity: .45; cursor: default; } }
-.ct__emoji { position: absolute; bottom: calc(100% + 6px); left: 12px; z-index: 5; width: 280px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 8px; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg; box-shadow: $shadow-4;
-  button { border: 0; background: none; font-size: 20px; padding: 4px; border-radius: 8px; cursor: pointer; &:hover { background: $color-bg-hover; } }
-}
+.ct__emoji { position: absolute; bottom: calc(100% + 6px); left: 12px; z-index: 5; }
 .ct__preview { position: relative; display: inline-block; margin-bottom: 8px; img { height: 72px; border-radius: 10px; display: block; border: 1px solid $color-border; }
   button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: $color-text-primary; color: $color-bg-card; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 }

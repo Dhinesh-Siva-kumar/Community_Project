@@ -1,4 +1,6 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, computed, createComponent, effect, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, ElementRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, ViewChild, computed, createComponent, effect, inject, signal } from '@angular/core';
+import { EmojiPickerComponent } from '../../../shared/components/emoji-picker/emoji-picker.component';
+import { insertAtCursor } from '../../../shared/utils/insert-at-cursor';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -41,7 +43,7 @@ type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -344,6 +346,23 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   // Forms
   readonly postContentMinLength = 3;
   readonly postContentMaxLength = 2000;
+
+  @ViewChild('postBox') postBox?: ElementRef<HTMLTextAreaElement>;
+  postEmojiOpen = signal(false);
+
+  /** Inserts a picked emoji into the post box at the caret (never past the 2000 limit). */
+  addPostEmoji(emoji: string): void {
+    const el = this.postBox?.nativeElement;
+    const control = this.postForm.get('content');
+    const r = insertAtCursor(String(control?.value ?? ''), emoji, el?.selectionStart, el?.selectionEnd, this.postContentMaxLength);
+    if (!r || !control) return;
+    control.setValue(r.value);
+    control.markAsDirty();
+    setTimeout(() => {
+      el?.focus();
+      el?.setSelectionRange(r.caret, r.caret);
+    });
+  }
   readonly postContentPreviewLimit = 220;
 
   postForm: FormGroup = this.fb.group({

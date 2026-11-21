@@ -1,5 +1,6 @@
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
+import { truncateText } from '../../common/text';
 import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
@@ -326,7 +327,7 @@ async function mapMessages(rows: Row[]) {
 
 function attachmentPreview(type?: string, name?: string): string {
   if (type === 'video') return '🎥 Video';
-  if (type === 'file') return `📄 ${(name ?? 'Document').slice(0, 60)}`;
+  if (type === 'file') return `📄 ${truncateText(name ?? 'Document', 60)}`;
   return '📷 Photo';
 }
 
@@ -420,7 +421,7 @@ export async function sendMessage(
 
   const fallbackPreview = reelId ? '🎬 Reel' : attachmentPreview(attachment?.type, attachment?.name);
   const online = isUserOnline(recipientId);
-  const preview = text ? text.slice(0, 200) : fallbackPreview;
+  const preview = text ? truncateText(text, 200) : fallbackPreview;
   let row: Row;
   try {
     row = await db.transaction(async (trx) => {
@@ -545,7 +546,7 @@ export async function editMessage(userId: string, conversationId: string, messag
     .where({ id: messageId })
     .update({ body: text, edited_at: db.fn.now() })
     .returning('*') as Row[];
-  await refreshLastPreview(conversationId, messageId, text.slice(0, 200));
+  await refreshLastPreview(conversationId, messageId, truncateText(text, 200));
   const [message] = await mapMessages([row]);
   broadcastUpdate(conv, userId, message);
   void logAudit(userId, 'CHAT_MESSAGE_EDITED', {}, 'chat_messages', messageId);
@@ -600,7 +601,7 @@ async function pushIncoming(senderId: string, recipientId: string, conversationI
     { display_name: string | null; user_name: string } | undefined;
   await sendPushToUser(recipientId, {
     title: sender?.display_name ?? sender?.user_name ?? 'New message',
-    body: text.length > 120 ? `${text.slice(0, 117)}...` : text,
+    body: truncateText(text, 120, '...'),
     data: { type: 'CHAT_MESSAGE', conversationId, senderId },
   });
 }

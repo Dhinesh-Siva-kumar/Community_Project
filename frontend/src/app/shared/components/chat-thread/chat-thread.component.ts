@@ -23,6 +23,8 @@ import { CHAT_FILE_CONFIG, UPLOAD_CONFIG } from '../../../core/constants/upload.
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
 import { AutofocusDirective } from '../../directives/autofocus.directive';
 import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.component';
+import { EmojiPickerComponent } from '../emoji-picker/emoji-picker.component';
+import { insertAtCursor } from '../../utils/insert-at-cursor';
 import { ImageViewerComponent } from '../image-viewer/image-viewer.component';
 
 const PAGE_SIZE = 30;
@@ -33,11 +35,6 @@ const MAX_IMAGE_BYTES = UPLOAD_CONFIG.MAX_FILE_SIZE_MB * 1024 * 1024;
 /** Chat photos are sized for a phone screen (same limits the server enforces for the chat folder). */
 const CHAT_IMAGE_MAX_DIMENSION = 1600;
 const CHAT_IMAGE_TARGET_BYTES = 600 * 1024;
-const EMOJIS = [
-  '😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔', '😢', '😭', '😡',
-  '👍', '👎', '👏', '🙏', '💪', '🙌', '🤝', '👋', '❤️', '💔', '🔥', '🎉',
-  '✨', '💯', '✅', '❌', '🌟', '🎂', '🌹', '☕', '🍕', '🎶', '📷', '📍',
-];
 
 /**
  * One open one-to-one conversation: header, message history (date separators,
@@ -50,7 +47,7 @@ const EMOJIS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, AutofocusDirective, InlineSpinnerComponent,
-    ImageViewerComponent, ReportModalComponent,
+    ImageViewerComponent, ReportModalComponent, EmojiPickerComponent,
   ],
   templateUrl: './chat-thread.component.html',
   styleUrls: ['./chat-thread.component.scss'],
@@ -99,7 +96,6 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   private refreshing = new Set<string>();
   readonly fileConfig = CHAT_FILE_CONFIG;
   emojiOpen = signal(false);
-  emojis = EMOJIS;
 
   // Conversation actions (header menu) and message report.
   headMenuOpen = signal(false);
@@ -368,13 +364,13 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
 
   addEmoji(emoji: string): void {
     const el = this.composer?.nativeElement;
-    const start = el?.selectionStart ?? this.text().length;
-    const end = el?.selectionEnd ?? start;
-    this.text.set(this.text().slice(0, start) + emoji + this.text().slice(end));
+    const r = insertAtCursor(this.text(), emoji, el?.selectionStart, el?.selectionEnd, 2000);
+    if (!r) return; // would pass the 2000 limit the server enforces
+    this.text.set(r.value);
     setTimeout(() => {
       if (!el) return;
       el.focus();
-      el.setSelectionRange(start + emoji.length, start + emoji.length);
+      el.setSelectionRange(r.caret, r.caret);
       this.autosize();
     });
   }

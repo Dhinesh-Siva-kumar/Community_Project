@@ -215,10 +215,8 @@
       </div>
     }
     @if (emojiOpen()) {
-      <div class="ct__emoji" role="listbox">
-        @for (e of emojis; track e) {
-          <button type="button" (click)="addEmoji(e)">{{ e }}</button>
-        }
+      <div class="ct__emoji">
+        <app-emoji-picker (pick)="addEmoji($event)" (closed)="emojiOpen.set(false)" />
       </div>
     }
     @if (chatBlockedReason(); as reason) {
@@ -251,7 +249,7 @@
           }
         </div>
       }
-      <button type="button" class="ct__icon-btn" (click)="emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
+      <button type="button" class="ct__icon-btn" (click)="$event.stopPropagation(); emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
         [title]="'messages.emoji' | translate" [attr.aria-label]="'messages.emoji' | translate">
         <i class="bi bi-emoji-smile" aria-hidden="true"></i>
       </button>

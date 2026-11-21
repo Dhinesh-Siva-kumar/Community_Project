@@ -356,6 +356,26 @@
     "fileUnsupported": "இந்தக் கோப்பு வகையை அனுப்ப முடியாது. PDF, Word, Excel, PowerPoint, TXT, CSV அல்லது ZIP பயன்படுத்தவும்.",
     "fileTooLarge": "கோப்பு மிகப் பெரியது (அதிகபட்சம் 20 MB).",
     "emoji": "எமோஜி",
+    "emojiPicker": {
+      "search": "எமோஜி தேடு",
+      "clear": "தேடலை அழி",
+      "noResults": "எமோஜி எதுவும் கிடைக்கவில்லை",
+      "loadFailed": "எமோஜிகளை ஏற்ற முடியவில்லை.",
+      "retry": "மீண்டும் முயற்சி",
+      "skinTone": "தோல் நிறம்",
+      "clearRecents": "அழி",
+      "groups": {
+        "recent": "சமீபத்தியவை",
+        "people": "முகங்கள் & மனிதர்கள்",
+        "animals": "விலங்குகள் & இயற்கை",
+        "food": "உணவு & பானம்",
+        "travel": "பயணம் & இடங்கள்",
+        "activities": "செயல்பாடுகள்",
+        "objects": "பொருட்கள்",
+        "symbols": "குறியீடுகள்",
+        "flags": "கொடிகள்"
+      }
+    },
     "newMessage": "புதிய செய்தி",
     "searchPlaceholder": "நபர்கள் அல்லது உரையாடல்களைத் தேடு",
     "people": "நபர்கள்",

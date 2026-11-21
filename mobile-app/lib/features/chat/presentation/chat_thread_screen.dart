@@ -774,7 +774,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   void _pickEmoji(String emoji) {
-    insertEmoji(_input, emoji);
+    if (!insertEmoji(_input, emoji, maxLength: 2000)) return; // server limit, in UTF-16 units
     _onChanged(_input.text);
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
+import 'package:tamilya/features/chat/presentation/emoji_panel.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/widgets/async_section.dart';
@@ -204,6 +205,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 decoration: InputDecoration(
                   hintText: tr('Share news, ask for help, or start a conversation…'),
                   alignLabelWithHint: true,
+                  suffixIcon: IconButton(
+                    tooltip: tr('Emoji'),
+                    onPressed: _submitting ? null : () => showEmojiSheet(context, _content, maxLength: CreatePostScreen.maxLength),
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                  ),
                 ),
               ),
             ],
