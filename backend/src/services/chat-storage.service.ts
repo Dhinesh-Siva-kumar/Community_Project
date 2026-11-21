@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import db from '../config/db';
 import { env } from '../config/env';
 import { UPLOADS_BASE } from './upload-storage.service';
 
@@ -160,4 +161,54 @@ export function verifyChatMediaToken(token: unknown, messageId: string): boolean
 
 export function chatAttachmentUrl(messageId: string): string {
   return `/api/chat/attachments/${messageId}?token=${signChatMediaToken(messageId)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Orphan cleanup. A video/document is uploaded first and attached to a message by a second request, so
+// an abandoned picker, a failed send or a cancelled upload leaves a private file nobody can reach.
+// ---------------------------------------------------------------------------
+const SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let sweepHandle: ReturnType<typeof setInterval> | null = null;
+
+/** Deletes private chat files older than `olderThanHours` that no message references (and their ownership rows). */
+export async function sweepOrphanChatUploads(olderThanHours: number = env.CHAT_ORPHAN_UPLOAD_HOURS): Promise<number> {
+  let names: string[];
+  try {
+    names = await fs.promises.readdir(CHAT_PRIVATE_DIR);
+  } catch {
+    return 0; // directory not created yet: nothing to sweep
+  }
+  const cutoff = Date.now() - olderThanHours * 60 * 60 * 1000;
+  const candidates: string[] = [];
+  for (const name of names) {
+    if (!isSafeChatFile(name)) continue; // never touch anything this service did not write
+    try {
+      const stat = await fs.promises.stat(chatFilePath(name));
+      if (stat.isFile() && stat.mtimeMs < cutoff) candidates.push(name);
+    } catch {
+      // vanished meanwhile
+    }
+  }
+  if (candidates.length === 0) return 0;
+
+  const refs = candidates.map((n) => `${CHAT_PRIVATE_PREFIX}${n}`);
+  const used = await db('chat_messages').whereIn('attachment_url', refs).pluck('attachment_url') as string[];
+  const usedSet = new Set(used);
+  const orphanRefs = refs.filter((r) => !usedSet.has(r));
+  for (const ref of orphanRefs) deleteChatFile(ref);
+  if (orphanRefs.length) await db('upload_ownership').whereIn('path', orphanRefs).del();
+  return orphanRefs.length;
+}
+
+/** Runs the sweep at start-up and every 6 hours. Single-instance, same trade-off as services/digest.service.ts. */
+export function startChatUploadSweeper(): void {
+  if (sweepHandle) return;
+  const run = (): void => {
+    sweepOrphanChatUploads()
+      .then((n) => { if (n) console.log(`[Chat] Removed ${n} unsent upload(s)`); })
+      .catch((err) => console.error('[Chat] Orphan upload sweep failed:', err));
+  };
+  run();
+  sweepHandle = setInterval(run, SWEEP_INTERVAL_MS);
+  sweepHandle.unref();
 }

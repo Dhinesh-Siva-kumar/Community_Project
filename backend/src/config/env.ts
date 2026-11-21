@@ -136,6 +136,8 @@ const envSchema = z.object({
   // Chat attachments other than photos (private storage, streamed to participants only).
   CHAT_VIDEO_MAX_BYTES: z.coerce.number().default(50 * 1024 * 1024),
   CHAT_FILE_MAX_BYTES: z.coerce.number().default(20 * 1024 * 1024),
+  // A chat video/document uploaded but never attached to a message is deleted after this many hours.
+  CHAT_ORPHAN_UPLOAD_HOURS: z.coerce.number().min(1).default(24),
   REEL_MAX_DURATION_SEC: z.coerce.number().default(90),
   // Uploads one member may start per rolling 24h (admins are exempt).
   REEL_DAILY_UPLOAD_LIMIT: z.coerce.number().default(10),

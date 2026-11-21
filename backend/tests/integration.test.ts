@@ -503,6 +503,38 @@ test('chat: videos and documents are private, validated by content, and removed 
   assert.equal((sentVideo.json['attachment'] as { type: string }).type, 'video');
 });
 
+test('chat: unsent private uploads are swept, sent ones are kept', async () => {
+  const { a, b } = await mkConnectedPair('chsweep');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const id = conv.json['id'] as string;
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(100, 0x20)]);
+  const up = async () => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), 's.pdf');
+    return (await api('POST', '/chat/uploads', a.token, undefined, form)).json['url'] as string;
+  };
+  const sentRef = await up();
+  const orphanRef = await up();
+  const freshRef = await up();
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'file', url: sentRef, name: 's.pdf' } })).status, 201);
+
+  // Age two of them past the cutoff; `freshRef` stays young.
+  const fs = await import('fs');
+  const { chatFilePath, chatFileFromRef, sweepOrphanChatUploads } = await import('../src/services/chat-storage.service');
+  const old = new Date(Date.now() - 48 * 3600 * 1000);
+  for (const r of [sentRef, orphanRef]) fs.utimesSync(chatFilePath(chatFileFromRef(r)!), old, old);
+
+  await sweepOrphanChatUploads(24);
+  assert.ok(fs.existsSync(chatFilePath(chatFileFromRef(sentRef)!)), 'a file attached to a message is kept');
+  assert.ok(fs.existsSync(chatFilePath(chatFileFromRef(freshRef)!)), 'a recent upload may still be about to be sent');
+  assert.ok(!fs.existsSync(chatFilePath(chatFileFromRef(orphanRef)!)), 'an old unsent upload is removed');
+  assert.equal(await db('upload_ownership').where({ path: orphanRef }).first(), undefined);
+  // The swept reference can no longer be attached.
+  assert.equal((await api('POST', `/chat/conversations/${id}/messages`, a.token,
+    { text: '', attachment: { type: 'file', url: orphanRef } })).status, 400);
+});
+
 test('chat sockets: message and read receipt arrive live, outsiders receive nothing', async () => {
   const { io: connect } = await import('socket.io-client');
   const { createSocketIOServer } = await import('../src/services/notifications.gateway');
