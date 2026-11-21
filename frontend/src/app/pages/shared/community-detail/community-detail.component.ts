@@ -1,10 +1,12 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, ElementRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, ViewChild, computed, createComponent, effect, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, DestroyRef, ElementRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, ViewChild, computed, createComponent, effect, inject, signal } from '@angular/core';
 import { EmojiPickerComponent } from '../../../shared/components/emoji-picker/emoji-picker.component';
 import { insertAtCursor } from '../../../shared/utils/insert-at-cursor';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
 import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
@@ -54,6 +56,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private communityService = inject(CommunityService);
   private postService = inject(PostService);
+  private realtime = inject(CommunityRealtimeService);
+  private destroyRef = inject(DestroyRef);
+  /** Community whose live room this page currently holds. */
+  private joinedCommunityId: string | null = null;
   authService = inject(AuthService);
   private toast = inject(ToastService);
   private reportService = inject(ReportService);
@@ -511,10 +517,13 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       this.clockTickIntervalId = window.setInterval(() => this.clockTick.update((n) => n + 1), 60_000);
     }
 
+    this.setupRealtime();
+
     this.route.params.subscribe((params) => {
       const id = params['id'];
       if (id) {
         this.communityId.set(id);
+        this.joinRealtimeCommunity(id);
         // Read the fragment fresh on every navigation (not just the first),
         // so opening a shared link for a different community still works
         // if Angular reuses this component instance (e.g. same-route nav).
@@ -563,7 +572,85 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     if (this.clockTickIntervalId !== null) {
       clearInterval(this.clockTickIntervalId);
     }
+    this.leaveRealtime();
     this.destroyDeletePostModal();
+  }
+
+  // ── Live updates (Socket.IO /community) ─────────────────────
+
+  private joinRealtimeCommunity(id: string): void {
+    if (!this.authService.isAuthenticated() || this.joinedCommunityId === id) return;
+    this.leaveRealtime();
+    this.joinedCommunityId = id;
+    this.realtime.joinCommunity(id);
+  }
+
+  private leaveRealtime(): void {
+    if (this.joinedCommunityId) this.realtime.leaveCommunity(this.joinedCommunityId);
+    this.joinedCommunityId = null;
+    this.expandedComments().forEach((postId) => this.realtime.leavePost(postId));
+  }
+
+  private patchPostCounts(postId: string, patch: { likes?: number; comments?: number }): void {
+    this.posts.update((posts) => posts.map((p) => p.id === postId
+      ? { ...p, _count: { comments: patch.comments ?? p._count?.comments ?? 0, likes: patch.likes ?? p._count?.likes ?? 0 } }
+      : p));
+  }
+
+  private setupRealtime(): void {
+    const rt = this.realtime;
+    const mine = () => this.authService.currentUser()?.id;
+    const here = (communityId: string) => communityId === this.communityId();
+
+    rt.postCreated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ post }) => {
+      if (!here(post.communityId)) return;
+      this.posts.update((list) => (list.some((p) => p.id === post.id) ? list : [post, ...list]));
+    });
+    rt.postUpdated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ post }) => {
+      if (!here(post.communityId)) return;
+      // Keep this viewer's own like/save state; the broadcast is viewer-neutral.
+      this.posts.update((list) => list.map((p) => p.id === post.id ? { ...post, isLiked: p.isLiked, isSaved: p.isSaved } : p));
+    });
+    rt.postRemoved$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ id, communityId }) => {
+      if (!here(communityId)) return;
+      this.posts.update((list) => list.filter((p) => p.id !== id));
+    });
+    rt.postLikes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ postId, likeCount, actorId }) => {
+      // The actor's own toggleLike is already optimistic; don't fight it.
+      if (actorId === mine()) return;
+      this.patchPostCounts(postId, { likes: likeCount });
+    });
+    rt.postComments$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ postId, commentCount }) =>
+      this.patchPostCounts(postId, { comments: commentCount }));
+    rt.commentCreated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ comment, commentCount, actorId }) => {
+      if (actorId === mine()) return; // submitComment already added it
+      this.patchPostCounts(comment.postId, { comments: commentCount });
+      if (!this.postComments().has(comment.postId)) return;
+      this.postComments.update((map) => {
+        const list = map.get(comment.postId) ?? [];
+        if (list.some((c) => c.id === comment.id)) return map;
+        const m = new Map(map);
+        m.set(comment.postId, [comment, ...list]);
+        return m;
+      });
+    });
+    rt.commentDeleted$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ commentId, postId, commentCount }) => {
+      this.patchPostCounts(postId, { comments: commentCount });
+      this.postComments.update((map) => {
+        const list = map.get(postId);
+        if (!list || !list.some((c) => c.id === commentId)) return map;
+        const m = new Map(map);
+        m.set(postId, list.filter((c) => c.id !== commentId));
+        return m;
+      });
+    });
+    // Anything missed while offline: reload the first page and the open comment threads.
+    rt.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.communityId()) return;
+      this.currentPage.set(1);
+      this.loadPosts();
+      this.expandedComments().forEach((postId) => this.loadComments(postId));
+    });
   }
 
   getCommentForm(postId: string): FormGroup {
@@ -596,7 +683,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.postService.getPosts(this.communityId(), params).subscribe({
       next: (response) => {
         if (append) {
-          this.posts.update((current) => [...current, ...response.data]);
+          this.posts.update((current) => {
+            const seen = new Set(current.map((p) => p.id));
+            return [...current, ...response.data.filter((p) => !seen.has(p.id))];
+          });
         } else {
           this.posts.set(response.data);
         }
@@ -840,7 +930,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
         this.postVideoResetCounter.update((n) => n + 1);
         this.submittingPost.set(false);
         if (post.status === 'APPROVED') {
-          this.posts.update((current) => [post, ...current]);
+          this.posts.update((current) => (current.some((p) => p.id === post.id) ? current : [post, ...current]));
         }
         this.myPostsInCommunity.update((current) => [post, ...current]);
         this.mobileComposeOpen.set(false);
@@ -977,8 +1067,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       const newSet = new Set(set);
       if (newSet.has(postId)) {
         newSet.delete(postId);
+        this.realtime.leavePost(postId);
       } else {
         newSet.add(postId);
+        this.realtime.joinPost(postId);
         if (!this.postComments().has(postId)) { this.loadComments(postId); }
       }
       return newSet;
@@ -1015,7 +1107,8 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       next: (comment) => {
         this.postComments.update((map) => {
           const m = new Map(map);
-          m.set(postId, [comment, ...(m.get(postId) ?? [])]);
+          const existing = m.get(postId) ?? [];
+          m.set(postId, existing.some((c) => c.id === comment.id) ? existing : [comment, ...existing]);
           return m;
         });
         this.posts.update((posts) =>
@@ -1052,18 +1145,22 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.deletingCommentId.set(comment.id);
     this.postService.deleteComment(comment.id).subscribe({
       next: () => {
+        // The live `comment:deleted` event may already have removed it and set the count.
+        const alreadyGone = !(this.postComments().get(postId) ?? []).some((c) => c.id === comment.id);
         this.postComments.update((map) => {
           const m = new Map(map);
           m.set(postId, (m.get(postId) ?? []).filter((c) => c.id !== comment.id));
           return m;
         });
-        this.posts.update((posts) =>
-          posts.map((p) =>
-            p.id === postId
-              ? { ...p, _count: { comments: Math.max(0, (p._count?.comments ?? 1) - 1), likes: p._count?.likes ?? 0 } }
-              : p
-          )
-        );
+        if (!alreadyGone) {
+          this.posts.update((posts) =>
+            posts.map((p) =>
+              p.id === postId
+                ? { ...p, _count: { comments: Math.max(0, (p._count?.comments ?? 1) - 1), likes: p._count?.likes ?? 0 } }
+                : p
+            )
+          );
+        }
         this.deletingCommentId.set(null);
         this.pendingDeleteCommentId.set(null);
         this.toast.success('shared.communityDetail.toast.commentDeleted');

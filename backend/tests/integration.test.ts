@@ -905,3 +905,103 @@ test('public profile: posts filter, communities and activity respect visibility'
   const profile = await api('GET', `/users/members/${author.id}`, viewer.token);
   assert.deepEqual(profile.json['stats'], { posts: 2, communities: 1 });
 });
+
+test('community sockets: posts, comments and likes arrive live to members; outsiders and PENDING posts stay private', async () => {
+  const { io: connect } = await import('socket.io-client');
+  const { createSocketIOServer } = await import('../src/services/notifications.gateway');
+  const { initCommunityGateway } = await import('../src/modules/posts/community.gateway');
+  const http = await import('http');
+
+  const admin = await mkUser('cmadmin', { role: 'ADMIN' });
+  const a = await mkUser('cma');
+  const b = await mkUser('cmb');
+  const outsider = await mkUser('cmout');
+  const communityId = await mkCommunity(admin.id, { status: 'APPROVED', is_active: true, is_global: false, is_private: false });
+  await db('community_members').insert([{ user_id: a.id, community_id: communityId }, { user_id: b.id, community_id: communityId }]);
+
+  const httpServer = http.createServer();
+  initCommunityGateway(createSocketIOServer(httpServer));
+  await new Promise<void>((r) => httpServer.listen(0, r));
+  const url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/community`;
+  const open = (token: string) => new Promise<ReturnType<typeof connect>>((resolve, reject) => {
+    const s = connect(url, { auth: { token }, transports: ['websocket'] });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+  const sockA = await open(a.token);
+  const sockB = await open(b.token);
+  const sockAdmin = await open(admin.token);
+  const sockOut = await open(outsider.token);
+  const outsiderEvents: string[] = [];
+  sockOut.onAny((e) => outsiderEvents.push(e));
+  const bEvents: string[] = [];
+  sockB.onAny((e) => bEvents.push(e));
+
+  try {
+    assert.equal((await sockB.emitWithAck('community:join', { id: communityId })).ok, true);
+    assert.equal((await sockOut.emitWithAck('community:join', { id: communityId })).ok, false, 'non-member cannot watch the feed');
+    assert.equal((await sockB.emitWithAck('community:join', { id: 'not-a-uuid' })).ok, false);
+
+    // Admin post is auto-approved: members see it live.
+    const gotCreated = new Promise<{ post: { id: string; content: string } }>((r) => sockB.once('post:created', r));
+    const made = await api('POST', '/posts', admin.token, { content: 'hello realtime world', communityId });
+    assert.equal(made.status, 201);
+    const postId = made.json['id'] as string;
+    assert.equal((await gotCreated).post.id, postId);
+
+    // Comments: only sockets in the post room get them, with the new count.
+    assert.equal((await sockB.emitWithAck('post:join', { id: postId })).ok, true);
+    assert.equal((await sockOut.emitWithAck('post:join', { id: postId })).ok, false);
+    const gotComment = new Promise<{ comment: { content: string }; commentCount: number }>((r) => sockB.once('comment:created', r));
+    const gotCount = new Promise<{ commentCount: number }>((r) => sockB.once('post:comments', r));
+    const c = await api('POST', `/posts/${postId}/comments`, a.token, { content: 'live comment' });
+    assert.equal(c.status, 201);
+    const live = await gotComment;
+    assert.equal(live.comment.content, 'live comment');
+    assert.equal(live.commentCount, 1);
+    assert.equal((await gotCount).commentCount, 1);
+
+    const gotDeleted = new Promise<{ commentId: string; commentCount: number }>((r) => sockB.once('comment:deleted', r));
+    assert.equal((await api('DELETE', `/posts/comments/${c.json['id']}`, a.token)).status, 200);
+    const del = await gotDeleted;
+    assert.equal(del.commentId, c.json['id']);
+    assert.equal(del.commentCount, 0);
+
+    // Likes carry the count and who did it.
+    const gotLike = new Promise<{ likeCount: number; actorId: string }>((r) => sockB.once('post:likes', r));
+    assert.ok((await api('POST', `/posts/${postId}/like`, a.token)).status < 300);
+    const like = await gotLike;
+    assert.equal(like.likeCount, 1);
+    assert.equal(like.actorId, a.id);
+
+    // A member's post is PENDING: admins hear about it, the community does not.
+    bEvents.length = 0;
+    const gotPending = new Promise<{ post: { id: string } }>((r) => sockAdmin.once('post:pending', r));
+    const pending = await api('POST', '/posts', a.token, { content: 'needs approval please', communityId });
+    assert.equal(pending.status, 201);
+    assert.equal((await gotPending).post.id, pending.json['id']);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(bEvents.filter((e) => e === 'post:created'), []);
+
+    // Approval publishes it; deleting it removes it from feeds.
+    const approved = new Promise<{ post: { id: string } }>((r) => sockB.once('post:created', r));
+    assert.equal((await api('PUT', `/posts/${pending.json['id']}/approve`, admin.token)).status, 200);
+    assert.equal((await approved).post.id, pending.json['id']);
+    const removed = new Promise<{ id: string }>((r) => sockB.once('post:removed', r));
+    assert.equal((await api('DELETE', `/posts/${postId}`, admin.token)).status, 200);
+    assert.equal((await removed).id, postId);
+
+    assert.deepEqual(outsiderEvents, [], 'outsider received nothing');
+
+    // Leaving the community evicts the live feed subscription.
+    assert.ok((await api('POST', `/communities/${communityId}/leave`, b.token)).status < 300);
+    await new Promise((r) => setTimeout(r, 200));
+    bEvents.length = 0;
+    assert.equal((await api('POST', '/posts', admin.token, { content: 'after b left the club', communityId })).status, 201);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(bEvents, []);
+  } finally {
+    sockA.close(); sockB.close(); sockAdmin.close(); sockOut.close();
+    await new Promise((r) => httpServer.close(r));
+  }
+});

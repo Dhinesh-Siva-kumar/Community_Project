@@ -1,4 +1,5 @@
 import db from '../../config/db';
+import { evictFromCommunity } from '../posts/community.realtime';
 import { AppError } from '../../middleware/errorHandler';
 import { deleteUploadedFile } from '../../services/upload-storage.service';
 import { logAudit } from '../../services/audit.service';
@@ -1058,6 +1059,7 @@ export async function leave(communityId: string, userId: string) {
 
   await db('community_members').where({ id: (membership as Record<string, unknown>)['id'] }).delete();
   await logAudit(userId, 'COMMUNITY_LEFT', undefined, 'communities', communityId);
+  evictFromCommunity(userId, communityId);
   return { message: 'Successfully left the community' };
 }
 

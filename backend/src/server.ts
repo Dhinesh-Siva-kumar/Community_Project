@@ -5,6 +5,7 @@ import db from './config/db';
 import { env } from './config/env';
 import { createSocketIOServer, initNotificationsGateway } from './services/notifications.gateway';
 import { initChatGateway } from './modules/chat/chat.gateway';
+import { initCommunityGateway } from './modules/posts/community.gateway';
 import { ensureUploadDirs } from './services/upload-storage.service';
 import { startDigestScheduler } from './services/digest.service';
 import { startReelWorker } from './modules/reels/reels.processing';
@@ -34,6 +35,7 @@ async function bootstrap(): Promise<void> {
   const io = createSocketIOServer(httpServer);
   initNotificationsGateway(io);
   initChatGateway(io);
+  initCommunityGateway(io);
 
   // ------------------------------------------------------------------
   // 4. Start the email digest scheduler

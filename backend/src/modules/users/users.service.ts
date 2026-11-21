@@ -2,6 +2,7 @@ import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
 import { getOnlineUserIds, disconnectChatUser } from '../chat/chat.gateway';
+import { disconnectCommunityUser } from '../posts/community.realtime';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import fs from 'fs';
@@ -648,6 +649,7 @@ export async function softDeleteUser(adminId: string, userId: string, callerRole
   invalidateAccountState(userId);
   disconnectUser(userId);
   disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
   await logAudit(adminId, 'USER_DELETED', { deletedUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated by an administrator.', undefined, undefined, {});
 
@@ -727,6 +729,7 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   invalidateAccountState(userId);
   disconnectUser(userId);
   disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
 
   for (const f of files) await fs.promises.rm(f, { force: true }).catch(() => undefined);
   await fs.promises.rm(path.join(VERIFICATION_DOCS_DIR, userId), { recursive: true, force: true }).catch(() => undefined);
@@ -766,6 +769,7 @@ export async function adminResetPassword(adminId: string, userId: string, data: 
   invalidateAccountState(userId);
   disconnectUser(userId);
   disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
   await logAudit(adminId, 'PASSWORD_RESET', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(
     userId, 'PASSWORD_RESET_BY_ADMIN',
@@ -797,6 +801,7 @@ export async function changeUserRole(adminId: string, userId: string, data: Chan
   invalidateAccountState(userId);
   disconnectUser(userId);
   disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
   await logAudit(adminId, 'ROLE_CHANGED', { targetUser: user.user_name, from: user.role, to: data.role }, 'users', userId);
   await notificationsService.create(
     userId, 'ROLE_CHANGED',
@@ -868,6 +873,7 @@ export async function blockUser(userId: string, adminId?: string, callerRole?: s
   invalidateAccountState(userId);
   disconnectUser(userId);
   disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
   if (adminId) await logAudit(adminId, 'USER_BLOCKED', { targetUser: user.user_name }, 'users', userId);
   await notificationsService.create(userId, 'USER_BLOCKED', 'Your account has been blocked by an administrator.');
 
