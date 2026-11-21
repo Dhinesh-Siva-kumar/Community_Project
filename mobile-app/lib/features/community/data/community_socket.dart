@@ -15,6 +15,7 @@ typedef LikeEvent = ({String postId, int likeCount, String? actorId});
 typedef CommentCountEvent = ({String postId, int commentCount, String? actorId});
 typedef CommentCreatedEvent = ({PostComment comment, String postId, int commentCount, String? actorId});
 typedef CommentDeletedEvent = ({String commentId, String postId, int commentCount});
+typedef PostStatusEvent = ({String id, String status});
 
 /// Live side of community posts and comments: the backend's `/community`
 /// Socket.IO namespace, authenticated with the same access token as REST.
@@ -44,6 +45,8 @@ class CommunitySocket {
   final _postComments = StreamController<CommentCountEvent>.broadcast();
   final _commentCreated = StreamController<CommentCreatedEvent>.broadcast();
   final _commentDeleted = StreamController<CommentDeletedEvent>.broadcast();
+  final _postPending = StreamController<Post>.broadcast();
+  final _postStatus = StreamController<PostStatusEvent>.broadcast();
   final _reconnections = StreamController<void>.broadcast();
 
   /// An approved post appeared in a joined community.
@@ -56,6 +59,12 @@ class CommunitySocket {
   Stream<CommentCountEvent> get postComments => _postComments.stream;
   Stream<CommentCreatedEvent> get commentCreated => _commentCreated.stream;
   Stream<CommentDeletedEvent> get commentDeleted => _commentDeleted.stream;
+
+  /// Admins only: a post entered the approval queue.
+  Stream<Post> get postPending => _postPending.stream;
+
+  /// The author's (and admins') view of a post changing status: APPROVED, REJECTED, NEEDS_INFO, PENDING or DELETED.
+  Stream<PostStatusEvent> get postStatus => _postStatus.stream;
 
   /// Fires on every reconnect after the first connect: reload what may have changed meanwhile.
   Stream<void> get reconnections => _reconnections.stream;
@@ -154,6 +163,8 @@ class CommunitySocket {
         actorId: m['actorId'] as String?,
       ));
     });
+    _on(socket, 'post:pending', (m) => _postPending.add(_post(m['post'])!));
+    _on(socket, 'post:status', (m) => _postStatus.add((id: '${m['id']}', status: '${m['status']}')));
     _on(socket, 'comment:deleted', (m) => _commentDeleted.add((
           commentId: '${m['commentId']}',
           postId: '${m['postId']}',
@@ -199,6 +210,8 @@ class CommunitySocket {
       _postComments.close(),
       _commentCreated.close(),
       _commentDeleted.close(),
+      _postPending.close(),
+      _postStatus.close(),
       _reconnections.close(),
     ]);
   }
