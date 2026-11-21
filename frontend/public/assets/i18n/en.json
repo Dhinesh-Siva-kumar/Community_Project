@@ -2568,7 +2568,8 @@
         "report": "Report this reel",
         "reportShort": "Report",
         "previous": "Previous reel",
-        "next": "Next reel"
+        "next": "Next reel",
+        "moreInfo": "More info"
       },
       "share": {
         "heading": "Share this reel",

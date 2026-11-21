@@ -85,13 +85,14 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   nextCursor = signal<string | null>(null);
   activeIndex = signal(0);
   paused = signal(false);
+  /** Playback position of the active reel, 0-100, for the top progress line. */
+  progress = signal(0);
   muted = signal(this.readMuted());
   online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
   /** Ids whose <video> failed to load or play. */
   playbackErrors = signal<Set<string>>(new Set());
-  expandedCaption = signal<string | null>(null);
-  /** Reel whose music licence credit is open. */
-  creditOpen = signal<string | null>(null);
+  /** Reel whose "more info" panel (full caption, hashtags, category, music) is open. */
+  moreInfoFor = signal<string | null>(null);
   busy = signal<Set<string>>(new Set());
 
   commentsFor = signal<Reel | null>(null);
@@ -111,6 +112,14 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   private pinnedId: string | null = null;
   // Watch-time bookkeeping for the active reel.
   private watching: { id: string; watchedMs: number; lastTime: number; completed: boolean } | null = null;
+  /** Pending single-tap, cancelled (and turned into a like) if a second tap arrives first. */
+  private tapTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Reel whose heart animation is showing (double-tap-to-like feedback). */
+  showHeart = signal<string | null>(null);
+  private heartTimer: ReturnType<typeof setTimeout> | null = null;
+  // Drives `progress` every frame instead of relying on the sparse `timeupdate`
+  // event, so the bottom progress line fills smoothly instead of in visible steps.
+  private progressRafId: number | null = null;
 
   ngOnInit(): void {
     this.layout.immersive.set(true);
@@ -126,11 +135,15 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.slides?.changes.subscribe(() => this.observeSlides());
+    this.startProgressLoop();
   }
 
   ngOnDestroy(): void {
     this.flushView();
     this.observer?.disconnect();
+    this.stopProgressLoop();
+    if (this.tapTimer) clearTimeout(this.tapTimer);
+    if (this.heartTimer) clearTimeout(this.heartTimer);
     // Release every decoder/network connection when leaving the feed.
     this.videos().forEach((video) => {
       video.pause();
@@ -157,6 +170,7 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.nextCursor.set(null);
     this.activeIndex.set(0);
     this.paused.set(false);
+    this.progress.set(0);
 
     const pinned$ = this.pinnedId ? this.reelService.getReel(this.pinnedId).pipe(catchError(() => of(null))) : of(null);
     pinned$.subscribe((pinned) => {
@@ -218,7 +232,8 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.flushView();
     this.activeIndex.set(index);
     this.paused.set(false);
-    this.expandedCaption.set(null);
+    this.moreInfoFor.set(null);
+    this.progress.set(0);
     if (index >= this.reels().length - 3) this.loadMore();
     // The neighbouring <video> elements are created by this change; wait a tick.
     setTimeout(() => this.syncPlayback());
@@ -240,6 +255,27 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private videoFor(reelId: string): HTMLVideoElement | undefined {
     return this.videos().find((v) => v.dataset['reel'] === reelId);
+  }
+
+  /** Reads the active video's currentTime every animation frame so the progress line fills smoothly. */
+  private startProgressLoop(): void {
+    if (this.progressRafId !== null || typeof requestAnimationFrame === 'undefined') return;
+    const tick = (): void => {
+      const reel = this.activeReel();
+      const video = reel ? this.videoFor(reel.id) : undefined;
+      if (video && !video.paused && video.duration) {
+        this.progress.set((video.currentTime / video.duration) * 100);
+      }
+      this.progressRafId = requestAnimationFrame(tick);
+    };
+    this.progressRafId = requestAnimationFrame(tick);
+  }
+
+  private stopProgressLoop(): void {
+    if (this.progressRafId !== null) {
+      cancelAnimationFrame(this.progressRafId);
+      this.progressRafId = null;
+    }
   }
 
   /** Plays the active reel and stops every other one. */
@@ -282,6 +318,31 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /**
+   * Disambiguates a single tap (play/pause, after a short delay to see if a
+   * second tap follows) from a double tap (like + heart), the same idea as
+   * the mobile app's `_doubleTapLike`.
+   */
+  onStageTap(reel: Reel): void {
+    if (this.tapTimer) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = null;
+      this.doubleTapLike(reel);
+    } else {
+      this.tapTimer = setTimeout(() => {
+        this.tapTimer = null;
+        this.togglePlay(reel);
+      }, 250);
+    }
+  }
+
+  private doubleTapLike(reel: Reel): void {
+    if (!reel.isLiked) this.toggleLike(reel);
+    this.showHeart.set(reel.id);
+    if (this.heartTimer) clearTimeout(this.heartTimer);
+    this.heartTimer = setTimeout(() => this.showHeart.set(null), 750);
+  }
+
   toggleMute(event: Event): void {
     event.stopPropagation();
     const muted = !this.muted();
@@ -303,8 +364,9 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onTimeUpdate(reel: Reel, event: Event): void {
+    const video = event.target as HTMLVideoElement;
     if (this.watching?.id !== reel.id) return;
-    const time = (event.target as HTMLVideoElement).currentTime;
+    const time = video.currentTime;
     const delta = time - this.watching.lastTime;
     // Count real playback only — a seek or a loop restart is not watch time.
     if (delta > 0 && delta < 1.5) this.watching.watchedMs += delta * 1000;
@@ -316,6 +378,7 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.watching?.id === reel.id) {
       this.watching.completed = true;
       this.watching.lastTime = 0;
+      this.progress.set(0);
     }
     const video = event.target as HTMLVideoElement;
     video.currentTime = 0;
@@ -529,14 +592,14 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.reportFor.set(null);
   }
 
-  toggleCredit(reel: Reel, event: Event): void {
-    event.stopPropagation();
-    this.creditOpen.update((id) => (id === reel.id ? null : reel.id));
+  /** Hashtags, category/location, music, and the full caption — only worth a button when there's actually something there. */
+  hasMoreInfo(reel: Reel): boolean {
+    return !!reel.hashtags.length || !!reel.category || !!reel.location || !!reel.music;
   }
 
-  toggleCaption(reel: Reel, event: Event): void {
+  toggleMoreInfo(reel: Reel, event: Event): void {
     event.stopPropagation();
-    this.expandedCaption.update((id) => (id === reel.id ? null : reel.id));
+    this.moreInfoFor.update((id) => (id === reel.id ? null : reel.id));
   }
 
   shareText(reel: Reel): string {
