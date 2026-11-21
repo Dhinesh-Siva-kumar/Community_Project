@@ -106,6 +106,7 @@ void main() {
       final parsed = ChatAttachment.fromJson({'url': '/api/chat/attachments/1?token=t', 'type': 'video', 'size': 2048, 'mime': 'video/mp4'});
       expect((parsed.isVideo, parsed.size, formatFileSize(parsed.size)), (true, 2048, '2 KB'));
       expect(ChatAttachment.fromJson({'url': '/uploads/chat/a.jpg'}).isImage, isTrue);
+      expect(ChatAttachment.fromJson({'url': 'v', 'type': 'video', 'thumbnail': 'data:image/jpeg;base64,AAAA'}).thumbnail, 'data:image/jpeg;base64,AAAA');
 
       api.on('GET /chat/messages/m1/attachment', [(200, {'url': '/api/chat/attachments/m1?token=new'})]);
       expect(await repo.attachmentUrl('m1'), '/api/chat/attachments/m1?token=new');

@@ -501,6 +501,7 @@ test('chat: videos and documents are private, validated by content, and removed 
     { text: 'look', attachment: { type: 'video', url: video.json['url'], name: 'clip.mp4' } });
   assert.equal(sentVideo.status, 201, JSON.stringify(sentVideo.json));
   assert.equal((sentVideo.json['attachment'] as { type: string }).type, 'video');
+  assert.equal((sentVideo.json['attachment'] as { thumbnail: unknown }).thumbnail, null, 'an undecodable video simply has no preview');
 });
 
 test('chat: unsent private uploads are swept, sent ones are kept', async () => {
@@ -585,6 +586,35 @@ test('chat: links refresh on demand, UTF-8 names survive, chat photos are cleane
   await sweepOrphanChatUploads(24);
   assert.ok(!fs.existsSync(abs(oldPhoto)));
   assert.ok(fs.existsSync(abs(newPhoto)));
+});
+
+test('chat: a video gets a preview frame when ffmpeg is available', async (t) => {
+  const { execFile } = await import('child_process');
+  const os = await import('os');
+  const path = await import('path');
+  const fs = await import('fs');
+  const { env } = await import('../src/config/env');
+  const sample = path.join(os.tmpdir(), `chat-thumb-${Date.now()}.mp4`);
+  const made = await new Promise<boolean>((resolve) => {
+    execFile(env.FFMPEG_PATH, ['-y', '-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-pix_fmt', 'yuv420p', sample],
+      { windowsHide: true }, (err) => resolve(!err));
+  });
+  if (!made) { t.skip('ffmpeg is not installed'); return; }
+
+  const { a, b } = await mkConnectedPair('chth');
+  const conv = await api('POST', '/chat/conversations', a.token, { otherUserId: b.id, contextType: 'student_connect' });
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(fs.readFileSync(sample))], { type: 'video/mp4' }), 'clip.mp4');
+  const up = await api('POST', '/chat/uploads', a.token, undefined, form);
+  assert.equal(up.status, 201, JSON.stringify(up.json));
+  const sent = await api('POST', `/chat/conversations/${conv.json['id']}/messages`, a.token,
+    { text: '', attachment: { type: 'video', url: up.json['url'], name: 'clip.mp4' } });
+  const thumb = (sent.json['attachment'] as { thumbnail: string | null }).thumbnail;
+  assert.match(thumb ?? '', /^data:image\/jpeg;base64,/);
+  // It comes back with the history too, and is dropped with the message.
+  const history = await api('GET', `/chat/conversations/${conv.json['id']}/messages`, b.token);
+  assert.match((history.json as unknown as Array<{ attachment: { thumbnail: string } }>)[0].attachment.thumbnail, /^data:image/);
+  fs.unlinkSync(sample);
 });
 
 test('chat sockets: message and read receipt arrive live, outsiders receive nothing', async () => {

@@ -1,3 +1,4 @@
+import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import crypto from 'crypto';
@@ -90,13 +91,57 @@ export async function chatFileInfo(file: string): Promise<{ size: number; mime: 
   }
 }
 
+/** Where the preview frame of a video waits (between upload and send): `<uuid>.mp4` -> `<uuid>-thumb.jpg`. */
+export function thumbFileName(file: string): string {
+  return file.replace(/\.[^.]+$/, '-thumb.jpg');
+}
+
 export function deleteChatFile(ref: unknown): void {
   const file = chatFileFromRef(ref);
   if (!file) return;
+  for (const f of [file, thumbFileName(file)]) {
+    try {
+      if (fs.existsSync(chatFilePath(f))) fs.unlinkSync(chatFilePath(f));
+    } catch {
+      // best-effort cleanup
+    }
+  }
+}
+
+const THUMB_MAX_BYTES = 80 * 1024;
+
+/**
+ * Extracts one frame of an uploaded video with ffmpeg (the same binary the reels worker uses, FFMPEG_PATH).
+ * Best-effort: without ffmpeg, or on a file it cannot decode, the video simply has no preview.
+ */
+export async function generateVideoThumbnail(videoFile: string): Promise<boolean> {
+  const out = chatFilePath(thumbFileName(videoFile));
+  const attempt = (seek: string): Promise<boolean> => new Promise((resolve) => {
+    execFile(
+      env.FFMPEG_PATH,
+      ['-y', '-ss', seek, '-i', chatFilePath(videoFile), '-frames:v', '1', '-vf', "scale='min(320,iw)':-2", '-q:v', '6', out],
+      { windowsHide: true, timeout: 20_000 },
+      (err) => resolve(!err && fs.existsSync(out)),
+    );
+  });
+  // A very short clip has no frame at 0.5 s, so fall back to the first frame.
+  const ok = (await attempt('0.5')) || (await attempt('0'));
+  if (ok && fs.statSync(out).size > THUMB_MAX_BYTES) {
+    fs.unlinkSync(out);
+    return false;
+  }
+  return ok;
+}
+
+/** Reads (and removes) a video's waiting preview frame as a data URI; null when none was generated. */
+export async function takeVideoThumbnail(videoFile: string): Promise<string | null> {
+  const thumb = chatFilePath(thumbFileName(videoFile));
   try {
-    if (fs.existsSync(chatFilePath(file))) fs.unlinkSync(chatFilePath(file));
+    const data = await fs.promises.readFile(thumb);
+    await fs.promises.unlink(thumb).catch(() => undefined);
+    return `data:image/jpeg;base64,${data.toString('base64')}`;
   } catch {
-    // best-effort cleanup
+    return null;
   }
 }
 

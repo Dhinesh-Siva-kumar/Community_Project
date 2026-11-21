@@ -138,7 +138,7 @@ class SharedReelCard {
 /// What a message carries besides text. A photo is public (`/uploads/chat/...`); a video or
 /// document is private and arrives as a short-lived tokenised stream URL.
 class ChatAttachment {
-  const ChatAttachment({required this.url, this.name, this.type = 'image', this.size, this.mime});
+  const ChatAttachment({required this.url, this.name, this.type = 'image', this.size, this.mime, this.thumbnail});
 
   factory ChatAttachment.fromJson(Map<String, dynamic> j) => ChatAttachment(
         url: '${j['url']}',
@@ -147,6 +147,7 @@ class ChatAttachment {
         type: (j['type'] as String?) ?? 'image',
         size: (j['size'] as num?)?.toInt(),
         mime: j['mime'] as String?,
+        thumbnail: j['thumbnail'] as String?,
       );
 
   final String url;
@@ -156,6 +157,9 @@ class ChatAttachment {
   final String type;
   final int? size;
   final String? mime;
+
+  /// Preview frame of a video as a `data:image/jpeg;base64,...` URI, when the server could extract one.
+  final String? thumbnail;
 
   bool get isImage => type == 'image';
   bool get isVideo => type == 'video';

@@ -1035,6 +1035,8 @@ export interface ChatAttachment {
   name: string | null;
   size?: number | null;
   mime?: string | null;
+  /** Preview frame of a video as a data URI (only when the server could extract one). */
+  thumbnail?: string | null;
 }
 
 export interface ChatMessage {

@@ -107,7 +107,7 @@
                     }
                     @if (row.m.attachment; as att) {
                       @if (att.type === 'video') {
-                        <video class="ct__video" controls preload="metadata" playsinline [src]="attachmentUrl(row.m) | imageUrl" (error)="onVideoError(row.m)"></video>
+                        <video class="ct__video" controls preload="metadata" playsinline [attr.poster]="att.thumbnail || null" [src]="attachmentUrl(row.m) | imageUrl" (error)="onVideoError(row.m)"></video>
                       } @else if (att.type === 'file') {
                         <a class="ct__file" [href]="attachmentUrl(row.m) | imageUrl" target="_blank" rel="noopener" [attr.download]="att.name || ''" (click)="onFileClick($event, row.m)">
                           <i class="bi ct__file-icon" [ngClass]="fileIcon(att.name)" aria-hidden="true"></i>

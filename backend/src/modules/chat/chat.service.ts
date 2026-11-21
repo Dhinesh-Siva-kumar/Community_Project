@@ -11,6 +11,7 @@ import {
   chatFileFromRef,
   chatFileInfo,
   deleteChatFile,
+  takeVideoThumbnail,
 } from '../../services/chat-storage.service';
 import { blockMember, unblockMember } from '../users/users.service';
 import { isChatModel } from '../student-connect/student-connect.service';
@@ -42,6 +43,8 @@ function mapMessage(row: Row, reels?: Map<string, SharedReelCard>) {
         name: row['attachment_name'] ?? null,
         size: row['attachment_size'] != null ? Number(row['attachment_size']) : null,
         mime: row['attachment_mime'] ?? null,
+        // Preview frame of a video (inline data URI, so it never expires).
+        thumbnail: row['attachment_thumb'] ?? null,
       }
       : null,
     sharedReel: reelId ? (reels?.get(reelId) ?? { id: reelId, available: false }) : null,
@@ -336,7 +339,7 @@ async function assertPrivateAttachment(
   userId: string,
   ref: string,
   type: 'video' | 'file',
-): Promise<{ size: number; mime: string }> {
+): Promise<{ size: number; mime: string; thumb: string | null }> {
   const file = chatFileFromRef(ref);
   const info = file ? await chatFileInfo(file) : null;
   if (!file || !info || info.kind !== type) {
@@ -347,7 +350,7 @@ async function assertPrivateAttachment(
   // One file, one message: deleting a message removes its file, so it must not be shared.
   const used = await db('chat_messages').where({ attachment_url: ref }).first('id');
   if (used) throw new AppError(409, 'Attachment already sent', 'CHAT_ATTACHMENT_USED');
-  return { size: info.size, mime: info.mime };
+  return { size: info.size, mime: info.mime, thumb: type === 'video' ? await takeVideoThumbnail(file) : null };
 }
 
 export async function sendMessage(
@@ -368,7 +371,7 @@ export async function sendMessage(
     if (existing) return (await mapMessages([existing]))[0];
   }
   // Admins are never chat participants' uploaders of record here: ownership always applies.
-  let attachmentMeta: { size: number | null; mime: string | null } = { size: null, mime: null };
+  let attachmentMeta: { size: number | null; mime: string | null; thumb: string | null } = { size: null, mime: null, thumb: null };
   if (attachment?.type === 'image') {
     await assertOwnsUploads(userId, false, attachment.url);
   } else if (attachment) {
@@ -431,6 +434,7 @@ export async function sendMessage(
           attachment_name: attachment?.name ?? null,
           attachment_size: attachmentMeta.size,
           attachment_mime: attachmentMeta.mime,
+          attachment_thumb: attachmentMeta.thumb,
           shared_reel_id: reelId ?? null,
           client_message_id: clientId ?? null,
           delivered_at: online ? db.fn.now() : null,
@@ -570,6 +574,7 @@ export async function deleteMessage(userId: string, conversationId: string, mess
       attachment_name: null,
       attachment_size: null,
       attachment_mime: null,
+      attachment_thumb: null,
       shared_reel_id: null,
     })
     .returning('*') as Row[];

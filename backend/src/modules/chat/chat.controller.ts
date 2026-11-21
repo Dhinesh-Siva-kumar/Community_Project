@@ -8,6 +8,7 @@ import {
   chatFilePath,
   chatMaxBytes,
   deleteChatFile,
+  generateVideoThumbnail,
   verifyChatFileContent,
   verifyChatMediaToken,
 } from '../../services/chat-storage.service';
@@ -157,6 +158,7 @@ export async function uploadAttachment(req: Request, res: Response, next: NextFu
     if (!(await verifyChatFileContent(file.path, file.mimetype))) {
       throw new AppError(400, 'File content does not match its type', 'UPLOAD_INVALID_TYPE');
     }
+    if (rule.kind === 'video') await generateVideoThumbnail(file.filename);
     const ref = `${CHAT_PRIVATE_PREFIX}${file.filename}`;
     await recordUpload(ref, req.user!.sub);
     res.status(201).json({

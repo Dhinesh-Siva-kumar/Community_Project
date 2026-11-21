@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show base64Decode;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1301,6 +1302,20 @@ class _PhotoAttachment extends StatelessWidget {
   );
 }
 
+final _thumbCache = <String, Uint8List>{};
+
+/// Decodes a `data:image/...;base64,` preview once and keeps it, since bubbles rebuild often.
+Uint8List? _thumbBytes(String? dataUri) {
+  if (dataUri == null) return null;
+  final comma = dataUri.indexOf(',');
+  if (comma < 0) return null;
+  try {
+    return _thumbCache.putIfAbsent(dataUri, () => base64Decode(dataUri.substring(comma + 1)));
+  } on FormatException {
+    return null;
+  }
+}
+
 /// A video in a chat: a poster tile that opens the player.
 class _VideoAttachment extends ConsumerWidget {
   const _VideoAttachment({required this.attachment, required this.messageId});
@@ -1326,8 +1341,11 @@ class _VideoAttachment extends ConsumerWidget {
         color: Colors.black,
         child: Stack(
           alignment: Alignment.center,
+          fit: StackFit.expand,
           children: [
-            const Icon(Icons.play_circle_fill_rounded, size: 52, color: Colors.white70),
+            if (_thumbBytes(attachment.thumbnail) case final bytes?)
+              Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            const Center(child: Icon(Icons.play_circle_fill_rounded, size: 52, color: Colors.white70)),
             Positioned(
               left: 8,
               right: 8,
