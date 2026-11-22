@@ -147,6 +147,8 @@ function reelQuery(): Knex.QueryBuilder {
       'u.display_name',
       'u.avatar',
       'u.is_trusted',
+      'u.role',
+      'u.is_private',
       'c.name as category_name',
       'c.slug as category_slug',
     );
@@ -178,6 +180,7 @@ interface ReelExtras {
   isLiked: boolean;
   isSaved: boolean;
   processingError?: string | null;
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
 function formatReel(row: Row, extras: ReelExtras, viewer: Viewer) {
@@ -243,6 +246,12 @@ function formatReel(row: Row, extras: ReelExtras, viewer: Viewer) {
       displayName: row['display_name'],
       avatar: row['avatar'],
       isTrusted: row['is_trusted'],
+      // Admin/super-admin authors can't be followed at all (see users.service.ts::followUser) —
+      // the client hides the Follow button entirely when this is true.
+      isAdmin: isAdminRole(row['role'] as string | undefined),
+      isPrivate: !!row['is_private'],
+      isFollowing: extras.followStatus === 'ACCEPTED',
+      followStatus: extras.followStatus,
     },
     publishedAt: row['published_at'] ?? null,
     createdAt: row['created_at'],
@@ -256,7 +265,8 @@ async function hydrate(rows: Row[], viewer: Viewer) {
   const ids = rows.map((r) => r['id'] as string);
   if (!ids.length) return [];
 
-  const [tagRows, likeRows, saveRows, jobRows] = await Promise.all([
+  const authorIds = [...new Set(rows.map((r) => r['user_id'] as string))];
+  const [tagRows, likeRows, saveRows, jobRows, followRows] = await Promise.all([
     db('reel_hashtag_map as m')
       .join('reel_hashtags as h', 'm.hashtag_id', 'h.id')
       .whereIn('m.reel_id', ids)
@@ -270,6 +280,9 @@ async function hydrate(rows: Row[], viewer: Viewer) {
       .whereNotNull('error_code')
       .select('reel_id', 'error_code', 'created_at')
       .orderBy('created_at', 'asc'),
+    // Batched per author (not per reel) — one row per author the viewer already has a
+    // user_follows relationship with, same pattern as users.service.ts::listFollowSide.
+    viewer.id ? db('user_follows').where('follower_id', viewer.id).whereIn('following_id', authorIds).select('following_id', 'status') : [],
   ]);
 
   const tags = new Map<string, string[]>();
@@ -281,6 +294,8 @@ async function hydrate(rows: Row[], viewer: Viewer) {
   const saved = new Set((saveRows as Row[]).map((r) => r['reel_id'] as string));
   const errors = new Map<string, string>();
   for (const j of jobRows as Row[]) errors.set(j['reel_id'] as string, j['error_code'] as string);
+  const followStatusByAuthor = new Map<string, 'PENDING' | 'ACCEPTED'>();
+  for (const f of followRows as Row[]) followStatusByAuthor.set(f['following_id'] as string, f['status'] as 'PENDING' | 'ACCEPTED');
 
   return rows.map((row) => {
     const id = row['id'] as string;
@@ -291,6 +306,7 @@ async function hydrate(rows: Row[], viewer: Viewer) {
         isLiked: liked.has(id),
         isSaved: saved.has(id),
         processingError: row['status'] === 'FAILED' ? (errors.get(id) ?? null) : null,
+        followStatus: followStatusByAuthor.get(row['user_id'] as string) ?? 'NONE',
       },
       viewer,
     );

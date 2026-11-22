@@ -18,6 +18,7 @@ import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Reel, ReelFeedTab } from '../../../../core/models';
 import { ReelService } from '../../../../core/services/reel.service';
+import { UserService } from '../../../../core/services/user.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AuthPromptService } from '../../../../core/services/auth-prompt.service';
 import { LayoutService } from '../../../../core/services/layout.service';
@@ -54,6 +55,7 @@ const MUTE_KEY = 'reels.muted';
 })
 export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
   private reelService = inject(ReelService);
+  private users = inject(UserService);
   private auth = inject(AuthService);
   private authPrompt = inject(AuthPromptService);
   private layout = inject(LayoutService);
@@ -470,6 +472,11 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.reels.update((list) => list.map((r) => (r.id === id ? change(r) : r)));
   }
 
+  /** Follow/unfollow affects every reel by that creator currently in the feed, not just the one in view. */
+  private patchByAuthor(authorId: string, change: (reel: Reel) => Reel): void {
+    this.reels.update((list) => list.map((r) => (r.user.id === authorId ? change(r) : r)));
+  }
+
   private setBusy(key: string, on: boolean): void {
     this.busy.update((set) => {
       const next = new Set(set);
@@ -530,6 +537,33 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
         }
         this.setBusy(key, false);
       },
+    });
+  }
+
+  /**
+   * Follow/request-to-follow the reel's creator. Hidden entirely once
+   * accepted (Instagram hides the button the moment you follow someone) —
+   * so this only ever has to handle NONE -> follow and PENDING -> cancel.
+   */
+  toggleFollow(reel: Reel, event?: Event): void {
+    event?.stopPropagation();
+    if (!this.requireAccount()) return;
+    const authorId = reel.user.id;
+    const key = `follow:${authorId}`;
+    if (this.busy().has(key) || reel.user.followStatus === 'ACCEPTED') return;
+
+    const requesting = reel.user.followStatus === 'NONE';
+    this.setBusy(key, true);
+    (requesting ? this.users.followMember(authorId) : this.users.unfollowMember(authorId)).subscribe({
+      next: (r) => {
+        this.patchByAuthor(authorId, (x) => ({
+          ...x,
+          user: { ...x.user, followStatus: r.followStatus, isFollowing: r.followStatus === 'ACCEPTED' },
+        }));
+        this.setBusy(key, false);
+        if (requesting) this.toast.success(r.followStatus === 'PENDING' ? 'profile.public.follow.requestSent' : 'profile.public.follow.nowFollowing');
+      },
+      error: () => { this.setBusy(key, false); this.toast.error('profile.public.actionFailed'); },
     });
   }
 

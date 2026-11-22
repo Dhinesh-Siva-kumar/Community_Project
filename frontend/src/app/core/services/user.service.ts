@@ -6,7 +6,14 @@ import {
   User, UserDetail, UserListResponse, AuditLog, AuditLogResponse,
   NotificationType, PaginatedResponse, DashboardStats, ChartData, BlockedMember,
   MemberPreview, MemberSuggestion, MemberProfile, ProfileCommunity, ProfileActivity,
+  FollowListItem,
 } from '../models';
+
+export interface FollowActionResult {
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
+  followers: number;
+  following: number;
+}
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
 export interface AdminCreateUserPayload {
@@ -131,6 +138,45 @@ export class UserService {
 
   unblockMember(userId: string): Observable<{ success: boolean }> {
     return this.api.delete<{ success: boolean }>(`/users/blocks/${userId}`);
+  }
+
+  // ── Follows ────────────────────────────────────────────────────────────────
+  followMember(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/members/${userId}/follow`, {});
+  }
+
+  /** Also cancels my own pending request to this user — same action, same direction. */
+  unfollowMember(userId: string): Observable<FollowActionResult> {
+    return this.api.delete<FollowActionResult>(`/users/members/${userId}/follow`);
+  }
+
+  /** Owner removes someone who follows them — the opposite direction from unfollowMember. */
+  removeFollower(userId: string): Observable<{ success: boolean }> {
+    return this.api.delete<{ success: boolean }>(`/users/followers/${userId}`);
+  }
+
+  getFollowers(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/followers`, { page, limit, search });
+  }
+
+  getFollowing(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/following`, { page, limit, search });
+  }
+
+  getFollowRequests(page = 1, limit = 20): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>('/users/follow-requests', { page, limit });
+  }
+
+  acceptFollowRequest(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/follow-requests/${userId}/accept`, {});
+  }
+
+  rejectFollowRequest(userId: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>(`/users/follow-requests/${userId}/reject`, {});
+  }
+
+  setPrivateAccount(isPrivate: boolean): Observable<{ isPrivate: boolean }> {
+    return this.api.put<{ isPrivate: boolean }>('/users/privacy', { isPrivate });
   }
 
   softDeleteUser(id: string): Observable<{ success: boolean; message: string }> {

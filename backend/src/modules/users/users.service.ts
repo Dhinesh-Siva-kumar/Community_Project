@@ -1,7 +1,8 @@
 import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import db from '../../config/db';
-import { getOnlineUserIds, disconnectChatUser } from '../chat/chat.gateway';
+import { getOnlineUserIds, disconnectChatUser, isUserOnline } from '../chat/chat.gateway';
+import { sendPushToUser } from '../../services/push.service';
 import { disconnectCommunityUser } from '../posts/community.realtime';
 import bcrypt from 'bcryptjs';
 import path from 'path';
@@ -60,6 +61,7 @@ interface UserRow {
   is_blocked: boolean;
   is_active: boolean;
   chat_allowed: boolean;
+  is_private: boolean;
   profile_completion: number;
   last_active_at?: Date | null;
   created_at: Date;
@@ -111,6 +113,7 @@ function toClientUser(user: UserRow) {
     isBlocked:            user.is_blocked,
     isActive:             user.is_active,
     chatAllowed:          user.chat_allowed !== false,
+    isPrivate:            !!user.is_private,
     // Derived from the live row, not the stored column (see profile-completion.ts).
     profileCompletion:    calculateProfileCompletion(user),
     profileCompletionBreakdown: getProfileCompletionBreakdown(user),
@@ -442,7 +445,7 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     .select(
       'u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.occupation', 'u.professional_category', 'u.created_at',
       'u.bio', 'u.company', 'u.website', 'u.linkedin_url', 'u.occupation_type', 'u.institution', 'u.course',
-      'u.graduation_year', 'u.interests', 'u.is_trusted', 'u.chat_allowed',
+      'u.graduation_year', 'u.interests', 'u.is_trusted', 'u.chat_allowed', 'u.is_private',
       'mc.name as country_name', 'ms.name as state_name', 'mci.name as city_name',
     )
     .first() as Record<string, unknown> | undefined;
@@ -456,10 +459,17 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     postsQuery.where('p.status', 'APPROVED');
     applyNonAdminVisibilityRestriction(postsQuery, 'c.', viewer.id, viewerCountry);
   }
-  const [[{ total: postCount }], communityRows, blockRow] = await Promise.all([
+  const [[{ total: postCount }], communityRows, blockRow, followCountsResult, myFollowRow, followsMeRow, businessCount, jobCount] = await Promise.all([
     postsQuery,
     visibleMemberCommunities(viewer, id, viewerCountry).select('c.id'),
     isSelf ? Promise.resolve(undefined) : db('user_blocks').where({ blocker_id: viewer.id, blocked_id: id }).first('blocker_id'),
+    followCounts(id),
+    isSelf ? Promise.resolve(undefined) : getFollowRow(viewer.id, id),
+    isSelf ? Promise.resolve(undefined) : getFollowRow(id, viewer.id),
+    // Businesses/jobs owned — only ever shown to the owner themselves (the
+    // Businesses/Jobs management tabs are self-only), so skip the query otherwise.
+    isSelf ? db('businesses').where({ user_id: id }).count({ total: '*' }).then(([r]) => Number(r.total)) : Promise.resolve(0),
+    isSelf ? db('jobs').where({ user_id: id }).count({ total: '*' }).then(([r]) => Number(r.total)) : Promise.resolve(0),
   ]);
 
   return {
@@ -486,7 +496,11 @@ export async function getMember(id: string, viewer: ProfileViewer) {
     joinedAt: r['created_at'],
     isSelf,
     isBlockedByMe: !!blockRow,
-    stats: { posts: Number(postCount), communities: communityRows.length },
+    isPrivate: !!r['is_private'],
+    followStatus: myFollowRow?.status ?? 'NONE',
+    isFollowing: myFollowRow?.status === 'ACCEPTED',
+    followsYou: followsMeRow?.status === 'ACCEPTED',
+    stats: { posts: Number(postCount), communities: communityRows.length, businesses: businessCount, jobs: jobCount, ...followCountsResult },
   };
 }
 
@@ -682,12 +696,193 @@ export async function blockMember(userId: string, targetId: string) {
   if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
 
   await db('user_blocks').insert({ blocker_id: userId, blocked_id: targetId }).onConflict(['blocker_id', 'blocked_id']).ignore();
+  // A block tears down any follow relationship between the pair, in both directions.
+  await db('user_follows')
+    .where((b) => b.where({ follower_id: userId, following_id: targetId }).orWhere({ follower_id: targetId, following_id: userId }))
+    .delete();
   return { success: true, message: 'User blocked' };
 }
 
 export async function unblockMember(userId: string, targetId: string) {
   await db('user_blocks').where({ blocker_id: userId, blocked_id: targetId }).delete();
   return { success: true, message: 'User unblocked' };
+}
+
+// ---------------------------------------------------------------------------
+// Follows — one-directional, Instagram-style. Private accounts require the
+// owner's approval ('PENDING' -> 'ACCEPTED'); public accounts get an
+// immediately-'ACCEPTED' row. Admin/super admin accounts are outside the
+// follow graph entirely (same rule as blockMember above).
+// ---------------------------------------------------------------------------
+interface FollowRow {
+  follower_id: string;
+  following_id: string;
+  status: 'PENDING' | 'ACCEPTED';
+  created_at: Date;
+  responded_at: Date | null;
+}
+
+async function getFollowRow(followerId: string, followingId: string): Promise<FollowRow | undefined> {
+  return db('user_follows').where({ follower_id: followerId, following_id: followingId }).first() as Promise<FollowRow | undefined>;
+}
+
+async function followCounts(userId: string): Promise<{ followers: number; following: number }> {
+  const [[{ total: followers }], [{ total: following }]] = await Promise.all([
+    db('user_follows').where({ following_id: userId, status: 'ACCEPTED' }).count({ total: '*' }),
+    db('user_follows').where({ follower_id: userId, status: 'ACCEPTED' }).count({ total: '*' }),
+  ]);
+  return { followers: Number(followers), following: Number(following) };
+}
+
+/**
+ * Owner, an accepted follower, or an admin may see a private account's
+ * followers/following lists; a public account's lists are open to anyone
+ * who can already view the profile.
+ */
+async function assertCanViewFollowLists(viewer: ProfileViewer, targetId: string, targetIsPrivate: boolean): Promise<void> {
+  if (viewer.id === targetId || isAdminRole(viewer.role) || !targetIsPrivate) return;
+  const row = await getFollowRow(viewer.id, targetId);
+  if (row?.status !== 'ACCEPTED') throw new AppError(403, "This account's followers are private", 'FOLLOW_LIST_PRIVATE');
+}
+
+/** In-app notification + (if the recipient has no live socket) a push, mirroring chat.service.ts's pushIncoming. */
+async function sendFollowNotification(
+  recipientId: string, actorId: string, type: 'FOLLOW_REQUEST' | 'FOLLOW_ACCEPTED' | 'NEW_FOLLOWER', verb: string,
+): Promise<void> {
+  const actor = await db('users').where({ id: actorId }).select('display_name', 'user_name').first() as
+    { display_name: string | null; user_name: string } | undefined;
+  const actorName = actor?.display_name ?? actor?.user_name ?? 'Someone';
+  await notificationsService.create(recipientId, type, `${actorName} ${verb}`, actorId, undefined, { actorName });
+  if (!isUserOnline(recipientId)) {
+    await sendPushToUser(recipientId, { title: actorName, body: verb, data: { type, userId: actorId } }).catch(() => undefined);
+  }
+}
+
+export async function followUser(followerId: string, targetId: string) {
+  if (followerId === targetId) throw new AppError(400, 'You cannot follow yourself', 'FOLLOW_SELF');
+
+  const target = await db('users').where({ id: targetId, is_active: true, is_blocked: false })
+    .first('role', 'is_private') as (Pick<UserRow, 'role'> & { is_private: boolean }) | undefined;
+  if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
+  if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be followed', 'FOLLOW_ADMIN');
+
+  const blocked = await db('user_blocks')
+    .where((b) => b.where({ blocker_id: followerId, blocked_id: targetId }).orWhere({ blocker_id: targetId, blocked_id: followerId }))
+    .first();
+  if (blocked) throw new AppError(403, 'Cannot follow this user', 'FOLLOW_BLOCKED');
+
+  const status: 'PENDING' | 'ACCEPTED' = target.is_private ? 'PENDING' : 'ACCEPTED';
+  const inserted = await db('user_follows')
+    .insert({ follower_id: followerId, following_id: targetId, status })
+    .onConflict(['follower_id', 'following_id']).ignore()
+    .returning('*') as FollowRow[];
+
+  // Only notify on a genuinely new row — a repeat/raced POST is a silent no-op.
+  if (inserted.length > 0) {
+    await sendFollowNotification(
+      targetId, followerId,
+      status === 'PENDING' ? 'FOLLOW_REQUEST' : 'NEW_FOLLOWER',
+      status === 'PENDING' ? 'requested to follow you' : 'started following you',
+    );
+  }
+
+  const row = inserted[0] ?? await getFollowRow(followerId, targetId);
+  return { followStatus: row!.status, ...(await followCounts(targetId)) };
+}
+
+export async function unfollowUser(followerId: string, targetId: string) {
+  await db('user_follows').where({ follower_id: followerId, following_id: targetId }).delete();
+  return { followStatus: 'NONE' as const, ...(await followCounts(targetId)) };
+}
+
+/** Owner removes someone who follows them — the opposite direction from unfollowUser. */
+export async function removeFollower(ownerId: string, followerId: string) {
+  await db('user_follows').where({ follower_id: followerId, following_id: ownerId }).delete();
+  return { success: true };
+}
+
+export async function acceptFollowRequest(ownerId: string, followerId: string) {
+  await db.transaction(async (trx) => {
+    // Conditional on 'PENDING' so two concurrent accepts can't both succeed/double-notify.
+    const flipped = await trx('user_follows')
+      .where({ follower_id: followerId, following_id: ownerId, status: 'PENDING' })
+      .update({ status: 'ACCEPTED', responded_at: trx.fn.now() });
+    if (!flipped) throw new AppError(409, 'Request already actioned', 'FOLLOW_REQUEST_ALREADY_ACTIONED');
+  });
+  await sendFollowNotification(followerId, ownerId, 'FOLLOW_ACCEPTED', 'accepted your follow request');
+  return { followStatus: 'ACCEPTED' as const, ...(await followCounts(ownerId)) };
+}
+
+export async function rejectFollowRequest(ownerId: string, followerId: string) {
+  const deleted = await db('user_follows').where({ follower_id: followerId, following_id: ownerId, status: 'PENDING' }).delete();
+  if (!deleted) throw new AppError(409, 'Request already actioned', 'FOLLOW_REQUEST_ALREADY_ACTIONED');
+  return { success: true };
+}
+
+export async function getFollowRequests(ownerId: string, page: number, limit: number) {
+  const base = () => db('user_follows as f').join('users as u', 'f.follower_id', 'u.id')
+    .where({ 'f.following_id': ownerId, 'f.status': 'PENDING' });
+  const [rows, [{ total }]] = await Promise.all([
+    base().select('u.id', 'u.user_name', 'u.display_name', 'u.avatar', 'f.created_at')
+      .orderBy('f.created_at', 'desc').limit(limit).offset((page - 1) * limit),
+    base().count({ total: '*' }),
+  ]);
+  const data = (rows as Array<Record<string, unknown>>).map((r) => ({
+    id: r['id'], userName: r['user_name'], displayName: r['display_name'], avatar: r['avatar'], requestedAt: r['created_at'],
+  }));
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+async function listFollowSide(
+  side: 'followers' | 'following', targetId: string, viewer: ProfileViewer, page: number, limit: number, search?: string,
+) {
+  const target = await db('users').where({ id: targetId }).first('is_private') as { is_private: boolean } | undefined;
+  if (!target) throw notFound();
+  await assertProfileVisible(viewer, targetId);
+  await assertCanViewFollowLists(viewer, targetId, target.is_private);
+
+  const joinCol = side === 'followers' ? 'follower_id' : 'following_id';
+  const filterCol = side === 'followers' ? 'following_id' : 'follower_id';
+  const base = () => {
+    const q = db('user_follows as f')
+      .join('users as u', `f.${joinCol}`, 'u.id')
+      .where(`f.${filterCol}`, targetId).andWhere('f.status', 'ACCEPTED')
+      .andWhere('u.is_active', true).andWhere('u.is_blocked', false);
+    if (search) q.andWhere((b) => b.whereILike('u.display_name', `%${escapeLike(search)}%`).orWhereILike('u.user_name', `%${escapeLike(search)}%`));
+    return q;
+  };
+  const [rows, [{ total }], myFollows] = await Promise.all([
+    base().select('u.id', 'u.user_name', 'u.display_name', 'u.avatar').orderBy('f.created_at', 'desc').limit(limit).offset((page - 1) * limit),
+    base().count({ total: '*' }),
+    db('user_follows').where({ follower_id: viewer.id, status: 'ACCEPTED' }).select('following_id'),
+  ]);
+  const followingSet = new Set((myFollows as Array<{ following_id: string }>).map((r) => r.following_id));
+  const data = (rows as Array<Record<string, unknown>>).map((r) => ({
+    id: r['id'], userName: r['user_name'], displayName: r['display_name'], avatar: r['avatar'],
+    isFollowing: followingSet.has(r['id'] as string),
+  }));
+  return { data, total: Number(total), page, limit, totalPages: Math.ceil(Number(total) / limit) };
+}
+
+export const getFollowers = (targetId: string, viewer: ProfileViewer, page: number, limit: number, search?: string) =>
+  listFollowSide('followers', targetId, viewer, page, limit, search);
+
+export const getFollowing = (targetId: string, viewer: ProfileViewer, page: number, limit: number, search?: string) =>
+  listFollowSide('following', targetId, viewer, page, limit, search);
+
+export async function setPrivateAccount(userId: string, isPrivate: boolean) {
+  await db('users').where({ id: userId }).update({ is_private: isPrivate });
+  if (!isPrivate) {
+    // Switching to public: nobody should be stuck pending forever with no way to be approved.
+    const pending = await db('user_follows').where({ following_id: userId, status: 'PENDING' }).select('follower_id') as
+      Array<{ follower_id: string }>;
+    if (pending.length > 0) {
+      await db('user_follows').where({ following_id: userId, status: 'PENDING' })
+        .update({ status: 'ACCEPTED', responded_at: db.fn.now() });
+      await Promise.all(pending.map((r) => sendFollowNotification(r.follower_id, userId, 'FOLLOW_ACCEPTED', 'accepted your follow request')));
+    }
+  }
+  return { isPrivate };
 }
 
 // ---------------------------------------------------------------------------

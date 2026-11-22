@@ -136,6 +136,15 @@
                   }
                 </a>
 
+                @if (!reel.isOwner && !reel.user.isAdmin && reel.user.followStatus !== 'ACCEPTED') {
+                  <button type="button" class="reel__follow"
+                          [class.reel__follow--pending]="reel.user.followStatus === 'PENDING'"
+                          [disabled]="busy().has('follow:' + reel.user.id)"
+                          (click)="toggleFollow(reel, $event)">
+                    {{ (reel.user.followStatus === 'PENDING' ? 'profile.public.follow.requested' : 'profile.public.follow.follow') | translate }}
+                  </button>
+                }
+
                 @if (reel.status !== 'APPROVED' || reel.visibility === 'PRIVATE') {
                   <span class="reel__badge">
                     {{ (reel.status !== 'APPROVED' ? 'user.reels.status.' + reel.status : 'user.reels.visibility.PRIVATE') | translate }}

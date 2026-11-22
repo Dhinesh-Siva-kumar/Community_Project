@@ -1,0 +1,81 @@
+<div class="fl-page">
+  <header class="fl-header">
+    <button type="button" class="fl-back" (click)="goBack()" [attr.aria-label]="'common.back' | translate">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </button>
+    <h1 class="fl-title">{{ titleKey() | translate }}</h1>
+  </header>
+
+  @if (mode() !== 'requests') {
+    <nav class="fl-tabs" role="tablist">
+      @for (m of modes; track m) {
+        <a class="fl-tab" [class.is-active]="mode() === m" role="tab"
+           [routerLink]="['/profile', userId(), m]">
+          {{ 'profile.public.follow.' + (m === 'following' ? 'following2' : m) | translate }}
+        </a>
+      }
+    </nav>
+
+    <div class="fl-search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" [value]="query()" (input)="onQuery($any($event.target).value)"
+             [placeholder]="'common.search' | translate" [attr.aria-label]="'common.search' | translate" />
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="fl-note"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ 'common.loading' | translate }}</p>
+  } @else if (!items().length) {
+    <p class="fl-note">{{ (mode() === 'requests' ? 'profile.public.follow.noRequests' : 'profile.public.follow.noResults') | translate }}</p>
+  } @else {
+    <ul class="fl-list">
+      @for (item of items(); track item.id) {
+        <li class="fl-row">
+          <div class="fl-row__identity" [appProfileLink]="item.id">
+            @if (item.avatar) {
+              <img class="fl-avatar" [src]="item.avatar | imageUrl" alt="" loading="lazy" />
+            } @else {
+              <span class="fl-avatar fl-avatar--initial" aria-hidden="true">{{ initial(item.displayName || item.userName) }}</span>
+            }
+            <div class="fl-row__text">
+              <span class="fl-name">{{ item.displayName || item.userName }}</span>
+              <span class="fl-username">&#64;{{ item.userName }}</span>
+            </div>
+          </div>
+
+          @if (mode() === 'requests') {
+            <div class="fl-row__actions">
+              <button type="button" class="fl-btn fl-btn--primary" [disabled]="!!rowBusy()[item.id]" (click)="acceptRequest(item)">
+                @if (rowBusy()[item.id] === 'accept') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } @else { {{ 'profile.public.follow.accept' | translate }} }
+              </button>
+              <button type="button" class="fl-btn" [disabled]="!!rowBusy()[item.id]" (click)="rejectRequest(item)">
+                @if (rowBusy()[item.id] === 'reject') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } @else { {{ 'profile.public.follow.decline' | translate }} }
+              </button>
+            </div>
+          } @else {
+            <div class="fl-row__actions">
+              <button type="button" class="fl-btn" [class.fl-btn--primary]="!item.isFollowing" [disabled]="!!rowBusy()[item.id]" (click)="toggleFollow(item)">
+                @if (rowBusy()[item.id] === 'follow' || rowBusy()[item.id] === 'unfollow') {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  {{ (item.isFollowing ? 'profile.public.follow.following' : 'profile.public.follow.follow') | translate }}
+                }
+              </button>
+              @if (mode() === 'followers' && isOwn()) {
+                <button type="button" class="fl-btn fl-btn--ghost" [disabled]="!!rowBusy()[item.id]" (click)="removeFollower(item)">
+                  @if (rowBusy()[item.id] === 'remove') { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } @else { {{ 'profile.public.follow.remove' | translate }} }
+                </button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (hasMore()) {
+      <button type="button" class="fl-btn fl-more" [disabled]="loadingMore()" (click)="loadMore()">
+        @if (loadingMore()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } @else { {{ 'profile.public.loadMore' | translate }} }
+      </button>
+    }
+  }
+</div>

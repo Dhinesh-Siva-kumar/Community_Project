@@ -89,6 +89,7 @@ export interface interests {
 export interface User {
   id: string;
   chatAllowed?: boolean;
+  isPrivate?: boolean;
   email: string | null;
   userName: string;
   displayName: string;
@@ -818,7 +819,21 @@ export interface MemberProfile extends MemberPreview {
   isTrusted?: boolean;
   isSelf?: boolean;
   isBlockedByMe?: boolean;
-  stats?: { posts: number; communities: number };
+  isPrivate?: boolean;
+  followStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
+  isFollowing?: boolean;
+  followsYou?: boolean;
+  stats?: { posts: number; communities: number; followers: number; following: number; businesses?: number; jobs?: number };
+}
+
+/** A row in a Followers/Following/Requests list. */
+export interface FollowListItem {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatar?: string | null;
+  isFollowing?: boolean;
+  requestedAt?: string;
 }
 
 /** One community on a member's profile (GET /users/members/:id/communities). */
@@ -1279,6 +1294,11 @@ export interface ReelUser {
   displayName: string | null;
   avatar: string | null;
   isTrusted: boolean;
+  /** Admins/super admins can't be followed — the client hides the Follow button entirely. */
+  isAdmin: boolean;
+  isPrivate: boolean;
+  isFollowing: boolean;
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
 export interface Reel {

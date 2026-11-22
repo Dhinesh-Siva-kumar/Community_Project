@@ -66,7 +66,11 @@ export type NotificationType =
   | 'REEL_REJECTED'
   | 'REEL_REMOVED'
   | 'NEW_REEL_LIKE'
-  | 'NEW_REEL_COMMENT';
+  | 'NEW_REEL_COMMENT'
+  // ── Follows ──
+  | 'FOLLOW_REQUEST'
+  | 'FOLLOW_ACCEPTED'
+  | 'NEW_FOLLOWER';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -87,6 +91,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'CHAT_MESSAGE', 'COMMUNITY_CHAT_MENTION',
   'REEL_READY', 'REEL_FAILED', 'REEL_PENDING', 'REEL_APPROVED', 'REEL_REJECTED', 'REEL_REMOVED',
   'NEW_REEL_LIKE', 'NEW_REEL_COMMENT',
+  'FOLLOW_REQUEST', 'FOLLOW_ACCEPTED', 'NEW_FOLLOWER',
 ];
 
 // For high-frequency events (likes, comments) — instead of inserting a new

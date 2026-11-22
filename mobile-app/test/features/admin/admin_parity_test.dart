@@ -67,8 +67,8 @@ void main() {
       const admin = AdminUser(id: 'a2', userName: 'x', displayName: 'X', role: 'ADMIN');
       expect(userActionItems(admin, callerRole: 'ADMIN'), isEmpty);
       final items = userActionItems(admin, callerRole: 'SUPER_ADMIN');
-      expect(items.map((e) => (e as PopupMenuItem<String>).value), ['block', 'reset', 'delete'],
-          reason: 'no trust toggle for admin accounts');
+      expect(items.map((e) => (e as PopupMenuItem<String>).value), ['block', 'demote', 'reset', 'delete'],
+          reason: 'no trust toggle for admin accounts; a super admin may demote this admin');
     });
 
     test('Super Admin can create admins', () {

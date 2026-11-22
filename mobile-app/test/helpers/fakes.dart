@@ -25,6 +25,7 @@ import 'package:tamilya/features/community/domain/repositories/community_reposit
 import 'package:tamilya/features/feed/data/repositories/feed_repository_impl.dart';
 import 'package:tamilya/features/feed/domain/entities/post.dart';
 import 'package:tamilya/features/feed/domain/repositories/feed_repository.dart';
+import 'package:tamilya/features/follows/data/follow_repository.dart';
 import 'package:tamilya/features/home/data/repositories/home_repository_impl.dart';
 import 'package:tamilya/features/home/domain/entities/home_entities.dart';
 import 'package:tamilya/features/home/domain/repositories/home_repository.dart';
@@ -1077,6 +1078,61 @@ class FakeAdminStudentsRepository extends AdminStudentsRepository {
       actions.add('report:$id:$dismiss:$deactivateTarget');
 }
 
+class FakeFollowRepository implements FollowRepository {
+  final calls = <String>[];
+  final followingIds = <String>{};
+  final pendingRequests = <String>{};
+
+  @override
+  Future<FollowActionResult> follow(String userId) async {
+    calls.add('follow:$userId');
+    followingIds.add(userId);
+    return FollowActionResult(followStatus: 'ACCEPTED', followers: 1, following: followingIds.length);
+  }
+
+  @override
+  Future<FollowActionResult> unfollow(String userId) async {
+    calls.add('unfollow:$userId');
+    followingIds.remove(userId);
+    return FollowActionResult(followStatus: 'NONE', followers: 0, following: followingIds.length);
+  }
+
+  @override
+  Future<void> removeFollower(String userId) async => calls.add('removeFollower:$userId');
+
+  @override
+  Future<Paged<FollowListItem>> followers(String userId, {int page = 1, String? search}) async =>
+      const Paged(items: []);
+
+  @override
+  Future<Paged<FollowListItem>> following(String userId, {int page = 1, String? search}) async =>
+      const Paged(items: []);
+
+  @override
+  Future<Paged<FollowListItem>> requests({int page = 1}) async => Paged(
+        items: pendingRequests.map((id) => FollowListItem(id: id, userName: id, displayName: id)).toList(),
+      );
+
+  @override
+  Future<FollowActionResult> acceptRequest(String userId) async {
+    calls.add('accept:$userId');
+    pendingRequests.remove(userId);
+    return const FollowActionResult(followStatus: 'ACCEPTED', followers: 1, following: 0);
+  }
+
+  @override
+  Future<void> rejectRequest(String userId) async {
+    calls.add('reject:$userId');
+    pendingRequests.remove(userId);
+  }
+
+  @override
+  Future<bool> setPrivateAccount(bool isPrivate) async {
+    calls.add('privacy:$isPrivate');
+    return isPrivate;
+  }
+}
+
 /// Provider overrides for a signed-in app backed entirely by fakes.
 List<Override> signedInOverrides(
   AppUser user, {
@@ -1095,6 +1151,7 @@ List<Override> signedInOverrides(
   FakeAdminStudentsRepository? adminStudents,
   FakeAdminReelsRepository? adminReels,
   FakeAdminReportsRepository? adminReports,
+  FakeFollowRepository? follows,
 }) {
   final chatRepo = chat ?? FakeChatRepository();
   return [
@@ -1115,6 +1172,7 @@ List<Override> signedInOverrides(
       adminStudentsRepositoryProvider.overrideWithValue(adminStudents ?? FakeAdminStudentsRepository()),
       adminReelsRepositoryProvider.overrideWithValue(adminReels ?? FakeAdminReelsRepository()),
       adminReportsRepositoryProvider.overrideWithValue(adminReports ?? FakeAdminReportsRepository()),
+      followRepositoryProvider.overrideWithValue(follows ?? FakeFollowRepository()),
       countriesProvider.overrideWith((ref) async => const [
             Country(id: 99, name: 'India', iso2: 'IN', dialCode: '+91', flagEmoji: ''),
           ]),

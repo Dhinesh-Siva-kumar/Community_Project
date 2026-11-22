@@ -483,6 +483,33 @@ export const routes: Routes = [
             (m) => m.PublicProfileComponent
           ),
       },
+      {
+        path: ':userId/followers',
+        canActivate: [userGuard],
+        data: { followMode: 'followers' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
+      {
+        path: ':userId/following',
+        canActivate: [userGuard],
+        data: { followMode: 'following' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
+      {
+        path: ':userId/requests',
+        canActivate: [userGuard],
+        data: { followMode: 'requests' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
     ],
   },
 

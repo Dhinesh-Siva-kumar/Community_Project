@@ -977,4 +977,19 @@ const taStrings = <String, String>{
   'The community owner turned the group chat off.': 'சமூக உரிமையாளர் குழு அரட்டையை நிறுத்தியுள்ளார்.',
   'You were removed from this community chat.': 'இந்த சமூக அரட்டையிலிருந்து நீங்கள் நீக்கப்பட்டீர்கள்.',
   'Chat is not available for this community.': 'இந்த சமூகத்திற்கு அரட்டை கிடைக்கவில்லை.',
+
+  // ── Follows ──
+  'Follow': 'பின்தொடரு',
+  'Following': 'பின்தொடர்கிறீர்கள்',
+  'Follow Back': 'மீண்டும் பின்தொடரு',
+  'Unfollow': 'பின்தொடராதீர்',
+  'Cancel request': 'கோரிக்கையை ரத்து செய்',
+  'Requested': 'கோரப்பட்டது',
+  'Followers': 'பின்தொடர்வோர்',
+  'Follow requests': 'பின்தொடர் கோரிக்கைகள்',
+  'Follow request accepted': 'பின்தொடர் கோரிக்கை ஏற்கப்பட்டது',
+  'No pending follow requests.': 'நிலுவையில் உள்ள பின்தொடர் கோரிக்கைகள் இல்லை.',
+  'No one to show yet.': 'காட்ட யாரும் இல்லை.',
+  'View my profile': 'என் சுயவிவரத்தைப் பார்',
+  'Followers, following and your posts': 'பின்தொடர்வோர், பின்தொடர்பவர்கள் மற்றும் உங்கள் இடுகைகள்',
 };

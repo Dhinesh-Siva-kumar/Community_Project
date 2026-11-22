@@ -8,6 +8,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/utils/launcher.dart';
@@ -106,6 +107,14 @@ class ProfileScreen extends ConsumerWidget {
                       const SizedBox(height: 8),
                       _Details(profile: p),
                       const Divider(height: 32),
+                      if (!p.isAdmin)
+                        ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: Text(tr('View my profile')),
+                          subtitle: Text(tr('Followers, following and your posts')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.memberProfile(p.id)),
+                        ),
                       if (!p.isAdmin)
                         ListTile(
                           leading: const Icon(Icons.bookmark_outline),

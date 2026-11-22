@@ -23,10 +23,11 @@ class ReelPageActions {
     required this.onAuthor,
     required this.onHashtag,
     required this.onOwnerMenu,
+    required this.onFollow,
   });
 
   /// [onMore] reports; [onOwnerMenu] is the creator's edit / delete menu.
-  final VoidCallback onLike, onSave, onComments, onShare, onMore, onAuthor, onOwnerMenu;
+  final VoidCallback onLike, onSave, onComments, onShare, onMore, onAuthor, onOwnerMenu, onFollow;
   final ValueChanged<String> onHashtag;
 }
 
@@ -367,6 +368,11 @@ class _Details extends StatelessWidget {
                   const SizedBox(width: 4),
                   const Icon(Icons.verified, color: Colors.lightBlueAccent, size: 16),
                 ],
+                // Admins can't be followed; hidden entirely once accepted, like Instagram.
+                if (!reel.isOwner && !reel.user.isAdmin && reel.user.followStatus != 'ACCEPTED') ...[
+                  const SizedBox(width: 10),
+                  _FollowChip(status: reel.user.followStatus, onTap: actions.onFollow),
+                ],
               ],
             ),
           ),
@@ -453,6 +459,37 @@ class _MusicLine extends StatelessWidget {
         ),
       ),
       child: line,
+    );
+  }
+}
+
+/// Instagram-style outlined pill next to the creator's name; hidden entirely
+/// once followed (handled by the caller, not this widget).
+class _FollowChip extends StatelessWidget {
+  const _FollowChip({required this.status, required this.onTap});
+
+  /// 'NONE' | 'PENDING'
+  final String status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = status == 'PENDING';
+    return GestureDetector(
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: pending ? 0.5 : 0.85)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Text(
+            pending ? tr('Requested') : tr('Follow'),
+            style: TextStyle(color: Colors.white.withValues(alpha: pending ? 0.75 : 1), fontSize: 13, fontWeight: FontWeight.w700, shadows: _Details._shadow),
+          ),
+        ),
+      ),
     );
   }
 }

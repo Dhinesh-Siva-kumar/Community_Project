@@ -498,13 +498,23 @@
       "unblocked": "Member unblocked.",
       "actionFailed": "That didn't work — please try again.",
       "sections": "Profile sections",
+      "navGroup": {
+        "profile": "Profile",
+        "manage": "Manage"
+      },
       "tabs": {
         "overview": "Overview",
         "about": "About",
         "posts": "Posts",
         "activity": "Activity",
         "communities": "Communities",
-        "media": "Media"
+        "media": "Media",
+        "businesses": "Businesses",
+        "jobs": "Jobs",
+        "events": "Events",
+        "saved": "Saved",
+        "settings": "Settings",
+        "reels": "Reels"
       },
       "intro": "Introduction",
       "noBio": "This member hasn't added a bio yet.",
@@ -541,7 +551,29 @@
       "loadMore": "Load more",
       "noCommunities": "No communities to show.",
       "joinedOn": "Joined {{date}}",
-      "noMedia": "No photos or videos yet."
+      "noMedia": "No photos or videos yet.",
+      "noReels": "No reels yet.",
+      "follow": {
+        "follow": "Follow",
+        "following": "Following",
+        "following2": "Following",
+        "requested": "Requested",
+        "followBack": "Follow Back",
+        "unfollow": "Unfollow",
+        "cancel": "Cancel request",
+        "followers": "Followers",
+        "viewRequests": "View follow requests",
+        "requestSent": "Follow request sent",
+        "nowFollowing": "You are now following this member",
+        "unfollowed": "Unfollowed",
+        "requestsTitle": "Follow requests",
+        "noRequests": "No pending follow requests.",
+        "noResults": "No one to show yet.",
+        "accept": "Accept",
+        "decline": "Decline",
+        "remove": "Remove",
+        "accepted": "Follow request accepted"
+      }
     }
   },
   "nav": {
@@ -4231,6 +4263,13 @@
         "onHint": "Anyone can message you.",
         "offHint": "You're hidden from member search and nobody can message you.",
         "failed": "Couldn't update your chat setting."
+      },
+      "privateAccount": {
+        "title": "Privacy",
+        "label": "Private account",
+        "onHint": "New followers must be approved before they can see your followers/following.",
+        "offHint": "Anyone can follow you immediately.",
+        "failed": "Couldn't update your privacy setting."
       },
       "deleteAccount": {
         "title": "Delete account",

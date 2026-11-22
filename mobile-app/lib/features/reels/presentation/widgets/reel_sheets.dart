@@ -70,6 +70,7 @@ ReelPageActions reelActionsFor(
     onOwnerMenu: () => _ownerMenu(context, ref, controller, reel, basePath: basePath),
     onAuthor: () => context.push(AppRoutes.memberProfile(reel.user.id)),
     onHashtag: (tag) => context.push(AppRoutes.reelsExploreFrom(basePath, hashtag: tag)),
+    onFollow: () => guarded(() => controller.toggleFollow(reel.user.id, reel.user.followStatus)),
   );
 }
 

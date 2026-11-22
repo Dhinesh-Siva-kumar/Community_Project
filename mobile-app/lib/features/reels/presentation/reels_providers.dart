@@ -6,6 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import '../../follows/data/follow_repository.dart';
 import '../data/reels_repository.dart';
 import '../domain/reel.dart';
 
@@ -216,6 +217,30 @@ abstract class ReelListController extends AsyncNotifier<ReelListState> {
     final current = state.value;
     if (current == null || !ref.mounted) return;
     state = AsyncData(current.copyWith(items: [for (final r in current.items) r.id == id ? update(r) : r]));
+  }
+
+  /// Follow/unfollow affects every reel by that creator in THIS list, not just the one in view
+  /// (other feed/viewer lists are separate controller instances and won't reflect it until reloaded).
+  void replaceByAuthor(String authorId, ReelUser Function(ReelUser) update) {
+    final current = state.value;
+    if (current == null || !ref.mounted) return;
+    state = AsyncData(current.copyWith(
+      items: [for (final r in current.items) r.user.id == authorId ? r.copyWith(user: update(r.user)) : r],
+    ));
+  }
+
+  /// NONE -> follow (or request); PENDING -> cancel the request. Hidden once
+  /// ACCEPTED in the UI, so this never has to unfollow an accepted follow from here.
+  Future<void> toggleFollow(String authorId, String currentStatus) async {
+    if (currentStatus == 'ACCEPTED' || !_inFlight.add('follow:$authorId')) return;
+    final requesting = currentStatus == 'NONE';
+    final follows = ref.read(followRepositoryProvider);
+    try {
+      final result = requesting ? await follows.follow(authorId) : await follows.unfollow(authorId);
+      if (ref.mounted) replaceByAuthor(authorId, (u) => u.copyWith(followStatus: result.followStatus));
+    } finally {
+      _inFlight.remove('follow:$authorId');
+    }
   }
 
   void remove(String id) {

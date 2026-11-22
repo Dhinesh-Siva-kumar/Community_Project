@@ -455,6 +455,24 @@ $_scrim: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.28) 38%
   }
 }
 
+// Instagram-style outlined pill right next to the creator's name; hidden
+// entirely once followed (see the @if in the template).
+.reel__follow {
+  flex: none;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:disabled { opacity: 0.6; cursor: default; }
+  &--pending { border-color: rgba(255, 255, 255, 0.5); color: rgba(255, 255, 255, 0.75); }
+}
+
 .reel__avatar {
   width: 32px;
   height: 32px;

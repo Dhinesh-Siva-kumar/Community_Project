@@ -26,6 +26,7 @@ import '../../features/community/presentation/screens/my_posts_screen.dart';
 import '../../features/community_chat/presentation/community_chat_screen.dart';
 import '../../features/feed/domain/entities/post.dart';
 import '../../features/feed/presentation/screens/post_detail_screen.dart';
+import '../../features/follows/presentation/follow_list_screen.dart';
 import '../../features/greeting/presentation/greeting_screen.dart';
 import '../../features/greeting/presentation/splash_screen.dart';
 import '../../features/home/presentation/screens/user_home_screen.dart';
@@ -121,6 +122,9 @@ abstract final class AppRoutes {
   static String adminMessageThread(String conversationId) =>
       '$adminMessages/${Uri.encodeComponent(conversationId)}';
   static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
+  static String memberFollowers(String userId) => '${memberProfile(userId)}/followers';
+  static String memberFollowing(String userId) => '${memberProfile(userId)}/following';
+  static String memberFollowRequests(String userId) => '${memberProfile(userId)}/requests';
   static const myReels = '/profile/reels';
 
   /// Reels, parameterised by a `base` prefix so the admin console can reuse
@@ -372,6 +376,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/members/:userId',
         builder: (_, state) => MemberProfileScreen(userId: state.pathParameters['userId']!),
+        routes: [
+          GoRoute(
+            path: 'followers',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'followers'),
+          ),
+          GoRoute(
+            path: 'following',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'following'),
+          ),
+          GoRoute(
+            path: 'requests',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'requests'),
+          ),
+        ],
       ),
       GoRoute(path: AppRoutes.myPosts, builder: (_, _) => _more(NavConfig.user, const AllMyPostsScreen())),
       GoRoute(

@@ -33,39 +33,41 @@
       </div>
     } @else if (!data.groups()) {
       <div class="ep__note"><span class="spinner-border spinner-border-sm"></span> {{ 'common.loading' | translate }}</div>
-    } @else if (results(); as found) {
-      @if (found.length) {
-        <div class="ep__grid">
-          @for (item of found; track item.e) {
-            <button type="button" class="ep__e" [attr.aria-label]="item.n" [title]="item.n" (click)="choose(item)">{{ data.withSkin(item) }}</button>
-          }
-        </div>
-      } @else {
-        <div class="ep__note">{{ 'messages.emojiPicker.noResults' | translate }}</div>
-      }
     } @else {
-      @if (data.recents().length) {
-        <section class="ep__sec" data-group="recent">
-          <h4>
-            {{ 'messages.emojiPicker.groups.recent' | translate }}
-            <button type="button" class="ep__link" (click)="clearRecents()">{{ 'messages.emojiPicker.clearRecents' | translate }}</button>
-          </h4>
+      @if (results(); as found) {
+        @if (found.length) {
           <div class="ep__grid">
-            @for (e of data.recents(); track e) {
-              <button type="button" class="ep__e" [attr.aria-label]="e" (click)="chooseRecent(e)">{{ e }}</button>
-            }
-          </div>
-        </section>
-      }
-      @for (g of data.groups(); track g.id) {
-        <section class="ep__sec" [attr.data-group]="g.id">
-          <h4>{{ 'messages.emojiPicker.groups.' + g.id | translate }}</h4>
-          <div class="ep__grid">
-            @for (item of g.emojis; track item.e) {
+            @for (item of found; track item.e) {
               <button type="button" class="ep__e" [attr.aria-label]="item.n" [title]="item.n" (click)="choose(item)">{{ data.withSkin(item) }}</button>
             }
           </div>
-        </section>
+        } @else {
+          <div class="ep__note">{{ 'messages.emojiPicker.noResults' | translate }}</div>
+        }
+      } @else {
+        @if (data.recents().length) {
+          <section class="ep__sec" data-group="recent">
+            <h4>
+              {{ 'messages.emojiPicker.groups.recent' | translate }}
+              <button type="button" class="ep__link" (click)="clearRecents()">{{ 'messages.emojiPicker.clearRecents' | translate }}</button>
+            </h4>
+            <div class="ep__grid">
+              @for (e of data.recents(); track e) {
+                <button type="button" class="ep__e" [attr.aria-label]="e" (click)="chooseRecent(e)">{{ e }}</button>
+              }
+            </div>
+          </section>
+        }
+        @for (g of data.groups(); track g.id) {
+          <section class="ep__sec" [attr.data-group]="g.id">
+            <h4>{{ 'messages.emojiPicker.groups.' + g.id | translate }}</h4>
+            <div class="ep__grid">
+              @for (item of g.emojis; track item.e) {
+                <button type="button" class="ep__e" [attr.aria-label]="item.n" [title]="item.n" (click)="choose(item)">{{ data.withSkin(item) }}</button>
+              }
+            </div>
+          </section>
+        }
       }
     }
   </div>
