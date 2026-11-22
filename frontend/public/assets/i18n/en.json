@@ -488,7 +488,10 @@
       "memberSince": "Member since {{date}}",
       "completion": "Profile completion",
       "completionLabel": "Profile {{percent}}% complete",
+      "completionWhatsMissing": "What's missing?",
       "edit": "Edit profile",
+      "changePhoto": "Change photo",
+      "settings": "Settings",
       "share": "Share",
       "moreOptions": "More options",
       "copyLink": "Copy profile link",
@@ -2604,6 +2607,13 @@
       "markAllAsRead": "Mark all as read",
       "getOnceDayEmailAnything": "Get a once-a-day email of anything you missed.",
       "unread": "Unread"
+    },
+    "avatarCrop": {
+      "title": "Update profile photo",
+      "subtitle": "Drag to reposition, use the slider to zoom",
+      "center": "Center",
+      "zoom": "Zoom",
+      "preview": "Preview"
     },
     "communityDetail": {
       "guestGateTitle": "You're not registered or logged in",

@@ -1,0 +1,53 @@
+@if (file) {
+  <div class="au-backdrop" (click)="cancel()"></div>
+  <div class="au-modal acm-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle" (click)="$event.stopPropagation()">
+    <div class="au-header acm-header">
+      <div class="au-header__cover-shapes" aria-hidden="true"><span class="shape shape--1"></span><span class="shape shape--2"></span></div>
+      <div class="au-header__icon acm-icon"><i class="bi bi-image-fill"></i></div>
+      <div class="au-header__text cm-modal-header-inner">
+        <h5 class="au-header__title cm-modal-title" id="avatarCropTitle">{{ 'shared.avatarCrop.title' | translate }}</h5>
+        <p class="au-header__sub cm-modal-subtitle">{{ 'shared.avatarCrop.subtitle' | translate }}</p>
+      </div>
+      <button type="button" class="au-close cm-close-btn" (click)="cancel()" [disabled]="saving()" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="au-body acm-body">
+      <div class="acm-stage" [style.width.px]="frame()" [style.height.px]="frame()"
+           (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp()" (pointercancel)="onPointerUp()">
+        @if (imageUrl()) {
+          <img #imgEl [src]="imageUrl()" (load)="onImageLoad()" class="acm-stage__img"
+               [style.width.px]="displayWidth()" [style.height.px]="displayHeight()"
+               [style.transform]="'translate(-50%, -50%) translate(' + offsetX() + 'px, ' + offsetY() + 'px)'"
+               alt="" draggable="false" />
+        }
+      </div>
+
+      <div class="acm-controls">
+        <button type="button" class="acm-center-btn" (click)="centerImage()" [disabled]="!imageReady()">
+          <i class="bi bi-arrows-move"></i> {{ 'shared.avatarCrop.center' | translate }}
+        </button>
+        <div class="acm-zoom">
+          <i class="bi bi-dash-lg"></i>
+          <input type="range" min="1" max="3" step="0.01" [value]="zoom()" (input)="onZoomInput($event)"
+                 [disabled]="!imageReady()" [attr.aria-label]="'shared.avatarCrop.zoom' | translate" />
+          <i class="bi bi-plus-lg"></i>
+        </div>
+      </div>
+
+      <div class="acm-preview">
+        <canvas #previewCanvas width="64" height="64" class="acm-preview__canvas"></canvas>
+        <span class="acm-preview__label">{{ 'shared.avatarCrop.preview' | translate }}</span>
+      </div>
+    </div>
+
+    <div class="au-footer cm-modal-footer">
+      <button type="button" class="au-btn cm-btn-cancel au-btn--ghost" (click)="cancel()" [disabled]="saving()">{{ 'common.cancel' | translate }}</button>
+      <button type="button" class="au-btn cm-btn-submit au-btn--primary" [disabled]="!imageReady() || saving()" (click)="confirm()">
+        @if (saving()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-check-lg"></i> }
+        {{ 'common.save' | translate }}
+      </button>
+    </div>
+  </div>
+}

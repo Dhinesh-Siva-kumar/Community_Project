@@ -513,6 +513,27 @@ export const routes: Routes = [
     ],
   },
 
+  // Your own account settings: /settings — same shell as /profile/:userId, but
+  // never nested under :userId since Settings only ever concerns your own account.
+  {
+    path: 'settings',
+    loadComponent: () =>
+      import('./layouts/user-layout/user-layout.component').then(
+        (m) => m.UserLayoutComponent
+      ),
+    canActivate: [noAdminGuard],
+    children: [
+      {
+        path: '',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/settings/settings.component').then(
+            (m) => m.SettingsComponent
+          ),
+      },
+    ],
+  },
+
   // Wildcard
   {
     path: '**',

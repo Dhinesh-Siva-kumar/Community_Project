@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal, effect } from '@angular/core';
-import { DatePipe, NgClass } from '@angular/common';
+import { DatePipe, Location, NgClass } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,23 +17,19 @@ import { CommunityService } from '../../../core/services/community.service';
 import { JobService } from '../../../core/services/job.service';
 import { EventService } from '../../../core/services/event.service';
 import { GeographyService } from '../../../core/services/geography.service';
-import { NotificationService } from '../../../core/services/notification.service';
 import { ReelService } from '../../../core/services/reel.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   MemberProfile, Post, ProfileActivity, ProfileCommunity, User, Business, Community, Job,
-  Event as CommunityEvent, CountryAddressConfig, Division, NotificationType, ALL_NOTIFICATION_TYPES, BlockedMember, Reel,
+  Event as CommunityEvent, CountryAddressConfig, Division, Reel,
 } from '../../../core/models';
-import { notificationTypeLabel } from '../../../shared/utils/notification-display';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
-import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { PostVideoComponent } from '../../../shared/components/post-video/post-video.component';
 import { ImageViewerComponent } from '../../../shared/components/image-viewer/image-viewer.component';
 import { SaveButtonComponent } from '../../../shared/components/save-button/save-button.component';
-import { ToggleComponent } from '../../../shared/components/toggle/toggle.component';
 import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { ProfileInfoCardComponent } from '../../../shared/components/profile-info-card/profile-info-card.component';
 import { ProfileProgressComponent } from '../../../shared/components/profile-progress/profile-progress.component';
@@ -43,22 +39,24 @@ import { CommunityFormModalComponent } from '../../../shared/components/communit
 import { CommunityDeleteModalComponent } from '../../../shared/components/community-delete-modal/community-delete-modal.component';
 import { MyReelsComponent } from '../reels/my-reels/my-reels.component';
 import { ReelTileComponent } from '../reels/reel-tile/reel-tile.component';
+import { AvatarCropModalComponent } from '../../../shared/components/avatar-crop-modal/avatar-crop-modal.component';
 import { timeAgo } from '../../../shared/utils/time-ago';
+import { toProfileCompletionView } from '../../../shared/utils/profile-completion';
 
 export type ProfileTabId =
   | 'posts' | 'activity' | 'communities' | 'media'
-  | 'businesses' | 'jobs' | 'events' | 'saved' | 'settings' | 'reels';
+  | 'businesses' | 'jobs' | 'events' | 'saved' | 'reels';
 /** Shown to everyone (including viewing yourself) — reachable from the overflow ("More") menu. */
 const BASE_TAB_IDS: ProfileTabId[] = ['posts', 'activity', 'communities'];
-/** Appended only when viewing your own profile — management/settings, never shown to others. */
-const SELF_TAB_IDS: ProfileTabId[] = ['businesses', 'jobs', 'events', 'saved', 'settings'];
+/** Appended only when viewing your own profile — management tabs, never shown to others. */
+const SELF_TAB_IDS: ProfileTabId[] = ['businesses', 'jobs', 'events', 'saved'];
 /** Primary, always-visible icon tabs — Instagram's grid/reels row. 'media' is the square-tile grid, relabeled "Posts" visually. */
 const PRIMARY_TAB_IDS: ProfileTabId[] = ['media', 'reels'];
 const TAB_ICONS: Record<ProfileTabId, string> = {
   posts: 'bi-journal-text',
   activity: 'bi-activity', communities: 'bi-people', media: 'bi-grid-3x3',
   businesses: 'bi-shop', jobs: 'bi-briefcase', events: 'bi-calendar-event',
-  saved: 'bi-bookmark', settings: 'bi-gear', reels: 'bi-camera-reels',
+  saved: 'bi-bookmark', reels: 'bi-camera-reels',
 };
 
 type LoadState = 'loading' | 'ready' | 'notfound' | 'error';
@@ -94,11 +92,11 @@ function postalCodeValidator(regex: string | null): ValidatorFn {
   standalone: true,
   imports: [
     DatePipe, NgClass, RouterLink, TranslatePipe, ImageUrlPipe, EnumLabelPipe, ImageErrorHandlerDirective,
-    ReactiveFormsModule, FormsModule, ScrollLockDirective,
-    PostVideoComponent, ImageViewerComponent, SaveButtonComponent, ToggleComponent, SearchableSelectComponent,
+    ReactiveFormsModule, FormsModule,
+    PostVideoComponent, ImageViewerComponent, SaveButtonComponent, SearchableSelectComponent,
     ProfileInfoCardComponent, ProfileProgressComponent,
     BusinessFormModalComponent, BusinessDeleteModalComponent, CommunityFormModalComponent, CommunityDeleteModalComponent,
-    MyReelsComponent, ReelTileComponent,
+    MyReelsComponent, ReelTileComponent, AvatarCropModalComponent,
   ],
   templateUrl: './public-profile.component.html',
   styleUrls: ['./public-profile.component.scss'],
@@ -106,6 +104,7 @@ function postalCodeValidator(regex: string | null): ValidatorFn {
 export class PublicProfileComponent {
   private route = inject(ActivatedRoute);
   protected router = inject(Router);
+  private locationService = inject(Location);
   private destroyRef = inject(DestroyRef);
   protected auth = inject(AuthService);
   private chat = inject(ChatService);
@@ -118,7 +117,6 @@ export class PublicProfileComponent {
   private jobService = inject(JobService);
   private eventService = inject(EventService);
   private geographyService = inject(GeographyService);
-  private notificationService = inject(NotificationService);
   private reelService = inject(ReelService);
   private fb = inject(FormBuilder);
   private translate = inject(TranslateService);
@@ -169,6 +167,12 @@ export class PublicProfileComponent {
   });
   hasLinks = computed(() => !!(this.profile()?.website || this.profile()?.linkedinUrl));
 
+  /** What's left to reach 100% — same field list/labels as Admin → User Details, so they always agree. */
+  pendingCompletionItems = computed(() =>
+    toProfileCompletionView(this.auth.currentUser()?.profileCompletionBreakdown).filter(i => !i.done),
+  );
+  completionInfoOpen = signal(false);
+
   /** Instagram-style primary icon-tab row, under the header — always visible, no text labels. */
   primaryTabIds = computed<ProfileTabId[]>(() =>
     this.reelsEnabled() ? PRIMARY_TAB_IDS : PRIMARY_TAB_IDS.filter(t => t !== 'reels'),
@@ -183,14 +187,14 @@ export class PublicProfileComponent {
   // ── Self-service: edit-in-place on About, and all the management tabs ──
   editMode = signal(false);
   savingProfile = signal(false);
-  avatarFile = signal<File | null>(null);
   newInterest = signal('');
 
+  /** Avatar updates are a standalone pick -> crop -> upload flow, independent of the "Edit profile" form. */
+  pendingAvatarFile = signal<File | null>(null);
+  uploadingAvatar = signal(false);
+
   profileForm!: FormGroup;
-  passwordForm!: FormGroup;
   occupationType = signal<'PROFESSIONAL' | 'STUDENT'>('PROFESSIONAL');
-  showPasswordSection = signal(false);
-  changingPassword = signal(false);
 
   countryConfig = signal<CountryAddressConfig | null>(null);
   adminLevels = computed(() => this.countryConfig()?.divisionLevels ?? []);
@@ -277,16 +281,6 @@ export class PublicProfileComponent {
   loadingSavedPosts = signal(false);
   loadingSavedEvents = signal(false);
 
-  preferencesLoading = signal(true);
-  mutedTypes = signal<Set<NotificationType>>(new Set());
-  emailDigestEnabled = signal(false);
-  readonly allNotificationTypes = ALL_NOTIFICATION_TYPES;
-  blockedMembers = signal<BlockedMember[]>([]);
-  deleteConfirmText = signal('');
-  deletingAccount = signal(false);
-
-  selfChatAllowed = computed(() => this.auth.currentUser()?.chatAllowed !== false);
-
   isTranslatingReasons = signal(false);
   private translatedReasons = signal<Map<string, string>>(new Map());
 
@@ -318,11 +312,6 @@ export class PublicProfileComponent {
     });
     this.profileForm.get('occupationType')?.valueChanges.subscribe((value) => {
       this.occupationType.set(value === 'STUDENT' ? 'STUDENT' : 'PROFESSIONAL');
-    });
-    this.passwordForm = this.fb.group({
-      currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(6)]],
-      confirmPassword: ['', Validators.required],
     });
 
     this.reelService.loadConfig().subscribe((config) => this.reelsEnabled.set(!!config?.enabled));
@@ -372,13 +361,12 @@ export class PublicProfileComponent {
   }
 
   /**
-   * Businesses/Jobs/Events/Saved/Settings operate on *your own* account
-   * (Settings in particular changes real settings), so they must never render
-   * while viewing someone else's profile — even if a `?tab=settings` link is
-   * typed/shared directly for another member's id. Reels is a primary tab for
-   * everyone (self and other viewers each get their own data source), but
-   * stays unreachable by anyone — including via a deep link — while the
-   * feature flag is off.
+   * Businesses/Jobs/Events/Saved operate on *your own* account, so they must
+   * never render while viewing someone else's profile — even if a matching
+   * `?tab=` link is typed/shared directly for another member's id. Reels is a
+   * primary tab for everyone (self and other viewers each get their own data
+   * source), but stays unreachable by anyone — including via a deep link —
+   * while the feature flag is off.
    */
   private isTabAllowed(t: ProfileTabId): boolean {
     if (t === 'reels') return this.reelsEnabled();
@@ -411,7 +399,7 @@ export class PublicProfileComponent {
         this.profile.set(p);
         this.state.set('ready');
         if (p.isSelf) this.loadSelfFullProfile();
-        else if (!this.isTabAllowed(this.tab())) { this.tab.set('media'); this.selectTab('media'); }
+        else if (!this.isTabAllowed(this.tab())) { this.tab.set('media'); this.syncTabUrl('media'); }
         this.ensureTabLoaded(this.tab());
       },
       error: (err) => this.state.set(err?.status === 404 || err?.status === 400 ? 'notfound' : 'error'),
@@ -439,7 +427,6 @@ export class PublicProfileComponent {
     if (tab === 'jobs' && !this.myJobs().length) this.loadMyJobs();
     if (tab === 'events' && !this.myEvents().length) this.loadMyEvents();
     if (tab === 'saved') this.loadSavedByFilter(this.savedFilter());
-    if (tab === 'settings') this.loadNotificationPreferences();
   }
 
   /** Appends the next page to a list signal; a failed page just stops the spinner (button stays for retry). */
@@ -509,8 +496,40 @@ export class PublicProfileComponent {
   }
 
   // ── Tabs ──────────────────────────────────────────────────────────────
+  /**
+   * In-page tab switch, triggered by a click/keypress. Deliberately does NOT go through
+   * `router.navigate()` — that triggers Angular's router-driven scroll restoration, which
+   * (since this is a "new" navigation, not a popstate) always jumps to the very top of the
+   * page, past the sticky tab row and back up behind the header. Updating the URL via
+   * `Location.replaceState` instead keeps the address bar in sync (for refresh/sharing)
+   * without Router ever seeing a navigation, so no scroll-to-top fires; we then scroll the
+   * tab row into view ourselves.
+   */
   selectTab(tab: ProfileTabId): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: tab === 'media' ? null : tab }, queryParamsHandling: 'merge' });
+    if (this.tab() === tab) return;
+    this.tab.set(tab);
+    this.syncTabUrl(tab);
+    if (this.state() === 'ready') this.ensureTabLoaded(tab);
+    this.scrollToTabRow();
+  }
+
+  /** Silently syncs `?tab=` to the address bar without triggering a Router navigation (see `selectTab`). */
+  private syncTabUrl(tab: ProfileTabId): void {
+    const url = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'media' ? null : tab },
+      queryParamsHandling: 'merge',
+    }).toString();
+    this.locationService.replaceState(url, '', this.locationService.getState());
+  }
+
+  /** Scrolls just far enough to bring the sticky tab row to the top — never past it into the header. */
+  private scrollToTabRow(): void {
+    if (typeof document === 'undefined') return;
+    const row = document.querySelector('.pp-tabrow');
+    if (!row) return;
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
   onTabKey(event: KeyboardEvent, index: number): void {
@@ -820,11 +839,41 @@ export class PublicProfileComponent {
 
   cancelEdit(): void { this.editMode.set(false); const u = this.auth.currentUser(); if (u) this.patchForm(u); }
 
-  onAvatarChange(files: File[]): void { this.avatarFile.set(files[0] ?? null); }
-
+  /** Avatar circle click (or the hidden <input> it labels) — opens the crop modal, independent of edit mode. */
   onAvatarInputChange(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) this.onAvatarChange([file]);
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // allow re-picking the same file later
+    if (file) this.pendingAvatarFile.set(file);
+  }
+
+  onAvatarCropCancelled(): void {
+    this.pendingAvatarFile.set(null);
+  }
+
+  /**
+   * Uploads the cropped square JPEG immediately — no "Edit profile"/Save step needed for just
+   * the photo. Closes the crop modal right away (its own "saving" state only covers the quick
+   * client-side canvas export, not the network round trip) and shows the upload spinner on the
+   * avatar circle itself instead, so there's no stretch where the modal looks idle mid-upload.
+   */
+  onAvatarCropped(blob: Blob): void {
+    const file = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+    this.pendingAvatarFile.set(null);
+    this.uploadingAvatar.set(true);
+    this.users.updateProfile({}, file).subscribe({
+      next: (user) => {
+        this.auth.currentUser.set(user);
+        const p = this.profile();
+        if (p) this.profile.set({ ...p, avatar: user.avatar });
+        this.uploadingAvatar.set(false);
+        this.toast.success('user.profile.toast.profileUpdatedSuccessfully');
+      },
+      error: () => {
+        this.uploadingAvatar.set(false);
+        this.toast.error('user.profile.toast.failedUpdateProfile');
+      },
+    });
   }
 
   addInterest(): void {
@@ -866,7 +915,7 @@ export class PublicProfileComponent {
       if (data[k] === null || data[k] === undefined) delete data[k];
     });
 
-    this.users.updateProfile(data, this.avatarFile() ?? undefined).subscribe({
+    this.users.updateProfile(data).subscribe({
       next: (user) => {
         this.auth.currentUser.set(user);
         const p = this.profile();
@@ -879,23 +928,10 @@ export class PublicProfileComponent {
             city: user.location, state: user.state, country: user.country,
           });
         }
-        this.editMode.set(false); this.avatarFile.set(null);
+        this.editMode.set(false);
         this.toast.success('user.profile.toast.profileUpdatedSuccessfully'); this.savingProfile.set(false);
       },
       error: () => { this.toast.error('user.profile.toast.failedUpdateProfile'); this.savingProfile.set(false); },
-    });
-  }
-
-  togglePasswordSection(): void { this.showPasswordSection.update(v => !v); this.passwordForm.reset(); }
-
-  changePassword(): void {
-    if (this.passwordForm.invalid) return;
-    const { newPassword, confirmPassword } = this.passwordForm.value;
-    if (newPassword !== confirmPassword) { this.toast.error('user.profile.toast.passwordsDoNotMatch'); return; }
-    this.changingPassword.set(true);
-    this.users.updateProfile({ password: newPassword }).subscribe({
-      next: () => { this.toast.success('user.profile.toast.passwordChangedSuccessfully'); this.showPasswordSection.set(false); this.passwordForm.reset(); this.changingPassword.set(false); },
-      error: () => { this.toast.error('user.profile.toast.failedChangePassword'); this.changingPassword.set(false); },
     });
   }
 
@@ -1067,78 +1103,4 @@ export class PublicProfileComponent {
   onSavedPostUnsaved(saved: boolean, id: string): void { if (!saved) this.savedPosts.update(l => l.filter(p => p.id !== id)); }
   onSavedEventUnsaved(saved: boolean, id: string): void { if (!saved) this.savedEvents.update(l => l.filter(e => e.id !== id)); }
 
-  // ── Settings: notification prefs, chat/privacy toggles, blocked members, delete account ──
-  loadNotificationPreferences(): void {
-    this.loadBlockedMembers();
-    this.preferencesLoading.set(true);
-    this.notificationService.getPreferences().subscribe({
-      next: (prefs) => {
-        this.mutedTypes.set(new Set(prefs.mutedTypes));
-        this.emailDigestEnabled.set(prefs.emailDigestEnabled);
-        this.preferencesLoading.set(false);
-      },
-      error: () => this.preferencesLoading.set(false),
-    });
-  }
-
-  notificationTypeLabelFor(type: NotificationType): string { return notificationTypeLabel(type); }
-  isNotificationTypeEnabled(type: NotificationType): boolean { return !this.mutedTypes().has(type); }
-
-  toggleNotificationType(type: NotificationType): void {
-    const next = new Set(this.mutedTypes());
-    if (next.has(type)) next.delete(type);
-    else next.add(type);
-    this.mutedTypes.set(next);
-    this.notificationService.updatePreferences({ mutedTypes: Array.from(next) }).subscribe({ error: () => {} });
-  }
-
-  toggleEmailDigest(): void {
-    const next = !this.emailDigestEnabled();
-    this.emailDigestEnabled.set(next);
-    this.notificationService.updatePreferences({ emailDigestEnabled: next }).subscribe({ error: () => {} });
-  }
-
-  loadBlockedMembers(): void {
-    this.users.getBlockedMembers().subscribe({ next: (list) => this.blockedMembers.set(list), error: () => {} });
-  }
-
-  unblockMember(member: BlockedMember): void {
-    this.users.unblockMember(member.id).subscribe({
-      next: () => { this.blockedMembers.update((list) => list.filter((m) => m.id !== member.id)); this.toast.success('shared.block.unblocked'); },
-      error: () => this.toast.error('shared.block.failed'),
-    });
-  }
-
-  deleteAccount(): void {
-    if (this.deleteConfirmText() !== 'DELETE' || this.deletingAccount()) return;
-    this.deletingAccount.set(true);
-    this.users.deleteOwnAccount().pipe(finalize(() => this.deletingAccount.set(false))).subscribe({
-      next: () => {
-        this.toast.success('user.profile.deleteAccount.deleted');
-        this.auth.logout();
-        this.router.navigate(['/landing']);
-      },
-      error: () => this.toast.error('user.profile.deleteAccount.failed'),
-    });
-  }
-
-  toggleSelfChatAllowed(): void {
-    const prev = this.selfChatAllowed();
-    const apply = (v: boolean) => {
-      const u = this.auth.currentUser();
-      if (u) this.auth.currentUser.set({ ...u, chatAllowed: v });
-    };
-    apply(!prev);
-    this.users.setChatAllowed(!prev).subscribe({ error: () => { apply(prev); this.toast.error('user.profile.chatAllowed.failed'); } });
-  }
-
-  togglePrivateAccount(): void {
-    const p = this.profile();
-    if (!p) return;
-    const prev = !!p.isPrivate;
-    this.profile.set({ ...p, isPrivate: !prev });
-    this.users.setPrivateAccount(!prev).subscribe({
-      error: () => { this.profile.set({ ...p, isPrivate: prev }); this.toast.error('user.profile.privateAccount.failed'); },
-    });
-  }
 }
