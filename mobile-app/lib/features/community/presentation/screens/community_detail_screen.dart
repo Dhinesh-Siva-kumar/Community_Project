@@ -84,7 +84,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     setState(() => _busy = true);
     try {
       await ref.read(communityDetailProvider(c.id).notifier).setJoined(!c.isJoined);
-      if (mounted) context.showSnack(c.isJoined ? 'You left ${c.name}' : 'Welcome to ${c.name}!');
+      if (mounted) context.showSnack(tr(c.isJoined ? 'You left {name}' : 'Welcome to {name}!').replaceAll('{name}', c.name));
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
     } finally {
@@ -185,7 +185,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
                 community: c,
                 owner: owner && !admin,
                 busy: _busy,
-                onToggleJoin: owner || admin ? null : _toggleJoin,
+                onToggleJoin: owner || admin || (c.isReadonly && c.isJoined) ? null : _toggleJoin,
               ),
             ),
             SliverPersistentHeader(pinned: true, delegate: _TabBarHeader(context, tabs)),

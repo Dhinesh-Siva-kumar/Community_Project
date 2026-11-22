@@ -260,7 +260,7 @@ class _LanguageToggle extends ConsumerWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              gradient: active ? AppColors.brandGradient : null,
+              color: active ? AppColors.primary : null,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Text(

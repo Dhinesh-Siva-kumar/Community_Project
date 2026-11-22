@@ -139,12 +139,7 @@ class ReelGridTile extends StatelessWidget {
                   const Center(child: Icon(Icons.movie_outlined, color: Colors.white38, size: 32)),
                 const DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0x99000000)],
-                      stops: [0.6, 1],
-                    ),
+                    color: Color(0x33000000),
                   ),
                 ),
                 if (showStatus && !(reel.status == ReelStatus.approved && reel.isPublic))

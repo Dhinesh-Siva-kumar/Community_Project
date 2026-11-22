@@ -40,10 +40,4 @@ abstract final class AppColors {
   static const error = Color(0xFFDC2626);
   static const errorDark = Color(0xFFF87171);
   static const success = Color(0xFF16A34A);
-
-  static const brandGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [primary, saffron],
-  );
 }

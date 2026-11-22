@@ -59,7 +59,7 @@ class _CommunityListScreenState extends ConsumerState<CommunityListScreen> {
     setState(() => _joining.add(c.id));
     try {
       await ref.read(communityListProvider.notifier).setJoined(c, !c.isJoined);
-      if (mounted) context.showSnack(c.isJoined ? 'Left ${c.name}' : 'Joined ${c.name}');
+      if (mounted) context.showSnack(tr(c.isJoined ? 'Left {name}' : 'Joined {name}').replaceAll('{name}', c.name));
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
     } finally {
@@ -192,7 +192,7 @@ class _CommunityListScreenState extends ConsumerState<CommunityListScreen> {
                               onDelete: () => _delete(c),
                             );
                     }
-                    final onToggleJoin = c.isOwnedBy(userId) ? null : () => _toggleJoin(c);
+                    final onToggleJoin = c.isOwnedBy(userId) || (c.isReadonly && c.isJoined) ? null : () => _toggleJoin(c);
                     return grid
                         ? CommunityGridTile(
                             key: ValueKey(c.id),
@@ -387,16 +387,12 @@ class _SpotlightCard extends StatelessWidget {
           onTap: () => context.push(AppRoutes.communityDetail(s.id)),
           child: Stack(fit: StackFit.expand, children: [
             if (s.image == null)
-              DecoratedBox(decoration: BoxDecoration(gradient: coverGradient(s.name)))
+              DecoratedBox(decoration: BoxDecoration(color: coverColor(s.name)))
             else
               NetworkImageBox(path: s.image, fallbackIcon: Icons.groups_outlined),
             const DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x1A000000), Color(0xB3000000)],
-                ),
+                color: Color(0x80000000),
               ),
             ),
             Padding(

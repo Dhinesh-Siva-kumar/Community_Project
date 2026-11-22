@@ -86,8 +86,21 @@ class CommunityListController extends PagedController<Community> {
   }
 
   /// Join / Leave straight from a list card. Throws `ApiException`.
-  Future<void> setJoined(Community community, bool join) =>
-      setMembership(ref, community, join: join);
+  Future<void> setJoined(Community community, bool join) async {
+    final updated = await setMembership(ref, community, join: join);
+    // Leaving drops the card from the "Joined" tab; anywhere else it just flips.
+    final dropped = !join && _query.scope == CommunityScope.joined;
+    updateItems(
+      (items) => [
+        for (final c in items)
+          if (c.id != updated.id)
+            c
+          else if (!dropped)
+            updated,
+      ],
+      totalDelta: dropped ? -1 : 0,
+    );
+  }
 }
 
 final communityListProvider = AsyncNotifierProvider.autoDispose<CommunityListController,
@@ -95,8 +108,9 @@ final communityListProvider = AsyncNotifierProvider.autoDispose<CommunityListCon
 
 // ── Membership ──────────────────────────────────────────────────────────────
 
-/// Joins or leaves [community] and keeps every open view consistent: the
-/// detail page, the list, Home's counters/stream. Throws `ApiException`.
+/// Joins or leaves [community] and refreshes Home's counters/stream. Returns
+/// the updated community; the caller applies it to its own state (a notifier
+/// must not look itself up through its own `Ref`). Throws `ApiException`.
 Future<Community> setMembership(Ref ref, Community community, {required bool join}) async {
   final repo = ref.read(communityRepositoryProvider);
   join ? await repo.join(community.id) : await repo.leave(community.id);
@@ -105,11 +119,6 @@ Future<Community> setMembership(Ref ref, Community community, {required bool joi
     isJoined: join,
     memberCount: math.max(0, community.memberCount + (join ? 1 : -1)),
   );
-  if (ref.exists(communityListProvider)) {
-    ref.read(communityListProvider.notifier).updateItems(
-          (items) => [for (final c in items) c.id == updated.id ? updated : c],
-        );
-  }
   ref
     ..invalidate(userActivityStatsProvider)
     ..invalidate(suggestedCommunitiesProvider)
@@ -132,6 +141,20 @@ class CommunityDetailController extends AsyncNotifier<Community> {
     final current = state.value;
     if (current == null) return;
     final updated = await setMembership(ref, current, join: join);
+    // Keep an open Community list in step with the detail page.
+    if (ref.exists(communityListProvider)) {
+      final dropped = !join && ref.read(communityQueryProvider).scope == CommunityScope.joined;
+      ref.read(communityListProvider.notifier).updateItems(
+            (items) => [
+              for (final c in items)
+                if (c.id != updated.id)
+                  c
+                else if (!dropped)
+                  updated,
+            ],
+            totalDelta: dropped ? -1 : 0,
+          );
+    }
     if (ref.mounted) state = AsyncData(updated);
   }
 }

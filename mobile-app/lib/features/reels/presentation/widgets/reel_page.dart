@@ -249,12 +249,7 @@ class _ReelPageState extends ConsumerState<ReelPage> with WidgetsBindingObserver
           const IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x66000000), Colors.transparent, Colors.transparent, Color(0xB3000000)],
-                  stops: [0, 0.18, 0.55, 1],
-                ),
+                color: Color(0x40000000),
               ),
             ),
           ),

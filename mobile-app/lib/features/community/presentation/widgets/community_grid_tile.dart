@@ -167,7 +167,7 @@ class CommunityAvatar extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: ring, width: 3),
-            gradient: coverGradient(c.name),
+            color: coverColor(c.name),
             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
           ),
           child: ClipOval(

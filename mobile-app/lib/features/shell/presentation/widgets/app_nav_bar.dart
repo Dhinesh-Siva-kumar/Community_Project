@@ -104,7 +104,7 @@ class _ActivePill extends StatelessWidget {
     width: 56,
     height: 32,
     decoration: BoxDecoration(
-      gradient: AppColors.brandGradient,
+      color: AppColors.primary,
       borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(color: AppColors.saffron.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4)),

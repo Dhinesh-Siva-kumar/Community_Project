@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/translation/translation.dart';
@@ -75,6 +77,22 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  void _openAuthor() {
+    final me = ProviderScope.containerOf(context, listen: false).read(currentUserProvider);
+    final id = widget.post.author.id;
+    if (me?.id == id) {
+      context.push(me!.isAdmin ? AppRoutes.adminProfile : AppRoutes.profile);
+    } else {
+      context.push(me != null && me.isAdmin ? AppRoutes.adminUserDetail(id) : AppRoutes.memberProfile(id));
+    }
+  }
+
+  void _openCommunity() {
+    final me = ProviderScope.containerOf(context, listen: false).read(currentUserProvider);
+    final id = widget.post.communityId;
+    context.push(me != null && me.isAdmin ? AppRoutes.adminCommunityDetail(id) : AppRoutes.communityDetail(id));
+  }
+
   Future<void> _block() => blockMember(context, userId: widget.post.author.id, name: widget.post.author.name);
 
   Future<void> _run(Future<void> Function(PostActions a) action) async {
@@ -117,7 +135,11 @@ class _PostCardState extends State<PostCard> {
         children: [
           Row(
             children: [
-              AppAvatar(name: post.author.name, imagePath: post.author.avatar),
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _openAuthor,
+                child: AppAvatar(name: post.author.name, imagePath: post.author.avatar),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -126,11 +148,14 @@ class _PostCardState extends State<PostCard> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            post.author.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                          child: InkWell(
+                            onTap: _openAuthor,
+                            child: Text(
+                              post.author.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
                           ),
                         ),
                         if (post.author.isTrusted) ...[
@@ -139,14 +164,30 @@ class _PostCardState extends State<PostCard> {
                         ],
                       ],
                     ),
-                    Text(
-                      [
-                        'in ${post.communityName}',
-                        if (post.createdAt != null) timeAgo(post.createdAt!),
-                      ].join(' · '),
+                    Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        children: [
+                          const TextSpan(text: 'in '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.baseline,
+                            baseline: TextBaseline.alphabetic,
+                            child: InkWell(
+                              onTap: _openCommunity,
+                              child: Text(
+                                post.communityName,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppTheme.linkColor(context),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (post.createdAt != null) TextSpan(text: ' · ${timeAgo(post.createdAt!)}'),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
