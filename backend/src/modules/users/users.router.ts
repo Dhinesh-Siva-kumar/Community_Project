@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { uploadProfile } from '../../config/multer';
+import { followLimiter } from '../../middleware/rateLimiter';
 import * as usersController from './users.controller';
 
 const router = Router();
@@ -11,6 +12,8 @@ router.use(authenticate);
 // ── Self-service ─────────────────────────────────────────────────────────────
 router.get('/profile',  usersController.getProfile);
 router.put('/profile',  uploadProfile.single('avatar'), usersController.updateProfile);
+router.put('/chat-settings', usersController.setChatSettings);
+router.put('/privacy', usersController.setPrivacySettings);
 router.get('/dashboard', usersController.getDashboard);
 // Permanent self-deletion (Play / App Store requirement). Must stay above '/:id'.
 router.delete('/me',    usersController.deleteOwnAccount);
@@ -28,6 +31,16 @@ router.get('/members/suggestions', usersController.getMemberSuggestions);
 router.get('/members/:id', usersController.getMember);
 router.get('/members/:id/communities', usersController.getMemberCommunities);
 router.get('/members/:id/activity', usersController.getMemberActivity);
+router.get('/members/:id/followers', usersController.getFollowers);
+router.get('/members/:id/following', usersController.getFollowing);
+
+// ── Follows (self-service; see modules/users/users.service.ts) ──────────────
+router.get('/follow-requests',                    usersController.getFollowRequests);
+router.post('/follow-requests/:userId/accept',    usersController.acceptFollowRequest);
+router.post('/follow-requests/:userId/reject',    usersController.rejectFollowRequest);
+router.post('/members/:userId/follow',    followLimiter, usersController.followMember);
+router.delete('/members/:userId/follow',  usersController.unfollowMember);
+router.delete('/followers/:userId',       usersController.removeFollower);
 
 // ── Admin — listing & audit ───────────────────────────────────────────────────
 router.get('/charts',       authorize('ADMIN', 'SUPER_ADMIN'), usersController.getCharts);
@@ -40,6 +53,7 @@ router.get('/:id',                    authorize('ADMIN', 'SUPER_ADMIN'), usersCo
 router.post('/',                      authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminCreateUser);
 router.delete('/:id',                 authorize('ADMIN', 'SUPER_ADMIN'), usersController.softDeleteUser);
 router.post('/:id/reset-password',    authorize('ADMIN', 'SUPER_ADMIN'), usersController.adminResetPassword);
+router.put('/:id/role',               authorize('SUPER_ADMIN'),          usersController.changeUserRole);
 router.put('/:id/block',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.blockUser);
 router.put('/:id/unblock',            authorize('ADMIN', 'SUPER_ADMIN'), usersController.unblockUser);
 router.put('/:id/trust',              authorize('ADMIN', 'SUPER_ADMIN'), usersController.trustUser);

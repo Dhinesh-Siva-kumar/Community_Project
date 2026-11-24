@@ -169,7 +169,7 @@
     SearchableSelect dropdown panel (position:absolute) is not clipped by
     any ancestor with overflow:auto or overflow:hidden.
   -->
-  <div class="au-account-setup au-form">
+  <div class="au-account-setup au-form" [formGroup]="form">
     <div class="au-section au-section--last">
       <p class="au-section__label">{{ 'admin.addUser.accountSetup' | translate }}</p>
       <div class="au-fields">

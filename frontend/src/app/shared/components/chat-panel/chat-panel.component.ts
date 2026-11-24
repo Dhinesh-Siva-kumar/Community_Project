@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnChanges, inject, signal, effect } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, inject, signal, effect, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -37,7 +37,9 @@ export class ChatPanelComponent implements OnInit, OnChanges {
   /** Set when arriving from the header chat icon or a push notification. */
   @Input() openConversationId: string | null = null;
 
-  threads = this.chat.conversations;
+  /** "chats" = accepted conversations (plus requests I sent); "requests" = incoming message requests. */
+  box = signal<'chats' | 'requests'>('chats');
+  threads = computed(() => this.box() === 'requests' ? this.chat.requests() : this.chat.conversations());
   activeThreadId = signal<string | null>(null);
   loadingThreads = signal(true);
 
@@ -78,7 +80,14 @@ export class ChatPanelComponent implements OnInit, OnChanges {
   }
 
   get activeThread(): ChatConversation | undefined {
-    return this.threads().find((t) => t.id === this.activeThreadId());
+    const id = this.activeThreadId();
+    return this.chat.conversations().find((t) => t.id === id) ?? this.chat.requests().find((t) => t.id === id);
+  }
+
+  setBox(box: 'chats' | 'requests'): void {
+    this.box.set(box);
+    this.activeThreadId.set(null);
+    this.chat.activeConversationId = null;
   }
 
   ngOnInit(): void {
@@ -93,11 +102,18 @@ export class ChatPanelComponent implements OnInit, OnChanges {
     const conversationId = this.openConversationId;
     if (conversationId) {
       if (this.activeThreadId() === conversationId) return;
-      if (this.threads().some((t) => t.id === conversationId)) { this.openThread(conversationId); return; }
+      if (this.chat.conversations().some((t) => t.id === conversationId)) { this.box.set('chats'); this.openThread(conversationId); return; }
+      if (this.chat.requests().some((t) => t.id === conversationId)) { this.box.set('requests'); this.openThread(conversationId); return; }
       // Started but still empty conversations are not in the inbox list.
       this.chat.getConversation(conversationId).subscribe({
         next: (conv) => {
-          this.chat.conversations.update((list) => list.some((c) => c.id === conv.id) ? list : [conv, ...list]);
+          if (conv.requestStatus === 'PENDING' && !conv.requestedByMe) {
+            this.chat.requests.update((list) => list.some((c) => c.id === conv.id) ? list : [conv, ...list]);
+            this.box.set('requests');
+          } else {
+            this.chat.conversations.update((list) => list.some((c) => c.id === conv.id) ? list : [conv, ...list]);
+            this.box.set('chats');
+          }
           this.openThread(conv.id);
         },
         error: () => {},
@@ -106,7 +122,7 @@ export class ChatPanelComponent implements OnInit, OnChanges {
     }
     const userId = this.openThreadForUserId;
     if (!userId) return;
-    const existing = this.threads().find((t) => t.otherUser.id === userId);
+    const existing = this.chat.conversations().find((t) => t.otherUser.id === userId);
     if (existing) { this.openThread(existing.id); return; }
     // No conversation yet (first message): the backend creates it, subject to its connection rules.
     this.chat.startConversation(userId, 'student_connect').subscribe({
@@ -120,6 +136,7 @@ export class ChatPanelComponent implements OnInit, OnChanges {
 
   loadThreads(after?: () => void): void {
     this.loadingThreads.set(true);
+    this.chat.listRequests().subscribe({ error: () => {} });
     this.chat.listConversations().subscribe({
       next: () => { this.loadingThreads.set(false); after?.(); },
       error: () => this.loadingThreads.set(false),

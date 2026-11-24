@@ -77,7 +77,7 @@ class ProfileMenuButton extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: Container(
             padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
             child: Container(
               padding: const EdgeInsets.all(1.5),
               decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, shape: BoxShape.circle),
@@ -205,17 +205,13 @@ class _AccountHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primaryLight, Color(0xFFFFEDD5)],
-        ),
+        color: AppColors.primaryLight,
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(2.5),
-            decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
             child: Container(
               padding: const EdgeInsets.all(2),
               decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
@@ -244,7 +240,7 @@ class _AccountHeader extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
+                      color: AppColors.primary,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -358,7 +354,7 @@ class _LanguageRow extends ConsumerWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              gradient: active ? AppColors.brandGradient : null,
+              color: active ? AppColors.primary : null,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
@@ -578,11 +574,7 @@ class _MoreAccountCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primaryLight, Color(0xFFFFEDD5)],
-            ),
+            color: AppColors.primaryLight,
           ),
           child: InkWell(
             onTap: onTap,
@@ -591,7 +583,7 @@ class _MoreAccountCard extends StatelessWidget {
               child: Row(children: [
                 Container(
                   padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
@@ -618,8 +610,7 @@ class _MoreAccountCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        gradient: user.isAdmin ? AppColors.brandGradient : null,
-                        color: user.isAdmin ? null : Colors.white.withValues(alpha: 0.8),
+                        color: user.isAdmin ? AppColors.primary : Colors.white.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -664,12 +655,6 @@ class _MoreTile extends StatelessWidget {
   final int badge;
   final VoidCallback onTap;
 
-  static const _softAmber = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppColors.primaryLight, Color(0xFFFFEDD5)],
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -701,7 +686,7 @@ class _MoreTile extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    gradient: active ? AppColors.brandGradient : _softAmber,
+                    color: active ? AppColors.primary : AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: active
                         ? [
@@ -749,10 +734,10 @@ class _MoreTile extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           if (active)
-            // Gradient ring: the card sits inside a gradient box.
+            // Highlight ring: the card sits inside a solid amber box.
             DecoratedBox(
               decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
+                color: AppColors.primary,
                 borderRadius: BorderRadius.circular(radius),
                 boxShadow: [
                   BoxShadow(
@@ -774,7 +759,7 @@ class _MoreTile extends StatelessWidget {
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                  color: AppColors.primary,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),

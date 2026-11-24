@@ -5,9 +5,11 @@ import db from './config/db';
 import { env } from './config/env';
 import { createSocketIOServer, initNotificationsGateway } from './services/notifications.gateway';
 import { initChatGateway } from './modules/chat/chat.gateway';
+import { initCommunityGateway } from './modules/posts/community.gateway';
 import { ensureUploadDirs } from './services/upload-storage.service';
 import { startDigestScheduler } from './services/digest.service';
 import { startReelWorker } from './modules/reels/reels.processing';
+import { startChatUploadSweeper } from './services/chat-storage.service';
 
 async function bootstrap(): Promise<void> {
   // ------------------------------------------------------------------
@@ -33,6 +35,7 @@ async function bootstrap(): Promise<void> {
   const io = createSocketIOServer(httpServer);
   initNotificationsGateway(io);
   initChatGateway(io);
+  initCommunityGateway(io);
 
   // ------------------------------------------------------------------
   // 4. Start the email digest scheduler
@@ -44,6 +47,9 @@ async function bootstrap(): Promise<void> {
   //     it checks for ffmpeg and resumes jobs interrupted by a restart.
   // ------------------------------------------------------------------
   await startReelWorker();
+
+  // 4c. Remove chat videos/documents that were uploaded but never sent.
+  startChatUploadSweeper();
 
   // ------------------------------------------------------------------
   // 5. Start listening

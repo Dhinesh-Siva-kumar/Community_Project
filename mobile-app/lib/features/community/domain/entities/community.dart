@@ -26,6 +26,9 @@ abstract class Community with _$Community {
     @Default(false) bool isHub,
     @Default(false) bool isDefault,
 
+    /// The official community: nobody can leave it (the server refuses).
+    @Default(false) bool isReadonly,
+
     /// Admins can see inactive communities (`is_active = false`).
     @Default(true) bool isActive,
 

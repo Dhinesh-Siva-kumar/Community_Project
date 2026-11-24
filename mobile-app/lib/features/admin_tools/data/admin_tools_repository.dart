@@ -228,6 +228,10 @@ abstract interface class AdminToolsRepository {
   Future<void> setBlocked(String userId, bool blocked);
   Future<void> setTrusted(String userId, bool trusted);
 
+  /// Promote/demote between USER and ADMIN. Super admin caller only — the
+  /// backend rejects this for anyone else, and a super admin target.
+  Future<void> setRole(String userId, String role);
+
   /// Sends an in-app notification to everyone, everyone with [role], or one
   /// user ([userId]). Returns how many people got it.
   Future<int> broadcast({required String type, required String message, String? role, String? userId});
@@ -340,6 +344,11 @@ class AdminToolsRepositoryImpl implements AdminToolsRepository {
   @override
   Future<void> setTrusted(String userId, bool trusted) => guardApi(() async {
         await _dio.put<Object?>('/users/${Uri.encodeComponent(userId)}/${trusted ? 'trust' : 'untrust'}');
+      });
+
+  @override
+  Future<void> setRole(String userId, String role) => guardApi(() async {
+        await _dio.put<Object?>('${_id(userId)}/role', data: {'role': role});
       });
 
   @override

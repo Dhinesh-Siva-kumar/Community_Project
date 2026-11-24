@@ -36,6 +36,7 @@ export async function verifySocketToken(socket: Socket, next: (err?: Error) => v
       return;
     }
     socket.data['userId'] = decoded.sub;
+    socket.data['role'] = state.role;
     next();
   } catch {
     next(new Error('Invalid or expired token'));

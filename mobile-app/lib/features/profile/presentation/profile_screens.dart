@@ -8,6 +8,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/utils/launcher.dart';
@@ -108,6 +109,14 @@ class ProfileScreen extends ConsumerWidget {
                       const Divider(height: 32),
                       if (!p.isAdmin)
                         ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: Text(tr('View my profile')),
+                          subtitle: Text(tr('Followers, following and your posts')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.memberProfile(p.id)),
+                        ),
+                      if (!p.isAdmin)
+                        ListTile(
                           leading: const Icon(Icons.bookmark_outline),
                           title: Text(tr('Saved posts')),
                           trailing: const Icon(Icons.chevron_right),
@@ -133,6 +142,22 @@ class ProfileScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('$basePath/notifications'),
                       ),
+                      if (!p.isAdmin)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.chat_bubble_outline),
+                          title: Text(tr('Allow chats')),
+                          subtitle: Text(tr(p.chatAllowed
+                              ? 'Anyone can message you'
+                              : "You're hidden from member search and nobody can message you")),
+                          value: p.chatAllowed,
+                          onChanged: (on) async {
+                            try {
+                              await ref.read(profileProvider.notifier).setChatAllowed(on);
+                            } on ApiException catch (e) {
+                              if (context.mounted) context.showSnack(e.message, error: true);
+                            }
+                          },
+                        ),
                       ListTile(
                         leading: const Icon(Icons.block),
                         title: Text(tr('Blocked users')),

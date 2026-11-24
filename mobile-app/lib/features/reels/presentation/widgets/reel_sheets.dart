@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
+import 'package:tamilya/features/chat/presentation/emoji_panel.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
@@ -69,6 +70,7 @@ ReelPageActions reelActionsFor(
     onOwnerMenu: () => _ownerMenu(context, ref, controller, reel, basePath: basePath),
     onAuthor: () => context.push(AppRoutes.memberProfile(reel.user.id)),
     onHashtag: (tag) => context.push(AppRoutes.reelsExploreFrom(basePath, hashtag: tag)),
+    onFollow: () => guarded(() => controller.toggleFollow(reel.user.id, reel.user.followStatus)),
   );
 }
 
@@ -299,6 +301,11 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           padding: EdgeInsets.fromLTRB(12, 8, 8, 8 + MediaQuery.viewInsetsOf(context).bottom),
           child: Row(
             children: [
+              IconButton(
+                tooltip: tr('Emoji'),
+                onPressed: _sending ? null : () => showEmojiSheet(context, _text, maxLength: maxLength),
+                icon: const Icon(Icons.emoji_emotions_outlined),
+              ),
               Expanded(
                 child: TextField(
                   controller: _text,

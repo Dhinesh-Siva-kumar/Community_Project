@@ -3,7 +3,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../theme/app_colors.dart';
 
-/// Primary call-to-action in the brand amber → saffron gradient with dark
+/// Primary call-to-action in the brand solid amber with dark
 /// text (WCAG AA on amber). Shows a spinner and ignores taps while
 /// [loading]; fades when disabled.
 class BrandButton extends StatelessWidget {
@@ -31,7 +31,7 @@ class BrandButton extends StatelessWidget {
       opacity: enabled || loading ? 1 : 0.5,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: AppColors.brandGradient,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(_radius),
           boxShadow: enabled && !loading
               ? [BoxShadow(color: AppColors.saffron.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))]

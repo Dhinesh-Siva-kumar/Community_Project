@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../community/data/community_socket.dart';
 
 import '../../../notifications/presentation/notifications_providers.dart';
 import '../../data/repositories/admin_dashboard_repository_impl.dart';
@@ -19,9 +23,30 @@ final recentAuditLogsProvider = FutureProvider.autoDispose<List<AuditLogEntry>>(
 );
 
 /// Red dot on the Approval tab. Never fails (failed queues count as 0).
-final approvalPendingCountProvider = FutureProvider.autoDispose<int>(
-  (ref) => ref.watch(adminDashboardRepositoryProvider).getPendingApprovalTotal(),
-);
+///
+/// Post submissions and reviews arrive live over the community socket (admin
+/// sockets only), so the dot updates without a pull-to-refresh.
+final approvalPendingCountProvider = FutureProvider.autoDispose<int>((ref) {
+  final socket = ref.read(communitySocketProvider);
+  Timer? debounce;
+  void changed([Object? _]) {
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 600), ref.invalidateSelf);
+  }
+
+  final subs = [
+    socket.postPending.listen(changed),
+    socket.postStatus.listen(changed),
+    socket.reconnections.listen(changed),
+  ];
+  ref.onDispose(() {
+    debounce?.cancel();
+    for (final s in subs) {
+      unawaited(s.cancel());
+    }
+  });
+  return ref.watch(adminDashboardRepositoryProvider).getPendingApprovalTotal();
+});
 
 class ChartRangeController extends Notifier<ChartRange> {
   @override

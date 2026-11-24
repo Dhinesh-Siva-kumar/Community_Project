@@ -45,7 +45,16 @@ enum ReelFeedTab {
 }
 
 class ReelUser {
-  const ReelUser({required this.id, required this.userName, this.displayName, this.avatar, this.isTrusted = false});
+  const ReelUser({
+    required this.id,
+    required this.userName,
+    this.displayName,
+    this.avatar,
+    this.isTrusted = false,
+    this.isAdmin = false,
+    this.isPrivate = false,
+    this.followStatus = 'NONE',
+  });
 
   factory ReelUser.fromJson(Map<String, dynamic> j) => ReelUser(
         id: '${j['id']}',
@@ -53,13 +62,26 @@ class ReelUser {
         displayName: j['displayName'] as String?,
         avatar: j['avatar'] as String?,
         isTrusted: j['isTrusted'] == true,
+        isAdmin: j['isAdmin'] == true,
+        isPrivate: j['isPrivate'] == true,
+        followStatus: (j['followStatus'] as String?) ?? 'NONE',
       );
 
   final String id, userName;
   final String? displayName, avatar;
   final bool isTrusted;
+  /// Admins/super admins can't be followed — the client hides the Follow button entirely.
+  final bool isAdmin, isPrivate;
+  /// 'NONE' | 'PENDING' | 'ACCEPTED'
+  final String followStatus;
 
   String get name => (displayName?.trim().isNotEmpty ?? false) ? displayName!.trim() : userName;
+  bool get isFollowing => followStatus == 'ACCEPTED';
+
+  ReelUser copyWith({String? followStatus}) => ReelUser(
+        id: id, userName: userName, displayName: displayName, avatar: avatar, isTrusted: isTrusted,
+        isAdmin: isAdmin, isPrivate: isPrivate, followStatus: followStatus ?? this.followStatus,
+      );
 }
 
 /// Background music mixed into the video (credit only — the audio is baked in).
@@ -188,9 +210,9 @@ class Reel {
   /// Only published public reels can be liked, commented on or shared.
   bool get isLive => status == ReelStatus.approved && isPublic;
 
-  Reel copyWith({bool? isLiked, bool? isSaved, int? likes, int? comments, int? shares}) => Reel(
+  Reel copyWith({bool? isLiked, bool? isSaved, int? likes, int? comments, int? shares, ReelUser? user}) => Reel(
         id: id,
-        user: user,
+        user: user ?? this.user,
         caption: caption,
         hashtags: hashtags,
         category: category,

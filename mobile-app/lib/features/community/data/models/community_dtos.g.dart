@@ -27,6 +27,7 @@ _CommunityDto _$CommunityDtoFromJson(Map<String, dynamic> json) =>
       isGlobal: json['is_global'] as bool? ?? false,
       communityType: json['community_type'] as String?,
       isDefault: json['is_default'] as bool? ?? false,
+      isReadonly: json['is_readonly'] as bool? ?? false,
       isActive: json['is_active'] as bool? ?? true,
       modes: (json['community_modes'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -61,6 +62,7 @@ Map<String, dynamic> _$CommunityDtoToJson(_CommunityDto instance) =>
       'is_global': instance.isGlobal,
       'community_type': ?instance.communityType,
       'is_default': instance.isDefault,
+      'is_readonly': instance.isReadonly,
       'is_active': instance.isActive,
       'community_modes': ?instance.modes,
       'rules': ?instance.rules,

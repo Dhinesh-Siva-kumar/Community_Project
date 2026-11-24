@@ -69,7 +69,17 @@
     <form class="rc-form" (ngSubmit)="submit()">
       @if (current.status === 'APPROVED' || current.isOwner) {
         <label class="visually-hidden" for="reelCommentInput">{{ 'user.reels.comments.placeholder' | translate }}</label>
+        @if (emojiOpen()) {
+          <div class="rc-emoji">
+            <app-emoji-picker (pick)="addEmoji($event)" (closed)="emojiOpen.set(false)" />
+          </div>
+        }
+        <button type="button" class="rc-emoji-btn" (click)="$event.stopPropagation(); emojiOpen.set(!emojiOpen())"
+          [attr.aria-label]="'messages.emoji' | translate" [attr.aria-expanded]="emojiOpen()">
+          <i class="bi bi-emoji-smile" aria-hidden="true"></i>
+        </button>
         <input
+          #commentInput
           id="reelCommentInput"
           class="rc-input"
           type="text"

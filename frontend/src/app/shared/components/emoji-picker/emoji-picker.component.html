@@ -1,0 +1,91 @@
+<div class="ep" role="dialog" [attr.aria-label]="'messages.emoji' | translate">
+  <div class="ep__search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" appAutofocus autocomplete="off" maxlength="40"
+      [ngModel]="query()" (ngModelChange)="query.set($event)"
+      [placeholder]="'messages.emojiPicker.search' | translate"
+      [attr.aria-label]="'messages.emojiPicker.search' | translate" />
+    @if (query()) {
+      <button type="button" class="ep__clear" (click)="query.set('')" [attr.aria-label]="'messages.emojiPicker.clear' | translate">
+        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+
+  @if (!query() && data.groups()) {
+    <div class="ep__tabs" role="tablist">
+      @for (t of tabs(); track t.id) {
+        <button type="button" role="tab" class="ep__tab" [class.ep__tab--on]="active() === t.id"
+          [attr.aria-selected]="active() === t.id"
+          [attr.aria-label]="'messages.emojiPicker.groups.' + t.id | translate" [title]="'messages.emojiPicker.groups.' + t.id | translate"
+          (click)="scrollTo(t.id)">
+          <i class="bi" [class]="t.icon" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="ep__body" #body (scroll)="onScroll()">
+    @if (data.failed()) {
+      <div class="ep__note">
+        {{ 'messages.emojiPicker.loadFailed' | translate }}
+        <button type="button" class="ep__link" (click)="data.load()">{{ 'messages.emojiPicker.retry' | translate }}</button>
+      </div>
+    } @else if (!data.groups()) {
+      <div class="ep__note"><span class="spinner-border spinner-border-sm"></span> {{ 'common.loading' | translate }}</div>
+    } @else {
+      @if (results(); as found) {
+        @if (found.length) {
+          <div class="ep__grid">
+            @for (item of found; track item.e) {
+              <button type="button" class="ep__e" [attr.aria-label]="item.n" [title]="item.n" (click)="choose(item)">{{ data.withSkin(item) }}</button>
+            }
+          </div>
+        } @else {
+          <div class="ep__note">{{ 'messages.emojiPicker.noResults' | translate }}</div>
+        }
+      } @else {
+        @if (data.recents().length) {
+          <section class="ep__sec" data-group="recent">
+            <h4>
+              {{ 'messages.emojiPicker.groups.recent' | translate }}
+              <button type="button" class="ep__link" (click)="clearRecents()">{{ 'messages.emojiPicker.clearRecents' | translate }}</button>
+            </h4>
+            <div class="ep__grid">
+              @for (e of data.recents(); track e) {
+                <button type="button" class="ep__e" [attr.aria-label]="e" (click)="chooseRecent(e)">{{ e }}</button>
+              }
+            </div>
+          </section>
+        }
+        @for (g of data.groups(); track g.id) {
+          <section class="ep__sec" [attr.data-group]="g.id">
+            <h4>{{ 'messages.emojiPicker.groups.' + g.id | translate }}</h4>
+            <div class="ep__grid">
+              @for (item of g.emojis; track item.e) {
+                <button type="button" class="ep__e" [attr.aria-label]="item.n" [title]="item.n" (click)="choose(item)">{{ data.withSkin(item) }}</button>
+              }
+            </div>
+          </section>
+        }
+      }
+    }
+  </div>
+
+  <div class="ep__foot">
+    @if (skinOpen()) {
+      <div class="ep__tones" role="radiogroup" [attr.aria-label]="'messages.emojiPicker.skinTone' | translate">
+        @for (c of tones; track $index) {
+          <button type="button" role="radio" class="ep__tone" [class.ep__tone--on]="data.skin() === $index"
+            [attr.aria-checked]="data.skin() === $index" [style.background]="c"
+            [attr.aria-label]="('messages.emojiPicker.skinTone' | translate) + ' ' + $index" (click)="setTone($index)"></button>
+        }
+      </div>
+    } @else {
+      <button type="button" class="ep__skin" (click)="skinOpen.set(true)" [attr.aria-label]="'messages.emojiPicker.skinTone' | translate" [title]="'messages.emojiPicker.skinTone' | translate">
+        <span class="ep__tone ep__tone--on" [style.background]="tones[data.skin()]"></span>
+        {{ 'messages.emojiPicker.skinTone' | translate }}
+      </button>
+    }
+  </div>
+</div>

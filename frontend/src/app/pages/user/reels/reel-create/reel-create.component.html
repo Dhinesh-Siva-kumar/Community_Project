@@ -531,6 +531,10 @@
               @if (triedPublish() && !rightsConfirmed()) {
                 <small class="rcr__error" role="alert">{{ 'user.reels.create.details.rightsRequired' | translate }}</small>
               }
+              <p class="rcr__terms">
+                {{ 'user.reels.create.details.termsPrefix' | translate }}
+                <a routerLink="/terms" target="_blank" rel="noopener">{{ 'user.reels.create.details.termsLink' | translate }}</a>.
+              </p>
             }
 
             <div class="rcr__actions">

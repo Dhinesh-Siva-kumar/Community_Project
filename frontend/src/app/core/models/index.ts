@@ -88,6 +88,8 @@ export interface interests {
 
 export interface User {
   id: string;
+  chatAllowed?: boolean;
+  isPrivate?: boolean;
   email: string | null;
   userName: string;
   displayName: string;
@@ -209,7 +211,9 @@ export type NotificationType =
   | 'STUDENT_VERIFICATION_APPROVED' | 'STUDENT_VERIFICATION_REJECTED' | 'STUDENT_CHAT_MESSAGE'
   | 'STUDENT_MENTOR_APPROVED' | 'STUDENT_MENTOR_REJECTED'
   // One-to-one chat
-  | 'CHAT_MESSAGE';
+  | 'CHAT_MESSAGE'
+  // Community group chat: someone @mentioned you
+  | 'COMMUNITY_CHAT_MENTION';
 
 export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'POST_APPROVED', 'POST_REJECTED', 'POST_PENDING',
@@ -227,7 +231,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'STUDENT_CONNECTION_REQUEST', 'STUDENT_CONNECTION_ACCEPTED',
   'STUDENT_VERIFICATION_APPROVED', 'STUDENT_VERIFICATION_REJECTED', 'STUDENT_CHAT_MESSAGE',
   'STUDENT_MENTOR_APPROVED', 'STUDENT_MENTOR_REJECTED',
-  'CHAT_MESSAGE',
+  'CHAT_MESSAGE', 'COMMUNITY_CHAT_MENTION',
 ];
 
 export interface NotificationPreferences {
@@ -800,6 +804,7 @@ export interface MemberPreview {
 
 /** Public profile from GET /users/members/:id (explicit allow-list: no email/phone/role). */
 export interface MemberProfile extends MemberPreview {
+  chatAllowed?: boolean;
   joinedAt?: string | null;
   professionalCategory?: string | null;
   bio?: string | null;
@@ -814,7 +819,21 @@ export interface MemberProfile extends MemberPreview {
   isTrusted?: boolean;
   isSelf?: boolean;
   isBlockedByMe?: boolean;
-  stats?: { posts: number; communities: number };
+  isPrivate?: boolean;
+  followStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
+  isFollowing?: boolean;
+  followsYou?: boolean;
+  stats?: { posts: number; communities: number; followers: number; following: number; businesses?: number; jobs?: number };
+}
+
+/** A row in a Followers/Following/Requests list. */
+export interface FollowListItem {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatar?: string | null;
+  isFollowing?: boolean;
+  requestedAt?: string;
 }
 
 /** One community on a member's profile (GET /users/members/:id/communities). */
@@ -1014,10 +1033,27 @@ export interface StudentReport {
 export interface ChatConversation {
   id: string;
   contextType: string | null;
-  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null };
+  otherUser: { id: string; displayName: string | null; avatar: string | null; online?: boolean; lastActiveAt?: string | null; chatAllowed?: boolean };
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
+  /** Push is silenced for this conversation (this user only). */
+  muted?: boolean;
+  /** Message-request state: PENDING until the recipient accepts (or replies); DECLINED refuses the sender. */
+  requestStatus?: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  /** True when this user sent the request (so it is waiting on the other member). */
+  requestedByMe?: boolean;
+}
+
+/** `image` is public and re-encoded; `video` and `file` are private, streamed through a short-lived tokenised URL. */
+export interface ChatAttachment {
+  url: string;
+  type: 'image' | 'video' | 'file';
+  name: string | null;
+  size?: number | null;
+  mime?: string | null;
+  /** Preview frame of a video as a data URI (only when the server could extract one). */
+  thumbnail?: string | null;
 }
 
 export interface ChatMessage {
@@ -1030,7 +1066,8 @@ export interface ChatMessage {
   readAt: string | null;
   editedAt?: string | null;
   deletedAt?: string | null;
-  attachment?: { url: string; type: 'image'; name: string | null } | null;
+  clientId?: string | null;
+  attachment?: ChatAttachment | null;
   /** A reel sent from its Share menu. `available` is false once it is no longer public. */
   sharedReel?: SharedReelCard | null;
 }
@@ -1044,6 +1081,45 @@ export interface SharedReelCard {
   aspectRatio?: number | null;
   user?: { id: string; userName: string | null; displayName: string | null; avatar: string | null };
 }
+
+/** One message of a community's group chat (`/api/community-chat`). */
+export interface CommunityChatMessage {
+  id: string;
+  communityId: string;
+  senderId: string;
+  sender: { id: string; displayName: string | null; avatar: string | null };
+  text: string;
+  createdAt: string;
+  replyToId?: string | null;
+  /** Snippet of the message this one answers (blank text once that message was deleted). */
+  replyTo?: { id: string; senderId: string; senderName: string | null; text: string; attachmentType: string | null; deleted: boolean } | null;
+  mentionIds: string[];
+  /** The @mentioned members with their names, for highlighting. */
+  mentions?: Array<{ id: string; displayName: string | null }>;
+  attachment?: ChatAttachment | null;
+  sharedReel?: SharedReelCard | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  /** Removed by the community owner/an admin rather than the sender. */
+  deletedByModerator?: boolean;
+  /** How many other members have read up to this message (only filled for the viewer's own messages). */
+  seenCount: number;
+  clientId?: string | null;
+}
+
+/** GET /community-chat/communities/:id/state: drives the Chat tab. */
+export interface CommunityChatState {
+  available: boolean;
+  reason: 'NOT_AVAILABLE' | 'NOT_MEMBER' | 'BANNED' | 'DISABLED' | null;
+  chatEnabled: boolean;
+  isModerator: boolean;
+  muted: boolean;
+  unread: number;
+  mentions: number;
+}
+
+export interface CommunityChatMentionable { id: string; displayName: string | null; userName: string; avatar: string | null }
+export interface CommunityChatSeen { id: string; displayName: string | null; avatar: string | null; seenAt: string }
 
 /** One row of GET /users/members/suggestions. */
 export interface MemberSuggestion extends Pick<MemberPreview, 'id' | 'displayName' | 'userName' | 'avatar' | 'occupation'> {
@@ -1163,7 +1239,7 @@ export interface AdminCourse {
   studentCount: number;
 }
 
-export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT';
+export type ReportTargetType = 'USER' | 'POST' | 'BUSINESS' | 'JOB' | 'COMMUNITY' | 'EVENT' | 'REEL' | 'REEL_COMMENT' | 'CHAT_MESSAGE' | 'COMMUNITY_CHAT_MESSAGE';
 export type ReportStatus = 'PENDING' | 'REVIEWED' | 'DISMISSED';
 
 export interface Report {
@@ -1218,6 +1294,11 @@ export interface ReelUser {
   displayName: string | null;
   avatar: string | null;
   isTrusted: boolean;
+  /** Admins/super admins can't be followed — the client hides the Follow button entirely. */
+  isAdmin: boolean;
+  isPrivate: boolean;
+  isFollowing: boolean;
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
 export interface Reel {

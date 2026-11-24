@@ -47,6 +47,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/emoji/
 
   # Bundled (not fetched at runtime) to match the web app: Poppins for
   # headings, Inter for body text. Both SIL OFL 1.1 — see assets/fonts/OFL-*.txt.

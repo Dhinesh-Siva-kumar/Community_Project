@@ -6,7 +6,14 @@ import {
   User, UserDetail, UserListResponse, AuditLog, AuditLogResponse,
   NotificationType, PaginatedResponse, DashboardStats, ChartData, BlockedMember,
   MemberPreview, MemberSuggestion, MemberProfile, ProfileCommunity, ProfileActivity,
+  FollowListItem,
 } from '../models';
+
+export interface FollowActionResult {
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
+  followers: number;
+  following: number;
+}
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
 export interface AdminCreateUserPayload {
@@ -55,6 +62,10 @@ export class UserService {
      }
      return this.api.put<User>('/users/profile', data);
    }
+
+  setChatAllowed(chatAllowed: boolean): Observable<{ chatAllowed: boolean }> {
+    return this.api.put<{ chatAllowed: boolean }>('/users/chat-settings', { chatAllowed });
+  }
 
   getDashboardStats(): Observable<DashboardStats> {
     return this.api.get<DashboardStats>('/users/dashboard');
@@ -129,12 +140,56 @@ export class UserService {
     return this.api.delete<{ success: boolean }>(`/users/blocks/${userId}`);
   }
 
+  // ── Follows ────────────────────────────────────────────────────────────────
+  followMember(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/members/${userId}/follow`, {});
+  }
+
+  /** Also cancels my own pending request to this user — same action, same direction. */
+  unfollowMember(userId: string): Observable<FollowActionResult> {
+    return this.api.delete<FollowActionResult>(`/users/members/${userId}/follow`);
+  }
+
+  /** Owner removes someone who follows them — the opposite direction from unfollowMember. */
+  removeFollower(userId: string): Observable<{ success: boolean }> {
+    return this.api.delete<{ success: boolean }>(`/users/followers/${userId}`);
+  }
+
+  getFollowers(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/followers`, { page, limit, search });
+  }
+
+  getFollowing(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/following`, { page, limit, search });
+  }
+
+  getFollowRequests(page = 1, limit = 20): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>('/users/follow-requests', { page, limit });
+  }
+
+  acceptFollowRequest(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/follow-requests/${userId}/accept`, {});
+  }
+
+  rejectFollowRequest(userId: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>(`/users/follow-requests/${userId}/reject`, {});
+  }
+
+  setPrivateAccount(isPrivate: boolean): Observable<{ isPrivate: boolean }> {
+    return this.api.put<{ isPrivate: boolean }>('/users/privacy', { isPrivate });
+  }
+
   softDeleteUser(id: string): Observable<{ success: boolean; message: string }> {
     return this.api.delete<{ success: boolean; message: string }>(`/users/${id}`);
   }
 
   adminResetPassword(id: string, newPassword: string): Observable<{ success: boolean }> {
     return this.api.post<{ success: boolean }>(`/users/${id}/reset-password`, { newPassword });
+  }
+
+  // Super-admin only — the backend rejects this for any other caller.
+  changeUserRole(id: string, role: 'USER' | 'ADMIN'): Observable<Partial<User>> {
+    return this.api.put<Partial<User>>(`/users/${id}/role`, { role });
   }
 
   // ── Admin — block / trust ─────────────────────────────────────────────────

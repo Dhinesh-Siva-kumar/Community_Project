@@ -2,8 +2,9 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
-  AdminCreateUserDto, AdminResetPasswordDto,
+  AdminCreateUserDto, AdminResetPasswordDto, ChangeUserRoleDto,
   AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
+  ChatSettingsDto, PrivacySettingsDto, FollowListQueryDto,
 } from './users.dto';
 import * as usersService from './users.service';
 import { FileValidationService } from '../../services/file-validation.service';
@@ -34,6 +35,77 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     }
 
     res.json(await usersService.updateProfile(req.user!.sub, UpdateUserDto.parse(rawBody)));
+  } catch (e) { next(e); }
+}
+
+export async function setChatSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { chatAllowed } = ChatSettingsDto.parse(req.body);
+    res.json(await usersService.setChatAllowed(req.user!.sub, chatAllowed));
+  } catch (e) { next(e); }
+}
+
+export async function setPrivacySettings(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { isPrivate } = PrivacySettingsDto.parse(req.body);
+    res.json(await usersService.setPrivateAccount(req.user!.sub, isPrivate));
+  } catch (e) { next(e); }
+}
+
+// ── Follows ────────────────────────────────────────────────────────────────
+export async function followMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.followUser(req.user!.sub, userId));
+  } catch (e) { next(e); }
+}
+
+export async function unfollowMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.unfollowUser(req.user!.sub, userId));
+  } catch (e) { next(e); }
+}
+
+export async function removeFollower(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.removeFollower(req.user!.sub, userId));
+  } catch (e) { next(e); }
+}
+
+export async function getFollowers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit, search } = FollowListQueryDto.parse(req.query);
+    res.json(await usersService.getFollowers(z.string().uuid().parse(req.params['id']), viewer(req), page, limit, search));
+  } catch (e) { next(e); }
+}
+
+export async function getFollowing(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit, search } = FollowListQueryDto.parse(req.query);
+    res.json(await usersService.getFollowing(z.string().uuid().parse(req.params['id']), viewer(req), page, limit, search));
+  } catch (e) { next(e); }
+}
+
+export async function getFollowRequests(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { page, limit } = FollowListQueryDto.parse(req.query);
+    res.json(await usersService.getFollowRequests(req.user!.sub, page, limit));
+  } catch (e) { next(e); }
+}
+
+export async function acceptFollowRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.acceptFollowRequest(req.user!.sub, userId));
+  } catch (e) { next(e); }
+}
+
+export async function rejectFollowRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = MemberIdParamDto.parse(req.params);
+    res.json(await usersService.rejectFollowRequest(req.user!.sub, userId));
   } catch (e) { next(e); }
 }
 
@@ -135,6 +207,13 @@ export async function adminResetPassword(req: Request, res: Response, next: Next
   try {
     const dto = AdminResetPasswordDto.parse(req.body);
     res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
+  } catch (e) { next(e); }
+}
+
+export async function changeUserRole(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const dto = ChangeUserRoleDto.parse(req.body);
+    res.json(await usersService.changeUserRole(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
   } catch (e) { next(e); }
 }
 

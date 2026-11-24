@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,13 @@ class ChatSocket {
   final ChatRepository _repo;
 
   io.Socket? _socket;
+  DateTime _lastAuthProbe = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Random key identifying one send, so a retry (ack timeout -> REST) can't post the message twice.
+  static String newClientId() {
+    final r = Random.secure();
+    return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
 
   final _messages = StreamController<ChatMessage>.broadcast();
   final _reads = StreamController<ReadReceipt>.broadcast();
@@ -33,6 +41,7 @@ class ChatSocket {
   final _updates = StreamController<ChatMessage>.broadcast();
   final _presence = StreamController<PresenceEvent>.broadcast();
   final _connected = StreamController<void>.broadcast();
+  final _requests = StreamController<void>.broadcast();
 
   /// Sent or received messages, including ones from the user's other devices.
   Stream<ChatMessage> get messages => _messages.stream;
@@ -46,10 +55,38 @@ class ChatSocket {
   /// Someone the user has a conversation with came online or went offline.
   Stream<PresenceEvent> get presence => _presence.stream;
 
+  /// A message request arrived or was accepted / declined / re-opened (either side).
+  Stream<void> get requests => _requests.stream;
+
   /// Fires on the first connect and every reconnect, so listeners can resync.
   Stream<void> get connections => _connected.stream;
 
   bool get isConnected => _socket?.connected ?? false;
+
+  final _binders = <void Function(io.Socket)>[];
+
+  /// Lets another feature (community group chat) attach its own events to this
+  /// connection. [binder] runs now if the socket exists and again for every new
+  /// socket (sign-out then sign-in builds a fresh one).
+  void bind(void Function(io.Socket socket) binder) {
+    _binders.add(binder);
+    final s = _socket;
+    if (s != null) binder(s);
+  }
+
+  /// Sends [event] with an ack; null while offline.
+  Future<Object?>? emitAck(String event, Map<String, dynamic> data) {
+    final socket = _socket;
+    if (socket == null || !socket.connected) return null;
+    final done = Completer<Object?>();
+    socket.emitWithAck(event, data, ack: (Object? res) => done.complete(res));
+    return done.future.timeout(const Duration(seconds: 10));
+  }
+
+  /// Fire-and-forget emit (typing hints); dropped while offline.
+  void emitQuiet(String event, Map<String, dynamic> data) {
+    if (isConnected) _socket!.emit(event, data);
+  }
 
   void connect() {
     if (_socket != null) return;
@@ -91,6 +128,8 @@ class ChatSocket {
       final m = _map(d);
       if (m != null) _updates.add(ChatMessage.fromJson(m));
     });
+    socket.on('chat:request', (_) => _requests.add(null));
+    socket.on('chat:request-updated', (_) => _requests.add(null));
     socket.on('chat:presence', (d) {
       final m = _map(d);
       if (m == null) return;
@@ -102,8 +141,17 @@ class ChatSocket {
     });
     socket.onConnectError((e) {
       if (kDebugMode) debugPrint('[chat] socket connect error: $e');
+      // A rejected handshake usually means an expired access token, and only REST refreshes it. One cheap
+      // authenticated call (at most every 30 s) lets the REST layer refresh; the next reconnect reads the new token.
+      final now = DateTime.now();
+      if (now.difference(_lastAuthProbe) < const Duration(seconds: 30)) return;
+      _lastAuthProbe = now;
+      unawaited(_repo.unreadCount().then((_) {}, onError: (Object _) {}));
     });
 
+    for (final b in _binders) {
+      b(socket);
+    }
     _socket = socket..connect();
   }
 
@@ -114,16 +162,17 @@ class ChatSocket {
 
   Future<void> dispose() async {
     disconnect();
-    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _updates.close(), _presence.close(), _connected.close()]);
+    await Future.wait([_messages.close(), _reads.close(), _deliveries.close(), _typing.close(), _updates.close(), _presence.close(), _connected.close(), _requests.close()]);
   }
 
   static Map<String, dynamic>? _map(Object? d) => d is Map ? d.cast<String, dynamic>() : null;
 
   /// Sends over the socket (acknowledged by the server), or REST when offline.
   Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
+    final clientId = newClientId();
     final socket = _socket;
     if (socket == null || !socket.connected) {
-      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment, clientId: clientId);
     }
 
     final done = Completer<ChatMessage>();
@@ -132,6 +181,7 @@ class ChatSocket {
       'text': text.trim(),
       'reelId': ?reelId,
       'attachment': ?attachment?.toJson(),
+      'clientId': clientId,
     }, ack: (Object? res) {
       final r = _map(res);
       final data = _map(r?['data']);
@@ -144,7 +194,8 @@ class ChatSocket {
     try {
       return await done.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment);
+      // Same clientId: if the first attempt did reach the server, it returns that message rather than a copy.
+      return _repo.send(conversationId, text, reelId: reelId, attachment: attachment, clientId: clientId);
     }
   }
 

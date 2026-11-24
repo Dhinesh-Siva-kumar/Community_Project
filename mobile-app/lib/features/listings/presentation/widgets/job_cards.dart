@@ -131,11 +131,7 @@ class JobGridCard extends StatelessWidget {
         coverAspectRatio: 2.6,
         cover: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [accent.withValues(alpha: 0.22), accent.withValues(alpha: 0.06)],
-            ),
+            color: accent.withValues(alpha: 0.12),
           ),
           child: Stack(children: [
             if (onToggleSave != null)

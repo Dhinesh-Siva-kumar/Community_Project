@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,12 +18,17 @@ import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/network_image_box.dart';
+import '../../../core/widgets/reason_dialog.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../community/presentation/screens/create_post_screen.dart' show imagePickerProvider;
+import '../../reels/domain/reel.dart' show ReelReportReason;
 import '../data/chat_repository.dart';
 import '../data/chat_socket.dart';
 import 'chat_providers.dart';
+import 'chat_widgets.dart';
 import 'emoji_panel.dart';
+
+export 'chat_widgets.dart' show ChatVideoScreen, ChatPhotoViewer;
 
 /// "Last seen 5m ago" / "Online" for a chat partner, or null when unknown.
 String? presenceLabel({required bool online, DateTime? lastActiveAt}) {
@@ -55,7 +61,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -72,6 +78,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _emojiOpen = false;
   int _unseen = 0;
   ChatMessage? _editing;
+  /// What was typed before starting an edit, restored when the edit ends.
+  String _draft = '';
   ChatConversation? _conv;
   Timer? _typingTimer;
   DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
@@ -83,6 +91,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // A leftover snack would sit on top of the message box.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -100,9 +109,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }),
       socket.reads.listen((r) {
         if (r.conversationId != widget.threadId || r.readerId == _me) return;
+        // Only messages that existed when the reader caught up are read; later ones are still unread.
+        final readAt = r.readAt;
         _mapMine(
-          (m) => m.readAt == null
-              ? m.copyWith(readAt: r.readAt ?? DateTime.now(), deliveredAt: m.deliveredAt ?? r.readAt)
+          (m) => m.readAt == null && (readAt == null || (m.createdAt != null && !m.createdAt!.isAfter(readAt)))
+              ? m.copyWith(readAt: readAt ?? DateTime.now(), deliveredAt: m.deliveredAt ?? readAt)
               : m,
         );
       }),
@@ -127,11 +138,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }),
       // Anything missed while offline.
       socket.connections.listen((_) => unawaited(_load())),
+      // The other member accepted / declined, or a reply re-opened the chat: pick up the new request state.
+      socket.requests.listen((_) => unawaited(_loadConversation())),
     ]);
+  }
+
+  /// Back from the background: the socket may have dropped meanwhile, so catch up and mark what's visible as read.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) unawaited(_load());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopTyping();
     for (final s in _subs) {
       unawaited(s.cancel());
     }
@@ -171,7 +192,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_loadingOlder || !_hasOlder || list == null || oldest == null) return;
     setState(() => _loadingOlder = true);
     try {
-      final page = await _repo.messages(widget.threadId, before: oldest.toUtc().toIso8601String());
+      final page = await _repo.messages(widget.threadId, beforeId: list.first.id);
       if (!mounted) return;
       setState(() {
         final known = list.map((m) => m.id).toSet();
@@ -265,8 +286,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (value.isNotEmpty && now.difference(_lastTypingSent) > const Duration(milliseconds: 2500)) {
       _lastTypingSent = now;
       _socket.setTyping(widget.threadId, typing: true);
+    } else if (value.isEmpty) {
+      _stopTyping();
     }
   }
+
+  /// Tells the other side we stopped typing (box cleared, message sent, or leaving the thread).
+  void _stopTyping() {
+    if (_lastTypingSent.millisecondsSinceEpoch == 0) return;
+    _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+    _socket.setTyping(widget.threadId, typing: false);
+  }
+
+  /// 0..1 while a video/document uploads (null otherwise).
+  double? _uploadProgress;
 
   Future<void> _send() async {
     final text = _input.text.trim();
@@ -281,8 +314,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final m = await _socket.send(widget.threadId, text);
         _input.clear();
         _add(m);
-        _socket.setTyping(widget.threadId, typing: false);
-        _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+        _stopTyping();
       }
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
@@ -290,6 +322,161 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) context.showSnack(tr("Couldn't send your message — please try again."), error: true);
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Paperclip: photo, video or document.
+  Future<void> _showAttachSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_outlined),
+              title: Text(tr('Photo')),
+              onTap: () => Navigator.of(context).pop('photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(tr('Video')),
+              onTap: () => Navigator.of(context).pop('video'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(tr('Document')),
+              onTap: () => Navigator.of(context).pop('file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'photo':
+        await _pickPhoto();
+      case 'video':
+        await _pickVideo();
+      case 'file':
+        await _pickDocument();
+    }
+  }
+
+  static const _videoMaxBytes = 50 * 1024 * 1024;
+  static const _fileMaxBytes = 20 * 1024 * 1024;
+  static const _videoMimes = {'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
+  static const _fileMimes = {
+    'pdf': 'application/pdf',
+    'doc': 'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls': 'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ppt': 'application/vnd.ms-powerpoint',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'txt': 'text/plain',
+    'csv': 'text/csv',
+    'zip': 'application/zip',
+  };
+
+  static String _extOf(String name) => name.contains('.') ? name.split('.').last.toLowerCase() : '';
+
+  Future<void> _pickVideo() async {
+    final XFile? file;
+    try {
+      file = await ref.read(imagePickerProvider).pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 120));
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't open the gallery."), error: true);
+      return;
+    }
+    if (file == null || !mounted) return;
+    final mime = _videoMimes[_extOf(file.name)] ?? _videoMimes[_extOf(file.path)];
+    if (mime == null) {
+      context.showSnack(tr('Only MP4, WebM or MOV videos can be sent.'), error: true);
+      return;
+    }
+    final size = await file.length();
+    if (!mounted) return;
+    if (size > _videoMaxBytes) {
+      context.showSnack(tr('That video is too large (50 MB maximum).'), error: true);
+      return;
+    }
+    await _confirmAndSendFile(
+      kind: 'video',
+      name: file.name.isEmpty ? 'video.${_extOf(file.path)}' : file.name,
+      size: size,
+      mime: mime,
+      path: kIsWeb ? null : file.path,
+      readBytes: file.readAsBytes,
+    );
+  }
+
+  Future<void> _pickDocument() async {
+    final PlatformFile? f;
+    try {
+      f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _fileMimes.keys.toList());
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't open the file picker."), error: true);
+      return;
+    }
+    if (f == null || !mounted) return;
+    final mime = _fileMimes[_extOf(f.name)];
+    if (mime == null) {
+      context.showSnack(tr("That file type can't be sent. Use PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP."), error: true);
+      return;
+    }
+    final size = await f.length() ?? 0;
+    if (!mounted) return;
+    if (size > _fileMaxBytes) {
+      context.showSnack(tr('That file is too large (20 MB maximum).'), error: true);
+      return;
+    }
+    await _confirmAndSendFile(kind: 'file', name: f.name, size: size, mime: mime, readBytes: f.readAsBytes);
+  }
+
+  Future<void> _confirmAndSendFile({
+    required String kind,
+    required String name,
+    required int size,
+    required String mime,
+    required Future<Uint8List> Function() readBytes,
+    String? path,
+  }) async {
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (_) => FilePreviewDialog(kind: kind, name: name, size: size, initialCaption: _input.text.trim()),
+    );
+    if (caption == null || !mounted) return;
+    setState(() {
+      _sending = true;
+      _uploadProgress = 0;
+    });
+    try {
+      final bytes = path == null ? await readBytes() : null;
+      final att = await _repo.uploadChatFile(
+        path: path,
+        bytes: bytes,
+        filename: name,
+        mime: mime,
+        onProgress: (sent, total) {
+          if (mounted && total > 0) setState(() => _uploadProgress = sent / total);
+        },
+      );
+      final m = await _socket.send(widget.threadId, caption, attachment: att);
+      if (caption.isNotEmpty && _input.text.trim() == caption) _input.clear();
+      _add(m);
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    } catch (_) {
+      if (mounted) context.showSnack(tr("Couldn't send the file — please try again."), error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _uploadProgress = null;
+        });
+      }
     }
   }
 
@@ -333,7 +520,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     final caption = await showDialog<String>(
       context: context,
-      builder: (_) => _PhotoPreviewDialog(bytes: bytes, initialCaption: _input.text.trim()),
+      builder: (_) => PhotoPreviewDialog(bytes: bytes, initialCaption: _input.text.trim()),
     );
     if (caption == null || !mounted) return;
     await _sendPhoto(bytes, file.name, file.mimeType, caption);
@@ -393,6 +580,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 title: Text(tr('Edit')),
                 onTap: () => Navigator.of(context).pop('edit'),
               ),
+            if (!mine)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(tr('Report message')),
+                onTap: () => Navigator.of(context).pop('report'),
+              ),
             if (mine)
               ListTile(
                 leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
@@ -409,6 +602,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await Clipboard.setData(ClipboardData(text: m.text));
         if (mounted) context.showSnack(tr('Copied'));
       case 'edit':
+        if (_editing == null) _draft = _input.text;
         setState(() => _editing = m);
         _input
           ..text = m.text
@@ -416,6 +610,133 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _focus.requestFocus();
       case 'delete':
         await _delete(m);
+      case 'report':
+        await _report(m);
+    }
+  }
+
+  Future<void> _report(ChatMessage m) async {
+    final reason = await showModalBottomSheet<ReelReportReason>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(tr('Report this message'), style: Theme.of(context).textTheme.titleMedium),
+            ),
+            for (final r in ReelReportReason.values.where((r) => r != ReelReportReason.copyright))
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(tr(r.label)),
+                onTap: () => Navigator.of(context).pop(r),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    String? details;
+    if (reason == ReelReportReason.other) {
+      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'));
+      if (details == null || !mounted) return;
+    }
+    try {
+      await _repo.reportMessage(m.id, reason.api, details: details);
+      if (mounted) context.showSnack(tr('Report submitted — our team will review it'));
+    } on ApiException catch (e) {
+      // Already reported counts as done.
+      if (mounted) context.showSnack(e.statusCode == 409 ? tr('Report submitted — our team will review it') : e.message, error: e.statusCode != 409);
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    final conv = _conv;
+    if (conv == null) return;
+    final next = !conv.muted;
+    try {
+      await _repo.setMuted(widget.threadId, muted: next);
+      if (!mounted) return;
+      setState(() => _conv = conv.copyWith(muted: next));
+      ref.invalidate(chatConversationsProvider);
+      context.showSnack(next ? tr('Notifications muted for this chat') : tr('Notifications turned back on'));
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _answerRequest({required bool accept}) async {
+    try {
+      if (accept) {
+        await _repo.acceptRequest(widget.threadId);
+        if (mounted) setState(() => _conv = _conv?.copyWith(requestStatus: 'ACCEPTED'));
+      } else {
+        await _repo.declineRequest(widget.threadId);
+      }
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatRequestsProvider)
+        ..invalidate(chatRequestCountProvider)
+        ..invalidate(chatUnreadProvider);
+      if (!accept && mounted) context.pop();
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _blockMember() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Block this member?')),
+        content: Text(tr('They will no longer be able to message you.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Block'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _repo.blockFromChat(widget.threadId);
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatRequestsProvider)
+        ..invalidate(chatRequestCountProvider)
+        ..invalidate(chatUnreadProvider);
+      if (mounted) {
+        context.showSnack(tr('Member blocked'));
+        context.pop();
+      }
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
+    }
+  }
+
+  Future<void> _hideConversation() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Delete this conversation?')),
+        content: Text(tr('It is removed for you only, and comes back if they message you again.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _repo.hideConversation(widget.threadId);
+      ref
+        ..invalidate(chatConversationsProvider)
+        ..invalidate(chatUnreadProvider);
+      if (mounted) context.pop();
+    } on ApiException catch (e) {
+      if (mounted) context.showSnack(e.message, error: true);
     }
   }
 
@@ -452,13 +773,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _pickEmoji(String emoji) {
-    insertEmoji(_input, emoji);
+    if (!insertEmoji(_input, emoji, maxLength: 2000)) return; // server limit, in UTF-16 units
     _onChanged(_input.text);
   }
 
   void _cancelEdit() {
     setState(() => _editing = null);
-    _input.clear();
+    // Give back whatever was being typed before the edit started instead of wiping it.
+    _input.value = TextEditingValue(text: _draft, selection: TextSelection.collapsed(offset: _draft.length));
+    _draft = '';
   }
 
   void _openProfile() {
@@ -540,6 +863,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           ),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: tr('More'),
+              onSelected: (v) => unawaited(switch (v) {
+                'mute' => _toggleMute(),
+                'block' => _blockMember(),
+                _ => _hideConversation(),
+              }),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'mute',
+                  child: Text(conv?.muted == true ? tr('Unmute notifications') : tr('Mute notifications')),
+                ),
+                PopupMenuItem(value: 'block', child: Text(tr('Block member'))),
+                PopupMenuItem(value: 'hide', child: Text(tr('Delete conversation'))),
+              ],
+            ),
+          ],
         ),
         body: SafeArea(
           child: Column(
@@ -573,6 +914,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
               ),
               if (_editing != null) _editBanner(theme),
+              if (conv?.isIncomingRequest ?? false) _requestBanner(theme, conv!),
               _composer(theme),
               if (_emojiOpen) EmojiPanel(onPick: _pickEmoji),
             ],
@@ -597,7 +939,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           );
         }
         final row = rows[i];
-        if (row is DateTime) return _DayChip(label: chatDayLabel(row));
+        if (row is DateTime) return DayChip(label: chatDayLabel(row));
         final m = row as ChatMessage;
         // rows are newest first: the visually-previous message is at i + 1.
         final above = i + 1 < rows.length ? rows[i + 1] : null;
@@ -628,18 +970,68 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ),
   );
 
+  /// Accept / Decline / Block for a message request someone sent me.
+  Widget _requestBanner(ThemeData theme, ChatConversation conv) => Container(
+    color: theme.colorScheme.surfaceContainerHigh,
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${conv.otherName} ${tr('wants to send you a message. They will not know you have seen it until you reply.')}',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          FilledButton(onPressed: () => unawaited(_answerRequest(accept: true)), child: Text(tr('Accept'))),
+          OutlinedButton(onPressed: () => unawaited(_answerRequest(accept: false)), child: Text(tr('Decline'))),
+          TextButton(onPressed: () => unawaited(_blockMember()), child: Text(tr('Block'))),
+        ]),
+      ],
+    ),
+  );
+
+  Widget _lockedNote(ThemeData theme, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    ),
+  );
+
   Widget _composer(ThemeData theme) {
+    if (_conv?.otherChatAllowed == false) {
+      return _lockedNote(theme, tr("This member isn't accepting messages"));
+    }
+    final conv = _conv;
+    if (conv != null && conv.isDeclinedByThem) {
+      return _lockedNote(theme, tr("This member isn't accepting messages from you."));
+    }
+    // A request allows one plain text message; after that the sender waits for the recipient.
+    final sentOne = (_messages ?? const <ChatMessage>[]).any((m) => m.senderId == _me && m.deletedAt == null);
+    if (conv != null && conv.isPendingOutgoing && sentOne) {
+      return _lockedNote(theme, tr('Your message request was sent. You can chat further once they accept.'));
+    }
     final canSend = _input.text.trim().isNotEmpty && !_sending;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_uploadProgress != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: LinearProgressIndicator(value: _uploadProgress == 0 ? null : _uploadProgress),
+            ),
+          Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (_editing == null)
+          if (_editing == null && !(conv?.isPendingOutgoing ?? false))
             IconButton(
-              tooltip: tr('Send a photo'),
-              onPressed: _sending ? null : _pickPhoto,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: tr('Attach'),
+              onPressed: _sending ? null : _showAttachSheet,
+              icon: const Icon(Icons.attach_file_rounded),
             ),
           Expanded(
             child: TextField(
@@ -677,6 +1069,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : Icon(_editing != null ? Icons.check_rounded : Icons.send_rounded),
           ),
+        ],
+      ),
         ],
       ),
     );
@@ -725,32 +1119,6 @@ class PresenceAvatar extends StatelessWidget {
   }
 }
 
-class _DayChip extends StatelessWidget {
-  const _DayChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.message, required this.mine, required this.grouped, required this.onLongPress});
 
@@ -790,7 +1158,7 @@ class _MessageBubble extends StatelessWidget {
     // A photo fills the bubble completely — no tinted frame around it. The
     // shared-reel card keeps its small inset: it is a card in its own right,
     // with its own corner rounding that reads wrong flush against the edge.
-    final flushPhoto = !m.isDeleted && m.attachment != null;
+    final flushPhoto = !m.isDeleted && (m.attachment?.isImage ?? false);
 
     final footer = Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -849,7 +1217,13 @@ class _MessageBubble extends StatelessWidget {
                         )
                       else ...[
                         if (m.sharedReel != null) SharedReelBubble(card: m.sharedReel!, mine: mine),
-                        if (m.attachment != null) _PhotoAttachment(attachment: m.attachment!),
+                        if (m.attachment != null)
+                          if (m.attachment!.isVideo)
+                            VideoAttachment(attachment: m.attachment!, messageId: m.id)
+                          else if (m.attachment!.isFile)
+                            FileAttachment(attachment: m.attachment!, messageId: m.id, color: fg)
+                          else
+                            PhotoAttachment(attachment: m.attachment!),
                         if (m.text.isNotEmpty)
                           Padding(
                             padding: flushPhoto
@@ -875,107 +1249,6 @@ class _MessageBubble extends StatelessWidget {
       ),
     );
   }
-}
-
-class _PhotoAttachment extends StatelessWidget {
-  const _PhotoAttachment({required this.attachment});
-
-  final ChatAttachment attachment;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    image: true,
-    label: tr('Photo. Tap to open.'),
-    child: GestureDetector(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => ChatPhotoViewer(path: attachment.url))),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 280, minWidth: 160, maxWidth: 240),
-        // No radius of its own: the bubble is edge to edge around the photo and
-        // already clips to its own corner radius (Clip.antiAlias), so rounding
-        // here too would leave slivers of bubble colour in the corners.
-        child: NetworkImageBox(path: attachment.url, width: 240, fit: BoxFit.cover),
-      ),
-    ),
-  );
-}
-
-/// Full-screen photo with pinch to zoom.
-class ChatPhotoViewer extends StatelessWidget {
-  const ChatPhotoViewer({super.key, required this.path});
-
-  final String path;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
-    body: InteractiveViewer(
-      maxScale: 5,
-      child: Center(
-        child: NetworkImageBox(path: path, fit: BoxFit.contain),
-      ),
-    ),
-  );
-}
-
-/// Shows the picked photo with an optional caption; pops the caption to send.
-class _PhotoPreviewDialog extends StatefulWidget {
-  const _PhotoPreviewDialog({required this.bytes, required this.initialCaption});
-
-  final Uint8List bytes;
-  final String initialCaption;
-
-  @override
-  State<_PhotoPreviewDialog> createState() => _PhotoPreviewDialogState();
-}
-
-class _PhotoPreviewDialogState extends State<_PhotoPreviewDialog> {
-  late final _caption = TextEditingController(text: widget.initialCaption);
-
-  @override
-  void dispose() {
-    _caption.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(tr('Send photo')),
-    contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 320),
-              child: Image.memory(widget.bytes, fit: BoxFit.contain),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _caption,
-            maxLength: 2000,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(hintText: tr('Add a caption (optional)'), counterText: ''),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Cancel'))),
-      FilledButton.icon(
-        onPressed: () => Navigator.of(context).pop(_caption.text.trim()),
-        icon: const Icon(Icons.send_rounded, size: 18),
-        label: Text(tr('Send')),
-      ),
-    ],
-  );
 }
 
 /// A reel sent in a chat: its cover, author and caption; tap opens the player.

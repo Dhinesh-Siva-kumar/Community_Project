@@ -61,6 +61,7 @@ String reportTypeLabel(String type) => tr(switch (type) {
       'EVENT' => 'Event',
       'REEL' => 'Reel',
       'REEL_COMMENT' => 'Reel comment',
+      'CHAT_MESSAGE' => 'Chat message',
       _ => type,
     });
 
@@ -73,6 +74,7 @@ IconData reportTypeIcon(String type) => switch (type) {
       'EVENT' => Icons.event_outlined,
       'REEL' => Icons.slow_motion_video,
       'REEL_COMMENT' => Icons.mode_comment_outlined,
+      'CHAT_MESSAGE' => Icons.chat_bubble_outline,
       _ => Icons.flag_outlined,
     };
 
@@ -107,7 +109,7 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
   Timer? _debounce;
 
   static const _statuses = <(String?, String)>[('PENDING', 'Open'), ('REVIEWED', 'Reviewed'), ('DISMISSED', 'Dismissed'), (null, 'All')];
-  static const _types = <String?>[null, 'USER', 'POST', 'REEL', 'REEL_COMMENT', 'COMMUNITY', 'BUSINESS', 'JOB', 'EVENT'];
+  static const _types = <String?>[null, 'USER', 'POST', 'REEL', 'REEL_COMMENT', 'CHAT_MESSAGE', 'COMMUNITY', 'BUSINESS', 'JOB', 'EVENT'];
 
   @override
   void dispose() {

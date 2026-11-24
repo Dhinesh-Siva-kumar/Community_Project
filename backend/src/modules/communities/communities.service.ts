@@ -1,4 +1,6 @@
 import db from '../../config/db';
+import { evictFromCommunity } from '../posts/community.realtime';
+import { evictFromRoom } from '../chat/chat.gateway';
 import { AppError } from '../../middleware/errorHandler';
 import { deleteUploadedFile } from '../../services/upload-storage.service';
 import { logAudit } from '../../services/audit.service';
@@ -1058,6 +1060,9 @@ export async function leave(communityId: string, userId: string) {
 
   await db('community_members').where({ id: (membership as Record<string, unknown>)['id'] }).delete();
   await logAudit(userId, 'COMMUNITY_LEFT', undefined, 'communities', communityId);
+  evictFromCommunity(userId, communityId);
+  // Their sockets also leave the community's chat room at once (the room is `cchat:<id>`).
+  evictFromRoom(userId, `cchat:${communityId}`);
   return { message: 'Successfully left the community' };
 }
 

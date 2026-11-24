@@ -72,6 +72,17 @@ export const chatStartLimiter = rateLimit({
   message: { statusCode: 429, message: 'Too many new conversations, please try again later.' },
 });
 
+// Following strangers at scale is the mass-follow spam/bot vector, same
+// reasoning as chatStartLimiter above.
+export const followLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
+  message: { statusCode: 429, message: 'Too many follow requests, please try again later.' },
+});
+
 // Public contact form — no auth friction, so a tight per-IP cap is the main
 // defense against spam/abuse (plus the honeypot field at the DTO layer).
 export const contactLimiter = rateLimit({

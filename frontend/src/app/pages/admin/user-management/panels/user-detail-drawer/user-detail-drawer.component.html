@@ -374,8 +374,42 @@
         <!-- ──────────── ACTIONS ──────────── -->
         @if (activeTab() === 'actions') {
 
-          @if (isAdminAccount()) {
+          @if (!canActOnTarget()) {
             <p class="ud-notice"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> {{ 'admin.userDetail.adminProtected' | translate }}</p>
+          }
+
+          <!-- Role (promote / demote) — super admin only; a super admin target is never shown this -->
+          @if (canChangeRole()) {
+            <div class="ud-action-card">
+              <div class="ud-action-card__left">
+                <span class="ud-ico ud-ico--lg ud-ico--violet"><i class="bi bi-person-gear"></i></span>
+                <div>
+                  <p class="ud-action-card__title">{{ 'admin.userDetail.roleStatus' | translate }}</p>
+                  <p class="ud-action-card__desc">{{ (u.role === 'ADMIN' ? 'admin.userDetail.roleAdminDesc' : 'admin.userDetail.roleUserDesc') | translate }}</p>
+                </div>
+              </div>
+              @if (confirming() !== 'role') {
+                <button class="ud-btn" [class.ud-btn--danger-outline]="u.role === 'ADMIN'" [class.ud-btn--warning]="u.role !== 'ADMIN'"
+                  [disabled]="working() === 'role'" (click)="requestRoleChange()">
+                  @if (working() === 'role') {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    <i class="bi" [class.bi-person-dash-fill]="u.role === 'ADMIN'" [class.bi-person-up]="u.role !== 'ADMIN'" aria-hidden="true"></i>
+                  }
+                  {{ (u.role === 'ADMIN' ? 'admin.userDetail.demoteToUser' : 'admin.userDetail.promoteToAdmin') | translate }}
+                </button>
+              } @else {
+                <div class="ud-confirm" role="alert">
+                  <p class="ud-confirm__text">{{ (u.role === 'ADMIN' ? 'admin.userDetail.confirmDemote' : 'admin.userDetail.confirmPromote') | translate: { name: u.displayName } }}</p>
+                  <div class="ud-confirm__btns">
+                    <button type="button" class="ud-btn ud-btn--ghost" (click)="confirming.set(null)">{{ 'common.cancel' | translate }}</button>
+                    <button type="button" class="ud-btn ud-btn--solid-danger" (click)="changeRole()">
+                      <i class="bi bi-person-gear" aria-hidden="true"></i> {{ (u.role === 'ADMIN' ? 'admin.userDetail.demoteToUser' : 'admin.userDetail.promoteToAdmin') | translate }}
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
           }
 
           <!-- Trust -->

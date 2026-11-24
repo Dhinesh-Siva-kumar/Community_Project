@@ -67,7 +67,7 @@ class DashboardHero extends StatelessWidget {
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [_cream.withValues(alpha: 0.9), _cream.withValues(alpha: 0.66)]),
+                color: _cream.withValues(alpha: 0.8),
               ),
             ),
           ),
@@ -116,7 +116,7 @@ class DashboardHero extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                                   decoration: BoxDecoration(
-                                    gradient: AppColors.brandGradient,
+                                    color: AppColors.primary,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(

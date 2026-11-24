@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,14 +50,16 @@ abstract class PagedController<T> extends AsyncNotifier<Paged<T>> {
   }
 
   /// Applies a local change to the loaded items (optimistic updates).
-  void updateItems(List<T> Function(List<T> items) update) {
+  /// [totalDelta] adjusts the server's total when items are added/removed.
+  void updateItems(List<T> Function(List<T> items) update, {int totalDelta = 0}) {
     final current = state.value;
     if (current == null || !ref.mounted) return;
+    final total = current.total;
     state = AsyncData(Paged(
       items: update(current.items),
       page: current.page,
       totalPages: current.totalPages,
-      total: current.total,
+      total: total == null ? null : math.max(0, total + totalDelta),
     ));
   }
 }

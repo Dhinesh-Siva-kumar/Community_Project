@@ -49,6 +49,17 @@ export const VIDEO_CONFIG = {
   SUPPORTED_FORMATS: ['video/mp4', 'video/webm'],
 } as const;
 
+/** Chat videos and documents. Mirrors the server allow-list and caps (CHAT_VIDEO_MAX_BYTES / CHAT_FILE_MAX_BYTES). */
+export const CHAT_FILE_CONFIG = {
+  VIDEO_MAX_MB: 50,
+  FILE_MAX_MB: 20,
+  VIDEO_EXTENSIONS: ['mp4', 'webm', 'mov'],
+  FILE_EXTENSIONS: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip'],
+  /** Value for <input accept> so the document picker only offers allowed types. */
+  FILE_ACCEPT: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip',
+  VIDEO_ACCEPT: 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov',
+} as const;
+
 export const FORM_DATA_FIELD_NAMES = {
   /** Business "Gallery Photos", and the generic image field elsewhere. */
   IMAGES: 'images',

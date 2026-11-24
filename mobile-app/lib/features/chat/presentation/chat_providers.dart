@@ -9,14 +9,23 @@ import '../data/chat_socket.dart';
 /// changes the inbox (new message, read receipt, reconnect).
 void _refreshOnChatEvents(Ref ref) {
   final socket = ref.watch(chatSocketProvider);
+  // Bursts (a batch of read receipts, several partners coming online) become one refetch instead of one each.
+  Timer? pending;
+  void refreshSoon() {
+    pending?.cancel();
+    pending = Timer(const Duration(milliseconds: 400), ref.invalidateSelf);
+  }
+
   final subs = <StreamSubscription<Object?>>[
-    socket.messages.listen((_) => ref.invalidateSelf()),
-    socket.reads.listen((_) => ref.invalidateSelf()),
-    socket.updates.listen((_) => ref.invalidateSelf()),
-    socket.presence.listen((_) => ref.invalidateSelf()),
-    socket.connections.listen((_) => ref.invalidateSelf()),
+    socket.messages.listen((_) => refreshSoon()),
+    socket.reads.listen((_) => refreshSoon()),
+    socket.updates.listen((_) => refreshSoon()),
+    socket.presence.listen((_) => refreshSoon()),
+    socket.connections.listen((_) => refreshSoon()),
+    socket.requests.listen((_) => refreshSoon()),
   ];
   ref.onDispose(() {
+    pending?.cancel();
     for (final s in subs) {
       unawaited(s.cancel());
     }
@@ -27,6 +36,18 @@ void _refreshOnChatEvents(Ref ref) {
 final chatConversationsProvider = FutureProvider.autoDispose<List<ChatConversation>>((ref) {
   _refreshOnChatEvents(ref);
   return ref.watch(chatRepositoryProvider).conversations();
+});
+
+/// Incoming message requests waiting for an answer (Accept / Decline / Block).
+final chatRequestsProvider = FutureProvider.autoDispose<List<ChatConversation>>((ref) {
+  _refreshOnChatEvents(ref);
+  return ref.watch(chatRepositoryProvider).requests();
+});
+
+/// Number of waiting message requests (for the Requests chip badge).
+final chatRequestCountProvider = FutureProvider.autoDispose<int>((ref) {
+  _refreshOnChatEvents(ref);
+  return ref.watch(chatRepositoryProvider).requestCount();
 });
 
 /// Total unread messages (for badges).

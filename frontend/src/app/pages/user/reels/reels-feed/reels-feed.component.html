@@ -63,7 +63,8 @@
     <div class="reels__scroller" #scroller>
       @for (reel of reels(); track reel.id; let i = $index) {
         <article class="reel" #slide [attr.data-index]="i" [attr.aria-label]="displayName(reel)">
-          <div class="reel__stage" (click)="togglePlay(reel)">
+          <div class="reel__stage" (click)="onStageTap(reel)">
+            <div class="reel__progress" aria-hidden="true"><span [style.width.%]="i === activeIndex() ? progress() : 0"></span></div>
             @if (fitMode(reel) === 'contain' && reel.coverUrl) {
               <img class="reel__backdrop" [src]="reel.coverUrl | imageUrl" alt="" aria-hidden="true" />
             }
@@ -103,6 +104,10 @@
             } @else if (i === activeIndex() && paused()) {
               <span class="reel__play" aria-hidden="true"><i class="bi bi-play-fill"></i></span>
             }
+
+            @if (showHeart() === reel.id) {
+              <i class="bi bi-heart-fill reel__heart" aria-hidden="true"></i>
+            }
           </div>
 
           <button
@@ -115,63 +120,88 @@
             <i class="bi" [class.bi-volume-mute-fill]="muted()" [class.bi-volume-up-fill]="!muted()" aria-hidden="true"></i>
           </button>
 
-          <!-- Creator, caption, tags -->
+          <!-- Creator on its own line, caption below it; everything else is behind "more info" -->
           <div class="reel__info">
-            <a class="reel__creator" [routerLink]="['/profile', reel.user.id]" (click)="$event.stopPropagation()">
-              @if (reel.user.avatar) {
-                <img class="reel__avatar" [src]="reel.user.avatar | imageUrl" alt="" />
-              } @else {
-                <span class="reel__avatar reel__avatar--initial" aria-hidden="true">{{ initial(reel) }}</span>
-              }
-              <span class="reel__name">{{ displayName(reel) }}</span>
-              @if (reel.user.isTrusted) {
-                <i class="bi bi-patch-check-fill reel__trusted" [attr.aria-label]="'user.reels.trusted' | translate"></i>
-              }
-            </a>
+            <div class="reel__summary">
+              <div class="reel__profile-row">
+                <a class="reel__creator" [routerLink]="['/profile', reel.user.id]" (click)="$event.stopPropagation()">
+                  @if (reel.user.avatar) {
+                    <img class="reel__avatar" [src]="reel.user.avatar | imageUrl" alt="" />
+                  } @else {
+                    <span class="reel__avatar reel__avatar--initial" aria-hidden="true">{{ initial(reel) }}</span>
+                  }
+                  <span class="reel__name">{{ displayName(reel) }}</span>
+                  @if (reel.user.isTrusted) {
+                    <i class="bi bi-patch-check-fill reel__trusted" [attr.aria-label]="'user.reels.trusted' | translate"></i>
+                  }
+                </a>
 
-            @if (reel.status !== 'APPROVED' || reel.visibility === 'PRIVATE') {
-              <span class="reel__badge">
-                {{ (reel.status !== 'APPROVED' ? 'user.reels.status.' + reel.status : 'user.reels.visibility.PRIVATE') | translate }}
-              </span>
-            }
-
-            @if (reel.caption) {
-              <p class="reel__caption" [class.reel__caption--open]="expandedCaption() === reel.id" (click)="toggleCaption(reel, $event)">
-                {{ reel.caption }}
-              </p>
-            }
-
-            @if (reel.music; as music) {
-              @if (music.credit) {
-                <button type="button" class="reel__music reel__music--btn" (click)="toggleCredit(reel, $event)" [attr.aria-expanded]="creditOpen() === reel.id">
-                  <i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ music.title }} · {{ music.artist }}
-                </button>
-                @if (creditOpen() === reel.id) {
-                  <p class="reel__credit">{{ music.credit }}</p>
+                @if (!reel.isOwner && !reel.user.isAdmin && reel.user.followStatus !== 'ACCEPTED') {
+                  <button type="button" class="reel__follow"
+                          [class.reel__follow--pending]="reel.user.followStatus === 'PENDING'"
+                          [disabled]="busy().has('follow:' + reel.user.id)"
+                          (click)="toggleFollow(reel, $event)">
+                    {{ (reel.user.followStatus === 'PENDING' ? 'profile.public.follow.requested' : 'profile.public.follow.follow') | translate }}
+                  </button>
                 }
-              } @else {
-                <p class="reel__music"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ music.title }} · {{ music.artist }}</p>
-              }
-            }
 
-            @if (reel.hashtags.length) {
-              <div class="reel__tags">
-                @for (tag of reel.hashtags; track tag) {
-                  <a class="reel__tag" [routerLink]="base + '/explore'" [queryParams]="{ hashtag: tag }" (click)="$event.stopPropagation()">#{{ tag }}</a>
+                @if (reel.status !== 'APPROVED' || reel.visibility === 'PRIVATE') {
+                  <span class="reel__badge">
+                    {{ (reel.status !== 'APPROVED' ? 'user.reels.status.' + reel.status : 'user.reels.visibility.PRIVATE') | translate }}
+                  </span>
+                }
+              </div>
+
+              @if (reel.caption || hasMoreInfo(reel)) {
+                <button
+                  type="button"
+                  class="reel__caption-row"
+                  (click)="toggleMoreInfo(reel, $event)"
+                  [attr.aria-expanded]="moreInfoFor() === reel.id"
+                  [attr.aria-label]="'user.reels.action.moreInfo' | translate"
+                >
+                  @if (reel.caption) {
+                    <span class="reel__caption-line">{{ reel.caption }}</span>
+                  }
+                </button>
+              }
+            </div>
+
+            @if (moreInfoFor() === reel.id) {
+              <div class="reel__more-panel" (click)="$event.stopPropagation()">
+                @if (reel.caption) {
+                  <p class="reel__caption">{{ reel.caption }}</p>
+                }
+
+                @if (reel.music; as music) {
+                  <p class="reel__music"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ music.title }} · {{ music.artist }}</p>
+                  @if (music.credit) {
+                    <p class="reel__credit">{{ music.credit }}</p>
+                  }
+                }
+
+                @if (reel.hashtags.length) {
+                  <div class="reel__tags">
+                    @for (tag of reel.hashtags; track tag) {
+                      <a class="reel__tag" [routerLink]="base + '/explore'" [queryParams]="{ hashtag: tag }">#{{ tag }}</a>
+                    }
+                  </div>
+                }
+
+                @if (reel.category || reel.location) {
+                  <div class="reel__meta">
+                    @if (reel.category) {
+                      <a class="reel__chip" [routerLink]="base + '/explore'" [queryParams]="{ categoryId: reel.category.id }">
+                        <i class="bi bi-grid" aria-hidden="true"></i> {{ reel.category.name }}
+                      </a>
+                    }
+                    @if (reel.location) {
+                      <span class="reel__chip"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ reel.location }}</span>
+                    }
+                  </div>
                 }
               </div>
             }
-
-            <div class="reel__meta">
-              @if (reel.category) {
-                <a class="reel__chip" [routerLink]="base + '/explore'" [queryParams]="{ categoryId: reel.category.id }" (click)="$event.stopPropagation()">
-                  <i class="bi bi-grid" aria-hidden="true"></i> {{ reel.category.name }}
-                </a>
-              }
-              @if (reel.location) {
-                <span class="reel__chip"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ reel.location }}</span>
-              }
-            </div>
           </div>
 
           <!-- Action rail -->

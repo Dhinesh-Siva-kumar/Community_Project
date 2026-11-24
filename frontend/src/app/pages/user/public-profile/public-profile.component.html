@@ -43,47 +43,70 @@
 
     @case ('ready') {
       @if (profile(); as p) {
-        <!-- ── Header ─────────────────────────────────────────────── -->
+        <!-- ── Header (Instagram-style identity card — no cover banner) ── -->
         <header class="pp-header">
-          <div class="pp-cover" aria-hidden="true"></div>
-          <div class="pp-header__body">
-            <div class="pp-avatar" [class.pp-avatar--trusted]="p.isTrusted">
-              @if (p.avatar) {
-                <img [src]="p.avatar | imageUrl" [alt]="p.displayName" appImageError />
-              } @else {
-                <span>{{ initial() }}</span>
-              }
-            </div>
+          <div class="pp-header__top">
+            <div class="pp-header__identity">
+              <div class="pp-avatar" [class.pp-avatar--trusted]="p.isTrusted" [class.pp-avatar--editable]="isSelf() && editMode()">
+                @if (p.avatar) {
+                  <img [src]="p.avatar | imageUrl" [alt]="p.displayName" appImageError />
+                } @else {
+                  <span>{{ initial() }}</span>
+                }
+                @if (isSelf() && editMode()) {
+                  <label class="pp-avatar__overlay" for="ppAvatarInput" [attr.aria-label]="'profile.public.changePhoto' | translate">
+                    @if (uploadingAvatar()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-camera-fill"></i> }
+                  </label>
+                  <input id="ppAvatarInput" type="file" accept="image/*" hidden (change)="onAvatarInputChange($event)" />
+                }
+              </div>
 
-            <div class="pp-identity">
-              <h1 class="pp-name">
-                {{ p.displayName }}
-                @if (p.isTrusted) {
-                  <i class="bi bi-patch-check-fill pp-trusted" [title]="'profile.public.trusted' | translate"></i>
-                }
-              </h1>
-              <div class="pp-username">&#64;{{ p.userName }}</div>
-              @if (headline()) { <div class="pp-headline">{{ headline() }}</div> }
-              <ul class="pp-meta">
-                @if (location()) { <li><i class="bi bi-geo-alt"></i>{{ location() }}</li> }
-                @if (p.joinedAt) {
-                  <li><i class="bi bi-calendar3"></i>{{ 'profile.public.memberSince' | translate: { date: (p.joinedAt | date: 'MMM y') } }}</li>
-                }
-              </ul>
-              @if (completion() !== null) {
-                <div class="pp-completion" [title]="'profile.public.completion' | translate">
-                  <div class="pp-completion__bar"><span [style.width.%]="completion()"></span></div>
-                  <small>{{ 'profile.public.completionLabel' | translate: { percent: completion() } }}</small>
-                </div>
-              }
+              <div class="pp-identity">
+                <h1 class="pp-name">
+                  {{ p.displayName }}
+                  @if (p.isTrusted) {
+                    <i class="bi bi-patch-check-fill pp-trusted" [title]="'profile.public.trusted' | translate"></i>
+                  }
+                </h1>
+                <div class="pp-username">&#64;{{ p.userName }}</div>
+              </div>
             </div>
 
             <div class="pp-actions">
               @if (isSelf()) {
-                <a class="pp-btn pp-btn--primary" routerLink="/user/profile">
-                  <i class="bi bi-pencil-square"></i> {{ 'profile.public.edit' | translate }}
-                </a>
-              } @else {
+                @if (!editMode()) {
+                  <button type="button" class="pp-btn pp-btn--primary" (click)="editProfile()">
+                    <i class="bi bi-pencil-square"></i> {{ 'profile.public.edit' | translate }}
+                  </button>
+                }
+                <button type="button" class="pp-btn pp-btn--icon" [routerLink]="['/settings']" [attr.aria-label]="'profile.public.settings' | translate">
+                  <i class="bi bi-gear"></i>
+                </button>
+              } @else if (!p.isBlockedByMe) {
+                <div class="pp-menu">
+                  <button type="button" class="pp-btn"
+                          [class.pp-btn--primary]="(p.followStatus ?? 'NONE') === 'NONE'"
+                          [class.pp-btn--following]="(p.followStatus ?? 'NONE') !== 'NONE'"
+                          [disabled]="followBusy()" (click)="onFollowClick()">
+                    @if (followBusy()) {
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    } @else {
+                      <i class="bi" [class.bi-person-plus]="p.followStatus === 'NONE'" [class.bi-person-check-fill]="p.followStatus === 'ACCEPTED'" [class.bi-hourglass-split]="p.followStatus === 'PENDING'"></i>
+                    }
+                    {{ (p.followStatus === 'ACCEPTED' ? 'profile.public.follow.following' : p.followStatus === 'PENDING' ? 'profile.public.follow.requested' : (p.followsYou ? 'profile.public.follow.followBack' : 'profile.public.follow.follow')) | translate }}
+                  </button>
+                  @if (followMenuOpen()) {
+                    <div class="pp-menu__backdrop" (click)="followMenuOpen.set(false)"></div>
+                    <div class="pp-menu__panel" role="menu">
+                      <button type="button" role="menuitem" class="danger" (click)="unfollowOrCancel()">
+                        <i class="bi bi-x-circle"></i>
+                        {{ (p.followStatus === 'PENDING' ? 'profile.public.follow.cancel' : 'profile.public.follow.unfollow') | translate }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+              @if (!isSelf() && !p.isBlockedByMe && profile()?.chatAllowed !== false) {
                 <button type="button" class="pp-btn pp-btn--primary" [disabled]="starting()" (click)="message()">
                   <i class="bi bi-chat-dots"></i> {{ 'messages.message' | translate }}
                 </button>
@@ -92,7 +115,7 @@
                 <i class="bi bi-share"></i> <span class="pp-btn__label">{{ 'profile.public.share' | translate }}</span>
               </button>
               @if (!isSelf()) {
-                <div class="pp-menu">
+                <div class="pp-menu pp-menu--icon">
                   <button type="button" class="pp-btn pp-btn--icon" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu"
                           [attr.aria-label]="'profile.public.moreOptions' | translate" (click)="menuOpen.set(!menuOpen())">
                     <i class="bi bi-three-dots"></i>
@@ -112,210 +135,412 @@
             </div>
           </div>
 
-          <!-- ── Tabs ─────────────────────────────────────────────── -->
-          <nav class="pp-tabs" role="tablist" [attr.aria-label]="'profile.public.sections' | translate">
-            @for (t of tabIds; track t; let i = $index) {
-              <button type="button" role="tab" class="pp-tab" [id]="'pp-tab-' + t"
-                      [class.is-active]="tab() === t" [attr.aria-selected]="tab() === t"
-                      [attr.tabindex]="tab() === t ? 0 : -1"
-                      (click)="selectTab(t)" (keydown)="onTabKey($event, i)">
-                <i class="bi" [ngClass]="tabIcons[t]"></i>
-                <span>{{ 'profile.public.tabs.' + t | translate }}</span>
-                @if (t === 'posts' && p.stats) { <em>{{ p.stats.posts }}</em> }
-                @if (t === 'communities' && p.stats) { <em>{{ p.stats.communities }}</em> }
-              </button>
+          <!-- ── Stats strip (LinkedIn's "500+ connections" placement) ── -->
+          <div class="pp-stats-strip">
+            <button type="button" (click)="selectTab('media')"><strong>{{ p.stats?.posts ?? 0 }}</strong>{{ 'profile.public.tabs.posts' | translate }}</button>
+            <button type="button" [routerLink]="['/profile', p.id, 'followers']"><strong>{{ p.stats?.followers ?? 0 }}</strong>{{ 'profile.public.follow.followers' | translate }}</button>
+            <button type="button" [routerLink]="['/profile', p.id, 'following']"><strong>{{ p.stats?.following ?? 0 }}</strong>{{ 'profile.public.follow.following2' | translate }}</button>
+            <button type="button" (click)="selectTab('communities')"><strong>{{ p.stats?.communities ?? 0 }}</strong>{{ 'profile.public.tabs.communities' | translate }}</button>
+            @if (isSelf() && p.isPrivate) {
+              <a class="pp-requests-link" [routerLink]="['/profile', p.id, 'requests']">
+                <i class="bi bi-person-plus"></i> {{ 'profile.public.follow.viewRequests' | translate }}
+              </a>
             }
-          </nav>
+          </div>
+
+          <!-- ── Bio block: everyone's complete basic info, always visible
+               (Instagram never hides this behind a tab) — self sees the
+               same info, in-place-edited via "Edit profile" above. ── -->
+          @if (isSelf() && editMode()) {
+            <div class="pp-bioblock">
+              <app-profile-info-card
+                [title]="'user.profile.personalInformation' | translate" icon="bi-person"
+                [editMode]="true" [loading]="savingProfile()"
+                (save)="saveProfile()" (cancel)="cancelEdit()">
+                <form [formGroup]="profileForm">
+                  <div class="prf-section">
+                    <div class="prf-section-header">
+                      <span class="prf-section-badge"><i class="bi bi-person-vcard"></i></span>
+                      <span class="prf-section-title">{{ 'user.profile.basicInformation' | translate }}</span>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <div class="prf-label-row">
+                          <label class="prf-label" for="ppDisplayName">{{ 'user.profile.displayName' | translate }}</label>
+                          <span class="cm-char-count">{{ profileForm.get('displayName')?.value?.length || 0 }}/60</span>
+                        </div>
+                        <input id="ppDisplayName" type="text" class="form-control" formControlName="displayName" maxlength="60" />
+                        @if (profileForm.get('displayName')?.hasError('minlength') && profileForm.get('displayName')?.dirty) {
+                          <div class="invalid-feedback d-block">{{ 'user.profile.displayNameMustLeast2' | translate }}</div>
+                        }
+                      </div>
+                      <div class="col-md-6">
+                        <label class="prf-label" for="ppEmail">{{ 'user.profile.email' | translate }}</label>
+                        <input id="ppEmail" type="email" class="form-control"
+                          [class.is-invalid]="profileForm.get('email')?.invalid && profileForm.get('email')?.dirty"
+                          formControlName="email" [readonly]="!!(auth.currentUser()?.email)"
+                          [placeholder]="(auth.currentUser()?.email) ? '' : 'Add your email address'" aria-describedby="ppEmailHint" />
+                        @if (profileForm.get('email')?.hasError('email') && profileForm.get('email')?.dirty) {
+                          <div class="invalid-feedback">{{ 'user.profile.enterValidEmailAddress' | translate }}</div>
+                        }
+                        @if (!(auth.currentUser()?.email)) { <small id="ppEmailHint" class="form-text text-muted">{{ 'user.profile.canAddEmailEnableEmail' | translate }}</small> }
+                      </div>
+                      <div class="col-md-6">
+                        <label class="prf-label" for="ppPhoneNo">{{ 'user.profile.phone' | translate }}</label>
+                        <input id="ppPhoneNo" type="text" class="form-control" formControlName="phoneNo" maxlength="20" readonly [placeholder]="'user.profile.phoneNumber' | translate" />
+                        <small class="form-text text-muted">{{ 'user.profile.phoneCannotChange' | translate }}</small>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="prf-label" for="ppWhatsappNo">{{ 'user.profile.whatsapp' | translate }}</label>
+                        <input id="ppWhatsappNo" type="text" class="form-control" formControlName="whatsappNo" maxlength="20" [placeholder]="'user.profile.whatsappNumber' | translate" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="prf-section">
+                    <div class="prf-section-header">
+                      <span class="prf-section-badge"><i class="bi bi-card-text"></i></span>
+                      <span class="prf-section-title">{{ 'user.profile.about' | translate }}</span>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-12">
+                        <div class="prf-label-row">
+                          <label class="prf-label" for="ppBio">{{ 'user.profile.bio' | translate }}</label>
+                          <span class="cm-char-count">{{ profileForm.get('bio')?.value?.length || 0 }}/300</span>
+                        </div>
+                        <textarea id="ppBio" class="form-control" formControlName="bio" rows="3" maxlength="300" [placeholder]="'user.profile.tellUsAboutYourself' | translate"></textarea>
+                      </div>
+                      <div class="col-lg-6">
+                        <label class="prf-label">{{ 'user.profile.professionalCategory' | translate }}</label>
+                        <app-searchable-select formControlName="professionalCategory" [options]="profCatOptions" [placeholder]="'user.profile.selectCategory' | translate"></app-searchable-select>
+                      </div>
+
+                      <div class="col-12">
+                        <label class="prf-label">{{ 'user.profile.interests' | translate }}</label>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                          @for (interest of (auth.currentUser()?.interests ?? []); track $index) {
+                            <span class="badge bg-primary bg-opacity-10 text-primary d-flex align-items-center gap-1 py-2 px-3">
+                              {{ interest }}
+                              <button type="button" class="btn-close btn-close-sm ms-1" style="font-size: 0.5rem;" (click)="removeInterest($index)" [attr.aria-label]="'Remove ' + interest"></button>
+                            </span>
+                          }
+                          @if (!(auth.currentUser()?.interests ?? []).length) { <span class="text-muted small">{{ 'user.profile.noInterestsAddedYet' | translate }}</span> }
+                        </div>
+                        <div class="input-group input-group-sm" style="max-width: 300px;">
+                          <input type="text" class="form-control" [placeholder]="'user.profile.addInterest' | translate" [value]="newInterest()"
+                                 (input)="onInterestInput($event)" (keydown)="onInterestKeydown($event)" [attr.aria-label]="'user.profile.newInterest' | translate" />
+                          <button class="btn btn-outline-primary" type="button" (click)="addInterest()" [attr.aria-label]="'user.profile.addInterest' | translate"><i class="bi bi-plus"></i></button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="prf-section">
+                    <div class="prf-section-header">
+                      <span class="prf-section-badge"><i class="bi bi-geo-alt"></i></span>
+                      <span class="prf-section-title">{{ 'user.profile.location' | translate }}</span>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-lg-4">
+                        <label class="prf-label">{{ 'user.profile.country' | translate }}</label>
+                        <input type="text" class="form-control" [value]="p.country || 'Not set'" readonly />
+                        <small class="form-text text-muted">{{ 'user.profile.countryCannotChange' | translate }}</small>
+                      </div>
+                      @if (adminLevels().length >= 1) {
+                        <div class="col-lg-4">
+                          <label class="prf-label">{{ adminLevels()[0].label }}</label>
+                          <app-searchable-select formControlName="division1Id" [options]="division1SelectOptions()"
+                            [placeholder]="division1Loading() ? ('user.profile.loadingEllipsis' | translate) : ('user.profile.selectLevel' | translate:{ level: adminLevels()[0].label })"
+                            (ngModelChange)="onDivision1Change($event)"></app-searchable-select>
+                        </div>
+                      } @else if (countryConfig()) {
+                        <div class="col-lg-4"><small class="form-text text-muted">{{ 'user.profile.noDivisionRequired' | translate }}</small></div>
+                      }
+                      @if (adminLevels().length >= 2) {
+                        <div class="col-lg-4">
+                          <label class="prf-label">{{ adminLevels()[1].label }}</label>
+                          <app-searchable-select formControlName="division2Id" [options]="division2SelectOptions()"
+                            [placeholder]="division2Loading() ? ('user.profile.loadingEllipsis' | translate) : ('user.profile.selectLevel' | translate:{ level: adminLevels()[1].label })"
+                            (ngModelChange)="onDivision2Change($event)"></app-searchable-select>
+                        </div>
+                      }
+                      <div class="col-lg-6">
+                        <label class="prf-label">{{ 'user.profile.city' | translate }}</label>
+                        <app-searchable-select formControlName="cityId"
+                          [remoteSearchFn]="citySearchFn" [selectedOption]="selectedCityOption()"
+                          [placeholder]="profileForm.get('countryId')?.value ? 'Search for a city…' : 'Select country first'"
+                          [searchPlaceholder]="'components.search.cities' | translate"
+                          (ngModelChange)="onCityChange($event)"></app-searchable-select>
+                      </div>
+                      <div class="col-lg-6">
+                        <label class="prf-label" for="ppPincode">{{ 'user.profile.pincode' | translate }}</label>
+                        <input id="ppPincode" type="text" class="form-control" formControlName="pincode" maxlength="12" [placeholder]="countryConfig()?.postalCode?.format || ''" />
+                        @if (profileForm.get('pincode')?.hasError('postalFormat') && profileForm.get('pincode')?.dirty) {
+                          <div class="invalid-feedback d-block">{{ 'common.postalFormatMismatch' | translate: { suffix: (countryConfig()?.postalCode?.format ? ' (' + countryConfig()?.postalCode?.format + ')' : '') } }}</div>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="prf-section prf-section-last">
+                    <div class="prf-section-header">
+                      <span class="prf-section-badge"><i class="bi bi-briefcase"></i></span>
+                      <span class="prf-section-title">{{ 'user.profile.professionalAmpLinks' | translate }}</span>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-12">
+                        <label class="prf-label">{{ 'user.profile.professionStudentStatus' | translate }}</label>
+                        <app-searchable-select formControlName="occupationType" [options]="occupationTypeOptions" [placeholder]="'user.profile.selectStatus' | translate"></app-searchable-select>
+                      </div>
+                      @if (occupationType() !== 'STUDENT') {
+                        <div class="col-md-6">
+                          <label class="prf-label" for="ppOccupation">{{ 'user.profile.occupation' | translate }}</label>
+                          <input id="ppOccupation" type="text" class="form-control" formControlName="occupation" maxlength="100" [placeholder]="'user.profile.eGSoftwareEngineer' | translate" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="prf-label" for="ppCompany">{{ 'user.profile.company' | translate }}</label>
+                          <input id="ppCompany" type="text" class="form-control" formControlName="company" maxlength="100" [placeholder]="'user.profile.eGAcmeInc' | translate" />
+                        </div>
+                      } @else {
+                        <div class="col-md-6">
+                          <label class="prf-label" for="ppInstitution">{{ 'user.profile.institution' | translate }}</label>
+                          <input id="ppInstitution" type="text" class="form-control" formControlName="institution" maxlength="150" [placeholder]="'user.profile.eGAnnaUniversity' | translate" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="prf-label" for="ppCourse">{{ 'user.profile.courseMajor' | translate }}</label>
+                          <input id="ppCourse" type="text" class="form-control" formControlName="course" maxlength="150" [placeholder]="'user.profile.eGBTechComputer' | translate" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="prf-label" for="ppGraduationYear">{{ 'user.profile.graduationYear' | translate }}</label>
+                          <input id="ppGraduationYear" type="number" class="form-control" formControlName="graduationYear" min="1950" max="2100" [placeholder]="'user.profile.graduationYearPlaceholder' | translate" />
+                        </div>
+                      }
+                      <div class="col-md-6">
+                        <label class="prf-label" for="ppWebsite">{{ 'user.profile.website' | translate }}</label>
+                        <input id="ppWebsite" type="url" class="form-control" formControlName="website" maxlength="200" [placeholder]="'user.profile.httpsExampleCom' | translate" />
+                      </div>
+                      <div class="col-md-6">
+                        <label class="prf-label" for="ppLinkedinUrl">{{ 'user.profile.linkedin' | translate }}</label>
+                        <input id="ppLinkedinUrl" type="url" class="form-control" formControlName="linkedinUrl" maxlength="200" [placeholder]="'user.profile.httpsLinkedinComUsername' | translate" />
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              </app-profile-info-card>
+            </div>
+          } @else {
+            <div class="pp-bioblock">
+              @if (p.bio) { <p class="pp-bioblock__bio">{{ p.bio }}</p> }
+              <ul class="pp-bioblock__lines">
+                @if (headline() || p.professionalCategory) {
+                  <li><i class="bi bi-briefcase"></i>{{ headline() || p.professionalCategory }}@if (headline() && p.professionalCategory) { <span class="pp-bioblock__dim"> · {{ p.professionalCategory }}</span> }</li>
+                }
+                @if (hasEducation()) {
+                  <li><i class="bi bi-mortarboard"></i>{{ educationLine() }}</li>
+                }
+                @if (location()) { <li><i class="bi bi-geo-alt"></i>{{ location() }}</li> }
+                @if (p.joinedAt) {
+                  <li><i class="bi bi-calendar3"></i>{{ 'profile.public.memberSince' | translate: { date: (p.joinedAt | date: 'MMM y') } }}</li>
+                }
+                @if (p.website) { <li><i class="bi bi-globe2"></i><a [href]="websiteHref(p.website)" target="_blank" rel="noopener noreferrer nofollow">{{ websiteLabel(p.website) }}</a></li> }
+                @if (p.linkedinUrl) { <li><i class="bi bi-linkedin"></i><a [href]="websiteHref(p.linkedinUrl)" target="_blank" rel="noopener noreferrer nofollow">LinkedIn</a></li> }
+              </ul>
+              @if (p.interests?.length) {
+                <div class="pp-chips">
+                  @for (i of p.interests; track i) { <span class="pp-chip">{{ i }}</span> }
+                </div>
+              }
+            </div>
+          }
+
+          @if (isSelf()) {
+            <div class="pp-completion" [title]="'profile.public.completion' | translate">
+              <div class="pp-completion__row">
+                <div class="pp-completion__bar"><span [style.width.%]="auth.currentUser()?.profileCompletion ?? 0"></span></div>
+                <small>{{ 'profile.public.completionLabel' | translate: { percent: (auth.currentUser()?.profileCompletion ?? 0) } }}</small>
+                @if (pendingCompletionItems().length) {
+                  <div class="pp-completion__info">
+                    <button type="button" class="pp-completion__info-btn"
+                            (click)="completionInfoOpen.set(!completionInfoOpen())"
+                            [attr.aria-expanded]="completionInfoOpen()"
+                            [attr.aria-label]="'profile.public.completionWhatsMissing' | translate">
+                      <i class="bi bi-info-circle"></i>
+                    </button>
+                    @if (completionInfoOpen()) {
+                      <div class="pp-completion__backdrop" (click)="completionInfoOpen.set(false)"></div>
+                      <div class="pp-completion__tooltip" role="tooltip">
+                        <span class="pp-completion__tooltip-title">{{ 'profile.public.completionWhatsMissing' | translate }}</span>
+                        <ul>
+                          @for (item of pendingCompletionItems(); track item.field) {
+                            <li><i class="bi" [ngClass]="item.icon"></i>{{ item.label | translate }}</li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
         </header>
+
+        <!-- ── Tab row: every section directly clickable, no overflow menu —
+             scrolls horizontally on narrow screens instead of hiding tabs. ── -->
+        <nav class="pp-tabrow" role="tablist" [attr.aria-label]="'profile.public.sections' | translate">
+          @for (t of tabIds(); track t) {
+            <button type="button" role="tab" class="pp-tabrow__item" [id]="'pp-tab-' + t"
+                    [class.is-active]="tab() === t" [attr.aria-selected]="tab() === t"
+                    [attr.tabindex]="tab() === t ? 0 : -1"
+                    (click)="selectTab(t)" (keydown)="onTabKey($event, tabIds().indexOf(t))">
+              <i class="bi" [ngClass]="tabIcons[t]"></i>
+              <span>{{ 'profile.public.tabs.' + t | translate }}</span>
+              @if (t === 'posts' && p.stats) { <em>{{ p.stats.posts }}</em> }
+              @if (t === 'communities' && p.stats) { <em>{{ p.stats.communities }}</em> }
+              @if (t === 'businesses' && p.stats?.businesses) { <em>{{ p.stats!.businesses }}</em> }
+              @if (t === 'jobs' && p.stats?.jobs) { <em>{{ p.stats!.jobs }}</em> }
+            </button>
+          }
+        </nav>
 
         <!-- ── Panels ───────────────────────────────────────────────── -->
         <main class="pp-panel" role="tabpanel" [attr.aria-labelledby]="'pp-tab-' + tab()">
           @switch (tab()) {
 
-            <!-- Overview -->
-            @case ('overview') {
-              <div class="pp-grid">
-                <div class="pp-col">
-                  <section class="pp-card">
-                    <h2><i class="bi bi-person-vcard"></i>{{ 'profile.public.intro' | translate }}</h2>
-                    @if (p.bio) { <p class="pp-bio">{{ p.bio }}</p> }
-                    @else { <p class="pp-muted">{{ 'profile.public.noBio' | translate }}</p> }
-                    @if (p.interests?.length) {
-                      <div class="pp-chips">
-                        @for (i of p.interests; track i) { <span class="pp-chip">{{ i }}</span> }
-                      </div>
-                    }
-                  </section>
-
-                  <section class="pp-card">
-                    <div class="pp-card__head">
-                      <h2><i class="bi bi-journal-text"></i>{{ 'profile.public.recentPosts' | translate }}</h2>
-                      @if (recentPosts().length) { <button type="button" class="pp-link" (click)="selectTab('posts')">{{ 'profile.public.viewAll' | translate }}</button> }
-                    </div>
-                    @if (postList().loading && !postList().loaded) {
-                      <div class="pp-shimmer pp-line"></div><div class="pp-shimmer pp-line"></div>
-                    } @else if (!recentPosts().length) {
-                      <p class="pp-muted">{{ 'profile.public.noPosts' | translate }}</p>
-                    } @else {
-                      @for (post of recentPosts(); track post.id) {
-                        <article class="pp-mini">
-                          <div class="pp-mini__text">
-                            <p>{{ post.content }}</p>
-                            <small>{{ post.community?.name }} · {{ timeAgo(post.createdAt) }}</small>
-                          </div>
-                          @if (postThumb(post); as thumb) { <img [src]="thumb | imageUrl" alt="" appImageError loading="lazy" /> }
-                        </article>
-                      }
-                    }
-                  </section>
-                </div>
-
-                <aside class="pp-col">
-                  <section class="pp-card">
-                    <h2><i class="bi bi-bar-chart"></i>{{ 'profile.public.stats' | translate }}</h2>
-                    <div class="pp-stats">
-                      <button type="button" (click)="selectTab('posts')"><strong>{{ p.stats?.posts ?? 0 }}</strong><span>{{ 'profile.public.tabs.posts' | translate }}</span></button>
-                      <button type="button" (click)="selectTab('communities')"><strong>{{ p.stats?.communities ?? 0 }}</strong><span>{{ 'profile.public.tabs.communities' | translate }}</span></button>
-                    </div>
-                  </section>
-
-                  <section class="pp-card">
-                    <h2><i class="bi bi-info-circle"></i>{{ 'profile.public.basics' | translate }}</h2>
-                    <dl class="pp-dl">
-                      @if (p.occupation) { <div><dt>{{ 'profile.public.occupation' | translate }}</dt><dd>{{ p.occupation }}</dd></div> }
-                      @if (p.company) { <div><dt>{{ 'profile.public.company' | translate }}</dt><dd>{{ p.company }}</dd></div> }
-                      @if (location()) { <div><dt>{{ 'profile.public.location' | translate }}</dt><dd>{{ location() }}</dd></div> }
-                      @if (p.joinedAt) { <div><dt>{{ 'profile.public.joined' | translate }}</dt><dd>{{ p.joinedAt | date: 'mediumDate' }}</dd></div> }
-                    </dl>
-                  </section>
-
-                  <section class="pp-card">
-                    <div class="pp-card__head">
-                      <h2><i class="bi bi-activity"></i>{{ 'profile.public.recentActivity' | translate }}</h2>
-                      @if (recentActivity().length) { <button type="button" class="pp-link" (click)="selectTab('activity')">{{ 'profile.public.viewAll' | translate }}</button> }
-                    </div>
-                    @if (activityList().loading && !activityList().loaded) {
-                      <div class="pp-shimmer pp-line"></div><div class="pp-shimmer pp-line"></div>
-                    } @else if (!recentActivity().length) {
-                      <p class="pp-muted">{{ 'profile.public.noActivity' | translate }}</p>
-                    } @else {
-                      <ul class="pp-feed pp-feed--compact">
-                        @for (a of recentActivity(); track a.type + a.id) {
-                          <li>
-                            <i class="bi" [class.bi-journal-plus]="a.type === 'POST'" [class.bi-chat-left-text]="a.type === 'COMMENT'" [class.bi-people]="a.type === 'JOINED'"></i>
-                            <div>
-                              <span>{{ 'profile.public.activity.' + a.type | translate }} <a [routerLink]="['/user/community', a.communityId]">{{ a.communityName }}</a></span>
-                              <small>{{ timeAgo(a.createdAt) }}</small>
-                            </div>
-                          </li>
-                        }
-                      </ul>
-                    }
-                  </section>
-                </aside>
-              </div>
-            }
-
-            <!-- About -->
-            @case ('about') {
-              <div class="pp-grid pp-grid--about">
-                <section class="pp-card">
-                  <h2><i class="bi bi-person"></i>{{ 'profile.public.personal' | translate }}</h2>
-                  <dl class="pp-dl">
-                    <div><dt>{{ 'profile.public.fullName' | translate }}</dt><dd>{{ p.displayName }}</dd></div>
-                    <div><dt>{{ 'profile.public.username' | translate }}</dt><dd>&#64;{{ p.userName }}</dd></div>
-                    @if (location()) { <div><dt>{{ 'profile.public.location' | translate }}</dt><dd>{{ location() }}</dd></div> }
-                    @if (p.joinedAt) { <div><dt>{{ 'profile.public.joined' | translate }}</dt><dd>{{ p.joinedAt | date: 'mediumDate' }}</dd></div> }
-                  </dl>
-                  <p class="pp-note"><i class="bi bi-shield-lock"></i>{{ 'profile.public.privacyNote' | translate }}</p>
-                </section>
-
-                <section class="pp-card">
-                  <h2><i class="bi bi-briefcase"></i>{{ 'profile.public.professional' | translate }}</h2>
-                  @if (p.occupation || p.company || p.professionalCategory || p.bio) {
-                    <dl class="pp-dl">
-                      @if (p.occupation) { <div><dt>{{ 'profile.public.occupation' | translate }}</dt><dd>{{ p.occupation }}</dd></div> }
-                      @if (p.company) { <div><dt>{{ 'profile.public.company' | translate }}</dt><dd>{{ p.company }}</dd></div> }
-                      @if (p.professionalCategory) { <div><dt>{{ 'profile.public.industry' | translate }}</dt><dd>{{ p.professionalCategory }}</dd></div> }
-                    </dl>
-                    @if (p.bio) { <p class="pp-bio">{{ p.bio }}</p> }
-                  } @else { <p class="pp-muted">{{ 'profile.public.nothingShared' | translate }}</p> }
-                </section>
-
-                @if (hasEducation()) {
-                  <section class="pp-card">
-                    <h2><i class="bi bi-mortarboard"></i>{{ 'profile.public.education' | translate }}</h2>
-                    <dl class="pp-dl">
-                      @if (p.institution) { <div><dt>{{ 'profile.public.institution' | translate }}</dt><dd>{{ p.institution }}</dd></div> }
-                      @if (p.course) { <div><dt>{{ 'profile.public.course' | translate }}</dt><dd>{{ p.course }}</dd></div> }
-                      @if (p.graduationYear) { <div><dt>{{ 'profile.public.graduation' | translate }}</dt><dd>{{ p.graduationYear }}</dd></div> }
-                    </dl>
-                  </section>
-                }
-
-                @if (p.interests?.length) {
-                  <section class="pp-card">
-                    <h2><i class="bi bi-stars"></i>{{ 'profile.public.interests' | translate }}</h2>
-                    <div class="pp-chips">@for (i of p.interests; track i) { <span class="pp-chip">{{ i }}</span> }</div>
-                  </section>
-                }
-
-                @if (hasLinks()) {
-                  <section class="pp-card">
-                    <h2><i class="bi bi-link-45deg"></i>{{ 'profile.public.links' | translate }}</h2>
-                    <ul class="pp-links">
-                      @if (p.website) { <li><a [href]="websiteHref(p.website)" target="_blank" rel="noopener noreferrer nofollow"><i class="bi bi-globe2"></i>{{ websiteLabel(p.website) }}</a></li> }
-                      @if (p.linkedinUrl) { <li><a [href]="websiteHref(p.linkedinUrl)" target="_blank" rel="noopener noreferrer nofollow"><i class="bi bi-linkedin"></i>LinkedIn</a></li> }
-                    </ul>
-                  </section>
-                }
-              </div>
-            }
-
-            <!-- Posts -->
-            @case ('posts') {
-              <div class="pp-stack">
-                @for (post of postList().items; track post.id) {
-                  <article class="pp-post">
-                    <header>
-                      <div class="pp-post__who">
-                        <strong>{{ p.displayName }}</strong>
-                        <small>
-                          <a [routerLink]="['/user/community', post.communityId]">{{ post.community?.name }}</a>
-                          · {{ post.createdAt | date: 'medium' }}
-                        </small>
-                      </div>
-                    </header>
-                    @if (post.content) { <p class="pp-post__text">{{ post.content }}</p> }
+            <!-- Posts grid (Instagram-style square tiles) -->
+            @case ('media') {
+              @if (mediaList().items.length) {
+                <div class="pp-media">
+                  @for (post of mediaList().items; track post.id) {
                     @if (post.images.length) {
-                      <div class="pp-post__images" [class.is-single]="post.images!.length === 1">
-                        @for (img of post.images!.slice(0, 4); track img; let i = $index) {
-                          <button type="button" (click)="openViewer(post.images!, i)" [attr.aria-label]="'profile.public.openImage' | translate">
-                            <img [src]="img | imageUrl" alt="" appImageError loading="lazy" />
-                            @if (i === 3 && post.images!.length > 4) { <span class="more">+{{ post.images!.length - 4 }}</span> }
-                          </button>
-                        }
-                      </div>
+                      @for (img of post.images!; track img; let i = $index) {
+                        <button type="button" class="pp-media__tile" (click)="openViewer(post.images!, i)" [attr.aria-label]="'profile.public.openImage' | translate">
+                          <img [src]="img | imageUrl" alt="" appImageError loading="lazy" />
+                        </button>
+                      }
+                    } @else if (post.video) {
+                      <div class="pp-media__tile pp-media__tile--video"><app-post-video [src]="post.video" /></div>
                     }
-                    @if (post.video) { <app-post-video [src]="post.video" /> }
-                    <footer>
-                      <button type="button" class="pp-react" [class.is-on]="post.isLiked" (click)="toggleLike(post)" [attr.aria-pressed]="!!post.isLiked">
-                        <i class="bi" [class.bi-heart]="!post.isLiked" [class.bi-heart-fill]="post.isLiked"></i>{{ post._count?.likes ?? 0 }}
-                      </button>
-                      <a class="pp-react" [routerLink]="['/user/community', post.communityId]" [queryParams]="{ post: post.id }">
-                        <i class="bi bi-chat"></i>{{ post._count?.comments ?? 0 }}
-                      </a>
-                    </footer>
-                  </article>
+                  }
+                </div>
+              } @else if (mediaList().loading) {
+                <div class="pp-shimmer pp-post-skel"></div>
+              } @else if (mediaList().loaded) {
+                <div class="pp-empty"><i class="bi bi-images"></i><p>{{ 'profile.public.noMedia' | translate }}</p></div>
+              }
+              @if (mediaList().hasMore && mediaList().loaded && !mediaList().loading) {
+                <button type="button" class="pp-btn pp-more" (click)="loadMoreMedia()">{{ 'profile.public.loadMore' | translate }}</button>
+              }
+            }
+
+            <!-- Reels grid (Instagram-style) — self: full lifecycle via app-my-reels; others: their public reels only -->
+            @case ('reels') {
+              @if (isSelf()) {
+                <app-my-reels mode="mine" />
+              } @else {
+                @if (otherReelsList().items.length) {
+                  <div class="pp-reels-grid">
+                    @for (reel of otherReelsList().items; track reel.id) {
+                      <app-reel-tile [reel]="reel" />
+                    }
+                  </div>
+                } @else if (otherReelsList().loading) {
+                  <div class="pp-shimmer pp-post-skel"></div>
+                } @else if (otherReelsList().loaded) {
+                  <div class="pp-empty"><i class="bi bi-camera-reels"></i><p>{{ 'profile.public.noReels' | translate }}</p></div>
                 }
-                @if (postList().loading) { <div class="pp-shimmer pp-post-skel"></div> }
-                @if (postList().loaded && !postList().items.length) {
-                  <div class="pp-empty"><i class="bi bi-journal-x"></i><p>{{ 'profile.public.noPosts' | translate }}</p></div>
+                @if (otherReelsList().hasMore && otherReelsList().loaded && !otherReelsList().loading) {
+                  <button type="button" class="pp-btn pp-more" (click)="loadMoreOtherReels()">{{ 'profile.public.loadMore' | translate }}</button>
                 }
-                @if (postList().hasMore && postList().loaded && !postList().loading) {
-                  <button type="button" class="pp-btn pp-more" (click)="loadMorePosts()">{{ 'profile.public.loadMore' | translate }}</button>
-                }
-              </div>
+              }
+            }
+
+
+            <!-- Posts — self: full status + delete; others: public approved posts -->
+            @case ('posts') {
+              @if (isSelf()) {
+                <app-profile-info-card [title]="'user.profile.myPosts' | translate" icon="bi-file-post" [showEdit]="false">
+                  @if (loadingMyPosts()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingPosts' | translate }}</p></div>
+                  } @else if (!myPosts().length) {
+                    <div class="text-center py-4"><i class="bi bi-file-post text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.havenTCreatedAnyPosts' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                      <span class="badge bg-warning bg-opacity-10 text-warning">{{ 'common.countPending' | translate: { count: postStatusCounts().pending } }}</span>
+                      <span class="badge bg-success bg-opacity-10 text-success">{{ 'common.countApproved' | translate: { count: postStatusCounts().approved } }}</span>
+                      <span class="badge bg-danger bg-opacity-10 text-danger">{{ 'common.countRejected' | translate: { count: postStatusCounts().rejected } }}</span>
+                    </div>
+                    <div class="d-flex flex-column gap-3">
+                      @for (post of myPosts(); track post.id) {
+                        <div class="prf-item">
+                          <div class="prf-item__lead">
+                            @if (post.video) { <app-post-video [src]="post.video" variant="thumb" class="prf-item__thumb"></app-post-video> }
+                            @if (post.images?.length) { <img [src]="post.images[0] | imageUrl" class="prf-item__thumb" [alt]="'user.profile.postImage' | translate" loading="lazy" fetchpriority="auto" /> }
+                            <div class="prf-item__body">
+                              <div class="prf-item__title-row">
+                                <h6 class="prf-item__name">{{ post.community?.name }}</h6>
+                                @if (post.status === 'PENDING') { <span class="prf-badge prf-badge--pending">{{ 'user.profile.pendingApproval' | translate }}</span> }
+                                @else if (post.status === 'APPROVED') { <span class="prf-badge prf-badge--active">{{ 'common.approved' | translate }}</span> }
+                                @else if (post.status === 'REJECTED') { <span class="prf-badge prf-badge--rejected">{{ 'common.rejected' | translate }}</span> }
+                                @else if (post.status === 'NEEDS_INFO') { <span class="prf-badge prf-badge--needs-info">{{ 'common.needsMoreInfo' | translate }}</span> }
+                              </div>
+                              <p class="prf-item__desc">{{ post.content }}</p>
+                              <small class="prf-item__meta">{{ 'common.postedDate' | translate: { date: (post.createdAt | date:'mediumDate') } }}</small>
+                              @if ((post.status === 'REJECTED' || post.status === 'NEEDS_INFO') && post.rejectionReason) {
+                                <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: displayRejectionReason(post) } }}</div>
+                              }
+                            </div>
+                          </div>
+                          <div class="prf-item__actions">
+                            <button class="prf-btn prf-btn--icon prf-btn--danger" [disabled]="deletingPostId() === post.id" (click)="deletePost(post.id)" [attr.aria-label]="'user.profile.deletePost' | translate">
+                              @if (deletingPostId() === post.id) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-trash"></i> }
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </app-profile-info-card>
+              } @else {
+                <div class="pp-stack">
+                  @for (post of postList().items; track post.id) {
+                    <article class="pp-post">
+                      <header>
+                        <div class="pp-post__who">
+                          <strong>{{ p.displayName }}</strong>
+                          <small><a [routerLink]="['/user/community', post.communityId]">{{ post.community?.name }}</a> · {{ post.createdAt | date: 'medium' }}</small>
+                        </div>
+                      </header>
+                      @if (post.content) { <p class="pp-post__text">{{ post.content }}</p> }
+                      @if (post.images.length) {
+                        <div class="pp-post__images" [class.is-single]="post.images!.length === 1">
+                          @for (img of post.images!.slice(0, 4); track img; let i = $index) {
+                            <button type="button" (click)="openViewer(post.images!, i)" [attr.aria-label]="'profile.public.openImage' | translate">
+                              <img [src]="img | imageUrl" alt="" appImageError loading="lazy" />
+                              @if (i === 3 && post.images!.length > 4) { <span class="more">+{{ post.images!.length - 4 }}</span> }
+                            </button>
+                          }
+                        </div>
+                      }
+                      @if (post.video) { <app-post-video [src]="post.video" /> }
+                      <footer>
+                        <button type="button" class="pp-react" [class.is-on]="post.isLiked" (click)="toggleLike(post)" [attr.aria-pressed]="!!post.isLiked">
+                          <i class="bi" [class.bi-heart]="!post.isLiked" [class.bi-heart-fill]="post.isLiked"></i>{{ post._count?.likes ?? 0 }}
+                        </button>
+                        <a class="pp-react" [routerLink]="['/user/community', post.communityId]" [queryParams]="{ post: post.id }">
+                          <i class="bi bi-chat"></i>{{ post._count?.comments ?? 0 }}
+                        </a>
+                      </footer>
+                    </article>
+                  }
+                  @if (postList().loading) { <div class="pp-shimmer pp-post-skel"></div> }
+                  @if (postList().loaded && !postList().items.length) {
+                    <div class="pp-empty"><i class="bi bi-journal-x"></i><p>{{ 'profile.public.noPosts' | translate }}</p></div>
+                  }
+                  @if (postList().hasMore && postList().loaded && !postList().loading) {
+                    <button type="button" class="pp-btn pp-more" (click)="loadMorePosts()">{{ 'profile.public.loadMore' | translate }}</button>
+                  }
+                </div>
+              }
             }
 
             <!-- Activity -->
@@ -343,8 +568,46 @@
               }
             }
 
-            <!-- Communities -->
+            <!-- Communities — membership grid for everyone, + an owned-communities manager for self -->
             @case ('communities') {
+              @if (isSelf()) {
+                <app-profile-info-card [title]="'user.profile.myCommunities' | translate" icon="bi-people" [showEdit]="false"
+                  [actionLabel]="'components.emptyState.addCommunity' | translate" actionIcon="bi-plus-lg" (action)="openAddCommunity()">
+                  @if (loadingOwnedCommunities()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingCommunities' | translate }}</p></div>
+                  } @else if (!ownedCommunities().length) {
+                    <div class="text-center py-4"><i class="bi bi-people text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.havenTCreatedAnyCommunities' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-column gap-3">
+                      @for (community of ownedCommunities(); track community.id) {
+                        <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToCommunity(community.id)" (keydown.enter)="goToCommunity(community.id)">
+                          <div class="prf-item__lead">
+                            @if (community.image) { <img [src]="community.image | imageUrl" class="prf-item__thumb" [alt]="community.name" loading="lazy" fetchpriority="auto" /> }
+                            @else { <div class="prf-item__thumb prf-item__thumb--placeholder"><i class="bi bi-people"></i></div> }
+                            <div class="prf-item__body">
+                              <div class="prf-item__title-row">
+                                <h6 class="prf-item__name">{{ community.name }}</h6>
+                                @if (community.status === 'PENDING') { <span class="prf-badge prf-badge--pending">{{ 'user.profile.pendingApproval' | translate }}</span> }
+                                @else if (community.status === 'REJECTED') { <span class="prf-badge prf-badge--rejected">{{ 'common.rejected' | translate }}</span> }
+                                @else if (community.status === 'NEEDS_INFO') { <span class="prf-badge prf-badge--needs-info">{{ 'common.needsMoreInfo' | translate }}</span> }
+                                @else if (community.isActive ?? community.is_active) { <span class="prf-badge prf-badge--active">{{ 'common.active' | translate }}</span> }
+                                @else { <span class="prf-badge prf-badge--inactive">{{ 'common.inactive' | translate }}</span> }
+                              </div>
+                              <small class="prf-item__meta">{{ 'common.membersCount' | translate: { count: (community._count?.members ?? 0) } }}</small>
+                            </div>
+                          </div>
+                          <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                            @if (community.status !== 'REJECTED') {
+                              <button class="prf-btn prf-btn--icon prf-btn--edit" (click)="openEditCommunity(community.id)" [attr.aria-label]="'user.profile.editCommunity' | translate"><i class="bi bi-pencil"></i></button>
+                            }
+                            <button class="prf-btn prf-btn--icon prf-btn--danger" (click)="openDeleteCommunity(community)" [attr.aria-label]="'user.profile.deleteCommunity' | translate"><i class="bi bi-trash"></i></button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </app-profile-info-card>
+              }
               @if (communityList().items.length) {
                 <div class="pp-cgrid">
                   @for (c of communityList().items; track c.id) {
@@ -396,10 +659,247 @@
                 <button type="button" class="pp-btn pp-more" (click)="loadMoreMedia()">{{ 'profile.public.loadMore' | translate }}</button>
               }
             }
+
+            <!-- Businesses (self only) -->
+            @case ('businesses') {
+              <app-profile-info-card [title]="'user.profile.myBusinesses' | translate" icon="bi-shop" [showEdit]="false"
+                [actionLabel]="'components.emptyState.addBusiness' | translate" actionIcon="bi-plus-lg" (action)="openAddBusiness()">
+                @if (loadingBusinesses()) {
+                  <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingBusinesses' | translate }}</p></div>
+                } @else if (!myBusinesses().length) {
+                  <div class="text-center py-4"><i class="bi bi-shop text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.havenTListedAnyBusinesses' | translate }}</p></div>
+                } @else {
+                  <div class="d-flex flex-column gap-3">
+                    @for (biz of myBusinesses(); track biz.id) {
+                      <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToBusiness(biz.id)" (keydown.enter)="goToBusiness(biz.id)">
+                        <div class="prf-item__lead">
+                          @if (biz.logo) { <img [src]="biz.logo | imageUrl" class="prf-item__thumb" [alt]="biz.name" loading="lazy" fetchpriority="auto" /> }
+                          @else { <div class="prf-item__thumb prf-item__thumb--placeholder"><i class="bi bi-shop"></i></div> }
+                          <div class="prf-item__body">
+                            <div class="prf-item__title-row">
+                              <h6 class="prf-item__name">{{ biz.name }}</h6>
+                              @if (biz.isActive) { <span class="prf-badge prf-badge--active">{{ 'common.active' | translate }}</span> }
+                              @else { <span class="prf-badge prf-badge--inactive">{{ 'common.inactive' | translate }}</span> }
+                            </div>
+                            @if (biz.address) { <small class="prf-item__meta">{{ biz.address }}</small> }
+                          </div>
+                        </div>
+                        <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                          <button class="prf-btn prf-btn--icon prf-btn--edit" (click)="openEditBusiness(biz.id)" [attr.aria-label]="'user.profile.editBusiness' | translate"><i class="bi bi-pencil"></i></button>
+                          <button class="prf-btn prf-btn--icon prf-btn--danger" (click)="openDeleteBusiness(biz)" [attr.aria-label]="'user.profile.deleteBusiness' | translate"><i class="bi bi-trash"></i></button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </app-profile-info-card>
+            }
+
+            <!-- Jobs (self only) -->
+            @case ('jobs') {
+              <app-profile-info-card [title]="'user.profile.myJobs' | translate" icon="bi-briefcase" [showEdit]="false"
+                [actionLabel]="'components.emptyState.addJob' | translate" actionIcon="bi-plus-lg" (action)="goToAddJob()">
+                @if (loadingJobs()) {
+                  <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingJobs' | translate }}</p></div>
+                } @else if (!myJobs().length) {
+                  <div class="text-center py-4"><i class="bi bi-briefcase text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.havenTPostedAnyJobs' | translate }}</p></div>
+                } @else {
+                  <div class="d-flex flex-column gap-3">
+                    @for (job of myJobs(); track job.id) {
+                      <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToJob(job.id)" (keydown.enter)="goToJob(job.id)">
+                        <div class="prf-item__lead">
+                          @if (job.companyLogo || job.images?.length) { <img [src]="(job.companyLogo || job.images[0]) | imageUrl" class="prf-item__thumb" [alt]="job.companyName || job.title" loading="lazy" fetchpriority="auto" /> }
+                          @else { <div class="prf-item__thumb prf-item__thumb--placeholder" [style.background]="getJobAvatarColor(job)"><span class="prf-item__thumb-initials">{{ getJobInitials(job) }}</span></div> }
+                          <div class="prf-item__body">
+                            <div class="prf-item__title-row">
+                              <h6 class="prf-item__name">{{ job.title }}</h6>
+                              @if (job.jobType) { <span class="prf-badge prf-badge--neutral">{{ job.jobType | enumLabel:'jobType' }}</span> }
+                            </div>
+                            @if (job.companyName) { <small class="prf-item__meta prf-item__meta--company"><i class="bi bi-building"></i>{{ job.companyName }}</small> }
+                            <small class="prf-item__meta">{{ job.location }} &middot; {{ 'common.postedDate' | translate: { date: (job.createdAt | date:'mediumDate') } }}</small>
+                          </div>
+                        </div>
+                        <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                          <button class="prf-btn prf-btn--icon prf-btn--danger" [disabled]="deletingJobId() === job.id" (click)="deleteJob(job.id)" [attr.aria-label]="'user.profile.deleteJob' | translate">
+                            @if (deletingJobId() === job.id) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-trash"></i> }
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </app-profile-info-card>
+            }
+
+            <!-- Events (self only) -->
+            @case ('events') {
+              <app-profile-info-card [title]="'user.profile.myEvents' | translate" icon="bi-calendar-event" [showEdit]="false"
+                [actionLabel]="'components.emptyState.addEvent' | translate" actionIcon="bi-plus-lg" (action)="goToAddEvent()">
+                @if (loadingEvents()) {
+                  <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingEvents' | translate }}</p></div>
+                } @else if (!myEvents().length) {
+                  <div class="text-center py-4"><i class="bi bi-calendar-event text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.havenTCreatedAnyEvents' | translate }}</p></div>
+                } @else {
+                  <div class="d-flex flex-column gap-3">
+                    @for (event of myEvents(); track event.id) {
+                      <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToEvent(event.id)" (keydown.enter)="goToEvent(event.id)">
+                        <div class="prf-item__lead">
+                          @if (event.images?.length) { <img [src]="event.images[0] | imageUrl" class="prf-item__thumb" [alt]="event.title" loading="lazy" fetchpriority="auto" /> }
+                          @else { <div class="prf-item__thumb prf-item__thumb--placeholder"><i class="bi bi-calendar-event"></i></div> }
+                          <div class="prf-item__body">
+                            <div class="prf-item__title-row">
+                              <h6 class="prf-item__name">{{ event.title }}</h6>
+                              @if (event.status === 'PENDING') { <span class="prf-badge prf-badge--pending">{{ 'user.profile.pendingApproval' | translate }}</span> }
+                              @else if (event.status === 'APPROVED') { <span class="prf-badge prf-badge--active">{{ 'common.approved' | translate }}</span> }
+                              @else if (event.status === 'REJECTED') { <span class="prf-badge prf-badge--rejected">{{ 'common.rejected' | translate }}</span> }
+                            </div>
+                            <small class="prf-item__meta">{{ event.eventDate | date:'mediumDate' }} &middot; {{ event.location || event.address || event.country }}</small>
+                            @if (event.status === 'REJECTED' && event.rejectionReason) {
+                              <div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>{{ 'common.reasonLabel' | translate: { reason: displayRejectionReason(event) } }}</div>
+                            }
+                          </div>
+                        </div>
+                        <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                          <button class="prf-btn prf-btn--icon prf-btn--danger" [disabled]="deletingEventId() === event.id" (click)="deleteEvent(event.id)" [attr.aria-label]="'user.profile.deleteEvent' | translate">
+                            @if (deletingEventId() === event.id) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-trash"></i> }
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </app-profile-info-card>
+            }
+
+            <!-- Saved items (self only) -->
+            @case ('saved') {
+              <app-profile-info-card [title]="'user.profile.tab.saved' | translate" icon="bi-bookmark" [showEdit]="false">
+                <div class="d-flex flex-wrap gap-2 mb-3" role="tablist">
+                  <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'jobs'" (click)="setSavedFilter('jobs')"><i class="bi bi-briefcase"></i>{{ 'user.profile.tab.jobs' | translate }}</button>
+                  <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'business'" (click)="setSavedFilter('business')"><i class="bi bi-shop"></i>{{ 'user.profile.tab.businesses' | translate }}</button>
+                  <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'posts'" (click)="setSavedFilter('posts')"><i class="bi bi-file-post"></i>{{ 'user.profile.tab.posts' | translate }}</button>
+                  <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'events'" (click)="setSavedFilter('events')"><i class="bi bi-calendar-event"></i>{{ 'user.profile.tab.events' | translate }}</button>
+                  @if (reelsEnabled()) {
+                    <button type="button" class="prf-chip" [class.prf-chip--active]="savedFilter() === 'reels'" (click)="setSavedFilter('reels')"><i class="bi bi-camera-reels"></i>{{ 'user.profile.tab.reels' | translate }}</button>
+                  }
+                </div>
+
+                @if (savedFilter() === 'reels') { <app-my-reels mode="saved" /> }
+
+                @if (savedFilter() === 'jobs') {
+                  @if (loadingSavedJobs()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingJobs' | translate }}</p></div>
+                  } @else if (!savedJobs().length) {
+                    <div class="text-center py-4"><i class="bi bi-briefcase text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.noSavedJobs' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-column gap-3">
+                      @for (job of savedJobs(); track job.id) {
+                        <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToJob(job.id)" (keydown.enter)="goToJob(job.id)">
+                          <div class="prf-item__lead">
+                            @if (job.companyLogo || job.images?.length) { <img [src]="(job.companyLogo || job.images[0]) | imageUrl" class="prf-item__thumb" [alt]="job.companyName || job.title" loading="lazy" fetchpriority="auto" /> }
+                            @else { <div class="prf-item__thumb prf-item__thumb--placeholder" [style.background]="getJobAvatarColor(job)"><span class="prf-item__thumb-initials">{{ getJobInitials(job) }}</span></div> }
+                            <div class="prf-item__body">
+                              <div class="prf-item__title-row">
+                                <h6 class="prf-item__name">{{ job.title }}</h6>
+                                @if (job.jobType) { <span class="prf-badge prf-badge--neutral">{{ job.jobType | enumLabel:'jobType' }}</span> }
+                              </div>
+                              @if (job.companyName) { <small class="prf-item__meta prf-item__meta--company"><i class="bi bi-building"></i>{{ job.companyName }}</small> }
+                              <small class="prf-item__meta">{{ job.location }}</small>
+                            </div>
+                          </div>
+                          <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                            <app-save-button entityType="job" [entityId]="job.id" [isSaved]="true" (savedChange)="onSavedJobUnsaved($event, job.id)"></app-save-button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+
+                @if (savedFilter() === 'business') {
+                  @if (loadingSavedBusinesses()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingBusinesses' | translate }}</p></div>
+                  } @else if (!savedBusinesses().length) {
+                    <div class="text-center py-4"><i class="bi bi-shop text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.noSavedBusinesses' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-column gap-3">
+                      @for (biz of savedBusinesses(); track biz.id) {
+                        <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToBusiness(biz.id)" (keydown.enter)="goToBusiness(biz.id)">
+                          <div class="prf-item__lead">
+                            @if (biz.logo) { <img [src]="biz.logo | imageUrl" class="prf-item__thumb" [alt]="biz.name" loading="lazy" fetchpriority="auto" /> }
+                            @else { <div class="prf-item__thumb prf-item__thumb--placeholder"><i class="bi bi-shop"></i></div> }
+                            <div class="prf-item__body"><div class="prf-item__title-row"><h6 class="prf-item__name">{{ biz.name }}</h6></div>@if (biz.address) { <small class="prf-item__meta">{{ biz.address }}</small> }</div>
+                          </div>
+                          <div class="prf-item__actions" (click)="$event.stopPropagation()">
+                            <app-save-button entityType="business" [entityId]="biz.id" [isSaved]="true" (savedChange)="onSavedBusinessUnsaved($event, biz.id)"></app-save-button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+
+                @if (savedFilter() === 'posts') {
+                  @if (loadingSavedPosts()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingPosts' | translate }}</p></div>
+                  } @else if (!savedPosts().length) {
+                    <div class="text-center py-4"><i class="bi bi-file-post text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.noSavedPosts' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-column gap-3">
+                      @for (post of savedPosts(); track post.id) {
+                        <div class="prf-item">
+                          <div class="prf-item__lead">
+                            @if (post.video) { <app-post-video [src]="post.video" variant="thumb" class="prf-item__thumb"></app-post-video> }
+                            @if (post.images?.length) { <img [src]="post.images[0] | imageUrl" class="prf-item__thumb" [alt]="'user.profile.postImage' | translate" loading="lazy" fetchpriority="auto" /> }
+                            <div class="prf-item__body"><div class="prf-item__title-row"><h6 class="prf-item__name">{{ post.community?.name }}</h6></div><p class="prf-item__desc">{{ post.content }}</p><small class="prf-item__meta">{{ 'common.postedDate' | translate: { date: (post.createdAt | date:'mediumDate') } }}</small></div>
+                          </div>
+                          <div class="prf-item__actions"><app-save-button entityType="post" [entityId]="post.id" [isSaved]="true" (savedChange)="onSavedPostUnsaved($event, post.id)"></app-save-button></div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+
+                @if (savedFilter() === 'events') {
+                  @if (loadingSavedEvents()) {
+                    <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div><p class="text-muted small mt-2">{{ 'user.profile.loadingEvents' | translate }}</p></div>
+                  } @else if (!savedEvents().length) {
+                    <div class="text-center py-4"><i class="bi bi-calendar-event text-muted" style="font-size: 2rem; opacity: 0.3;"></i><p class="text-muted small mt-2">{{ 'user.profile.noSavedEvents' | translate }}</p></div>
+                  } @else {
+                    <div class="d-flex flex-column gap-3">
+                      @for (event of savedEvents(); track event.id) {
+                        <div class="prf-item prf-item--clickable" role="button" tabindex="0" (click)="goToEvent(event.id)" (keydown.enter)="goToEvent(event.id)">
+                          <div class="prf-item__lead">
+                            @if (event.images?.length) { <img [src]="event.images[0] | imageUrl" class="prf-item__thumb" [alt]="event.title" loading="lazy" fetchpriority="auto" /> }
+                            @else { <div class="prf-item__thumb prf-item__thumb--placeholder"><i class="bi bi-calendar-event"></i></div> }
+                            <div class="prf-item__body"><div class="prf-item__title-row"><h6 class="prf-item__name">{{ event.title }}</h6></div><small class="prf-item__meta">{{ event.eventDate | date:'mediumDate' }} &middot; {{ event.location || event.address || event.country }}</small></div>
+                          </div>
+                          <div class="prf-item__actions" (click)="$event.stopPropagation()"><app-save-button entityType="event" [entityId]="event.id" [isSaved]="true" (savedChange)="onSavedEventUnsaved($event, event.id)"></app-save-button></div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              </app-profile-info-card>
+            }
+
+            <!-- Reels (self only, dynamic) -->
+            @case ('reels') {
+              <app-profile-info-card [title]="'user.profile.myReels' | translate" icon="bi-camera-reels" [showEdit]="false">
+                <app-my-reels mode="mine" />
+              </app-profile-info-card>
+            }
+
           }
         </main>
 
         <app-image-viewer [images]="viewerImages()" [isOpen]="viewerOpen()" [initialIndex]="viewerIndex()" (close)="viewerOpen.set(false)" />
+
+        <app-business-form-modal [open]="showBusinessModal()" [editBusinessId]="editBusinessId()" (closed)="closeBusinessModal()" (saved)="onBusinessSaved($event)"></app-business-form-modal>
+        <app-business-delete-modal [open]="showDeleteBusinessModal()" [business]="businessToDelete()" (closed)="closeDeleteBusinessModal()" (deleted)="onBusinessDeleted($event)"></app-business-delete-modal>
+        <app-community-form-modal [open]="showCommunityModal()" [editCommunityId]="editCommunityId()" (closed)="closeCommunityModal()" (saved)="onCommunitySaved($event)"></app-community-form-modal>
+        <app-community-delete-modal [open]="showDeleteCommunityModal()" [community]="communityToDelete()" (closed)="closeDeleteCommunityModal()" (deleted)="onCommunityDeleted($event)"></app-community-delete-modal>
+        <app-avatar-crop-modal [file]="pendingAvatarFile()" (cropped)="onAvatarCropped($event)" (cancelled)="onAvatarCropCancelled()"></app-avatar-crop-modal>
       }
     }
   }

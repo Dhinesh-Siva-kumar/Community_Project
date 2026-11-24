@@ -4,6 +4,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { Request } from 'express';
 import { UPLOADS_BASE, ensureUploadDirs } from '../services/upload-storage.service';
 import { REELS_SOURCE_DIR, REEL_TRACKS_DIR, ensureReelDirs } from '../services/reel-storage.service';
+import {
+  CHAT_ALLOWED_MIMES,
+  CHAT_MIME_RULES,
+  CHAT_PRIVATE_DIR,
+  ensureChatDir,
+} from '../services/chat-storage.service';
 import { env } from './env';
 import { AppError } from '../middleware/errorHandler';
 
@@ -228,6 +234,35 @@ export const uploadReelTrack = multer({
   }),
   fileFilter: mimeFilter(Object.keys(TRACK_EXTENSIONS)),
   limits: { fields: 10, fieldSize: 64 * 1024, fileSize: 25 * MB, files: 1 },
+});
+
+/**
+ * Chat video / document. Streams to the PRIVATE chat directory (never under /uploads).
+ * fileSize is the larger of the two per-kind caps; the chat controller re-checks the
+ * tighter document cap and verifies the real bytes (magic numbers) after the write.
+ */
+export const uploadChatAttachment = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      ensureChatDir();
+      cb(null, CHAT_PRIVATE_DIR);
+    },
+    filename: (_req, file, cb) => {
+      const rule = CHAT_MIME_RULES[file.mimetype];
+      if (!rule) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + rule.ext);
+    },
+  }),
+  fileFilter: mimeFilter(CHAT_ALLOWED_MIMES),
+  limits: {
+    fields: 10,
+    fieldSize: 64 * 1024,
+    fileSize: Math.max(env.CHAT_VIDEO_MAX_BYTES, env.CHAT_FILE_MAX_BYTES),
+    files: 1,
+  },
 });
 
 export const uploadReelSource = multer({

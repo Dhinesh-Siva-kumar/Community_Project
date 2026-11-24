@@ -1,8 +1,14 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, computed, createComponent, effect, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, DestroyRef, ElementRef, EnvironmentInjector, HostListener, OnDestroy, OnInit, ViewChild, computed, createComponent, effect, inject, signal } from '@angular/core';
+import { EmojiPickerComponent } from '../../../shared/components/emoji-picker/emoji-picker.component';
+import { insertAtCursor } from '../../../shared/utils/insert-at-cursor';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
+import { CommunityChatService } from '../../../core/services/community-chat.service';
+import { CommunityChatComponent } from '../../../shared/components/community-chat/community-chat.component';
 import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
 import { PostService } from '../../../core/services/post.service';
@@ -12,7 +18,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
-import { Community, CommunityMember, Post, Comment, PostType, ReportReason } from '../../../core/models';
+import { Community, CommunityChatState, CommunityMember, Post, Comment, PostType, ReportReason } from '../../../core/models';
 import { ReportService } from '../../../core/services/report.service';
 import { ReportModalComponent } from '../../../shared/components/report-modal/report-modal.component';
 import { AnimateOnScrollDirective } from '../../../shared/directives/animate-on-scroll.directive';
@@ -35,13 +41,13 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RelativeTimeService } from '../../../core/services/relative-time.service';
 import { getCategoryIcon } from '../../../shared/utils/category-icons';
 
-type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members' | 'about';
+type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members' | 'about' | 'chat';
 
 @Component({
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent, CommunityChatComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -52,6 +58,11 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private communityService = inject(CommunityService);
   private postService = inject(PostService);
+  private realtime = inject(CommunityRealtimeService);
+  private communityChat = inject(CommunityChatService);
+  private destroyRef = inject(DestroyRef);
+  /** Community whose live room this page currently holds. */
+  private joinedCommunityId: string | null = null;
   authService = inject(AuthService);
   private toast = inject(ToastService);
   private reportService = inject(ReportService);
@@ -344,6 +355,23 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   // Forms
   readonly postContentMinLength = 3;
   readonly postContentMaxLength = 2000;
+
+  @ViewChild('postBox') postBox?: ElementRef<HTMLTextAreaElement>;
+  postEmojiOpen = signal(false);
+
+  /** Inserts a picked emoji into the post box at the caret (never past the 2000 limit). */
+  addPostEmoji(emoji: string): void {
+    const el = this.postBox?.nativeElement;
+    const control = this.postForm.get('content');
+    const r = insertAtCursor(String(control?.value ?? ''), emoji, el?.selectionStart, el?.selectionEnd, this.postContentMaxLength);
+    if (!r || !control) return;
+    control.setValue(r.value);
+    control.markAsDirty();
+    setTimeout(() => {
+      el?.focus();
+      el?.setSelectionRange(r.caret, r.caret);
+    });
+  }
   readonly postContentPreviewLimit = 220;
 
   postForm: FormGroup = this.fb.group({
@@ -386,6 +414,17 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   // Official read-only community (e.g. Tamilya): every user is a permanent
   // member, but only admins can post, like or comment.
   isReadOnlyCommunity = computed(() => !!this.community()?.is_readonly);
+
+  // ── Community group chat ──
+  // Server-decided: members (and admins) of a normal community. The owner still sees the tab while chat is off,
+  // so they can turn it back on.
+  chatState = signal<CommunityChatState | null>(null);
+  chatUnread = signal(0);
+  showChatTab = computed(() => {
+    const st = this.chatState();
+    return !!st && (st.available || (st.reason === 'DISABLED' && st.isModerator));
+  });
+  private chatJoinedId: string | null = null;
 
   // In a read-only community a regular user has no composer, so the right-hand
   // sidebar shows a compact About card instead of sitting empty.
@@ -492,10 +531,14 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       this.clockTickIntervalId = window.setInterval(() => this.clockTick.update((n) => n + 1), 60_000);
     }
 
+    this.setupRealtime();
+
     this.route.params.subscribe((params) => {
       const id = params['id'];
       if (id) {
         this.communityId.set(id);
+        this.joinRealtimeCommunity(id);
+        this.resetChat();
         // Read the fragment fresh on every navigation (not just the first),
         // so opening a shared link for a different community still works
         // if Angular reuses this component instance (e.g. same-route nav).
@@ -518,6 +561,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
         if (!this.isAdmin()) this.loadMyPostsInCommunity();
         this.membersPage.set(1);
         this.loadMembers();
+        this.loadChatState();
       }
     });
   }
@@ -544,7 +588,143 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     if (this.clockTickIntervalId !== null) {
       clearInterval(this.clockTickIntervalId);
     }
+    this.leaveRealtime();
+    this.resetChat();
     this.destroyDeletePostModal();
+  }
+
+  // ── Live updates (Socket.IO /community) ─────────────────────
+
+  private joinRealtimeCommunity(id: string): void {
+    if (!this.authService.isAuthenticated() || this.joinedCommunityId === id) return;
+    this.leaveRealtime();
+    this.joinedCommunityId = id;
+    this.realtime.joinCommunity(id);
+  }
+
+  private leaveRealtime(): void {
+    if (this.joinedCommunityId) this.realtime.leaveCommunity(this.joinedCommunityId);
+    this.joinedCommunityId = null;
+    this.expandedComments().forEach((postId) => this.realtime.leavePost(postId));
+  }
+
+  private patchPostCounts(postId: string, patch: { likes?: number; comments?: number }): void {
+    this.posts.update((posts) => posts.map((p) => p.id === postId
+      ? { ...p, _count: { comments: patch.comments ?? p._count?.comments ?? 0, likes: patch.likes ?? p._count?.likes ?? 0 } }
+      : p));
+  }
+
+  private setupRealtime(): void {
+    const rt = this.realtime;
+    const mine = () => this.authService.currentUser()?.id;
+    const here = (communityId: string) => communityId === this.communityId();
+
+    rt.postCreated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ post }) => {
+      if (!here(post.communityId)) return;
+      this.posts.update((list) => (list.some((p) => p.id === post.id) ? list : [post, ...list]));
+    });
+    rt.postUpdated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ post }) => {
+      if (!here(post.communityId)) return;
+      // Keep this viewer's own like/save state; the broadcast is viewer-neutral.
+      this.posts.update((list) => list.map((p) => p.id === post.id ? { ...post, isLiked: p.isLiked, isSaved: p.isSaved } : p));
+    });
+    rt.postRemoved$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ id, communityId }) => {
+      if (!here(communityId)) return;
+      this.posts.update((list) => list.filter((p) => p.id !== id));
+    });
+    rt.postLikes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ postId, likeCount, actorId }) => {
+      // The actor's own toggleLike is already optimistic; don't fight it.
+      if (actorId === mine()) return;
+      this.patchPostCounts(postId, { likes: likeCount });
+    });
+    rt.postComments$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ postId, commentCount }) =>
+      this.patchPostCounts(postId, { comments: commentCount }));
+    rt.commentCreated$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ comment, commentCount, actorId }) => {
+      if (actorId === mine()) return; // submitComment already added it
+      this.patchPostCounts(comment.postId, { comments: commentCount });
+      if (!this.postComments().has(comment.postId)) return;
+      this.postComments.update((map) => {
+        const list = map.get(comment.postId) ?? [];
+        if (list.some((c) => c.id === comment.id)) return map;
+        const m = new Map(map);
+        m.set(comment.postId, [comment, ...list]);
+        return m;
+      });
+    });
+    rt.commentDeleted$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ commentId, postId, commentCount }) => {
+      this.patchPostCounts(postId, { comments: commentCount });
+      this.postComments.update((map) => {
+        const list = map.get(postId);
+        if (!list || !list.some((c) => c.id === commentId)) return map;
+        const m = new Map(map);
+        m.set(postId, list.filter((c) => c.id !== commentId));
+        return m;
+      });
+    });
+    // Group chat: count what arrives while another tab is open; react to the room being closed.
+    this.communityChat.message$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((m) => {
+      if (!here(m.communityId) || m.senderId === mine()) return;
+      if (this.activeTab() !== 'chat' || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
+        this.chatUnread.update((n) => n + 1);
+      }
+    });
+    this.communityChat.closed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((e) => {
+      if (!here(e.communityId)) return;
+      this.chatJoinedId = null;
+      this.chatState.update((st) => st ? { ...st, available: false, chatEnabled: e.reason === 'banned' ? st.chatEnabled : false, reason: e.reason === 'banned' ? 'BANNED' : 'DISABLED' } : st);
+      this.toast.error(e.reason === 'banned' ? 'communityChat.banned' : 'communityChat.closed');
+    });
+    // Anything missed while offline: reload the first page and the open comment threads.
+    rt.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.communityId()) return;
+      this.currentPage.set(1);
+      this.loadPosts();
+      this.expandedComments().forEach((postId) => this.loadComments(postId));
+    });
+  }
+
+  // ── Community group chat ──────────────────────────────────
+
+  private resetChat(): void {
+    if (this.chatJoinedId) this.communityChat.leave(this.chatJoinedId);
+    this.chatJoinedId = null;
+    this.chatState.set(null);
+    this.chatUnread.set(0);
+  }
+
+  /** Asks the server whether this user has a chat here (membership, read-only, switched off) and joins its live room. */
+  loadChatState(): void {
+    const id = this.communityId();
+    if (!id || !this.authService.isAuthenticated()) return;
+    this.communityChat.getState(id).subscribe({
+      next: (state) => {
+        if (id !== this.communityId()) return;
+        this.chatState.set(state);
+        this.chatUnread.set(state.unread);
+        if (state.available && this.chatJoinedId !== id) {
+          this.chatJoinedId = id;
+          void this.communityChat.join(id);
+        } else if (!state.available && this.chatJoinedId === id) {
+          this.communityChat.leave(id);
+          this.chatJoinedId = null;
+        }
+        // A mention notification links here with ?tab=chat.
+        if (state.available && this.route.snapshot.queryParamMap.get('tab') === 'chat' && this.activeTab() !== 'chat') this.setTab('chat');
+      },
+      error: () => this.chatState.set(null),
+    });
+  }
+
+  onChatStateChange(patch: Partial<CommunityChatState>): void {
+    this.chatState.update((st) => st ? { ...st, ...patch } : st);
+  }
+
+  /** The owner turns a switched-off chat back on. */
+  turnChatOn(): void {
+    this.communityChat.setChatEnabled(this.communityId(), true).subscribe({
+      next: () => { this.toast.success('communityChat.turnedOn'); this.loadChatState(); },
+      error: () => this.toast.error('messages.updateFailed'),
+    });
   }
 
   getCommentForm(postId: string): FormGroup {
@@ -577,7 +757,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.postService.getPosts(this.communityId(), params).subscribe({
       next: (response) => {
         if (append) {
-          this.posts.update((current) => [...current, ...response.data]);
+          this.posts.update((current) => {
+            const seen = new Set(current.map((p) => p.id));
+            return [...current, ...response.data.filter((p) => !seen.has(p.id))];
+          });
         } else {
           this.posts.set(response.data);
         }
@@ -711,6 +894,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       if (token !== this.tabSwitchToken) return;
 
       this.activeTab.set(tab);
+      if (tab === 'chat') this.chatUnread.set(0);
       if (tab === 'myposts' && !this.myPostsLoaded() && !this.loadingMyPosts()) {
         this.loadMyPostsInCommunity();
       }
@@ -821,7 +1005,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
         this.postVideoResetCounter.update((n) => n + 1);
         this.submittingPost.set(false);
         if (post.status === 'APPROVED') {
-          this.posts.update((current) => [post, ...current]);
+          this.posts.update((current) => (current.some((p) => p.id === post.id) ? current : [post, ...current]));
         }
         this.myPostsInCommunity.update((current) => [post, ...current]);
         this.mobileComposeOpen.set(false);
@@ -958,8 +1142,10 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       const newSet = new Set(set);
       if (newSet.has(postId)) {
         newSet.delete(postId);
+        this.realtime.leavePost(postId);
       } else {
         newSet.add(postId);
+        this.realtime.joinPost(postId);
         if (!this.postComments().has(postId)) { this.loadComments(postId); }
       }
       return newSet;
@@ -996,7 +1182,8 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       next: (comment) => {
         this.postComments.update((map) => {
           const m = new Map(map);
-          m.set(postId, [comment, ...(m.get(postId) ?? [])]);
+          const existing = m.get(postId) ?? [];
+          m.set(postId, existing.some((c) => c.id === comment.id) ? existing : [comment, ...existing]);
           return m;
         });
         this.posts.update((posts) =>
@@ -1033,18 +1220,22 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.deletingCommentId.set(comment.id);
     this.postService.deleteComment(comment.id).subscribe({
       next: () => {
+        // The live `comment:deleted` event may already have removed it and set the count.
+        const alreadyGone = !(this.postComments().get(postId) ?? []).some((c) => c.id === comment.id);
         this.postComments.update((map) => {
           const m = new Map(map);
           m.set(postId, (m.get(postId) ?? []).filter((c) => c.id !== comment.id));
           return m;
         });
-        this.posts.update((posts) =>
-          posts.map((p) =>
-            p.id === postId
-              ? { ...p, _count: { comments: Math.max(0, (p._count?.comments ?? 1) - 1), likes: p._count?.likes ?? 0 } }
-              : p
-          )
-        );
+        if (!alreadyGone) {
+          this.posts.update((posts) =>
+            posts.map((p) =>
+              p.id === postId
+                ? { ...p, _count: { comments: Math.max(0, (p._count?.comments ?? 1) - 1), likes: p._count?.likes ?? 0 } }
+                : p
+            )
+          );
+        }
         this.deletingCommentId.set(null);
         this.pendingDeleteCommentId.set(null);
         this.toast.success('shared.communityDetail.toast.commentDeleted');
@@ -1371,6 +1562,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.community.update((c) =>
       c ? { ...c, is_joined: true, _count: { ...c._count!, members: (c._count?.members ?? 0) + 1 } } : c
     );
+    this.loadChatState();
   }
 
   openLeaveModal(): void {
@@ -1387,6 +1579,9 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     this.community.update((c) =>
       c ? { ...c, is_joined: false, _count: { ...c._count!, members: Math.max(0, (c._count?.members ?? 0) - 1) } } : c
     );
+    this.resetChat();
+    if (this.activeTab() === 'chat') this.setTab('posts');
+    this.loadChatState();
   }
 
   onCommunityDeleted(): void {

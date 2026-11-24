@@ -36,6 +36,18 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
       'unblock' => ('Unblock ${u.name}?', 'They can sign in and post again.', 'Unblock', false),
       'trust' => ('Mark ${u.name} as trusted?', 'Trusted members get a verified badge.', 'Trust', false),
       'untrust' => ('Remove trusted status?', '${u.name} loses the verified badge.', 'Remove', true),
+      'promote' => (
+          'Make ${u.name} an admin?',
+          "They'll gain full moderation access immediately.",
+          'Promote',
+          true,
+        ),
+      'demote' => (
+          "Remove ${u.name}'s admin access?",
+          "They'll immediately lose all admin permissions.",
+          'Demote',
+          true,
+        ),
       _ => (
           'Delete ${u.name}?',
           'The account is deactivated and blocked. Their content stays. This can only be undone from the database.',
@@ -51,6 +63,8 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
       'unblock' => () => repo.setBlocked(u.id, false),
       'trust' => () => repo.setTrusted(u.id, true),
       'untrust' => () => repo.setTrusted(u.id, false),
+      'promote' => () => repo.setRole(u.id, 'ADMIN'),
+      'demote' => () => repo.setRole(u.id, 'USER'),
       _ => () => repo.deleteUser(u.id),
     };
   }
@@ -60,6 +74,8 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
       context.showSnack(tr(switch (action) {
         'reset' => 'Password reset. Share the new password with the member securely.',
         'delete' => 'User deleted',
+        'promote' => 'User promoted to admin',
+        'demote' => 'Admin access removed',
         _ => 'Done',
       }));
     }
@@ -82,6 +98,12 @@ List<PopupMenuEntry<String>> userActionItems(AdminUser u, {required String? call
               PopupMenuItem(
                 value: u.isTrusted ? 'untrust' : 'trust',
                 child: Text(tr(u.isTrusted ? 'Remove trusted' : 'Mark trusted')),
+              ),
+            // Promote/demote is super-admin only, regardless of the target's role.
+            if (callerRole == 'SUPER_ADMIN' && !u.isSuperAdmin)
+              PopupMenuItem(
+                value: u.isAdmin ? 'demote' : 'promote',
+                child: Text(tr(u.isAdmin ? 'Demote to user' : 'Promote to admin')),
               ),
             PopupMenuItem(value: 'reset', child: Text(tr('Reset password'))),
             PopupMenuItem(value: 'delete', child: Text(tr('Delete user'))),

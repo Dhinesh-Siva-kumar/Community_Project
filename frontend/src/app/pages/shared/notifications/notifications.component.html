@@ -5,7 +5,7 @@
       <p class="ntf-subtitle">{{ 'shared.notifications.everythingNeedsAttentionOnePlace' | translate }}</p>
     </div>
     <div class="ntf-header-actions">
-      <a class="ntf-icon-btn" [routerLink]="['/user/profile']" [queryParams]="{ tab: 'settings' }" [title]="'shared.notifications.notificationPreferences' | translate" [attr.aria-label]="'shared.notifications.notificationPreferences' | translate">
+      <a class="ntf-icon-btn" [routerLink]="['/settings']" [title]="'shared.notifications.notificationPreferences' | translate" [attr.aria-label]="'shared.notifications.notificationPreferences' | translate">
         <i class="bi bi-gear-fill" aria-hidden="true"></i>
       </a>
       <button type="button" class="ntf-mark-all" (click)="markAllRead()">

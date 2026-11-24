@@ -10,7 +10,7 @@ import { SearchableSelectComponent, SelectOption } from '../../../shared/compone
 import { REPORT_REASON_OPTIONS } from '../../../shared/constants/report-reasons';
 import { Report, ReportReason, ReportStatus, ReportTargetType } from '../../../core/models';
 
-const TARGET_TYPES: ReportTargetType[] = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT', 'REEL', 'REEL_COMMENT'];
+const TARGET_TYPES: ReportTargetType[] = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT', 'REEL', 'REEL_COMMENT', 'CHAT_MESSAGE', 'COMMUNITY_CHAT_MESSAGE'];
 
 // Only entity types with an admin-side detail route can be linked — these
 // are the admin console's own pages (which an ADMIN account can actually
@@ -33,6 +33,8 @@ const TARGET_ICON: Record<ReportTargetType, string> = {
   EVENT: 'bi-calendar-event-fill',
   REEL: 'bi-camera-reels-fill',
   REEL_COMMENT: 'bi-chat-dots-fill',
+  CHAT_MESSAGE: 'bi-chat-left-text-fill',
+  COMMUNITY_CHAT_MESSAGE: 'bi-chat-square-text-fill',
 };
 
 @Component({

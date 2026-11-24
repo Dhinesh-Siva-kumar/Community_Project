@@ -25,6 +25,7 @@ import 'package:tamilya/features/community/domain/repositories/community_reposit
 import 'package:tamilya/features/feed/data/repositories/feed_repository_impl.dart';
 import 'package:tamilya/features/feed/domain/entities/post.dart';
 import 'package:tamilya/features/feed/domain/repositories/feed_repository.dart';
+import 'package:tamilya/features/follows/data/follow_repository.dart';
 import 'package:tamilya/features/home/data/repositories/home_repository_impl.dart';
 import 'package:tamilya/features/home/domain/entities/home_entities.dart';
 import 'package:tamilya/features/home/domain/repositories/home_repository.dart';
@@ -647,6 +648,9 @@ class FakeProfileRepository implements ProfileRepository {
         );
 
   UserProfile profile;
+  bool? chatAllowedSet;
+  @override
+  Future<void> setChatAllowed(bool value) async => chatAllowedSet = value;
   ProfileUpdate? lastUpdate;
   bool avatarSent = false;
   NotificationPreferences prefs = const NotificationPreferences(mutedTypes: {'COMMUNITY_POST'});
@@ -736,6 +740,9 @@ class FakeAdminToolsRepository implements AdminToolsRepository {
 
   @override
   Future<void> setTrusted(String userId, bool trusted) async => calls.add('trust:$userId:$trusted');
+
+  @override
+  Future<void> setRole(String userId, String role) async => calls.add('role:$userId:$role');
 
   @override
   Future<({List<int> bytes, int count})> exportUsersCsv() async {
@@ -1071,6 +1078,61 @@ class FakeAdminStudentsRepository extends AdminStudentsRepository {
       actions.add('report:$id:$dismiss:$deactivateTarget');
 }
 
+class FakeFollowRepository implements FollowRepository {
+  final calls = <String>[];
+  final followingIds = <String>{};
+  final pendingRequests = <String>{};
+
+  @override
+  Future<FollowActionResult> follow(String userId) async {
+    calls.add('follow:$userId');
+    followingIds.add(userId);
+    return FollowActionResult(followStatus: 'ACCEPTED', followers: 1, following: followingIds.length);
+  }
+
+  @override
+  Future<FollowActionResult> unfollow(String userId) async {
+    calls.add('unfollow:$userId');
+    followingIds.remove(userId);
+    return FollowActionResult(followStatus: 'NONE', followers: 0, following: followingIds.length);
+  }
+
+  @override
+  Future<void> removeFollower(String userId) async => calls.add('removeFollower:$userId');
+
+  @override
+  Future<Paged<FollowListItem>> followers(String userId, {int page = 1, String? search}) async =>
+      const Paged(items: []);
+
+  @override
+  Future<Paged<FollowListItem>> following(String userId, {int page = 1, String? search}) async =>
+      const Paged(items: []);
+
+  @override
+  Future<Paged<FollowListItem>> requests({int page = 1}) async => Paged(
+        items: pendingRequests.map((id) => FollowListItem(id: id, userName: id, displayName: id)).toList(),
+      );
+
+  @override
+  Future<FollowActionResult> acceptRequest(String userId) async {
+    calls.add('accept:$userId');
+    pendingRequests.remove(userId);
+    return const FollowActionResult(followStatus: 'ACCEPTED', followers: 1, following: 0);
+  }
+
+  @override
+  Future<void> rejectRequest(String userId) async {
+    calls.add('reject:$userId');
+    pendingRequests.remove(userId);
+  }
+
+  @override
+  Future<bool> setPrivateAccount(bool isPrivate) async {
+    calls.add('privacy:$isPrivate');
+    return isPrivate;
+  }
+}
+
 /// Provider overrides for a signed-in app backed entirely by fakes.
 List<Override> signedInOverrides(
   AppUser user, {
@@ -1089,6 +1151,7 @@ List<Override> signedInOverrides(
   FakeAdminStudentsRepository? adminStudents,
   FakeAdminReelsRepository? adminReels,
   FakeAdminReportsRepository? adminReports,
+  FakeFollowRepository? follows,
 }) {
   final chatRepo = chat ?? FakeChatRepository();
   return [
@@ -1109,6 +1172,7 @@ List<Override> signedInOverrides(
       adminStudentsRepositoryProvider.overrideWithValue(adminStudents ?? FakeAdminStudentsRepository()),
       adminReelsRepositoryProvider.overrideWithValue(adminReels ?? FakeAdminReelsRepository()),
       adminReportsRepositoryProvider.overrideWithValue(adminReports ?? FakeAdminReportsRepository()),
+      followRepositoryProvider.overrideWithValue(follows ?? FakeFollowRepository()),
       countriesProvider.overrideWith((ref) async => const [
             Country(id: 99, name: 'India', iso2: 'IN', dialCode: '+91', flagEmoji: ''),
           ]),
@@ -1118,22 +1182,44 @@ List<Override> signedInOverrides(
 
 class FakeChatRepository implements ChatRepository {
   final sentMessages = <String>[];
+  final sentClientIds = <String?>[];
   final sentReels = <String>[];
   var chat = <ChatMessage>[
     const ChatMessage(id: 'm1', conversationId: 't1', senderId: 's2', text: 'Vanakkam! How can I help?'),
   ];
 
   @override
-  Future<List<ChatConversation>> conversations() async => [
+  Future<List<ChatConversation>> conversations({String? before}) async => before != null ? [] : [
         ChatConversation(id: 't1', otherUserId: 's2', otherName: 'Anbu', lastMessage: chat.last.text, unread: 1),
       ];
+
+  var incomingRequests = <ChatConversation>[];
+  final answeredRequests = <String>[];
+
+  @override
+  Future<List<ChatConversation>> requests() async => List.of(incomingRequests);
+
+  @override
+  Future<int> requestCount() async => incomingRequests.length;
+
+  @override
+  Future<void> acceptRequest(String conversationId) async => answeredRequests.add('accept:$conversationId');
+
+  @override
+  Future<void> declineRequest(String conversationId) async => answeredRequests.add('decline:$conversationId');
+
+  @override
+  Future<void> blockFromChat(String conversationId) async => answeredRequests.add('block:$conversationId');
+
+  @override
+  Future<void> unblockFromChat(String conversationId) async => answeredRequests.add('unblock:$conversationId');
 
   @override
   Future<ChatConversation> start(String otherUserId, {String contextType = 'direct'}) async =>
       ChatConversation(id: 't1', otherUserId: otherUserId, otherName: 'Anbu');
 
   @override
-  Future<List<ChatMessage>> messages(String conversationId, {String? before}) async => List.of(chat);
+  Future<List<ChatMessage>> messages(String conversationId, {String? before, String? beforeId, String? afterId, int? limit}) async => List.of(chat);
 
   @override
   Future<ChatConversation> conversation(String id) async =>
@@ -1162,6 +1248,24 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
+  Future<String> attachmentUrl(String messageId) async => '/api/chat/attachments/$messageId?token=fresh';
+
+  @override
+  Future<ChatAttachment> uploadChatFile({
+    String? path,
+    List<int>? bytes,
+    required String filename,
+    required String mime,
+    void Function(int sent, int total)? onProgress,
+  }) async =>
+      ChatAttachment(
+        url: 'chat-private/$filename',
+        name: filename,
+        type: mime.startsWith('video/') ? 'video' : 'file',
+        mime: mime,
+      );
+
+  @override
   Future<List<ChatContact>> searchMembers(String query) async =>
       [const ChatContact(id: 's3', name: 'Kavya Raman', subtitle: 'Designer')];
 
@@ -1170,8 +1274,9 @@ class FakeChatRepository implements ChatRepository {
       [const ChatContact(id: 's4', name: 'Meena', sharedCommunities: 2, online: true)];
 
   @override
-  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment}) async {
+  Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment, String? clientId}) async {
     sentMessages.add(text);
+    sentClientIds.add(clientId);
     if (reelId != null) sentReels.add(reelId);
     final m = ChatMessage(
       id: 'm${chat.length + 1}',
@@ -1186,6 +1291,19 @@ class FakeChatRepository implements ChatRepository {
 
   @override
   Future<void> markRead(String conversationId) async {}
+
+  final mutedCalls = <bool>[];
+  final hidden = <String>[];
+  final reportedMessages = <String>[];
+
+  @override
+  Future<void> setMuted(String conversationId, {required bool muted}) async => mutedCalls.add(muted);
+
+  @override
+  Future<void> hideConversation(String conversationId) async => hidden.add(conversationId);
+
+  @override
+  Future<void> reportMessage(String messageId, String reason, {String? details}) async => reportedMessages.add('$messageId:$reason');
 
   @override
   Future<int> unreadCount() async => 1;

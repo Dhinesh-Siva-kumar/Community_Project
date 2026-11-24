@@ -36,7 +36,15 @@ export const UpdateUserDto = z.object({
   ),
 });
 
-export const ListUsersQueryDto = z.object({
+export const ChatSettingsDto = z.object({
+  chatAllowed: z.boolean(),
+});
+
+export const PrivacySettingsDto = z.object({
+  isPrivate: z.boolean(),
+});
+
+export const ListUsersQueryDto =z.object({
   page:    z.coerce.number().int().min(1).default(1),
   limit:   z.coerce.number().int().min(1).max(100).default(20),
   search:  z.string().optional(),
@@ -71,6 +79,10 @@ export const AdminCreateUserDto = z.object({
 
 export const AdminResetPasswordDto = z.object({
   newPassword: z.string().min(8),
+});
+
+export const ChangeUserRoleDto = z.object({
+  role: z.enum(['USER', 'ADMIN']),
 });
 
 export const AuditLogQueryDto = z.object({
@@ -114,12 +126,20 @@ export const DeleteAccountDto = z.object({
 
 export const MemberIdParamDto = z.object({ userId: z.string().uuid() });
 
+export const FollowListQueryDto = z.object({
+  page:   z.coerce.number().int().min(1).default(1),
+  limit:  z.coerce.number().int().min(1).max(50).default(20),
+  search: z.string().optional(),
+});
+
 export type DeleteAccountDtoType         = z.infer<typeof DeleteAccountDto>;
 export type UpdateUserDtoType            = z.infer<typeof UpdateUserDto>;
 export type ListUsersQueryDtoType        = z.infer<typeof ListUsersQueryDto>;
 export type SearchMembersQueryDtoType    = z.infer<typeof SearchMembersQueryDto>;
 export type AdminCreateUserDtoType       = z.infer<typeof AdminCreateUserDto>;
 export type AdminResetPasswordDtoType    = z.infer<typeof AdminResetPasswordDto>;
+export type ChangeUserRoleDtoType        = z.infer<typeof ChangeUserRoleDto>;
 export type AuditLogQueryDtoType         = z.infer<typeof AuditLogQueryDto>;
 export type BroadcastNotificationDtoType = z.infer<typeof BroadcastNotificationDto>;
 export type ChartDataQueryDtoType        = z.infer<typeof ChartDataQueryDto>;
+export type FollowListQueryDtoType       = z.infer<typeof FollowListQueryDto>;

@@ -24,6 +24,26 @@
         @else { {{ 'messages.offline' | translate }} }
       </span>
     </div>
+    <div class="ct__headmenu-wrap">
+      <button type="button" class="ct__icon-btn" (click)="toggleHeadMenu($event)" aria-haspopup="menu"
+        [attr.aria-expanded]="headMenuOpen()" [attr.aria-label]="'messages.options' | translate">
+        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+      </button>
+      @if (headMenuOpen()) {
+        <div class="ct__menu ct__menu--head" role="menu">
+          <button type="button" role="menuitem" (click)="toggleMute()">
+            <i class="bi" [class.bi-bell-slash]="!conversation().muted" [class.bi-bell]="conversation().muted"></i>
+            {{ (conversation().muted ? 'messages.unmute' : 'messages.mute') | translate }}
+          </button>
+          <button type="button" role="menuitem" class="ct__menu-danger" (click)="blockMember()">
+            <i class="bi bi-slash-circle"></i> {{ 'messages.request.block' | translate }}
+          </button>
+          <button type="button" role="menuitem" class="ct__menu-danger" (click)="hideConversation()">
+            <i class="bi bi-trash"></i> {{ 'messages.hideConversation' | translate }}
+          </button>
+        </div>
+      }
+    </div>
     @if (showInfoToggle()) {
       <button type="button" class="ct__icon-btn ct__info-btn" (click)="toggleInfo.emit()" [title]="'messages.details' | translate" [attr.aria-label]="'messages.details' | translate">
         <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i>
@@ -85,10 +105,23 @@
                         <span class="ct__reel ct__reel--gone"><i class="bi bi-film" aria-hidden="true"></i> {{ 'messages.reel.unavailable' | translate }}</span>
                       }
                     }
-                    @if (row.m.attachment) {
-                      <button type="button" class="ct__img" (click)="openPhoto(row.m)" [attr.aria-label]="'messages.openPhoto' | translate">
-                        <img [src]="row.m.attachment.url | imageUrl" [alt]="row.m.attachment.name || ''" loading="lazy" />
-                      </button>
+                    @if (row.m.attachment; as att) {
+                      @if (att.type === 'video') {
+                        <video class="ct__video" controls preload="metadata" playsinline [attr.poster]="att.thumbnail || null" [src]="attachmentUrl(row.m) | imageUrl" (error)="onVideoError(row.m)"></video>
+                      } @else if (att.type === 'file') {
+                        <a class="ct__file" [href]="attachmentUrl(row.m) | imageUrl" target="_blank" rel="noopener" [attr.download]="att.name || ''" (click)="onFileClick($event, row.m)">
+                          <i class="bi ct__file-icon" [ngClass]="fileIcon(att.name)" aria-hidden="true"></i>
+                          <span class="ct__file-meta">
+                            <span class="ct__file-name">{{ att.name || ('messages.document' | translate) }}</span>
+                            @if (att.size) { <span class="ct__file-size">{{ sizeLabel(att.size) }}</span> }
+                          </span>
+                          <i class="bi bi-download" aria-hidden="true"></i>
+                        </a>
+                      } @else {
+                        <button type="button" class="ct__img" (click)="openPhoto(row.m)" [attr.aria-label]="'messages.openPhoto' | translate">
+                          <img [src]="att.url | imageUrl" [alt]="att.name || ''" loading="lazy" />
+                        </button>
+                      }
                     }
                     @if (row.m.text) { <span class="ct__text">{{ displayText(row.m) }}</span> }
                   }
@@ -120,8 +153,8 @@
               }
             </div>
           </div>
-          @if (reportable() && row.m.senderId !== myId && !row.m.deletedAt) {
-            <button type="button" class="ct__report" (click)="report.emit(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
+          @if (row.m.senderId !== myId && !row.m.deletedAt) {
+            <button type="button" class="ct__report" (click)="reportable() ? report.emit(row.m) : openReport(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
               <i class="bi bi-flag"></i>
             </button>
           }
@@ -141,6 +174,17 @@
     }
   </div>
 
+  @if (incomingRequest()) {
+    <div class="ct__request" role="region" [attr.aria-label]="'messages.request.title' | translate">
+      <p class="ct__request-text">{{ 'messages.request.incoming' | translate:{ name: conversation().otherUser.displayName } }}</p>
+      <div class="ct__request-actions">
+        <button type="button" class="ct__btn ct__btn--primary" (click)="acceptRequest()" [disabled]="requestBusy()">{{ 'messages.request.accept' | translate }}</button>
+        <button type="button" class="ct__btn" (click)="declineRequest()" [disabled]="requestBusy()">{{ 'messages.request.decline' | translate }}</button>
+        <button type="button" class="ct__btn ct__btn--danger" (click)="blockMember()" [disabled]="requestBusy()">{{ 'messages.request.block' | translate }}</button>
+      </div>
+    </div>
+  }
+
   <footer class="ct__composer">
     @if (preparingImage()) {
       <div class="ct__prep"><span class="spinner-border spinner-border-sm"></span> {{ 'messages.optimizing' | translate }}</div>
@@ -154,19 +198,58 @@
         }
       </div>
     }
-    @if (emojiOpen()) {
-      <div class="ct__emoji" role="listbox">
-        @for (e of emojis; track e) {
-          <button type="button" (click)="addEmoji(e)">{{ e }}</button>
-        }
+    @if (uploadProgress() !== null) {
+      <div class="ct__upload" role="progressbar" [attr.aria-valuenow]="(uploadProgress()! * 100) | number:'1.0-0'" aria-valuemin="0" aria-valuemax="100">
+        <div class="ct__upload-fill" [style.width.%]="uploadProgress()! * 100"></div>
+        <span>{{ 'messages.uploading' | translate }} {{ uploadProgress()! * 100 | number:'1.0-0' }}%</span>
       </div>
     }
+    @if (pendingFile(); as pf) {
+      <div class="ct__preview ct__preview--file">
+        <i class="bi" [ngClass]="pf.kind === 'video' ? 'bi-camera-video' : fileIcon(pf.file.name)" aria-hidden="true"></i>
+        <span class="ct__file-meta">
+          <span class="ct__file-name">{{ pf.file.name }}</span>
+          <span class="ct__file-size">{{ sizeLabel(pf.file.size) }}</span>
+        </span>
+        <button type="button" class="ct__preview-x" (click)="clearFile()" [attr.aria-label]="'messages.removeImage' | translate"><i class="bi bi-x"></i></button>
+      </div>
+    }
+    @if (emojiOpen()) {
+      <div class="ct__emoji">
+        <app-emoji-picker (pick)="addEmoji($event)" (closed)="emojiOpen.set(false)" />
+      </div>
+    }
+    @if (chatBlockedReason(); as reason) {
+      <p class="ct__disabled-note" role="status">
+        {{ (reason === 'self' ? 'messages.chatDisabledSelf'
+          : reason === 'waiting' ? 'messages.request.waiting'
+          : reason === 'declined' ? 'messages.request.refused' : 'messages.chatDisabled') | translate }}
+      </p>
+    } @else {
     <div class="ct__bar">
-      <label class="ct__icon-btn" [title]="'messages.attachImage' | translate" [attr.aria-label]="'messages.attachImage' | translate">
-        <i class="bi bi-paperclip" aria-hidden="true"></i>
-        <input type="file" accept="image/*" hidden (change)="onFilePicked($event)" />
-      </label>
-      <button type="button" class="ct__icon-btn" (click)="emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
+      @if (!attachmentsLocked()) {
+        <div class="ct__attach">
+          <button type="button" class="ct__icon-btn" (click)="$event.stopPropagation(); attachMenuOpen.set(!attachMenuOpen())"
+            [title]="'messages.attach' | translate" [attr.aria-label]="'messages.attach' | translate"
+            aria-haspopup="menu" [attr.aria-expanded]="attachMenuOpen()">
+            <i class="bi bi-paperclip" aria-hidden="true"></i>
+          </button>
+          @if (attachMenuOpen()) {
+            <div class="ct__attach-menu" role="menu" (click)="$event.stopPropagation()">
+              <label role="menuitem"><i class="bi bi-image"></i> {{ 'messages.attachImage' | translate }}
+                <input type="file" accept="image/*" hidden (change)="attachMenuOpen.set(false); onFilePicked($event)" />
+              </label>
+              <label role="menuitem"><i class="bi bi-camera-video"></i> {{ 'messages.attachVideo' | translate }}
+                <input type="file" [accept]="fileConfig.VIDEO_ACCEPT" hidden (change)="onAttachPicked($event, 'video')" />
+              </label>
+              <label role="menuitem"><i class="bi bi-file-earmark-text"></i> {{ 'messages.attachDocument' | translate }}
+                <input type="file" [accept]="fileConfig.FILE_ACCEPT" hidden (change)="onAttachPicked($event, 'file')" />
+              </label>
+            </div>
+          }
+        </div>
+      }
+      <button type="button" class="ct__icon-btn" (click)="$event.stopPropagation(); emojiOpen.set(!emojiOpen())" [class.ct__icon-btn--on]="emojiOpen()"
         [title]="'messages.emoji' | translate" [attr.aria-label]="'messages.emoji' | translate">
         <i class="bi bi-emoji-smile" aria-hidden="true"></i>
       </button>
@@ -176,6 +259,7 @@
         <i class="bi" [class.bi-send-fill]="!sending()" [class.bi-hourglass-split]="sending()" aria-hidden="true"></i>
       </button>
     </div>
+    }
   </footer>
 
   <!-- Full-screen photo viewer: every photo in the conversation, opened at the tapped one. -->
@@ -183,3 +267,9 @@
     <app-image-viewer [images]="photoUrls()" [isOpen]="true" [initialIndex]="viewerIndex()" (close)="closePhoto()" />
   }
 </section>
+
+@if (reportingMessage()) {
+  <app-report-modal [open]="true" [heading]="'messages.reportMessage' | translate"
+    [submitting]="reportSubmitting()" (closed)="reportingMessage.set(null)" (submit)="submitReport($event)">
+  </app-report-modal>
+}

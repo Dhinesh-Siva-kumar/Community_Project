@@ -309,8 +309,57 @@
     "no_results": "No results found",
     "select": "Select..."
   },
+  "communityChat": {
+    "title": "Community chat",
+    "subtitle": "Everyone in this community",
+    "mutedNote": "Notifications muted",
+    "empty": "No messages yet. Say hello to the community!",
+    "placeholder": "Message the community",
+    "reply": "Reply",
+    "cancelReply": "Cancel reply",
+    "typingOne": "{{name}} is typing…",
+    "typingTwo": "{{a}} and {{b}} are typing…",
+    "typingMany": "Several people are typing…",
+    "mentionHint": "Mention a member",
+    "seenBy": "Seen by {{count}}",
+    "seenTitle": "Seen by",
+    "seenNobody": "Nobody has seen this yet.",
+    "removeMessage": "Remove message",
+    "removeFromChat": "Remove from chat",
+    "removedByModerator": "Message removed by a moderator",
+    "removeMemberConfirm": "Remove {{name}} from this chat? They stay in the community but can no longer read or send chat messages.",
+    "memberRemoved": "Member removed from the chat",
+    "turnOff": "Turn chat off",
+    "turnOffConfirm": "Turn chat off for this community? Members will no longer be able to read or send messages.",
+    "turnedOff": "Chat is now off",
+    "turnOn": "Turn chat on",
+    "turnedOn": "Chat is now on",
+    "offNote": "Chat is turned off for this community.",
+    "bannedNote": "You were removed from this community chat.",
+    "closed": "Chat was turned off for this community.",
+    "banned": "You were removed from this community chat.",
+    "cannotSend": "You can no longer send messages in this chat.",
+    "badMention": "You can only mention members of this community.",
+    "tooLong": "That would make the message too long.",
+    "loadFailed": "Could not load the chat. Please try again.",
+    "tab": "Chat",
+    "offTitle": "Chat is off",
+    "offBody": "The community owner turned the group chat off.",
+    "ownerTurnOn": "The chat is off. You can turn it back on."
+  },
   "messages": {
-    "reel": { "open": "Open reel", "unavailable": "This reel is no longer available" },
+    "mute": "Mute notifications",
+    "unmute": "Unmute notifications",
+    "mutedToast": "Notifications muted for this chat",
+    "unmutedToast": "Notifications turned back on",
+    "hideConversation": "Delete conversation",
+    "hideConfirm": "Delete this conversation for you? It comes back if they message you again.",
+    "hiddenToast": "Conversation deleted for you",
+    "reportMessage": "Report this message",
+    "reel": {
+      "open": "Open reel",
+      "unavailable": "This reel is no longer available"
+    },
     "title": "Messages",
     "noThreads": "No conversations yet. Open a member's profile and tap Message to start one.",
     "noMessagesYet": "No messages yet",
@@ -334,7 +383,37 @@
     "imageTooLarge": "Images must be 25 MB or smaller.",
     "removeImage": "Remove image",
     "attachImage": "Attach an image",
+    "attach": "Attach",
+    "uploading": "Uploading",
+    "attachmentUnavailable": "This file is no longer available.",
+    "attachVideo": "Video",
+    "attachDocument": "Document",
+    "document": "Document",
+    "videoUnsupported": "Only MP4, WebM or MOV videos can be sent.",
+    "videoTooLarge": "That video is too large (50 MB maximum).",
+    "fileUnsupported": "That file type can't be sent. Use PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP.",
+    "fileTooLarge": "That file is too large (20 MB maximum).",
     "emoji": "Emoji",
+    "emojiPicker": {
+      "search": "Search emoji",
+      "clear": "Clear search",
+      "noResults": "No emoji found",
+      "loadFailed": "Couldn't load emojis.",
+      "retry": "Try again",
+      "skinTone": "Skin tone",
+      "clearRecents": "Clear",
+      "groups": {
+        "recent": "Recently used",
+        "people": "Smileys & people",
+        "animals": "Animals & nature",
+        "food": "Food & drink",
+        "travel": "Travel & places",
+        "activities": "Activities",
+        "objects": "Objects",
+        "symbols": "Symbols",
+        "flags": "Flags"
+      }
+    },
     "newMessage": "New message",
     "searchPlaceholder": "Search people or conversations",
     "people": "People",
@@ -350,11 +429,18 @@
     "showLess": "Show less",
     "sharedCommunities": "communities in common",
     "noSuggestions": "No suggestions right now.",
-    "startFailed": "Couldn't start the conversation.",
+    "startFailed": "Couldn't open the conversation — please try again.",
+    "chatDisabled": "This member isn't accepting messages.",
+    "chatDisabledSelf": "Chat is turned off in your Settings, so you can't send messages.",
     "selectHint": "Pick a conversation, or search for someone to message.",
     "sharedMedia": "Shared media",
-    "noMedia": "No shared images yet.",
-    "filter": { "all": "All", "unread": "Unread", "online": "Online" },
+    "noMedia": "No shared media or files yet.",
+    "filter": {
+      "all": "All",
+      "unread": "Unread",
+      "online": "Online",
+      "requests": "Requests"
+    },
     "options": "Message options",
     "loadMore": "Load more",
     "optimizing": "Optimizing image…",
@@ -367,12 +453,26 @@
     "statusSent": "Sent",
     "statusDelivered": "Delivered",
     "statusRead": "Seen",
-    "message": "Message",
-    "startFailed": "Couldn't open the conversation — please try again.",
     "member": {
       "notFound": "This member isn't available.",
       "joined": "Joined {{date}}",
       "back": "Back"
+    },
+    "tabChats": "Chats",
+    "tabRequests": "Requests",
+    "noRequests": "No message requests.",
+    "request": {
+      "title": "Message request",
+      "incoming": "{{name}} wants to send you a message. They will not know you have seen it until you reply.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "block": "Block",
+      "blockConfirm": "Block this member? They will no longer be able to message you.",
+      "accepted": "Request accepted",
+      "declined": "Request declined",
+      "blocked": "Member blocked",
+      "waiting": "Your message request was sent. You can chat further once they accept.",
+      "refused": "This member is not accepting messages from you."
     }
   },
   "profile": {
@@ -388,7 +488,10 @@
       "memberSince": "Member since {{date}}",
       "completion": "Profile completion",
       "completionLabel": "Profile {{percent}}% complete",
+      "completionWhatsMissing": "What's missing?",
       "edit": "Edit profile",
+      "changePhoto": "Change photo",
+      "settings": "Settings",
       "share": "Share",
       "moreOptions": "More options",
       "copyLink": "Copy profile link",
@@ -398,13 +501,23 @@
       "unblocked": "Member unblocked.",
       "actionFailed": "That didn't work — please try again.",
       "sections": "Profile sections",
+      "navGroup": {
+        "profile": "Profile",
+        "manage": "Manage"
+      },
       "tabs": {
         "overview": "Overview",
         "about": "About",
         "posts": "Posts",
         "activity": "Activity",
         "communities": "Communities",
-        "media": "Media"
+        "media": "Media",
+        "businesses": "Businesses",
+        "jobs": "Jobs",
+        "events": "Events",
+        "saved": "Saved",
+        "settings": "Settings",
+        "reels": "Reels"
       },
       "intro": "Introduction",
       "noBio": "This member hasn't added a bio yet.",
@@ -441,7 +554,29 @@
       "loadMore": "Load more",
       "noCommunities": "No communities to show.",
       "joinedOn": "Joined {{date}}",
-      "noMedia": "No photos or videos yet."
+      "noMedia": "No photos or videos yet.",
+      "noReels": "No reels yet.",
+      "follow": {
+        "follow": "Follow",
+        "following": "Following",
+        "following2": "Following",
+        "requested": "Requested",
+        "followBack": "Follow Back",
+        "unfollow": "Unfollow",
+        "cancel": "Cancel request",
+        "followers": "Followers",
+        "viewRequests": "View follow requests",
+        "requestSent": "Follow request sent",
+        "nowFollowing": "You are now following this member",
+        "unfollowed": "Unfollowed",
+        "requestsTitle": "Follow requests",
+        "noRequests": "No pending follow requests.",
+        "noResults": "No one to show yet.",
+        "accept": "Accept",
+        "decline": "Decline",
+        "remove": "Remove",
+        "accepted": "Follow request accepted"
+      }
     }
   },
   "nav": {
@@ -736,12 +871,48 @@
     "hero_joined_label": "Tamils joined recently",
     "hero_stage_badge": "One platform, every page",
     "heroChips": [
-      { "t": "Jobs", "x": "10%", "y": "19.5%", "grad": "linear-gradient(135deg,#34D399,#059669)", "icon": "bi-briefcase-fill" },
-      { "t": "Communities", "x": "7.5%", "y": "53%", "grad": "linear-gradient(135deg,#FCD34D,#D97706)", "icon": "bi-people-fill" },
-      { "t": "Events", "x": "10.5%", "y": "88%", "grad": "linear-gradient(135deg,#A78BFA,#6D28D9)", "icon": "bi-calendar-event-fill" },
-      { "t": "Support", "x": "88.4%", "y": "22%", "grad": "linear-gradient(135deg,#60A5FA,#2563EB)", "icon": "bi-question-circle-fill" },
-      { "t": "Business", "x": "93.4%", "y": "56%", "grad": "linear-gradient(135deg,#FDBA74,#EA580C)", "icon": "bi-shop" },
-      { "t": "Help", "x": "89.6%", "y": "88%", "grad": "linear-gradient(135deg,#FB7185,#E11D48)", "icon": "bi-heart-fill" }
+      {
+        "t": "Jobs",
+        "x": "10%",
+        "y": "19.5%",
+        "grad": "linear-gradient(135deg,#34D399,#059669)",
+        "icon": "bi-briefcase-fill"
+      },
+      {
+        "t": "Communities",
+        "x": "7.5%",
+        "y": "53%",
+        "grad": "linear-gradient(135deg,#FCD34D,#D97706)",
+        "icon": "bi-people-fill"
+      },
+      {
+        "t": "Events",
+        "x": "10.5%",
+        "y": "88%",
+        "grad": "linear-gradient(135deg,#A78BFA,#6D28D9)",
+        "icon": "bi-calendar-event-fill"
+      },
+      {
+        "t": "Support",
+        "x": "88.4%",
+        "y": "22%",
+        "grad": "linear-gradient(135deg,#60A5FA,#2563EB)",
+        "icon": "bi-question-circle-fill"
+      },
+      {
+        "t": "Business",
+        "x": "93.4%",
+        "y": "56%",
+        "grad": "linear-gradient(135deg,#FDBA74,#EA580C)",
+        "icon": "bi-shop"
+      },
+      {
+        "t": "Help",
+        "x": "89.6%",
+        "y": "88%",
+        "grad": "linear-gradient(135deg,#FB7185,#E11D48)",
+        "icon": "bi-heart-fill"
+      }
     ],
     "hero_stage_home_label": "Home",
     "hero_stage_communities_label": "Communities",
@@ -770,15 +941,43 @@
       }
     ],
     "hero_stage_demo_communities": [
-      { "name": "UK Tamils Community", "members": "2.4K", "country": "United Kingdom" },
-      { "name": "Toronto Tamil Network", "members": "1.8K", "country": "Canada" },
-      { "name": "Berlin Tamil Society", "members": "920", "country": "Germany" },
-      { "name": "Sydney Tamil Connect", "members": "1.3K", "country": "Australia" }
+      {
+        "name": "UK Tamils Community",
+        "members": "2.4K",
+        "country": "United Kingdom"
+      },
+      {
+        "name": "Toronto Tamil Network",
+        "members": "1.8K",
+        "country": "Canada"
+      },
+      {
+        "name": "Berlin Tamil Society",
+        "members": "920",
+        "country": "Germany"
+      },
+      {
+        "name": "Sydney Tamil Connect",
+        "members": "1.3K",
+        "country": "Australia"
+      }
     ],
     "hero_stage_demo_business": [
-      { "name": "Saravana Bhavan", "category": "Restaurant", "city": "London" },
-      { "name": "Tamil Legal Associates", "category": "Solicitor", "city": "Toronto" },
-      { "name": "Chennai Silks", "category": "Grocery & Fashion", "city": "Berlin" }
+      {
+        "name": "Saravana Bhavan",
+        "category": "Restaurant",
+        "city": "London"
+      },
+      {
+        "name": "Tamil Legal Associates",
+        "category": "Solicitor",
+        "city": "Toronto"
+      },
+      {
+        "name": "Chennai Silks",
+        "category": "Grocery & Fashion",
+        "city": "Berlin"
+      }
     ],
     "hero_how_it_works": "How it Works",
     "pill_jobs_label": "Jobs",
@@ -1732,9 +1931,21 @@
         "c3": "#0891B2",
         "link": "/user/community",
         "stepCards": [
-          { "icon": "bi-geo-alt-fill", "title": "Find Your Country Group", "desc": "Connect with Tamils in your city" },
-          { "icon": "bi-chat-dots-fill", "title": "Ask & Get Real Answers", "desc": "Post questions, get help fast" },
-          { "icon": "bi-megaphone-fill", "title": "Share Events & Jobs", "desc": "Keep your community in the loop" }
+          {
+            "icon": "bi-geo-alt-fill",
+            "title": "Find Your Country Group",
+            "desc": "Connect with Tamils in your city"
+          },
+          {
+            "icon": "bi-chat-dots-fill",
+            "title": "Ask & Get Real Answers",
+            "desc": "Post questions, get help fast"
+          },
+          {
+            "icon": "bi-megaphone-fill",
+            "title": "Share Events & Jobs",
+            "desc": "Keep your community in the loop"
+          }
         ]
       },
       {
@@ -1753,9 +1964,21 @@
         "c3": "#7C3AED",
         "link": "/user/events",
         "stepCards": [
-          { "icon": "bi-calendar2-week-fill", "title": "Discover Meetups", "desc": "Festivals, meetups and gatherings" },
-          { "icon": "bi-check2-circle", "title": "RSVP In One Tap", "desc": "Save your spot instantly" },
-          { "icon": "bi-camera-fill", "title": "Relive The Moments", "desc": "Photos shared after every event" }
+          {
+            "icon": "bi-calendar2-week-fill",
+            "title": "Discover Meetups",
+            "desc": "Festivals, meetups and gatherings"
+          },
+          {
+            "icon": "bi-check2-circle",
+            "title": "RSVP In One Tap",
+            "desc": "Save your spot instantly"
+          },
+          {
+            "icon": "bi-camera-fill",
+            "title": "Relive The Moments",
+            "desc": "Photos shared after every event"
+          }
         ]
       },
       {
@@ -1774,9 +1997,21 @@
         "c3": "#D97706",
         "link": "/user/jobs",
         "stepCards": [
-          { "icon": "bi-briefcase-fill", "title": "Postings From The Community", "desc": "Real openings shared by members" },
-          { "icon": "bi-funnel-fill", "title": "Filter By City & Type", "desc": "Find roles that fit you" },
-          { "icon": "bi-send-fill", "title": "Apply Directly", "desc": "Reach out to the poster right away" }
+          {
+            "icon": "bi-briefcase-fill",
+            "title": "Postings From The Community",
+            "desc": "Real openings shared by members"
+          },
+          {
+            "icon": "bi-funnel-fill",
+            "title": "Filter By City & Type",
+            "desc": "Find roles that fit you"
+          },
+          {
+            "icon": "bi-send-fill",
+            "title": "Apply Directly",
+            "desc": "Reach out to the poster right away"
+          }
         ]
       },
       {
@@ -1795,9 +2030,21 @@
         "c3": "#7C3AED",
         "link": "/user/business",
         "stepCards": [
-          { "icon": "bi-shop", "title": "Tamil-Owned Shops & Services", "desc": "Discover businesses run by the community" },
-          { "icon": "bi-telephone-fill", "title": "Verified Contact Details", "desc": "Reach owners directly" },
-          { "icon": "bi-star-fill", "title": "Member Reviews", "desc": "Hear from other Tamils first" }
+          {
+            "icon": "bi-shop",
+            "title": "Tamil-Owned Shops & Services",
+            "desc": "Discover businesses run by the community"
+          },
+          {
+            "icon": "bi-telephone-fill",
+            "title": "Verified Contact Details",
+            "desc": "Reach owners directly"
+          },
+          {
+            "icon": "bi-star-fill",
+            "title": "Member Reviews",
+            "desc": "Hear from other Tamils first"
+          }
         ]
       },
       {
@@ -1816,9 +2063,21 @@
         "c3": "#059669",
         "link": "/user/student-connect",
         "stepCards": [
-          { "icon": "bi-signpost-split-fill", "title": "Country To University Guidance", "desc": "A step-by-step study-abroad journey" },
-          { "icon": "bi-person-check-fill", "title": "Connect With Mentors", "desc": "Verified students who've been there" },
-          { "icon": "bi-question-circle-fill", "title": "Ask Before You Apply", "desc": "Real answers from real students" }
+          {
+            "icon": "bi-signpost-split-fill",
+            "title": "Country To University Guidance",
+            "desc": "A step-by-step study-abroad journey"
+          },
+          {
+            "icon": "bi-person-check-fill",
+            "title": "Connect With Mentors",
+            "desc": "Verified students who've been there"
+          },
+          {
+            "icon": "bi-question-circle-fill",
+            "title": "Ask Before You Apply",
+            "desc": "Real answers from real students"
+          }
         ]
       }
     ]
@@ -2349,6 +2608,13 @@
       "getOnceDayEmailAnything": "Get a once-a-day email of anything you missed.",
       "unread": "Unread"
     },
+    "avatarCrop": {
+      "title": "Update profile photo",
+      "subtitle": "Drag to reposition, use the slider to zoom",
+      "center": "Center",
+      "zoom": "Zoom",
+      "preview": "Preview"
+    },
     "communityDetail": {
       "guestGateTitle": "You're not registered or logged in",
       "guestGateMessage": "Register or log in to view this community's posts and members.",
@@ -2558,7 +2824,8 @@
         "report": "Report this reel",
         "reportShort": "Report",
         "previous": "Previous reel",
-        "next": "Next reel"
+        "next": "Next reel",
+        "moreInfo": "More info"
       },
       "share": {
         "heading": "Share this reel",
@@ -2695,6 +2962,8 @@
           "privateHint": "Only you",
           "rights": "I confirm I own this video and its audio, or have permission to share them.",
           "rightsRequired": "Please confirm you have the rights to share this video.",
+          "termsPrefix": "By posting, you agree to our",
+          "termsLink": "Terms & Conditions",
           "saveDraft": "Save draft",
           "publish": "Publish",
           "publishing": "Publishing…",
@@ -3998,6 +4267,20 @@
       "confirmDeleteJob": "Delete this job?",
       "confirmDeletePost": "Delete this post?",
       "confirmDeleteEvent": "Delete this event?",
+      "chatAllowed": {
+        "title": "Chat",
+        "label": "Allow chats",
+        "onHint": "Anyone can message you.",
+        "offHint": "You're hidden from member search and nobody can message you.",
+        "failed": "Couldn't update your chat setting."
+      },
+      "privateAccount": {
+        "title": "Privacy",
+        "label": "Private account",
+        "onHint": "New followers must be approved before they can see your followers/following.",
+        "offHint": "Anyone can follow you immediately.",
+        "failed": "Couldn't update your privacy setting."
+      },
       "deleteAccount": {
         "title": "Delete account",
         "warning": "This permanently deletes your account, profile, posts, comments, communities and listings you created. This cannot be undone.",
@@ -5589,6 +5872,8 @@
       "targetType": {
         "REEL": "Reel",
         "REEL_COMMENT": "Reel comment",
+        "CHAT_MESSAGE": "Chat message",
+        "COMMUNITY_CHAT_MESSAGE": "Community chat message",
         "USER": "User",
         "POST": "Post",
         "BUSINESS": "Business",
@@ -5865,6 +6150,13 @@
       "interests": "Interests",
       "noRecordedActivityUserYet": "No recorded activity for this user yet.",
       "trustStatus": "Trust Status",
+      "roleStatus": "Admin Role",
+      "roleAdminDesc": "This user is an administrator and can moderate the platform.",
+      "roleUserDesc": "This user is a regular member with no admin access.",
+      "promoteToAdmin": "Promote to Admin",
+      "demoteToUser": "Demote to User",
+      "confirmPromote": "Make {{name}} an administrator? They'll gain full moderation access immediately.",
+      "confirmDemote": "Remove {{name}}'s administrator access? They'll immediately lose all admin permissions.",
       "resetPassword": "Reset Password",
       "setNewPasswordUser": "Set a new password for this user",
       "deactivateAccount": "Deactivate Account",
@@ -5882,7 +6174,9 @@
         "userTrusted": "User marked as trusted",
         "trustRemoved": "Trust removed",
         "userBlocked": "User blocked",
-        "userUnblocked": "User unblocked"
+        "userUnblocked": "User unblocked",
+        "userPromoted": "User promoted to admin",
+        "userDemoted": "Admin access removed"
       },
       "completion": {
         "title": "Profile Completion Breakdown",

@@ -12,6 +12,11 @@ $_card: var(--color-bg-card, #fff);
   border: 1px solid $_border;
   border-radius: $radius-md;
   background: $_card;
+  // Explicit, theme-reactive text color — this component is reused on the
+  // Reels feed, whose page-level `color` is intentionally the opposite of
+  // the theme (forced white for legibility over video), so this must not
+  // just inherit that.
+  color: $color-text-primary;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }
 
