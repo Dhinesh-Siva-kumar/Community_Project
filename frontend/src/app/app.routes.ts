@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Router, Routes, UrlMatcher } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { roleGuard } from './core/guards/role.guard';
 import { userGuard } from './core/guards/user.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { noAdminGuard } from './core/guards/no-admin.guard';
@@ -264,6 +265,9 @@ export const routes: Routes = [
       },
       {
         path: 'audit-log',
+        // Full audit trail is Super Admin only (backend: audit.router.ts).
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN'] },
         loadComponent: () =>
           import('./pages/admin/audit-log/audit-log.component').then(
             (m) => m.AuditLogComponent

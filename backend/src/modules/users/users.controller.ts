@@ -3,10 +3,11 @@ import { z } from 'zod';
 import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto, ChangeUserRoleDto,
-  AuditLogQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
+  AuditLogQueryDto, ExportUsersQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
   ChatSettingsDto, PrivacySettingsDto, FollowListQueryDto,
 } from './users.dto';
 import * as usersService from './users.service';
+import { sendCsv } from '../../common/csv';
 import { FileValidationService } from '../../services/file-validation.service';
 import { saveBufferToFile } from '../../services/upload-storage.service';
 
@@ -219,8 +220,8 @@ export async function changeUserRole(req: Request, res: Response, next: NextFunc
 
 export async function getAuditLogs(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { page, limit, action, userId } = AuditLogQueryDto.parse(req.query);
-    res.json(await usersService.getAuditLogs(page, limit, action, userId));
+    const { page, limit, action, userId, scope } = AuditLogQueryDto.parse(req.query);
+    res.json(await usersService.getAuditLogs(req.user!.role, { page, limit, action, userId, scope }));
   } catch (e) { next(e); }
 }
 
@@ -231,12 +232,19 @@ export async function broadcastNotification(req: Request, res: Response, next: N
   } catch (e) { next(e); }
 }
 
+export async function exportUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const query = ExportUsersQueryDto.parse(req.query);
+    sendCsv(res, 'users', await usersService.exportUsers(req.user!.sub, query));
+  } catch (e) { next(e); }
+}
+
 export async function blockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function unblockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.unblockUser(req.params['id'] as string, req.user!.sub)); } catch (e) { next(e); }
+  try { res.json(await usersService.unblockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function trustUser(req: Request, res: Response, next: NextFunction): Promise<void> {

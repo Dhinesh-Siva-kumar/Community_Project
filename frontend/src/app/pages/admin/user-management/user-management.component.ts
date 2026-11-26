@@ -18,6 +18,9 @@ import { enumLabelKey } from '../../../shared/constants/enum-labels';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
+import { PermissionsModalComponent } from './panels/permissions-modal/permissions-modal.component';
+import { isAdminRole, isSuperAdmin } from '../../../shared/utils/roles';
+import { parseCsv, csvRowsToExcelHtml, downloadText } from '../../../shared/utils/csv';
 
 type ConfirmActionType = 'block' | 'unblock' | 'trust' | 'untrust' | 'delete';
 
@@ -30,7 +33,7 @@ const VIEW_STORAGE_KEY = 'admin-user-management:viewMode';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, DatePipe, FormsModule,
-    AddUserDrawerComponent, UserDetailDrawerComponent, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe, ImageUrlPipe],
+    AddUserDrawerComponent, UserDetailDrawerComponent, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe, ImageUrlPipe, PermissionsModalComponent],
   templateUrl: './user-management.component.html',
   styleUrls: ['./user-management.component.scss'],
 })
@@ -52,7 +55,9 @@ export class UserManagementComponent implements OnInit {
   // stays mounted throughout instead of unmounting into a skeleton and
   // back, which read as the whole page blinking.
   pageReady  = signal(false);
-  stats      = signal({ total: 0, active: 0, blocked: 0, trusted: 0, adminCount: 0 });
+  /** Roles & permissions reference (read-only). */
+  showPermissions = signal(false);
+  stats      = signal({ total: 0, active: 0, blocked: 0, deactivated: 0, trusted: 0, adminCount: 0 });
   total      = signal(0);
   totalPages = signal(1);
   currentPage = signal(1);
@@ -76,7 +81,7 @@ export class UserManagementComponent implements OnInit {
   searchInput  = signal('');      // live-bound to input
   appliedSearch = signal('');     // only updates on Search btn / Enter
   filterRole   = signal<'ADMIN' | 'USER' | 'SUPER_ADMIN' | ''>('');
-  filterStatus = signal<'active' | 'blocked' | 'trusted' | ''>('');
+  filterStatus = signal<'active' | 'blocked' | 'deactivated' | 'trusted' | ''>('');
   filterJoined = signal<'today' | '7d' | '30d' | '90d' | ''>('');
   filterCountry = signal<string>('');
 
@@ -102,6 +107,7 @@ export class UserManagementComponent implements OnInit {
     { value: '',        label: 'admin.userManagement.label.allStatus' },
     { value: 'active',  label: 'admin.userManagement.label.active' },
     { value: 'blocked', label: 'admin.userManagement.label.blocked' },
+    { value: 'deactivated', label: 'admin.userStatus.deactivated' },
     { value: 'trusted', label: 'admin.userManagement.label.trusted' },
   ];
   readonly joinedFilterOptions: SelectOption[] = [
@@ -243,7 +249,7 @@ export class UserManagementComponent implements OnInit {
   }
 
   setStatusFilter(v: string | number): void {
-    this.filterStatus.set(v as 'active' | 'blocked' | 'trusted' | '');
+    this.filterStatus.set(v as 'active' | 'blocked' | 'deactivated' | 'trusted' | '');
     this.onFilterChange();
   }
 
@@ -304,7 +310,7 @@ export class UserManagementComponent implements OnInit {
     this.loadUsers();
   }
 
-  setStatFilter(status: 'active' | 'blocked' | 'trusted' | ''): void {
+  setStatFilter(status: 'active' | 'blocked' | 'deactivated' | 'trusted' | ''): void {
     const current = this.filterStatus();
     this.filterStatus.set(current === status ? '' : status);
     this.onFilterChange();
@@ -357,13 +363,14 @@ export class UserManagementComponent implements OnInit {
 
   // ── Confirmation popup ───────────────────────────────────────────────────
   requestBlockToggle(user: User): void {
-    // Unblocking is always allowed (it's not protected by the backend); only
-    // the initial block of a protected admin/super-admin target is refused.
-    if (!user.isBlocked && !this.canActOnUser(user)) return;
+    // Block and unblock follow the same tier rules as the backend: only a
+    // super admin can act on an admin, and nobody on a super admin.
+    if (!this.canActOnUser(user)) return;
     this.confirmAction.set({ type: user.isBlocked ? 'unblock' : 'block', user });
   }
 
   requestTrustToggle(user: User): void {
+    if (!this.canTrust(user)) return;
     this.confirmAction.set({ type: user.isTrusted ? 'untrust' : 'trust', user });
   }
 
@@ -472,70 +479,28 @@ export class UserManagementComponent implements OnInit {
     this.exportMenuOpen.update((v) => !v);
   }
 
-  private readonly exportHeaders = [
-    'ID', 'Display Name', 'Username', 'Email', 'Phone', 'Role', 'Status', 'Trusted',
-    'Country', 'Location', 'Pincode', 'Professional Category', 'Interests', 'Bio',
-    'Profile Completion %', 'Joined', 'Last Updated',
-  ];
-
-  private buildExportRows(users: User[]): (string | number)[][] {
-    return users.map((u) => [
-      u.id, u.displayName, u.userName, u.email ?? '', u.phoneNo ?? '',
-      u.role, u.isBlocked ? 'Blocked' : u.isActive ? 'Active' : 'Inactive',
-      u.isTrusted ? 'Yes' : 'No', u.country, u.location ?? '', u.pincode ?? '',
-      u.professionalCategory ?? '', (u.interests ?? []).join('; '), u.bio ?? '',
-      u.profileCompletion, u.createdAt, u.updatedAt,
-    ]);
-  }
-
-  // Overall export — every user in the system, independent of whatever
-  // search/role/status filters are currently applied to the table.
+  // Export is Super Admin only and produced by the server, which audits it
+  // (USER_DATA_EXPORTED). Excel is the same server CSV rendered as a table.
   exportCSV(): void {
-    this.exportMenuOpen.set(false);
-    this.exporting.set(true);
-    this.userService.exportAllUsers().subscribe({
-      next: (users) => {
-        const rows = this.buildExportRows(users);
-        const csv = [this.exportHeaders, ...rows]
-          .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-          .join('\n');
-        this.downloadFile(csv, 'users.csv', 'text/csv');
-        this.toast.success(`Exported ${users.length} user${users.length === 1 ? '' : 's'} to CSV`);
-        this.exporting.set(false);
-      },
-      error: () => { this.toast.error('admin.userManagement.toast.exportFailed'); this.exporting.set(false); },
-    });
+    this.runExport((csv) => downloadText(csv, 'users.csv', 'text/csv;charset=utf-8'));
   }
 
   exportExcel(): void {
+    this.runExport((csv) => downloadText(csvRowsToExcelHtml(parseCsv(csv)), 'users.xls', 'application/vnd.ms-excel'));
+  }
+
+  private runExport(save: (csv: string) => void): void {
     this.exportMenuOpen.set(false);
     this.exporting.set(true);
-    this.userService.exportAllUsers().subscribe({
-      next: (users) => {
-        const rows = this.buildExportRows(users);
-        const escapeHtml = (v: string | number) =>
-          String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const headerRow = `<tr>${this.exportHeaders.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
-        const bodyRows = rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('');
-        const table = `<table border="1">${headerRow}${bodyRows}</table>`;
-        // Excel opens an HTML table saved with an .xls extension directly —
-        // no charting/formula needs here, so this avoids pulling in a full
-        // spreadsheet-writing library just to produce a flat data export.
-        const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body>${table}</body></html>`;
-        this.downloadFile(html, 'users.xls', 'application/vnd.ms-excel');
-        this.toast.success(`Exported ${users.length} user${users.length === 1 ? '' : 's'} to Excel`);
+    this.userService.exportUsersCsv().subscribe({
+      next: (csv) => {
+        save(csv);
+        const count = Math.max(0, parseCsv(csv).length - 1);
+        this.toast.success(this.translate.instant('admin.userManagement.toast.exported', { count }));
         this.exporting.set(false);
       },
       error: () => { this.toast.error('admin.userManagement.toast.exportFailed'); this.exporting.set(false); },
     });
-  }
-
-  private downloadFile(content: string, filename: string, type: string): void {
-    const blob = new Blob([content], { type });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -580,10 +545,21 @@ export class UserManagementComponent implements OnInit {
     return UserManagementComponent.AVATAR_GRADIENTS[hash % UserManagementComponent.AVATAR_GRADIENTS.length];
   }
 
+  /** Deactivated (is_active=false) wins over Blocked: deactivation sets both flags. */
   getStatusLabel(user: User): string {
+    if (!user.isActive) return this.translate.instant('admin.userStatus.deactivated');
     if (user.isBlocked) return this.translate.instant('admin.userStatus.blocked');
-    if (!user.isActive) return this.translate.instant('admin.userStatus.inactive');
     return this.translate.instant('admin.userStatus.active');
+  }
+
+  /** Trusted is a member badge; staff accounts can't be trusted (backend refuses too). */
+  canTrust(user: User): boolean {
+    return !isAdminRole(user.role);
+  }
+
+  /** User data export is Super Admin only (GET /users/export). */
+  canExport(): boolean {
+    return isSuperAdmin(this.authService.currentUser()?.role);
   }
 
   /**

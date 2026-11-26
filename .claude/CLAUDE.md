@@ -270,7 +270,21 @@ test      npm test           # ng test (Karma + Jasmine)
   how production serves it (nginx headers) before assuming a Reels bug.
 - **Roles:** `SUPER_ADMIN` is an admin everywhere. Never compare a role to `'ADMIN'`: use `isAdminRole()` (backend `common/roles.ts`, web
   `shared/utils/roles.ts`, mobile `core/utils/roles.dart`). Only a Super Admin may create admins and block/delete/reset admins; Super Admins
-  can't be blocked, deleted or reset by anyone (mobile `canManageAccount()` mirrors this).
+  can't be blocked, deleted or reset by anyone (mobile `canManageAccount()` mirrors this). Unblock follows the same tier rules as block and
+  also restores a deactivated account (`is_active`); sign-in (password and Google) refuses `is_active=false`. There is no Employee role: staff
+  = Admin; the read-only matrix is `permissions-modal.component.ts` / mobile `admin_permissions_screen.dart` (keep both in sync with the server).
+- **Super Admin only:** the full audit log (`/api/audit-logs`, incl. `/export`) and user data export (`GET /api/users/export`, server-built
+  CSV via `common/csv.ts`). Admins get `GET /api/users/audit-logs` only with `?userId=` (one member's history). Both exports write audit rows
+  (`AUDIT_EXPORTED`, `USER_DATA_EXPORTED`). Audit list filters live in `services/audit.service.ts::applyAuditFilters` (shared by rows and count,
+  columns qualified `al.*`): `actorId`, `q` search, `scope=admin` (staff actors, no USER_LOGIN/LOGOUT), dates as ISO instants or YYYY-MM-DD;
+  `createdAt` is ISO UTC. Socket handlers run inside a request context built from the handshake (`chat.gateway.ts`), so chat audit rows get IP/device.
+- **Case-insensitive identity:** usernames and emails are unique on `LOWER(...)` (migration 20240111, which aborts and lists accounts if
+  case-variant duplicates exist — rename them, then re-run). Always look users up through `common/user-lookup.ts` (`whereUserName`,
+  `whereEmail`, `whereIdentifier`), never `where({ user_name })`. Username rule `usernameSchema()` (3–20, letters incl. Tamil, digits, `_`);
+  password rule `strongPassword()` (`common/password.ts`) for register, self reset and admin reset. Admin-created accounts: ADMIN needs an email,
+  anyone needs email or phone. Trusted is a member-only badge with no extra rights (staff targets refused).
+- **User status is disjoint:** Active (`is_active && !is_blocked`), Blocked (`is_blocked && is_active`), Deactivated (`!is_active`); stats,
+  filters and the dashboard use these. Retention cohort = `role='USER' AND is_active`. "Upcoming"/"past" events use `events/event-time.ts`.
 - **Mobile admin parity:** the Flutter admin More menu has Reels (`/admin/reels`: review queue with approve/reject/hide/feature/remove,
   music library incl. upload via `file_picker`, categories), Reports (`/admin/reports`) and Send notification (Users tab, `/users/broadcast`).
   Admins can't open member routes (`/reels/:id`), so admin reel previews have their own player screen.

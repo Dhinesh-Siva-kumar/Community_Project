@@ -6,3 +6,11 @@
 export function isAdminRole(role: string | null | undefined): boolean {
   return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
+
+/**
+ * Super Admin only areas: the full Audit Log and user data export (backend
+ * enforces the same: audit.router.ts, GET /api/users/export).
+ */
+export function isSuperAdmin(role: string | null | undefined): boolean {
+  return role === 'SUPER_ADMIN';
+}

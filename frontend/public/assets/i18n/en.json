@@ -2591,7 +2591,8 @@
         "harassment": "Harassment",
         "copyright": "Copyright",
         "other": "Other"
-      }
+      },
+      "detailsRequired": "Required when you choose “Other”."
     },
     "guestPreview": {
       "title": "You're not registered or logged in",
@@ -4672,7 +4673,7 @@
       "comingSoon": "Coming soon",
       "online": "Online",
       "recentActivitySub": "The latest things members did on the platform",
-      "recentAdminActionsSub": "Changes made by admins, newest first",
+      "recentAdminActionsSub": "Changes made by Admin and Super Admin accounts (sign-ins excluded)",
       "filterActivity": "Filter activity by type",
       "showingRange": "Showing {{from}}–{{to}} of {{total}}",
       "viewFullAuditLog": "View full audit log",
@@ -4767,7 +4768,8 @@
       "range30": "Last 30 days",
       "range90": "Last 90 days",
       "todaysSummary": "Here's today's community summary.",
-      "goToPage": "Go to page {{page}}"
+      "goToPage": "Go to page {{page}}",
+      "countsUnavailable": "Counts unavailable — refresh to try again"
     },
     "community": {
       "searchByNameDescription": "Search by name, description…",
@@ -5647,7 +5649,8 @@
         "userDeactivated": "User deactivated",
         "failedDeleteUser": "Failed to delete user",
         "userCreatedSuccessfully": "User created successfully",
-        "exportFailed": "Export failed"
+        "exportFailed": "Export failed",
+        "exported": "Exported {{count}} users"
       },
       "label": {
         "allRoles": "All Roles",
@@ -5664,7 +5667,8 @@
         "last30Days": "Last 30 Days",
         "last3Months": "Last 3 Months"
       },
-      "removeFilter": "Remove {{name}} filter"
+      "removeFilter": "Remove {{name}} filter",
+      "trustedHelp": "Trusted is a verified badge shown on the member’s profile, posts and reels. It gives no extra rights: their content still goes through approval."
     },
     "approval": {
       "viewDocument": "View document",
@@ -5997,7 +6001,9 @@
         "eligibleUsers": "Eligible Users (30+ days old)",
         "returnedLast30Days": "Returned in Last 30 Days"
       },
-      "subtitle": "Platform-wide growth, engagement and retention insights · {{range}}"
+      "subtitle": "Platform-wide growth, engagement and retention insights · {{range}}",
+      "retentionSummary": "{{returned}} of {{eligible}} eligible members returned",
+      "retentionDefinition": "Eligible: member accounts (not staff, not deactivated) that joined at least a day ago. Returned: active in the last 30 days, at least a day after joining."
     },
     "auditLog": {
       "allActions": "All Actions",
@@ -6042,7 +6048,8 @@
       "device": "Device",
       "toast": {
         "failedLoadAuditLogs": "Failed to load audit logs",
-        "exportFailed": "Export failed"
+        "exportFailed": "Export failed",
+        "exported": "Exported {{count}} log entries"
       },
       "label": {
         "allActions": "All Actions",
@@ -6050,7 +6057,12 @@
         "allActors": "All Actors"
       },
       "removeFilter": "Remove {{name}} filter",
-      "unknownDevice": "Unknown device"
+      "unknownDevice": "Unknown device",
+      "timesShownIn": "Times shown in {{tz}}",
+      "view": "Audit log view",
+      "scopeAll": "All activity",
+      "scopeAdmin": "Admin actions",
+      "searchPlaceholder": "Search action, user, target, IP…"
     },
     "profile": {
       "phoneNumber": "Phone number",
@@ -6127,7 +6139,10 @@
         "professionalCategory": "Professional Category",
         "personalInfo": "Personal Info",
         "adminInfo": "Admin Info"
-      }
+      },
+      "permissions": "Permissions",
+      "permissionsSuperAdmin": "Full access, including the audit log, user data export and managing admin accounts.",
+      "permissionsAdmin": "Manage members and moderate content. No audit log, user export or admin-account management."
     },
     "userDetail": {
       "newPasswordMin8Chars": "New password (min 8 chars)",
@@ -6224,7 +6239,11 @@
       "unblockUser": "Unblock User",
       "confirmBlock": "Block {{name}}? They won’t be able to log in or post until unblocked.",
       "deactivate": "Deactivate",
-      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content."
+      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content.",
+      "staff": {
+        "title": "Staff account — what this role can do",
+        "adminLimits": "Admins can’t open the full audit log, export user data, or act on other Admin or Super Admin accounts."
+      }
     },
     "addUser": {
       "eGJohnSmith": "e.g. John Smith",
@@ -6262,7 +6281,11 @@
         "fair": "Fair",
         "good": "Good",
         "strong": "Strong"
-      }
+      },
+      "adminEmailRequired": "Email is required for admin accounts.",
+      "contactRequired": "Enter an email or a phone number.",
+      "contactHint": "Email or phone is required (email for admin accounts).",
+      "passwordRule": "Use 8–64 characters with an uppercase letter, a lowercase letter, a number and a special character."
     },
     "notificationModal": {
       "pasteUserUuidHere": "Paste user UUID here",
@@ -6310,7 +6333,7 @@
       "admin": "Admin",
       "user": "User",
       "permission": "Permission",
-      "rolePermissionsDefinedByPlatform": "Role permissions are defined by the platform. Contact the developer to modify them.",
+      "rolePermissionsDefinedByPlatform": "There is no separate Employee role: staff accounts are Admins. Role permissions are fixed by the platform.",
       "label": {
         "manageAdmins": "Manage Admins",
         "createManageAdminAccounts": "Create and manage admin accounts",
@@ -6335,8 +6358,27 @@
         "sendNotifications": "Send Notifications",
         "broadcastNotificationsUsers": "Broadcast notifications to users",
         "accessAdminPanel": "Access Admin Panel",
-        "accessAdministrativeDashboard": "Access the administrative dashboard"
-      }
+        "accessAdministrativeDashboard": "Access the administrative dashboard",
+        "manageMembersDesc": "View, create and edit member accounts",
+        "blockMembersDesc": "Block, unblock, deactivate and reset passwords of member accounts",
+        "trustMembers": "Trusted badge",
+        "trustMembersDesc": "Give or remove the Trusted badge (members only; no extra rights)",
+        "moderateContent": "Moderate content",
+        "moderateContentDesc": "Approve, reject and remove posts, communities, businesses, events, jobs and reels",
+        "viewAnalytics": "Dashboard & analytics",
+        "viewAnalyticsDesc": "View platform statistics and analytics",
+        "viewUserHistory": "Member activity history",
+        "viewUserHistoryDesc": "See the actions recorded on one member, from their detail panel",
+        "viewAuditLog": "Full audit log",
+        "viewAuditLogDesc": "Every recorded action with IP address and device, plus audit export",
+        "exportUserData": "Export user data",
+        "exportUserDataDesc": "Download all accounts with email and phone (CSV/Excel)",
+        "manageAdminsDesc": "Create admins, change roles, and block, deactivate or reset admin accounts",
+        "createContent": "Post and take part",
+        "createContentDesc": "Join communities, post, comment, message, and list businesses, events and jobs"
+      },
+      "button": "Roles & permissions",
+      "superAdminProtected": "Super Admin accounts can’t be blocked, deactivated, demoted or have their password reset by anyone. Only a Super Admin can act on Admin accounts."
     },
     "geo": {
       "selectLevel": "Select {{level}}",
@@ -6348,7 +6390,8 @@
     "userStatus": {
       "blocked": "Blocked",
       "inactive": "Inactive",
-      "active": "Active"
+      "active": "Active",
+      "deactivated": "Deactivated"
     }
   },
   "notification": {
@@ -6502,7 +6545,9 @@
       "EVENT_DELETED": "Event Deleted",
       "JOB_CREATED": "Job Created",
       "JOB_UPDATED": "Job Updated",
-      "JOB_DELETED": "Job Deleted"
+      "JOB_DELETED": "Job Deleted",
+      "USER_DATA_EXPORTED": "User Data Exported",
+      "AUDIT_EXPORTED": "Audit Log Exported"
     },
     "resource": {
       "users": "Users",
@@ -6527,7 +6572,8 @@
       "byAdmin": "Performed by admin",
       "adminPanel": "Admin panel sign-in",
       "selfService": "Self-service",
-      "viaGoogle": "Via Google sign-in"
+      "viaGoogle": "Via Google sign-in",
+      "createdUserWithRole": "Created {{name}} ({{role}})"
     }
   },
   "jobs": {

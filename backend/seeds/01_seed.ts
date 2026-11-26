@@ -425,9 +425,11 @@ const eventCategories: Array<{ name: string; icon: string; display_order: number
 
 // Starter set for the Student Connect module's University/Course pickers —
 // a handful of well-known universities per supported country, not an
-// exhaustive list. Admin can add more via master_universities/master_courses
-// directly (no dedicated admin CRUD UI yet — see STUDENT_CONNECT_SPEC.md
-// §10). Country coverage matches the registration wizard's country list.
+// exhaustive list. Seeded with a country only: region/city and the
+// university <-> course links (master_university_courses) are filled in by an
+// admin in Student Connect > Universities & Courses, so a fresh seed shows
+// "—" for region and 0 linked courses/students until then.
+// Country coverage matches the registration wizard's country list.
 const studentUniversities: Array<{ name: string; iso2: string }> = [
   { name: 'Technical University of Munich', iso2: 'DE' },
   { name: 'Ludwig Maximilian University of Munich', iso2: 'DE' },

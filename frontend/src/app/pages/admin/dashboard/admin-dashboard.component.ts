@@ -2,12 +2,14 @@ import { Component, OnInit, OnDestroy, inject, signal, computed, effect } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { UserService } from '../../../core/services/user.service';
 import { PostService } from '../../../core/services/post.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CommunityService } from '../../../core/services/community.service';
 import { DashboardStats, Post, AuditLog, ChartData, CommunityAnalyticsCounts } from '../../../core/models';
+import { enumLabelKey } from '../../../shared/constants/enum-labels';
+import { isSuperAdmin } from '../../../shared/utils/roles';
 import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
@@ -340,10 +342,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   loadChartData(): void {
     this.loadingChart.set(true);
+    this.chartError.set(false);
     this.userService.getChartData(this.chartFrom(), this.chartTo()).subscribe({
       next: (charts) => { this.chartData.set(charts); this.loadingChart.set(false); },
-      error: () => this.loadingChart.set(false),
+      // Show "—" rather than a misleading 0 when the counts couldn't be loaded.
+      error: () => { this.chartError.set(true); this.loadingChart.set(false); },
     });
+  }
+
+  /** True when the chart/at-a-glance counts failed to load. */
+  chartError = signal(false);
+
+  isSuperAdmin(): boolean {
+    return isSuperAdmin(this.authService.currentUser()?.role);
   }
 
   // Every entry routes to a real, currently-reachable admin page (no dead
@@ -382,7 +393,11 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     forkJoin({
       stats:   this.userService.getDashboardStats(),
       pending: this.postService.getPendingPosts(),
-      audit:   this.userService.getAuditLogs({ limit: 5 }),
+      // Recent Admin Actions: staff actors only, no sign-in/out. The audit
+      // trail is Super Admin only, so Admins don't get this panel.
+      audit:   this.isSuperAdmin()
+        ? this.userService.getAuditLogs({ limit: 5, scope: 'admin' })
+        : of({ data: [] as AuditLog[], total: 0, page: 1, limit: 5, totalPages: 0 }),
     }).subscribe({
       next: ({ stats, pending, audit }) => {
         this.stats.set(stats);
@@ -595,11 +610,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return user.displayName || user.userName || 'Admin';
   }
 
+  /** "Super Admin" / "Admin", from the signed-in account's real role. */
   getAdminRole(): string {
-    const user = this.authService.currentUser();
-    if (!user) return this.translate.instant('nav.administrator');
-    // Assuming user object has a role property, adjust as needed
-    return user.role || 'Administrator';
+    const role = this.authService.currentUser()?.role;
+    return this.translate.instant(enumLabelKey('role', role || 'ADMIN'));
   }
 
   // ── Pagination & Filter Methods ──────────────────────────────

@@ -8,6 +8,11 @@ import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { calculateProfileCompletion, getProfileCompletionBreakdown } from '../users/profile-completion';
 import { env } from '../../config/env';
+import { whereUserName, whereEmail, whereIdentifier } from '../../common/user-lookup';
+import { invalidateAccountState } from '../../middleware/authenticate';
+import { disconnectUser } from '../../services/notifications.gateway';
+import { disconnectChatUser } from '../chat/chat.gateway';
+import { disconnectCommunityUser } from '../posts/community.realtime';
 import type {
   RegisterDtoType,
   LoginDtoType,
@@ -101,6 +106,15 @@ function toClientUser(user: UserRow, roleLevel?: number): object {
   };
 }
 
+/**
+ * Shared sign-in gate for password and Google logins. Admin deactivation sets
+ * is_active=false; an account in that state (or blocked) gets no tokens.
+ */
+function assertCanSignIn(user: UserRow): void {
+  if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
+  if (user.is_active === false) throw new AppError(403, 'Your account has been deactivated', 'ACCOUNT_DEACTIVATED');
+}
+
 // ---------------------------------------------------------------------------
 // checkPhoneExists
 // ---------------------------------------------------------------------------
@@ -114,12 +128,12 @@ export async function checkPhoneExists(phone: string): Promise<boolean> {
 // ---------------------------------------------------------------------------
 export async function register(dto: RegisterDtoType) {
   // Check username uniqueness
-  const existingUser = await db('users').where({ user_name: dto.user_name }).first();
+  const existingUser = await whereUserName(db('users'), dto.user_name).first();
   if (existingUser) throw new AppError(409, 'Username already taken', 'USERNAME_ALREADY_TAKEN');
 
   // Check email uniqueness if provided
   if (dto.email) {
-    const existingEmail = await db('users').where({ email: dto.email }).first();
+    const existingEmail = await whereEmail(db('users'), dto.email).first();
     if (existingEmail) throw new AppError(409, 'Email already registered', 'EMAIL_ALREADY_REGISTERED');
   }
 
@@ -138,7 +152,7 @@ export async function register(dto: RegisterDtoType) {
 
   const [user] = await db('users')
     .insert({
-      user_name:    dto.user_name,
+      user_name:    dto.user_name.trim(),
       display_name: dto.display_name,
       phone_no:     dto.phone_no,
       password:     hashedPassword,
@@ -181,12 +195,8 @@ export async function register(dto: RegisterDtoType) {
 // login
 // ---------------------------------------------------------------------------
 export async function login(dto: LoginDtoType) {
-  // Support username OR email lookup
-  const user = await db('users')
-    .where(function () {
-      this.where({ user_name: dto.identifier }).orWhere({ email: dto.identifier });
-    })
-    .first() as UserRow | undefined;
+  // Username OR email, both case-insensitive
+  const user = await whereIdentifier(db('users'), dto.identifier).first() as UserRow | undefined;
 
   if (!user) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
@@ -198,7 +208,7 @@ export async function login(dto: LoginDtoType) {
   const isPasswordValid = await bcrypt.compare(dto.password, user.password);
   if (!isPasswordValid) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
-  if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
+  assertCanSignIn(user);
 
   const tokens = generateTokenPair(toJwtPayload(user));
   await db('users').where({ id: user.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
@@ -215,11 +225,7 @@ export async function login(dto: LoginDtoType) {
 // adminLogin
 // ---------------------------------------------------------------------------
 export async function adminLogin(dto: LoginDtoType) {
-  const user = await db('users')
-    .where(function () {
-      this.where({ user_name: dto.identifier }).orWhere({ email: dto.identifier });
-    })
-    .first() as UserRow | undefined;
+  const user = await whereIdentifier(db('users'), dto.identifier).first() as UserRow | undefined;
 
   if (!user) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
@@ -231,7 +237,7 @@ export async function adminLogin(dto: LoginDtoType) {
   if (!isPasswordValid) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
   if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
-  if (user.is_blocked) throw new AppError(403, 'Your account has been blocked', 'ACCOUNT_HAS_BEEN_BLOCKED');
+  assertCanSignIn(user);
 
   const tokens = generateTokenPair(toJwtPayload(user));
   await db('users').where({ id: user.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
@@ -248,7 +254,7 @@ export async function adminLogin(dto: LoginDtoType) {
 // checkUsername
 // ---------------------------------------------------------------------------
 export async function checkUsername(username: string): Promise<{ exists: boolean }> {
-  const user = await db('users').where({ user_name: username }).first();
+  const user = await whereUserName(db('users'), username).first();
   return { exists: !!user };
 }
 
@@ -259,7 +265,8 @@ export async function lookupUser(query: string): Promise<{ found: boolean; dialC
   const row = await db('users')
     .leftJoin('master_countries', 'users.country_id', 'master_countries.id')
     .where(function () {
-      this.where({ 'users.user_name': query }).orWhere({ 'users.email': query });
+      this.whereRaw('LOWER(users.user_name) = LOWER(?)', [query.trim()])
+        .orWhereRaw('LOWER(users.email) = LOWER(?)', [query.trim()]);
     })
     .select('users.id', 'master_countries.dial_code', 'master_countries.name as country_name')
     .first() as { id: string; dial_code: string | null; country_name: string | null } | undefined;
@@ -277,10 +284,7 @@ export async function lookupUser(query: string): Promise<{ found: boolean; dialC
 // forgotPasswordSendOtp
 // ---------------------------------------------------------------------------
 export async function forgotPasswordSendOtp(dto: ForgotPasswordDtoType): Promise<{ success: boolean; message: string; devOtp?: string }> {
-  const user = await db('users')
-    .where(function () {
-      this.where({ user_name: dto.usernameOrEmail }).orWhere({ email: dto.usernameOrEmail });
-    })
+  const user = await whereIdentifier(db('users'), dto.usernameOrEmail)
     .andWhere({ phone_no: dto.phoneNumber })
     .first() as UserRow | undefined;
 
@@ -291,7 +295,8 @@ export async function forgotPasswordSendOtp(dto: ForgotPasswordDtoType): Promise
 
   // Same response whether or not the account exists, so this endpoint cannot
   // be used to enumerate usernames/emails/phones.
-  if (!user || user.is_blocked) return result;
+  // Blocked or deactivated accounts can't be recovered this way (an admin must restore them).
+  if (!user || user.is_blocked || user.is_active === false) return result;
 
   const otp = await requestOtpDelivery(dto.phoneNumber, user.id);
 
@@ -315,9 +320,20 @@ export async function resetPasswordVerify(dto: ResetPasswordDtoType): Promise<{ 
     throw new AppError(400, otpResult.message, 'OTP_VERIFICATION_FAILED');
   }
 
+  const target = await db('users').where({ id: userId }).first('is_blocked', 'is_active') as { is_blocked: boolean; is_active: boolean } | undefined;
+  if (!target || target.is_blocked || target.is_active === false) {
+    clearOtp(dto.phoneNumber);
+    throw new AppError(403, 'This account cannot be recovered. Please contact support.', 'ACCOUNT_NOT_RECOVERABLE');
+  }
+
   const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
-  // Revoke existing sessions: a reset must invalidate any refresh token an attacker may hold.
+  // Revoke existing sessions: a reset must invalidate any refresh token an attacker may
+  // hold, and drop open sockets / the cached account state, same as an admin reset.
   await db('users').where({ id: userId }).update({ password: hashedPassword, refresh_token: null });
+  invalidateAccountState(userId);
+  disconnectUser(userId);
+  disconnectChatUser(userId);
+  disconnectCommunityUser(userId);
 
   clearOtp(dto.phoneNumber);
 
@@ -418,13 +434,13 @@ function deriveUsername(email: string, name?: string): string {
 
 async function findAvailableUsername(base: string): Promise<string | null> {
   const truncated = base.slice(0, 20);
-  const existing = await db('users').where({ user_name: truncated }).first();
+  const existing = await whereUserName(db('users'), truncated).first();
   if (!existing) return truncated;
 
   for (let i = 1; i <= 99; i++) {
     const suffix = String(i);
     const candidate = base.slice(0, 20 - suffix.length) + suffix;
-    const row = await db('users').where({ user_name: candidate }).first();
+    const row = await whereUserName(db('users'), candidate).first();
     if (!row) return candidate;
   }
   return null;
@@ -479,7 +495,7 @@ export async function googleInitiate(dto: GoogleInitiateDtoType) {
   // (a) Existing Google account → login
   const existingGoogle = await db('users').where({ google_id: googleId }).first() as UserRow | undefined;
   if (existingGoogle) {
-    if (existingGoogle.is_blocked) throw new AppError(403, 'Your account has been blocked.', 'ACCOUNT_HAS_BEEN_BLOCKED_2');
+    assertCanSignIn(existingGoogle);
     const tokens = generateTokenPair(toJwtPayload(existingGoogle));
     await db('users').where({ id: existingGoogle.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
     await logAudit(existingGoogle.id, 'USER_LOGIN', { google: true }, 'users', existingGoogle.id);
@@ -493,7 +509,7 @@ export async function googleInitiate(dto: GoogleInitiateDtoType) {
 
   // (b) Email already registered via normal auth → 409
   if (email) {
-    const existingEmail = await db('users').where({ email }).first() as UserRow | undefined;
+    const existingEmail = await whereEmail(db('users'), email).first() as UserRow | undefined;
     if (existingEmail && !existingEmail.is_google) {
       throw new AppError(409, 'An account with this email already exists. Please sign in with your password.', 'ACCOUNT_EMAIL_ALREADY_EXISTS');
     }
@@ -566,6 +582,7 @@ export async function googleComplete(dto: GoogleCompleteDtoType) {
   // If the account was created between initiate and complete, just log in
   const existingGoogle = await db('users').where({ google_id: googleId }).first() as UserRow | undefined;
   if (existingGoogle) {
+    assertCanSignIn(existingGoogle);
     const tokens = generateTokenPair(toJwtPayload(existingGoogle));
     await db('users').where({ id: existingGoogle.id }).update({ refresh_token: hashRefreshToken(tokens.refreshToken), last_active_at: db.fn.now() });
     await logAudit(existingGoogle.id, 'USER_LOGIN', { google: true }, 'users', existingGoogle.id);
@@ -577,12 +594,12 @@ export async function googleComplete(dto: GoogleCompleteDtoType) {
   }
 
   // Username uniqueness check
-  const existingUsername = await db('users').where({ user_name: dto.username }).first();
+  const existingUsername = await whereUserName(db('users'), dto.username).first();
   if (existingUsername) throw new AppError(409, 'Username already taken. Please choose a different one.', 'USERNAME_ALREADY_TAKEN_CHOOSE');
 
   // Email conflict (should have been caught in initiate, but double-check)
   if (email) {
-    const existingEmail = await db('users').where({ email }).first() as UserRow | undefined;
+    const existingEmail = await whereEmail(db('users'), email).first() as UserRow | undefined;
     if (existingEmail) throw new AppError(409, 'An account with this email already exists.', 'ACCOUNT_EMAIL_ALREADY_EXISTS_2');
   }
 

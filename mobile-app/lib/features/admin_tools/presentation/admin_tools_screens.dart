@@ -258,10 +258,12 @@ class _UsersMoreMenuState extends ConsumerState<_UsersMoreMenu> {
           value: 'notify',
           child: ListTile(leading: const Icon(Icons.campaign_outlined), title: Text(tr('Send notification')), contentPadding: EdgeInsets.zero),
         ),
-        PopupMenuItem(
-          value: 'export',
-          child: ListTile(leading: const Icon(Icons.download_outlined), title: Text(tr('Export all users (CSV)')), contentPadding: EdgeInsets.zero),
-        ),
+        // User data export is Super Admin only (and audited) on the server.
+        if (ref.read(currentUserProvider)?.isSuperAdmin ?? false)
+          PopupMenuItem(
+            value: 'export',
+            child: ListTile(leading: const Icon(Icons.download_outlined), title: Text(tr('Export all users (CSV)')), contentPadding: EdgeInsets.zero),
+          ),
         PopupMenuItem(
           value: 'permissions',
           child: ListTile(leading: const Icon(Icons.admin_panel_settings_outlined), title: Text(tr('Role permissions')), contentPadding: EdgeInsets.zero),

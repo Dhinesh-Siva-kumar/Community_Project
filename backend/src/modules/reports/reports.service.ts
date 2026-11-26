@@ -178,13 +178,13 @@ export async function adminListReports(query: AdminListReportsQueryDtoType) {
   return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } };
 }
 
-export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType) {
+export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType, callerRole?: string) {
   const report = await db('reports').where({ id: reportId }).first() as Record<string, unknown> | undefined;
   if (!report) throw new AppError(404, 'Report not found', 'REPORT_NOT_FOUND');
 
   // Block first: blockUser refuses admin targets, and a refused block must not leave the report marked resolved.
   if (dto.blockTarget && report['target_type'] === 'USER') {
-    await usersService.blockUser(report['target_id'] as string, adminId);
+    await usersService.blockUser(report['target_id'] as string, adminId, callerRole);
   }
 
   await db('reports').where({ id: reportId }).update({

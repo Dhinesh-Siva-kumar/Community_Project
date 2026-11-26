@@ -14,11 +14,14 @@ class ShellTab {
 
 /// An entry in the "More" sheet (a full-screen page pushed over the shell).
 class MoreItem {
-  const MoreItem(this.label, this.icon, this.path, {this.section = 'More'});
+  const MoreItem(this.label, this.icon, this.path, {this.section = 'More', this.superAdminOnly = false});
 
   final String label;
   final IconData icon;
   final String path;
+
+  /// Shown to Super Admins only (the server refuses Admins too).
+  final bool superAdminOnly;
 
   /// Heading the item is grouped under in the More sheet.
   final String section;
@@ -68,7 +71,7 @@ class NavConfig {
       MoreItem('Events', Icons.event_rounded, AppRoutes.adminEvents, section: 'Manage'),
       MoreItem('Students', Icons.school_rounded, AppRoutes.adminStudents, section: 'Manage'),
       MoreItem('Analytics', Icons.insights_rounded, AppRoutes.adminAnalytics, section: 'Insights & account'),
-      MoreItem('Audit Log', Icons.history_rounded, AppRoutes.adminAuditLog, section: 'Insights & account'),
+      MoreItem('Audit Log', Icons.history_rounded, AppRoutes.adminAuditLog, section: 'Insights & account', superAdminOnly: true),
       MoreItem('Profile', Icons.account_circle_rounded, AppRoutes.adminProfile, section: 'Insights & account'),
     ],
     profilePath: AppRoutes.adminProfile,

@@ -23,6 +23,9 @@ import type {
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
+import { whereUserName, whereEmail } from '../../common/user-lookup';
+import { toCsv } from '../../common/csv';
+import { eventStartInstantSql } from '../events/event-time';
 import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 
@@ -164,7 +167,11 @@ export async function updateProfile(userId: string, data: UpdateUserDtoType) {
   }
 
   const updateData: Record<string, unknown> = {};
-  if (data.userName !== undefined) updateData['user_name'] = data.userName;
+  if (data.userName !== undefined && data.userName !== currentUser?.user_name) {
+    const taken = await whereUserName(db('users'), data.userName).whereNot({ id: userId }).first();
+    if (taken) throw new AppError(409, 'Username is already taken', 'USERNAME_ALREADY_TAKEN');
+    updateData['user_name'] = data.userName;
+  }
   if (data.displayName !== undefined) updateData['display_name'] = data.displayName;
   if (data.whatsappNo !== undefined) updateData['whatsapp_no'] = data.whatsappNo;
   if (data.phoneNo !== undefined) {
@@ -176,7 +183,7 @@ export async function updateProfile(userId: string, data: UpdateUserDtoType) {
   }
   if (data.email !== undefined) {
     if (currentUser?.email) throw new AppError(400, 'Email address cannot be changed once set', 'EMAIL_ADDRESS_CHANGED_ONCE');
-    const taken = await db('users').where({ email: data.email }).whereNot({ id: userId }).first();
+    const taken = await whereEmail(db('users'), data.email).whereNot({ id: userId }).first();
     if (taken) throw new AppError(409, 'Email address is already in use by another account', 'EMAIL_ADDRESS_ALREADY_USE');
     updateData['email'] = data.email;
   }
@@ -249,7 +256,7 @@ export interface GetUsersOptions {
   limit:    number;
   search?:  string;
   role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN';
-  status?:  'active' | 'blocked' | 'trusted';
+  status?:  'active' | 'blocked' | 'deactivated' | 'trusted';
   joined?:  'today' | '7d' | '30d' | '90d';
   country?: string;
   sortBy?:  'name' | 'email' | 'joined' | 'role';
@@ -277,8 +284,10 @@ export async function getUsers(options: GetUsersOptions) {
       });
     }
     if (role) q.where({ role });
-    if (status === 'blocked') q.where({ is_blocked: true });
+    // Active / Blocked / Deactivated are disjoint, so the three stat cards add up to Total.
+    if (status === 'blocked') q.where({ is_blocked: true, is_active: true });
     else if (status === 'active') q.where({ is_blocked: false, is_active: true });
+    else if (status === 'deactivated') q.where({ is_active: false });
     else if (status === 'trusted') q.where({ is_trusted: true });
     if (country) q.where({ country });
     if (joined) {
@@ -304,11 +313,12 @@ export async function getUsers(options: GetUsersOptions) {
   applyFilters(countQuery);
 
   // Counts for stat cards (always un-filtered by user filters)
-  const [users, [{ total }], [{ active }], [{ blocked }], [{ trusted }], [{ adminCount }]] = await Promise.all([
+  const [users, [{ total }], [{ active }], [{ blocked }], [{ deactivated }], [{ trusted }], [{ adminCount }]] = await Promise.all([
     query.orderBy(USER_SORT_COLUMNS[sortBy], sortDir).limit(limit).offset(offset),
     countQuery,
     db('users').count({ active: '*' }).where({ is_blocked: false, is_active: true }),
-    db('users').count({ blocked: '*' }).where({ is_blocked: true }),
+    db('users').count({ blocked: '*' }).where({ is_blocked: true, is_active: true }),
+    db('users').count({ deactivated: '*' }).where({ is_active: false }),
     db('users').count({ trusted: '*' }).where({ is_trusted: true }),
     db('users').count({ adminCount: '*' }).whereIn('role', ['ADMIN', 'SUPER_ADMIN']),
   ]);
@@ -323,6 +333,7 @@ export async function getUsers(options: GetUsersOptions) {
       total:      Number(await db('users').count({ c: '*' }).then(r => (r[0] as any).c)),
       active:     Number(active),
       blocked:    Number(blocked),
+      deactivated: Number(deactivated),
       trusted:    Number(trusted),
       adminCount: Number(adminCount),
     },
@@ -614,11 +625,11 @@ export async function adminCreateUser(adminId: string, data: AdminCreateUserDtoT
     throw new AppError(403, 'Only a super admin can create admin accounts', 'FORBIDDEN_CREATE_ADMIN');
   }
 
-  const existing = await db('users').where({ user_name: data.userName }).first();
+  const existing = await whereUserName(db('users'), data.userName).first();
   if (existing) throw new AppError(409, 'Username is already taken', 'USERNAME_ALREADY_TAKEN_2');
 
   if (data.email) {
-    const emailTaken = await db('users').where({ email: data.email }).first();
+    const emailTaken = await whereEmail(db('users'), data.email).first();
     if (emailTaken) throw new AppError(409, 'Email is already in use', 'EMAIL_ALREADY_USE');
   }
 
@@ -988,6 +999,9 @@ export async function changeUserRole(adminId: string, userId: string, data: Chan
   // SUPER_ADMIN is seed-only and immutable via the API — on either side of this action.
   if (user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot change the role of a super admin', 'CHANGE_SUPER_ADMIN_ROLE');
   if (user.role === data.role) throw new AppError(409, `User already has the role ${data.role}`, 'ROLE_ALREADY_SET');
+  if (data.role === 'ADMIN' && !user.email) {
+    throw new AppError(400, 'Add an email address to this account before making it an admin', 'ADMIN_EMAIL_REQUIRED');
+  }
 
   const [updated] = await db('users').where({ id: userId })
     .update({ role: data.role, role_level: data.role === 'ADMIN' ? 100 : 1 })
@@ -1017,8 +1031,38 @@ export async function changeUserRole(adminId: string, userId: string, data: Chan
 // ---------------------------------------------------------------------------
 // Admin — audit log
 // ---------------------------------------------------------------------------
-export async function getAuditLogs(page: number, limit: number, action?: string, userId?: string) {
-  return listAuditLogs({ page, limit, action, targetUserId: userId });
+export async function getAuditLogs(
+  callerRole: string,
+  opts: { page: number; limit: number; action?: string; userId?: string; scope?: 'all' | 'admin' },
+) {
+  // Admins may read one user's history (the user drawer); the full trail is Super Admin only.
+  if (!opts.userId && callerRole !== 'SUPER_ADMIN') {
+    throw new AppError(403, 'Only a super admin can view the full audit log', 'FORBIDDEN_AUDIT_LOG');
+  }
+  return listAuditLogs({ page: opts.page, limit: opts.limit, action: opts.action, targetUserId: opts.userId, scope: opts.scope });
+}
+
+// ---------------------------------------------------------------------------
+// Super Admin — user data export (CSV). The export itself is audited.
+// ---------------------------------------------------------------------------
+export const USER_EXPORT_MAX_ROWS = 50_000;
+
+export async function exportUsers(adminId: string, options: Omit<GetUsersOptions, 'page' | 'limit'>) {
+  const { data, total } = await getUsers({ ...options, page: 1, limit: USER_EXPORT_MAX_ROWS });
+  const rows = data as any[];
+  const status = (u: any) => (u.isActive === false ? 'Deactivated' : u.isBlocked ? 'Blocked' : 'Active');
+  const csv = toCsv(
+    ['ID', 'Display name', 'Username', 'Email', 'Phone', 'Role', 'Status', 'Trusted', 'Country', 'Profile completion %', 'Joined (UTC)'],
+    rows.map((u) => [
+      u.id, u.displayName, u.userName, u.email ?? '', u.phoneNo ?? '', u.role, status(u),
+      u.isTrusted ? 'Yes' : 'No', u.country ?? '', u.profileCompletion,
+      u.createdAt ? new Date(u.createdAt).toISOString() : '',
+    ]),
+  );
+  await logAudit(adminId, 'USER_DATA_EXPORTED', {
+    rows: rows.length, total, filters: options,
+  }, 'users');
+  return csv;
 }
 
 // ---------------------------------------------------------------------------
@@ -1075,23 +1119,36 @@ export async function blockUser(userId: string, adminId?: string, callerRole?: s
   return { id: updated.id, email: updated.email, userName: updated.user_name, displayName: updated.display_name, isBlocked: updated.is_blocked };
 }
 
-export async function unblockUser(userId: string, adminId?: string) {
+export async function unblockUser(userId: string, adminId?: string, callerRole?: string) {
   const user = await db('users').where({ id: userId }).first() as UserRow | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
 
-  const [updated] = await db('users').where({ id: userId }).update({ is_blocked: false })
-    .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked']);
+  // Same tier rules as blockUser: an admin can't undo what was done to another admin.
+  if (user.role === 'SUPER_ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot change a super admin account', 'UNBLOCK_SUPER_ADMIN_ACCOUNT');
+  if (user.role === 'ADMIN' && callerRole !== 'SUPER_ADMIN') throw new AppError(403, 'Cannot unblock an admin account', 'UNBLOCK_ADMIN_ACCOUNT');
+
+  // Unblocking also restores a deactivated account (deactivation sets both flags),
+  // which is what the "can be reversed later" deactivation prompt promises.
+  const reactivated = user.is_active === false;
+  const [updated] = await db('users').where({ id: userId }).update({ is_blocked: false, is_active: true })
+    .returning(['id', 'email', 'user_name', 'display_name', 'is_blocked', 'is_active']);
 
   invalidateAccountState(userId);
-  if (adminId) await logAudit(adminId, 'USER_UNBLOCKED', { targetUser: user.user_name }, 'users', userId);
+  if (adminId) await logAudit(adminId, 'USER_UNBLOCKED', { targetUser: user.user_name, reactivated }, 'users', userId);
   await notificationsService.create(userId, 'USER_UNBLOCKED', 'Your account has been unblocked. Welcome back!');
 
-  return { id: updated.id, email: updated.email, userName: updated.user_name, displayName: updated.display_name, isBlocked: updated.is_blocked };
+  return { id: updated.id, email: updated.email, userName: updated.user_name, displayName: updated.display_name, isBlocked: updated.is_blocked, isActive: updated.is_active };
+}
+
+/** Trusted is a member badge only; staff accounts are outside it. */
+function assertTrustTarget(user: { role: string } | undefined): void {
+  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+  if (isAdminRole(user.role)) throw new AppError(400, 'Trusted status applies to member accounts only', 'TRUST_STAFF_ACCOUNT');
 }
 
 export async function trustUser(userId: string, adminId?: string) {
   const user = await db('users').where({ id: userId }).first();
-  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+  assertTrustTarget(user);
 
   const [updated] = await db('users').where({ id: userId }).update({ is_trusted: true })
     .returning(['id', 'email', 'user_name', 'display_name', 'is_trusted']);
@@ -1140,7 +1197,7 @@ export async function getDashboardStats(userId: string, role: string) {
       db('businesses').count({ total: '*' }),
       db('events').count({ total: '*' }),
       db('jobs').count({ total: '*' }),
-      db('users').where({ is_blocked: true }).count({ total: '*' }),
+      db('users').where({ is_blocked: true, is_active: true }).count({ total: '*' }),
       db('users').where({ verification_status: 'PENDING' }).count({ total: '*' }),
       db('businesses').where({ status: 'PENDING' }).count({ total: '*' }),
       db('jobs').where({ status: 'PENDING' }).count({ total: '*' }),
@@ -1263,8 +1320,11 @@ export async function getChartData(from?: string, to?: string) {
       .whereBetween('created_at', [startDate, endDate])
       .groupByRaw('DATE(created_at)')
       .orderBy('day'),
-    db('events').where('event_date', '>=', db.raw('NOW()')).count({ upcoming: '*' }),
-    db('events').where('event_date', '<',  db.raw('NOW()')).where('event_date', '>=', db.raw("NOW() - INTERVAL '30 days'")).count({ past: '*' }),
+    // Same start-instant rule as the events list (event time + timezone), so the
+    // dashboard and the Events page agree on what is upcoming.
+    db('events').whereRaw(`${eventStartInstantSql('')} >= NOW()`).count({ upcoming: '*' }),
+    db('events').whereRaw(`${eventStartInstantSql('')} < NOW()`)
+      .whereRaw(`${eventStartInstantSql('')} >= NOW() - INTERVAL '30 days'`).count({ past: '*' }),
     db('businesses').where({ is_active: true }).count({ active: '*' }),
     db('businesses').count({ total: '*' }),
     db('jobs').where({ is_active: true }).count({ active: '*' }),

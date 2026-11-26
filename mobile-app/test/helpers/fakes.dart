@@ -60,6 +60,15 @@ const testAdmin = AppUser(
   email: 'admin@example.com',
 );
 
+/// Super Admin: the only role that sees the full audit log and user export.
+const testSuperAdmin = AppUser(
+  id: 'sa1',
+  userName: 'chief',
+  displayName: 'Kavi Super',
+  role: 'SUPER_ADMIN',
+  email: 'superadmin@example.com',
+);
+
 /// Signed in from the start; logout just flips the state.
 class FakeAuthController extends AuthController {
   FakeAuthController(this.user);

@@ -158,6 +158,8 @@ export interface UserListResponse {
     total:      number;
     active:     number;
     blocked:    number;
+    /** Deactivated accounts; Active + Blocked + Deactivated = Total. */
+    deactivated: number;
     trusted:    number;
     adminCount: number;
   };
@@ -177,6 +179,7 @@ export interface AuditLog {
     displayName: string;
     userName:    string;
     avatar:      string | null;
+    role?:       string | null;
   } | null;
 }
 

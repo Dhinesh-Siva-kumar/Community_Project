@@ -11,6 +11,11 @@ export const CreateReportDto = z.object({
   targetId: z.string().uuid(),
   reason: z.enum(REPORT_REASONS),
   details: z.string().trim().max(500).optional(),
+}).superRefine((d, ctx) => {
+  // "Other" says nothing on its own, so the reporter must describe the problem.
+  if (d.reason === 'OTHER' && !d.details) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Please describe the problem when choosing "Other"' });
+  }
 });
 
 export const AdminListReportsQueryDto = z.object({

@@ -32,7 +32,7 @@ export interface UserFilterParams {
   limit?:   number;
   search?:  string;
   role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN' | '';
-  status?:  'active' | 'blocked' | 'trusted' | '';
+  status?:  'active' | 'blocked' | 'deactivated' | 'trusted' | '';
   joined?:  'today' | '7d' | '30d' | '90d' | '';
   country?: string;
   sortBy?:  'name' | 'email' | 'joined' | 'role';
@@ -210,7 +210,7 @@ export class UserService {
   }
 
   // ── Admin — audit & notifications ────────────────────────────────────────
-  getAuditLogs(params?: { page?: number; limit?: number; action?: string; userId?: string }): Observable<AuditLogResponse> {
+  getAuditLogs(params?: { page?: number; limit?: number; action?: string; userId?: string; scope?: 'all' | 'admin' }): Observable<AuditLogResponse> {
     return this.api.get<AuditLogResponse>('/users/audit-logs', params ?? {});
   }
 
@@ -218,23 +218,10 @@ export class UserService {
     return this.api.post<{ success: boolean; sent: number }>('/users/broadcast', payload);
   }
 
-  // ── Admin — export ────────────────────────────────────────────────────────
-  // Overall export: every user in the system, ignoring any active list
-  // filters. The listing endpoint caps `limit` at 100 per request, so this
-  // pages through everything and stitches the results back together.
-  private static readonly EXPORT_PAGE_SIZE = 100;
-
-  exportAllUsers(): Observable<User[]> {
-    return this.getUsers({ page: 1, limit: UserService.EXPORT_PAGE_SIZE }).pipe(
-      switchMap((first) => {
-        if (first.totalPages <= 1) return of(first.data);
-        const remainingPages = Array.from({ length: first.totalPages - 1 }, (_, i) =>
-          this.getUsers({ page: i + 2, limit: UserService.EXPORT_PAGE_SIZE }),
-        );
-        return forkJoin(remainingPages).pipe(
-          map((pages) => [...first.data, ...pages.flatMap((p) => p.data)]),
-        );
-      }),
-    );
+  // ── Super Admin — export ─────────────────────────────────────────────────
+  // Built and audited by the server (GET /users/export, Super Admin only);
+  // every user in the system, ignoring the table's current filters.
+  exportUsersCsv(): Observable<string> {
+    return this.api.getText('/users/export');
   }
 }

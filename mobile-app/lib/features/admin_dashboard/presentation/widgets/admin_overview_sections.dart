@@ -6,6 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_utils.dart';
+import '../../../../core/utils/roles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/async_section.dart';
 import '../../../../core/widgets/dashboard_hero.dart';
@@ -30,7 +31,7 @@ class AdminHero extends ConsumerWidget {
     return DashboardHero(
       name: user == null ? 'Admin' : firstName(user.displayName, user.userName),
       subtitle: tr("Here's how the community is doing today."),
-      badge: (user?.isSuperAdmin ?? false) ? tr('Super Admin') : tr('Administrator'),
+      badge: roleLabel(user?.role ?? 'ADMIN'),
       children: [
         if (stats != null) ...[
           const SizedBox(height: 12),

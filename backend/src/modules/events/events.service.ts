@@ -1,3 +1,4 @@
+import { eventStartInstantSql } from './event-time';
 import type { Knex } from 'knex';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
@@ -283,9 +284,7 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
   // comparison implicitly used and could disagree with the event's actual
   // timezone by several hours.
   if (status) {
-    const startInstant =
-      `((e.event_date AT TIME ZONE 'UTC')::date + COALESCE(NULLIF(e.event_time, '')::time, TIME '23:59:59')) ` +
-      `AT TIME ZONE COALESCE(NULLIF(e.timezone, ''), 'UTC')`;
+    const startInstant = eventStartInstantSql('e');
     const op = status === 'upcoming' ? '>=' : '<';
     query.andWhereRaw(`${startInstant} ${op} NOW()`);
     countQuery.andWhereRaw(`${startInstant} ${op} NOW()`);

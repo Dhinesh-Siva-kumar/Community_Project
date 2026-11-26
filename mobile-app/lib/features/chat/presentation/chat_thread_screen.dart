@@ -641,7 +641,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (reason == null || !mounted) return;
     String? details;
     if (reason == ReelReportReason.other) {
-      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'));
+      // The server requires a description for "Other".
+      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'), required: true);
       if (details == null || !mounted) return;
     }
     try {

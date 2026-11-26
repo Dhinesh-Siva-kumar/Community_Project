@@ -830,6 +830,15 @@ $_t:  0.2s ease;
 // Status / Role badges — rich colored chips (own bg/text/border per meaning),
 // the same vocabulary as .uc-chip-* on the Communities page. ADMIN gets its
 // own violet identity so it no longer reads as "danger" alongside Blocked.
+// Status + Trusted sit side by side; a real gap keeps them reading as two
+// labels ("Active" "Trusted"), never one run-together word.
+.um-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .um-badge {
   display: inline-flex;
   align-items: center;

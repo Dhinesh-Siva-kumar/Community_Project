@@ -43,9 +43,16 @@ export class ReportModalComponent {
     this.selectedReason.set(reason);
   }
 
+  /** "Other" needs a description (the API requires it too). */
+  canSubmit(): boolean {
+    const reason = this.selectedReason();
+    if (!reason) return false;
+    return reason !== 'OTHER' || this.details().trim().length > 0;
+  }
+
   onSubmit(): void {
     const reason = this.selectedReason();
-    if (!reason || this.submitting) return;
+    if (!reason || this.submitting || !this.canSubmit()) return;
     const details = this.details().trim();
     this.submit.emit({ reason, details: details || undefined });
   }

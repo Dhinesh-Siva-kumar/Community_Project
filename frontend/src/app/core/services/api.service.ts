@@ -19,6 +19,18 @@ export class ApiService {
     return this.http.get<T>(`${this.baseUrl}${path}`, { params: httpParams });
   }
 
+  /** GET a text body (e.g. a CSV export). */
+  getText(path: string, params: Record<string, any> = {}): Observable<string> {
+    let httpParams = new HttpParams();
+    Object.keys(params).forEach((key) => {
+      const value = params[key];
+      if (value !== null && value !== undefined && value !== '') {
+        httpParams = httpParams.set(key, value.toString());
+      }
+    });
+    return this.http.get(`${this.baseUrl}${path}`, { params: httpParams, responseType: 'text' });
+  }
+
   post<T>(path: string, body: object = {}): Observable<T> {
     return this.http.post<T>(`${this.baseUrl}${path}`, body);
   }

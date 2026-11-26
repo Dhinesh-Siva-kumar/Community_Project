@@ -1,6 +1,6 @@
 import { Component, Output, EventEmitter, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs';
 import { UserService, AdminCreateUserPayload } from '../../../../../core/services/user.service';
 import { AuthService } from '../../../../../core/services/auth.service';
@@ -8,6 +8,23 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { SearchableSelectComponent, SelectOption } from '../../../../../shared/components/searchable-select/searchable-select.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../../../../shared/directives/scroll-lock.directive';
+
+/** Upper, lower, digit and special character (Tamil letters count for both cases). */
+function strongPasswordValidator(c: AbstractControl): ValidationErrors | null {
+  const v: string = c.value || '';
+  if (!v) return null;
+  const ok = /[A-Z஀-௿]/.test(v) && /[a-z஀-௿]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9஀-௿]/.test(v);
+  return ok ? null : { weakPassword: true };
+}
+
+/** Mirrors AdminCreateUserDto: ADMIN needs an email, anyone needs email or phone. */
+function contactRequired(g: AbstractControl): ValidationErrors | null {
+  const email = (g.get('email')?.value || '').trim();
+  const phone = (g.get('phoneNo')?.value || '').trim();
+  if (g.get('role')?.value === 'ADMIN' && !email) return { adminEmailRequired: true };
+  if (!email && !phone) return { contactRequired: true };
+  return null;
+}
 
 @Component({
   selector: 'app-add-user-drawer',
@@ -46,14 +63,16 @@ export class AddUserDrawerComponent implements OnInit {
   ngOnInit(): void {
     this.form = this.fb.group({
       displayName: ['', [Validators.required, Validators.minLength(2)]],
-      userName:    ['', [Validators.required, Validators.minLength(3), Validators.pattern(/^[a-zA-Z0-9_]+$/)]],
+      // Same rule as the backend (common/user-lookup.ts usernameSchema).
+      userName:    ['', [Validators.required, Validators.minLength(3), Validators.maxLength(20), Validators.pattern(/^[a-zA-Z0-9_஀-௿]+$/)]],
       email:       ['', [Validators.email]],
-      phoneNo:     [''],
-      password:    ['', [Validators.required, Validators.minLength(8)]],
+      phoneNo:     ['', [Validators.minLength(6), Validators.maxLength(20)]],
+      // Same policy as registration (backend common/password.ts).
+      password:    ['', [Validators.required, Validators.minLength(8), Validators.maxLength(64), strongPasswordValidator]],
       confirmPassword: ['', Validators.required],
       countryId:   [null],
       role:        ['USER'],
-    }, { validators: this.passwordsMatch });
+    }, { validators: [this.passwordsMatch, contactRequired] });
 
     // Debounced username check
     this.form.get('userName')!.valueChanges.pipe(
@@ -66,8 +85,9 @@ export class AddUserDrawerComponent implements OnInit {
       }),
     ).subscribe((res: any) => {
       if (res === null) return;
-      this.usernameState.set(res?.exist ? 'taken' : 'available');
-      if (res?.exist === true) {
+      // The API answers { exists }; usernames are case-insensitive server-side.
+      this.usernameState.set(res?.exists ? 'taken' : 'available');
+      if (res?.exists === true) {
         this.form.get('userName')!.setErrors({ taken: true });
       }
     });
@@ -76,6 +96,11 @@ export class AddUserDrawerComponent implements OnInit {
       next: (data: any) => this.countries.set(data?.data || []),
       error: () => {},
     });
+  }
+
+  /** Admin accounts need an email; member accounts need an email or a phone. */
+  emailRequired(): boolean {
+    return this.form.get('role')?.value === 'ADMIN';
   }
 
   private passwordsMatch(g: AbstractControl) {
