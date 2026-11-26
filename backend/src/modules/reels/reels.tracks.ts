@@ -6,6 +6,7 @@ import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
 import { deleteTrackFile, trackPath, trackUrl } from '../../services/reel-storage.service';
 import { CreateReelTrackDto, UpdateReelTrackDto } from './reels.dto';
+import { REEL_TRACK_ARTIST_PLACEHOLDERS } from './reels.constants';
 
 type Row = Record<string, unknown>;
 
@@ -38,6 +39,9 @@ function probeAudioMs(file: string): Promise<number> {
   });
 }
 
+const isPlaceholderArtist = (artist: unknown): boolean =>
+  (REEL_TRACK_ARTIST_PLACEHOLDERS as readonly string[]).includes(String(artist ?? '').trim().toLowerCase());
+
 function format(row: Row, admin: boolean) {
   return {
     id: row['id'],
@@ -47,20 +51,45 @@ function format(row: Row, admin: boolean) {
     credit: row['credit'] ?? null,
     durationMs: row['duration_ms'],
     url: trackUrl(row['file_name'] as string),
-    ...(admin ? { isActive: !!row['is_active'], createdAt: row['created_at'] } : {}),
+    ...(admin
+      ? {
+          isActive: !!row['is_active'],
+          createdAt: row['created_at'],
+          source: row['source'] ?? null,
+          licenceType: row['licence_type'] ?? null,
+          addedBy: row['added_by_id'] ? { id: row['added_by_id'], displayName: row['added_by_name'] ?? null } : null,
+          needsLicenceInfo: !row['source'] || !row['licence_type'] || isPlaceholderArtist(row['artist']),
+        }
+      : {}),
   };
 }
 
 export async function listTracks(opts: { q?: string; mood?: string; admin: boolean }) {
-  const query = db('reel_tracks').whereNull('deleted_at').orderBy('title', 'asc');
-  if (!opts.admin) query.where({ is_active: true });
-  if (opts.mood) query.where({ mood: opts.mood });
+  const query = db('reel_tracks as rt').whereNull('rt.deleted_at').orderBy('rt.title', 'asc');
+  if (opts.admin) {
+    query
+      .leftJoin('users as au', 'rt.created_by', 'au.id')
+      .select('rt.*', 'au.id as added_by_id', 'au.display_name as added_by_name');
+  } else {
+    query.select('rt.*').where({ 'rt.is_active': true });
+  }
+  if (opts.mood) query.where({ 'rt.mood': opts.mood });
   if (opts.q) {
     const like = `%${opts.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    query.where((b) => b.whereILike('title', like).orWhereILike('artist', like));
+    query.where((b) => b.whereILike('rt.title', like).orWhereILike('rt.artist', like));
   }
   const rows = (await query.limit(300)) as Row[];
   return rows.map((r) => format(r, opts.admin));
+}
+
+async function loadTrackWithAddedBy(id: string): Promise<Row> {
+  const row = (await db('reel_tracks as rt')
+    .leftJoin('users as au', 'rt.created_by', 'au.id')
+    .where('rt.id', id)
+    .select('rt.*', 'au.id as added_by_id', 'au.display_name as added_by_name')
+    .first()) as Row | undefined;
+  if (!row) throw NOT_FOUND();
+  return row;
 }
 
 /** Loads a track a member may attach to a reel. */
@@ -82,13 +111,16 @@ export async function createTrack(adminId: string, file: Express.Multer.File, bo
         artist: data.artist,
         mood: data.mood ?? null,
         credit: data.credit ?? null,
+        source: data.source,
+        licence_type: data.licenceType,
         duration_ms: durationMs,
         file_name: file.filename,
         created_by: adminId,
       })
       .returning('*');
-    await logAudit(adminId, 'REEL_TRACK_CREATED', { title: data.title, artist: data.artist }, 'reel_tracks', String((row as Row)['id']));
-    return format(row as Row, true);
+    const id = String((row as Row)['id']);
+    await logAudit(adminId, 'REEL_TRACK_CREATED', { title: data.title, artist: data.artist, licenceType: data.licenceType }, 'reel_tracks', id);
+    return format(await loadTrackWithAddedBy(id), true);
   } catch (err) {
     deleteTrackFile(file.filename);
     throw err;
@@ -97,16 +129,27 @@ export async function createTrack(adminId: string, file: Express.Multer.File, bo
 
 export async function updateTrack(adminId: string, id: string, body: unknown) {
   const data = UpdateReelTrackDto.parse(body ?? {});
+  const existing = (await db('reel_tracks').where({ id }).whereNull('deleted_at').first()) as Row | undefined;
+  if (!existing) throw NOT_FOUND();
+
+  const finalSource = data.source !== undefined ? data.source : existing['source'];
+  const finalLicenceType = data.licenceType !== undefined ? data.licenceType : existing['licence_type'];
+  if (!finalSource || !finalLicenceType) {
+    throw new AppError(400, 'Source and licence type are required', 'REEL_TRACK_LICENCE_REQUIRED');
+  }
+
   const patch: Row = { updated_at: db.fn.now() };
   if (data.title !== undefined) patch['title'] = data.title;
   if (data.artist !== undefined) patch['artist'] = data.artist;
   if (data.mood !== undefined) patch['mood'] = data.mood;
   if (data.credit !== undefined) patch['credit'] = data.credit;
+  if (data.source !== undefined) patch['source'] = data.source;
+  if (data.licenceType !== undefined) patch['licence_type'] = data.licenceType;
   if (data.isActive !== undefined) patch['is_active'] = data.isActive;
   const [row] = await db('reel_tracks').where({ id }).whereNull('deleted_at').update(patch).returning('*');
   if (!row) throw NOT_FOUND();
-  await logAudit(adminId, 'REEL_TRACK_UPDATED', data as Record<string, unknown>, 'reel_tracks', id);
-  return format(row as Row, true);
+  await logAudit(adminId, 'REEL_TRACK_UPDATED', { ...data, licenceType: finalLicenceType } as Record<string, unknown>, 'reel_tracks', id);
+  return format(await loadTrackWithAddedBy(id), true);
 }
 
 /**

@@ -14,6 +14,7 @@ import '../../data/admin_reels_repository.dart';
 import '../../domain/reel.dart';
 import '../widgets/reel_page.dart' show compactCount;
 import 'admin_reels_screen.dart';
+import 'reel_reports_sheet.dart';
 
 /// One reel for an admin: plays it (private and pending reels included, via
 /// the signed link the server gives admins), shows its details and offers
@@ -70,6 +71,19 @@ class _AdminReelPreviewScreenState extends ConsumerState<AdminReelPreviewScreen>
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
+    if (result.removed) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+    setState(() {
+      _reel = result.reel;
+      _changed = true;
+    });
+  }
+
+  Future<void> _openReports() async {
+    final result = await showReelReportsSheet(context, AdminReel(reel: _reel, pendingReports: widget.item.pendingReports));
+    if (result == null || !mounted) return;
     if (result.removed) {
       Navigator.of(context).pop(result);
       return;
@@ -164,11 +178,15 @@ class _AdminReelPreviewScreenState extends ConsumerState<AdminReelPreviewScreen>
               Text(r.isPublic ? tr('Public') : tr('Only me'), style: theme.textTheme.labelMedium),
               if (r.isFeatured) Text('★ ${tr('Featured')}', style: theme.textTheme.labelMedium),
               if (widget.item.pendingReports > 0)
-                Text(
-                  widget.item.pendingReports == 1
-                      ? tr('1 open report')
-                      : tr('{n} open reports').replaceAll('{n}', '${widget.item.pendingReports}'),
-                  style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.error),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: _openReports,
+                  child: Text(
+                    widget.item.pendingReports == 1
+                        ? tr('1 open report')
+                        : tr('{n} open reports').replaceAll('{n}', '${widget.item.pendingReports}'),
+                    style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.error, decoration: TextDecoration.underline),
+                  ),
                 ),
             ]),
             if (r.rejectionReason != null && r.rejectionReason!.trim().isNotEmpty) ...[

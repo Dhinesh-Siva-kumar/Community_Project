@@ -832,7 +832,7 @@
       "DATE_RANGE_TOO_LARGE": "That date range is too large. Please choose a shorter period.",
       "CATEGORY_IN_USE": "This category cannot be deleted while businesses are still using it.",
       "OTP_VERIFICATION_FAILED": "That OTP could not be verified. Please request a new one.",
-      "UPLOAD_LIMIT_FILE_SIZE": "Image size is too large. Please upload a smaller image.",
+      "UPLOAD_LIMIT_FILE_SIZE": "This file is too large to upload.",
       "UPLOAD_LIMIT_FILE_COUNT": "Too many files in one upload.",
       "UPLOAD_INVALID_TYPE": "That file type is not supported.",
       "POST_MEDIA_CONFLICT": "A post can have either images or a video, not both.",
@@ -2779,6 +2779,13 @@
       "failed": "Something went wrong. Please try again.",
       "blockedMembers": "Blocked members",
       "noBlockedMembers": "You haven't blocked anyone."
+    },
+    "writing": {
+      "fixGrammar": "Fix grammar",
+      "corrected": "Grammar fixed.",
+      "undo": "Undo",
+      "noChanges": "No changes needed.",
+      "unavailable": "Grammar check is unavailable right now. Please try again."
     }
   },
   "user": {
@@ -4364,7 +4371,7 @@
         "statTracks": "Tracks",
         "statActive": "Available to members",
         "statLength": "Total length",
-        "statMoods": "Moods",
+        "statMoods": "Mood tags",
         "tracksTitle": "Tracks",
         "sortLabel": "Sort tracks",
         "sort": {
@@ -4416,7 +4423,23 @@
         "remove": "Remove",
         "added": "Track added",
         "addFailed": "Could not add the track. Check the file is audio between 5 seconds and 10 minutes.",
-        "removed": "Track removed"
+        "removed": "Track removed",
+        "source": "Source / provider",
+        "sourceExample": "e.g. Epidemic Sound, Artlist, original recording",
+        "sourceRequired": "Source / provider is required",
+        "licenceType": "Licence type",
+        "licenceTypeRequired": "Choose a licence type",
+        "licenceTypes": {
+          "ORIGINAL": "Original recording",
+          "ROYALTY_FREE": "Royalty-free",
+          "CC_BY": "CC BY (attribution)",
+          "PURCHASED": "Purchased"
+        },
+        "creditRequiredForCcBy": "A licence credit is required for CC BY tracks.",
+        "needsLicenceInfo": "Needs licence info",
+        "filterNeedsLicence": "Needs licence info",
+        "addedBy": "Added by {{name}}",
+        "dateAdded": "Date added"
       },
       "categories": {
         "statTotal": "Categories",
@@ -4468,7 +4491,7 @@
         "hide": "Reason for hiding (shown to the creator)",
         "remove": "Reason for removing (shown to the creator)"
       },
-      "reasonPlaceholder": "Optional",
+      "reasonPlaceholder": "Explain why",
       "action": {
         "approve": "Approve",
         "reject": "Reject",
@@ -4492,6 +4515,24 @@
         "removed": "Reel removed",
         "invalidState": "This reel has changed since the page loaded. The list has been refreshed.",
         "failed": "That didn't work. Please try again."
+      },
+      "count": {
+        "views": "Views",
+        "likes": "Likes",
+        "comments": "Comments",
+        "shares": "Shares",
+        "saves": "Saves"
+      },
+      "reasonTooShort": "A reason must be at least 3 characters.",
+      "reportsPanel": {
+        "title": "Reports",
+        "openCount": "{{count}} open report(s)",
+        "empty": "No reports on this reel.",
+        "filedBy": "Filed by {{name}}",
+        "resolvedBy": "Resolved by {{name}}",
+        "toastReviewed": "Report marked as reviewed.",
+        "toastDismissed": "Report dismissed.",
+        "toastFailed": "Could not update the report."
       }
     },
     "students": {

@@ -604,9 +604,11 @@
             class="cd-compose-textarea"
             formControlName="content"
             rows="3"
+            spellcheck="true"
             [attr.maxlength]="postContentMaxLength"
             [placeholder]="'shared.communityDetail.whatSMind' | translate"
             [class.is-invalid]="postForm.get('content')?.touched && postForm.get('content')?.invalid"
+            (input)="postGrammarUndo.set(null); postGrammarError.set(null); postGrammarNoChange.set(false)"
           ></textarea>
           <div class="cd-input-meta-row">
             <button type="button" class="cd-emoji-btn" (click)="$event.stopPropagation(); postEmojiOpen.set(!postEmojiOpen())"
@@ -618,8 +620,19 @@
                 <app-emoji-picker (pick)="addPostEmoji($event)" (closed)="postEmojiOpen.set(false)" />
               </div>
             }
+            <button type="button" class="cd-emoji-btn" (click)="fixPostGrammar()" [disabled]="!postForm.get('content')?.value?.trim() || fixingPostGrammar()"
+              [attr.aria-label]="'shared.writing.fixGrammar' | translate" [attr.title]="'shared.writing.fixGrammar' | translate">
+              @if (fixingPostGrammar()) { <span class="cd-grammar-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-magic" aria-hidden="true"></i> }
+            </button>
             <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
           </div>
+          @if (postGrammarUndo()) {
+            <div class="small mt-1">{{ 'shared.writing.corrected' | translate }} <button type="button" class="cd-grammar-undo" (click)="undoPostGrammar()">{{ 'shared.writing.undo' | translate }}</button></div>
+          } @else if (postGrammarNoChange()) {
+            <div class="small mt-1">{{ 'shared.writing.noChanges' | translate }}</div>
+          } @else if (postGrammarError()) {
+            <div class="text-danger small mt-1">{{ postGrammarError()! | translate }}</div>
+          }
           @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
             <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
           }

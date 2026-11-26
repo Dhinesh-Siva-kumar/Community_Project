@@ -1391,7 +1391,8 @@ export interface MyReelsResponse extends PaginatedResponse<Reel> {
 
 export interface ReelAdminStats {
   byStatus: Partial<Record<ReelStatus, number>>;
-  totals: { views: number; likes: number; comments: number; shares: number };
+  total: number;
+  totals: { views: number; likes: number; comments: number; shares: number; saves: number };
   uploadsLast7Days: number;
   pendingReports: number;
   processingFailuresLast7Days: number;
@@ -1427,6 +1428,8 @@ export interface ReelUploadOptions {
   rightsConfirmed: true;
 }
 
+export type ReelTrackLicenceType = 'ORIGINAL' | 'ROYALTY_FREE' | 'CC_BY' | 'PURCHASED';
+
 /** A licensed track in the admin-curated music library. */
 export interface ReelTrack {
   id: string;
@@ -1438,6 +1441,12 @@ export interface ReelTrack {
   url: string;
   isActive?: boolean;
   createdAt?: string;
+  /** Admin view only. */
+  source?: string | null;
+  licenceType?: ReelTrackLicenceType | null;
+  addedBy?: { id: string; displayName: string | null } | null;
+  /** True when source/licenceType are missing, or the artist is a placeholder like "Unknown". */
+  needsLicenceInfo?: boolean;
 }
 
 export interface ReelUpdate {

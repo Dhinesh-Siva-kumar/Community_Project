@@ -156,9 +156,9 @@ export class AdminReportsComponent implements OnInit, OnDestroy {
   viewTarget(report: Report): void {
     const base = this.viewRoute(report);
     if (!base) return;
-    // Reels have no per-id admin route: open the moderation page filtered to reported reels.
+    // Reels open directly to this reel's own card with its reports drawer.
     if (report.targetType === 'REEL') {
-      this.router.navigate([base], { queryParams: { reported: 'true' } });
+      this.router.navigate([base], { queryParams: { reel: report.targetId } });
       return;
     }
     this.router.navigate([base, report.targetId]);

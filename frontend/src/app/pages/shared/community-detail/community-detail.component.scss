@@ -1642,6 +1642,37 @@
   cursor: pointer;
 
   &:hover { color: $color-stone-800; }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+
+    &:hover { color: $color-stone-400; }
+  }
+}
+
+.cd-grammar-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: cd-grammar-spin 0.7s linear infinite;
+}
+
+@keyframes cd-grammar-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cd-grammar-undo {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: $color-primary-dark;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .cd-emoji-pop {

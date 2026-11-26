@@ -708,6 +708,17 @@ button.adr__stat {
     background: $color-error-bg;
     color: $color-danger-text;
   }
+
+  &--clickable {
+    border: none;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+      filter: brightness(0.94);
+    }
+  }
 }
 
 .adr__caption {
@@ -838,6 +849,12 @@ button.adr__stat {
   .adr__actions {
     padding-top: 8px;
   }
+}
+
+.adr__reason-hint {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: $color-danger-text;
 }
 
 .adr__card--sk {

@@ -13,7 +13,7 @@ import '../../../../core/utils/media_url.dart';
 import '../../../../core/widgets/async_section.dart';
 import '../../../../core/widgets/reason_dialog.dart';
 import '../../data/admin_reels_repository.dart';
-import 'admin_reels_screen.dart' show formatReelDuration;
+import 'admin_reels_screen.dart' show adminDate, formatReelDuration;
 
 final adminTracksProvider = FutureProvider.autoDispose<List<AdminTrack>>(
   (ref) => ref.watch(adminReelsRepositoryProvider).tracks(),
@@ -90,6 +90,8 @@ class _AdminReelMusicTabState extends ConsumerState<AdminReelMusicTab> {
             artist: saved.artist,
             mood: saved.mood,
             credit: saved.credit,
+            source: saved.source,
+            licenceType: saved.licenceType,
           );
       if (mounted) context.showSnack(tr('Track updated'));
     });
@@ -193,16 +195,42 @@ class _AdminReelMusicTabState extends ConsumerState<AdminReelMusicTab> {
                             color: t.isActive ? null : theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        subtitle: Text(
-                          [
-                            t.track.artist,
-                            if (t.track.durationMs > 0) formatReelDuration(t.track.durationMs),
-                            ?t.track.mood,
-                            if (!t.isActive) tr('Off'),
-                          ].join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            [
+                              t.track.artist,
+                              if (t.track.durationMs > 0) formatReelDuration(t.track.durationMs),
+                              ?t.track.mood,
+                              if (!t.isActive) tr('Off'),
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (t.licenceType != null || t.needsLicenceInfo)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Wrap(spacing: 6, runSpacing: 4, children: [
+                                if (t.licenceType != null)
+                                  _Pill(label: tr(t.licenceType!.label)),
+                                if (t.needsLicenceInfo)
+                                  _Pill(label: tr('Needs licence info'), danger: true),
+                              ]),
+                            ),
+                          if (t.source != null || t.addedBy != null || t.createdAt != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                [
+                                  ?t.source,
+                                  if (t.addedBy != null) tr('Added by {name}').replaceAll('{name}', t.addedBy!.displayName ?? '—'),
+                                  if (t.createdAt != null) adminDate(t.createdAt!),
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                        ]),
                         trailing: _busy.contains(t.track.id)
                             ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                             : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -234,7 +262,36 @@ class _AdminReelMusicTabState extends ConsumerState<AdminReelMusicTab> {
   }
 }
 
-typedef _TrackFields = ({String title, String artist, String mood, String credit});
+typedef _TrackFields = ({String title, String artist, String mood, String credit, String source, ReelTrackLicenceType licenceType});
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, this.danger = false});
+
+  final String label;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: danger ? scheme.errorContainer : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: danger ? scheme.onErrorContainer : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _TrackDialog extends StatefulWidget {
   const _TrackDialog({required this.existing});
@@ -251,10 +308,18 @@ class _TrackDialogState extends State<_TrackDialog> {
   late final _artist = TextEditingController(text: widget.existing.track.artist);
   late final _mood = TextEditingController(text: widget.existing.track.mood ?? '');
   late final _credit = TextEditingController(text: widget.existing.track.credit ?? '');
+  late final _source = TextEditingController(text: widget.existing.source ?? '');
+  ReelTrackLicenceType? _licenceType;
+
+  @override
+  void initState() {
+    super.initState();
+    _licenceType = widget.existing.licenceType;
+  }
 
   @override
   void dispose() {
-    for (final c in [_title, _artist, _mood, _credit]) {
+    for (final c in [_title, _artist, _mood, _credit, _source]) {
       c.dispose();
     }
     super.dispose();
@@ -265,18 +330,32 @@ class _TrackDialogState extends State<_TrackDialog> {
         title: Text(tr('Edit track')),
         content: Form(
           key: _form,
-          child: SingleChildScrollView(child: _TrackFieldsColumn(title: _title, artist: _artist, mood: _mood, credit: _credit)),
+          child: SingleChildScrollView(
+            child: _TrackFieldsColumn(
+              title: _title,
+              artist: _artist,
+              mood: _mood,
+              credit: _credit,
+              source: _source,
+              licenceType: _licenceType,
+              onLicenceType: (v) => setState(() => _licenceType = v),
+            ),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Cancel'))),
           FilledButton(
             onPressed: () {
-              if (!_form.currentState!.validate()) return;
+              final licenceType = _licenceType;
+              if (!_form.currentState!.validate() || licenceType == null) return;
+              if (licenceType == ReelTrackLicenceType.ccBy && _credit.text.trim().isEmpty) return;
               Navigator.of(context).pop((
                 title: _title.text.trim(),
                 artist: _artist.text.trim(),
                 mood: _mood.text.trim(),
                 credit: _credit.text.trim(),
+                source: _source.text.trim(),
+                licenceType: licenceType,
               ));
             },
             child: Text(tr('Save')),
@@ -286,9 +365,19 @@ class _TrackDialogState extends State<_TrackDialog> {
 }
 
 class _TrackFieldsColumn extends StatelessWidget {
-  const _TrackFieldsColumn({required this.title, required this.artist, required this.mood, required this.credit});
+  const _TrackFieldsColumn({
+    required this.title,
+    required this.artist,
+    required this.mood,
+    required this.credit,
+    required this.source,
+    required this.licenceType,
+    required this.onLicenceType,
+  });
 
-  final TextEditingController title, artist, mood, credit;
+  final TextEditingController title, artist, mood, credit, source;
+  final ReelTrackLicenceType? licenceType;
+  final ValueChanged<ReelTrackLicenceType?> onLicenceType;
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -313,15 +402,33 @@ class _TrackFieldsColumn extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextFormField(
+          controller: source,
+          maxLength: 200,
+          decoration: InputDecoration(labelText: tr('Source / provider'), hintText: tr('e.g. Epidemic Sound, Artlist, original recording'), counterText: ''),
+          validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null,
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<ReelTrackLicenceType>(
+          initialValue: licenceType,
+          decoration: InputDecoration(labelText: tr('Licence type')),
+          items: [for (final t in ReelTrackLicenceType.values) DropdownMenuItem(value: t, child: Text(tr(t.label)))],
+          onChanged: onLicenceType,
+          validator: (v) => v == null ? tr('Required') : null,
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
           controller: credit,
           maxLength: 400,
           minLines: 1,
           maxLines: 3,
           decoration: InputDecoration(
-            labelText: tr('Licence credit (optional)'),
+            labelText: licenceType == ReelTrackLicenceType.ccBy ? tr('Licence credit') : tr('Licence credit (optional)'),
             hintText: tr('Shown on reels that use it, e.g. for Creative Commons tracks'),
             counterText: '',
           ),
+          validator: (v) => licenceType == ReelTrackLicenceType.ccBy && (v ?? '').trim().isEmpty
+              ? tr('A licence credit is required for CC BY tracks.')
+              : null,
         ),
       ]);
 }
@@ -340,6 +447,8 @@ class _AddTrackScreenState extends ConsumerState<_AddTrackScreen> {
   final _artist = TextEditingController();
   final _mood = TextEditingController();
   final _credit = TextEditingController();
+  final _source = TextEditingController();
+  ReelTrackLicenceType? _licenceType;
   PlatformFile? _file;
   bool _licensed = false;
   bool _saving = false;
@@ -347,7 +456,7 @@ class _AddTrackScreenState extends ConsumerState<_AddTrackScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _artist, _mood, _credit]) {
+    for (final c in [_title, _artist, _mood, _credit, _source]) {
       c.dispose();
     }
     super.dispose();
@@ -381,7 +490,9 @@ class _AddTrackScreenState extends ConsumerState<_AddTrackScreen> {
       setState(() => _error = tr('Choose an audio file first.'));
       return;
     }
-    if (!_form.currentState!.validate()) return;
+    final licenceType = _licenceType;
+    if (!_form.currentState!.validate() || licenceType == null) return;
+    if (licenceType == ReelTrackLicenceType.ccBy && _credit.text.trim().isEmpty) return;
     if (!_licensed) {
       setState(() => _error = tr('Please confirm you hold a licence for this track.'));
       return;
@@ -399,6 +510,8 @@ class _AddTrackScreenState extends ConsumerState<_AddTrackScreen> {
             artist: _artist.text,
             mood: _mood.text,
             credit: _credit.text,
+            source: _source.text,
+            licenceType: licenceType,
           );
       if (!mounted) return;
       context.showSnack(tr('Track added'));
@@ -427,7 +540,15 @@ class _AddTrackScreenState extends ConsumerState<_AddTrackScreen> {
             const SizedBox(height: 4),
             Text(tr('MP3, M4A, AAC, WAV or OGG · up to 25 MB'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 16),
-            _TrackFieldsColumn(title: _title, artist: _artist, mood: _mood, credit: _credit),
+            _TrackFieldsColumn(
+              title: _title,
+              artist: _artist,
+              mood: _mood,
+              credit: _credit,
+              source: _source,
+              licenceType: _licenceType,
+              onLicenceType: (v) => setState(() => _licenceType = v),
+            ),
             const SizedBox(height: 8),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,

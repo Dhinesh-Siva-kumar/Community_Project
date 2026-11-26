@@ -16,6 +16,7 @@ import {
   PaginationQueryDto,
   PublishReelDto,
   RecordViewDto,
+  RequiredModerationReasonDto,
   SearchReelsQueryDto,
   UpdateReelCategoryDto,
   UpdateReelDto,
@@ -264,7 +265,7 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 
 export async function hide(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { reason } = ModerationReasonDto.parse(req.body ?? {});
+    const { reason } = RequiredModerationReasonDto.parse(req.body ?? {});
     res.json(await reelsService.hide(idOf(req), req.user!.sub, reason));
   } catch (err) { next(err); }
 }

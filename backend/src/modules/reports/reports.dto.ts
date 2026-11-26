@@ -23,6 +23,7 @@ export const AdminListReportsQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(REPORT_STATUSES).optional(),
   targetType: z.enum(REPORT_TARGET_TYPES).optional(),
+  targetId: z.string().uuid().optional(),
   reason: z.enum(REPORT_REASONS).optional(),
   search: z.string().trim().optional(),
 });

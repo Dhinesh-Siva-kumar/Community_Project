@@ -89,6 +89,10 @@ class _ReelDetailsFormState extends ConsumerState<ReelDetailsForm> {
   Future<void> _submit({required bool publish}) async {
     _commitTag();
     if (_tagError != null || _busy != null) return;
+    if (_public && _categoryId == null) {
+      setState(() => _triedPublish = true);
+      return;
+    }
     if (publish) {
       setState(() => _triedPublish = true);
       if (!_rights) return;
@@ -160,9 +164,12 @@ class _ReelDetailsFormState extends ConsumerState<ReelDetailsForm> {
           error: (_, _) => const SizedBox.shrink(),
           data: (list) => DropdownButtonFormField<int?>(
             initialValue: list.any((c) => c.id == _categoryId) ? _categoryId : null,
-            decoration: InputDecoration(labelText: tr('Category')),
+            decoration: InputDecoration(
+              labelText: _public ? tr('Category *') : tr('Category'),
+              errorText: _triedPublish && _public && _categoryId == null ? tr('A category is required for public reels.') : null,
+            ),
             items: [
-              DropdownMenuItem<int?>(value: null, child: Text(tr('No category'))),
+              if (!_public) DropdownMenuItem<int?>(value: null, child: Text(tr('No category'))),
               for (final c in list) DropdownMenuItem<int?>(value: c.id, child: Text(c.name)),
             ],
             onChanged: (v) => setState(() => _categoryId = v),

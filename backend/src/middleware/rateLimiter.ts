@@ -110,6 +110,17 @@ export const translationLimiter = rateLimit({
 // only FAILED attempts, per account identifier AND per IP, over 15 minutes, so
 // one attacker can't spray passwords at an account from many requests, and a
 // shared IP doesn't lock out unrelated users who log in successfully.
+// Same cost rationale as translationLimiter: one OpenAI call per request,
+// keyed per user. 30/10min is enough for a comment or a post box, not a bot.
+export const writingLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.sub ?? req.ip ?? 'unknown',
+  message: { statusCode: 429, message: 'Too many grammar check requests, please try again later.' },
+});
+
 export const credentialLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,

@@ -12,6 +12,7 @@ import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { LocalizedDatePipe } from '../../../shared/pipes/localized-date.pipe';
 import { AdminReelCategoriesComponent } from './admin-reel-categories.component';
 import { AdminReelMusicComponent } from './admin-reel-music.component';
+import { ReelReportsPanelComponent } from './reel-reports-panel/reel-reports-panel.component';
 
 type StatusFilter = ReelStatus | 'ALL';
 /** Actions that ask the admin for an (optional) reason before running. */
@@ -45,7 +46,7 @@ interface StatCard {
 @Component({
   selector: 'app-admin-reels',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, RouterLink],
+  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, ReelReportsPanelComponent, RouterLink],
   templateUrl: './admin-reels.component.html',
   styleUrls: ['./admin-reels.component.scss'],
 })
@@ -86,6 +87,10 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   reasonFor = signal<{ reel: Reel; action: ReasonAction } | null>(null);
   reasonText = signal('');
 
+  /** Deep link: /admin/reels?reel=<id> filters the list to that reel and opens its reports drawer. */
+  reelFilterId = signal<string | null>(null);
+  reportsFor = signal<Reel | null>(null);
+
   /** Placeholder cards while a page loads. */
   readonly skeletons = [1, 2, 3, 4];
 
@@ -111,20 +116,52 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
       const view = params.get('view') as AdminReelsView | null;
       this.view.set(view && VIEWS.includes(view) ? view : 'reels');
     });
-    // Deep link from Reported Content: /admin/reels?reported=true
-    if (this.route.snapshot.queryParamMap.get('reported') === 'true') {
+
+    const params = this.route.snapshot.queryParamMap;
+    const reelId = params.get('reel');
+    const statusParam = params.get('status') as StatusFilter | null;
+    let explicitStatus = false;
+
+    if (reelId) {
+      // Deep link from the Reported Content page: show just this reel and
+      // open its reports drawer once it has loaded.
+      this.reelFilterId.set(reelId);
+      this.status.set('ALL');
+      explicitStatus = true;
+    } else if (statusParam && this.statuses.includes(statusParam)) {
+      this.status.set(statusParam);
+      explicitStatus = true;
+    } else if (params.get('reported') === 'true') {
+      // Deep link from Reported Content: /admin/reels?reported=true
       this.reportedOnly.set(true);
       this.status.set('ALL');
+      explicitStatus = true;
     }
+
     this.reelService.loadConfig().subscribe((config) => {
       this.enabled.set(!!config?.enabled);
       if (!config?.enabled) {
         this.loading.set(false);
         return;
       }
-      this.loadStats();
       this.loadCategories();
-      this.load(1);
+      if (explicitStatus) {
+        this.loadStats();
+        this.load(1);
+      } else {
+        // No explicit tab requested: default to Pending while there's a
+        // queue, otherwise land on All rather than an empty Pending tab.
+        this.reelService.adminStats().subscribe({
+          next: (stats) => {
+            this.stats.set(stats);
+            this.status.set((stats.byStatus['PENDING'] ?? 0) > 0 ? 'PENDING' : 'ALL');
+            this.load(1);
+          },
+          error: () => {
+            this.load(1);
+          },
+        });
+      }
     });
   }
 
@@ -150,9 +187,11 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     this.loadFailed.set(false);
     this.playing.set(null);
     const status = this.status();
+    const reelId = this.reelFilterId();
     this.reelService
       .adminList({
-        status: status === 'ALL' ? undefined : status,
+        id: reelId ?? undefined,
+        status: reelId ? undefined : status === 'ALL' ? undefined : status,
         search: this.search().trim() || undefined,
         categoryId: this.categoryId() ?? undefined,
         reported: this.reportedOnly() || undefined,
@@ -166,6 +205,10 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
           this.totalPages.set(Math.max(1, res.totalPages));
           this.total.set(res.total);
           this.loading.set(false);
+          if (reelId) {
+            if (res.data[0]) this.openReports(res.data[0]);
+            this.reelFilterId.set(null);
+          }
         },
         error: () => {
           this.loadFailed.set(true);
@@ -224,9 +267,27 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   }
 
   statusCount(status: StatusFilter): number | null {
-    const byStatus = this.stats()?.byStatus;
-    if (!byStatus || status === 'ALL') return null;
-    return byStatus[status] ?? 0;
+    const s = this.stats();
+    if (!s) return null;
+    if (status === 'ALL') return s.total;
+    return s.byStatus[status] ?? 0;
+  }
+
+  // ── Reports drawer ──────────────────────────────────────────────────────
+
+  openReports(reel: Reel): void {
+    this.reportsFor.set(reel);
+  }
+
+  closeReports(): void {
+    this.reportsFor.set(null);
+  }
+
+  /** The drawer hid/removed the reel directly — refresh the list and stats behind it. */
+  onReportsPanelReelChanged(): void {
+    this.loadStats();
+    this.reelService.refreshPendingCount();
+    this.load();
   }
 
   // ── Moderation actions ───────────────────────────────────────────────────
@@ -278,12 +339,18 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     this.reasonText.set('');
   }
 
+  /** Hide and Remove must explain themselves to the creator; Reject stays optional. */
+  reasonRequired(action: ReasonAction): boolean {
+    return action === 'hide' || action === 'remove';
+  }
+
   confirmReason(): void {
     const pending = this.reasonFor();
     if (!pending) return;
-    const reason = this.reasonText().trim() || undefined;
+    const reason = this.reasonText().trim();
     const { reel, action } = pending;
-    if (action === 'reject') this.run(reel, this.reelService.reject(reel.id, reason), 'admin.reels.toast.rejected');
+    if (this.reasonRequired(action) && reason.length < 3) return;
+    if (action === 'reject') this.run(reel, this.reelService.reject(reel.id, reason || undefined), 'admin.reels.toast.rejected');
     else if (action === 'hide') this.run(reel, this.reelService.hide(reel.id, reason), 'admin.reels.toast.hidden');
     else this.run(reel, this.reelService.remove(reel.id, reason), 'admin.reels.toast.removed');
   }

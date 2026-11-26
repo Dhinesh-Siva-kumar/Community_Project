@@ -252,19 +252,46 @@ test      npm test           # ng test (Karma + Jasmine)
   0.62 threshold). The original upload is kept (not deleted) after a successful transcode, so a reel can be re-processed later;
   `sweepExpiredFiles()` removes it after `REEL_SOURCE_RETENTION_DAYS`. Existing rows from before these columns existed can be
   backfilled with `npm run backfill:reel-dimensions`. Cursor pagination (not offset) for feeds/comments; denormalised counters on `reels`; soft delete (`deleted_at`).
-  Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. **Sharing in Messages:** `chat:send` / `POST /chat/.../messages` take an optional `reelId` (published public reels only; counts as a share); `chat_messages.shared_reel_id` stores just the id and every read rebuilds the card via `sharedReelCards()`, so a reel hidden or deleted later shows as unavailable. Web: "Send in a message" in the reel share popup (`shared/components/send-in-chat`); mobile: `reel_share_sheet.dart` (recent chats only). Web: `/user/reels[/create|/explore|/:id]`,
+  **Category is required for PUBLIC reels** (not for PRIVATE): enforced by a `superRefine` on `UploadReelDto`/`UpdateReelDto`
+  and again in `update()`/`publish()` (covers a PATCH that doesn't touch `categoryId` while flipping visibility, and the
+  old two-step DRAFT finish flow) — `REEL_CATEGORY_REQUIRED`. Both clients mark Category required and show an inline error
+  once Public is selected with none chosen; pre-existing public reels without a category are left alone.
+  Reports reuse `/api/reports` (`REEL`, `REEL_COMMENT`, reason `COPYRIGHT`); admin actions are audit-logged. **Report drawer:**
+  a reel's "N open reports" badge (admin list + admin preview) opens a drawer (web `reel-reports-panel`) / bottom sheet
+  (mobile `reel_reports_sheet.dart`) listing that reel's reports (`GET /reports?targetType=REEL&targetId=`, a new `targetId`
+  filter) with per-report Mark reviewed/Dismiss and reel-level Hide/Remove; deep link `/admin/reels?reel=<id>` (new `id`
+  filter on `AdminListReelsQueryDto`) opens it directly, and the Reported Content page's Reel button goes there instead of
+  the generic reported-reels list. Hide and an admin's Remove require a reason (min 3 chars, `RequiredModerationReasonDto` /
+  `reels.service.ts::remove` — a member's own delete still doesn't); hiding or removing a reel auto-resolves its pending
+  reports as REVIEWED (`reportsService.resolvePendingReportsForTarget`) with an audit row, so a report never sits open
+  against a reel already dealt with. **Sharing in Messages:** `chat:send` / `POST /chat/.../messages` take an optional `reelId` (published public reels only; counts as a share); `chat_messages.shared_reel_id` stores just the id and every read rebuilds the card via `sharedReelCards()`, so a reel hidden or deleted later shows as unavailable. Web: "Send in a message" in the reel share popup (`shared/components/send-in-chat`); mobile: `reel_share_sheet.dart` (recent chats only). Web: `/user/reels[/create|/explore|/:id]`,
   profile "Reels" tab, `/admin/reels`; the user layout has an `immersive` mode (`LayoutService.immersive`) for full-bleed pages.
   **Music:** admin-curated licensed library only (`reel_tracks`, `reels.tracks.ts`, files in public `/uploads/reel-tracks/`; members cannot upload audio -
   copyright). The upload carries `trackId`, `trackStartMs`, `originalVolume`, `musicVolume`; the worker mixes it in with ffmpeg
   (`amix ... normalize=0`, needs ffmpeg >= 4.4; track looped if shorter than the clip) so the published MP4 already contains the music. Title/artist
   are copied onto the reel (`track_title/artist`); soft-deleting a track never changes published reels. Editing a reel's music later means re-uploading.
+  **Licence fields** (migration `20240112_reel_track_licence`): every track needs a `source` (free text) and a `licence_type`
+  (`ORIGINAL`/`ROYALTY_FREE`/`CC_BY`/`PURCHASED`), enforced on create by `CreateReelTrackDto`/`UpdateReelTrackDto`; `credit` is
+  required when `licence_type === 'CC_BY'`; `artist` rejects placeholders (unknown/n-a/none/-/tbd/test/artist/various,
+  case-insensitive — `REEL_TRACK_ARTIST_PLACEHOLDERS`). On an edit the *final* row must end up with both fields set (checked
+  against the existing row, not just the payload). Pre-existing tracks missing either field (or with a placeholder artist)
+  show `needsLicenceInfo: true` from `reels.tracks.ts::format` — a "Needs licence info" badge + filter chip on both admin UIs —
+  but are never deactivated; editing a track to add the missing fields clears the flag. `addedBy`/`createdAt` are also admin-only
+  fields on the track (joined from `created_by`).
   Tests: `npm run test:reels` (real ffmpeg; set `FFMPEG_PATH`/`FFPROBE_PATH` if not on PATH). Flutter app (`mobile-app/lib/features/reels`, `video_player`):
   Reels bottom tab (immersive: the shell hides its app bar), For you/Trending/Latest, like/save/comment/share/report, explore + search,
   Profile > My reels / Saved, `/reels/:id` from notifications; creating at `/reels/create` (record/pick -> trim/music/cover -> multipart upload with
   progress, streamed from disk on phones -> poll -> details -> save draft/publish) and `/reels/:id/edit` (drafts, failed = retry, rejected, owner menu).
   The phone only sends edit decisions; ffmpeg still does the cut/mix. On Flutter web the `<video>` platform view swallows pointer events -
-  `pointer_interceptor` wraps the player's gesture layer. Not built yet: mobile admin moderation, crop/rotate/text/filters, HLS/CDN.
+  `pointer_interceptor` wraps the player's gesture layer. Mobile admin moderation exists (see **Mobile admin parity** below:
+  review queue, music library, categories, report drawer). Not built yet: crop/rotate/text/filters, HLS/CDN.
 - **Emoji picker:** one dataset for web and mobile, `emoji.json` (Emoji <= 14, 8 groups, English names/keywords, 5 skin tones), generated by `tools/build-emoji-data.mjs` (`cd tools && npm i && node build-emoji-data.mjs`; writes `frontend/public/assets/emoji/` and `mobile-app/assets/emoji/`; never edit by hand). Web: `shared/components/emoji-picker` + `EmojiDataService` (lazy-loaded, recents/skin in localStorage) used in chat, reel comments and the community post box; mobile: `chat/presentation/emoji_panel.dart` (recents/skin in secure storage; `showEmojiSheet` for comments/posts). Search ranking is duplicated in `emoji-search.ts` and `emoji_panel.dart`: keep them in sync. Server-side previews cut text with `truncateText` (`backend/src/common/text.ts`), never `.slice()`, so emojis are not split.
+- **Writing (`modules/writing`):** `POST /api/writing/grammar` (`{ text (1-1000) }` -> `{ corrected, changed }`) corrects grammar/spelling only (same
+  language and meaning) via `services/openai.service.ts::generateText`, same pattern as `modules/translation`. Needs `authenticate` + its own limiter
+  (`writingLimiter`, 30/10min per user); 503 `WRITING_UNAVAILABLE` without `OPENAI_API_KEY` (checked in the controller before calling the service, same as
+  translation), 502 `WRITING_FAILED` if the AI call itself fails. "Fix grammar" button (web `core/services/writing.service.ts`; mobile
+  `core/writing/writing.dart`) in reel comments (web+mobile) and the community post box (web only) — replaces the draft with an Undo link, or says
+  "No changes needed" if unchanged; spellcheck is also turned on for both those text inputs.
 - **Angular production build + CSP:** `ng build` inlines critical CSS and loads the main stylesheet via an inline `onload` handler; helmet's default CSP
   (`script-src-attr 'none'`) blocks it when the Express app serves the build, leaving the stylesheet at `media="print"` (icons/styles missing). Pre-existing; check
   how production serves it (nginx headers) before assuming a Reels bug.

@@ -8,6 +8,8 @@ import {
   REEL_HASHTAG_MAX_LENGTH,
   REEL_LOCATION_MAX,
   REEL_STATUSES,
+  REEL_TRACK_ARTIST_PLACEHOLDERS,
+  REEL_TRACK_LICENCE_TYPES,
   REEL_VISIBILITIES,
 } from './reels.constants';
 
@@ -79,21 +81,30 @@ export const UploadReelDto = z
   .refine((v) => v.trimEndMs === undefined || v.trimEndMs > v.trimStartMs, {
     message: 'trimEndMs must be after trimStartMs',
     path: ['trimEndMs'],
+  })
+  .refine((v) => v.visibility !== 'PUBLIC' || v.categoryId !== undefined, {
+    message: 'A category is required for public reels',
+    path: ['categoryId'],
   });
 
-export const UpdateReelDto = z.object({
-  caption: z.string().max(REEL_CAPTION_MAX).transform(cleanText).optional(),
-  hashtags: z.array(hashtag).max(REEL_HASHTAG_MAX_COUNT).optional(),
-  categoryId: z.coerce.number().int().positive().nullable().optional(),
-  location: z
-    .string()
-    .max(REEL_LOCATION_MAX)
-    .transform(cleanText)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  visibility: z.enum(REEL_VISIBILITIES).optional(),
-});
+export const UpdateReelDto = z
+  .object({
+    caption: z.string().max(REEL_CAPTION_MAX).transform(cleanText).optional(),
+    hashtags: z.array(hashtag).max(REEL_HASHTAG_MAX_COUNT).optional(),
+    categoryId: z.coerce.number().int().positive().nullable().optional(),
+    location: z
+      .string()
+      .max(REEL_LOCATION_MAX)
+      .transform(cleanText)
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
+    visibility: z.enum(REEL_VISIBILITIES).optional(),
+  })
+  .refine((v) => v.visibility !== 'PUBLIC' || v.categoryId !== null, {
+    message: 'A category is required for public reels',
+    path: ['categoryId'],
+  });
 
 export const PublishReelDto = z.object({
   // The creator has to confirm they hold the rights to the video and its audio.
@@ -153,6 +164,7 @@ export const RecordViewDto = z.object({
 });
 
 export const AdminListReelsQueryDto = z.object({
+  id: z.string().uuid().optional(),
   status: z.enum(REEL_STATUSES).optional(),
   visibility: z.enum(REEL_VISIBILITIES).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
@@ -169,6 +181,12 @@ export const AdminListReelsQueryDto = z.object({
 
 export const ModerationReasonDto = z.object({
   reason: z.string().trim().max(500).optional(),
+});
+
+// Hide and an admin's Remove must explain themselves to the creator; a
+// member deleting their own reel still goes through ModerationReasonDto.
+export const RequiredModerationReasonDto = z.object({
+  reason: z.string().trim().min(3, 'A reason is required').max(500),
 });
 
 export const FeatureReelDto = z.object({
@@ -203,44 +221,64 @@ export type CreateReelCategoryDtoType = z.infer<typeof CreateReelCategoryDto>;
 export type UpdateReelCategoryDtoType = z.infer<typeof UpdateReelCategoryDto>;
 
 // ── Music library (admin) ───────────────────────────────────────────────────
-export const CreateReelTrackDto = z.object({
-  title: z.string().max(120).transform(cleanText).pipe(z.string().min(1)),
-  artist: z.string().max(120).transform(cleanText).pipe(z.string().min(1)),
-  credit: z
-    .string()
-    .max(400)
-    .transform(cleanText)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  mood: z
-    .string()
-    .max(40)
-    .transform(cleanText)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-});
+const isPlaceholderArtist = (v: string): boolean => REEL_TRACK_ARTIST_PLACEHOLDERS.includes(v.trim().toLowerCase() as never);
 
-export const UpdateReelTrackDto = z.object({
-  title: z.string().max(120).transform(cleanText).pipe(z.string().min(1)).optional(),
-  artist: z.string().max(120).transform(cleanText).pipe(z.string().min(1)).optional(),
-  credit: z
-    .string()
-    .max(400)
-    .transform(cleanText)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  mood: z
-    .string()
-    .max(40)
-    .transform(cleanText)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  isActive: booleanish.optional(),
-});
+const trackArtist = z
+  .string()
+  .max(120)
+  .transform(cleanText)
+  .pipe(z.string().min(1))
+  .refine((v) => !isPlaceholderArtist(v), { message: 'Enter the real artist or creator — "Unknown" is not accepted' });
+
+const trackCredit = z
+  .string()
+  .max(400)
+  .transform(cleanText)
+  .transform((v) => (v === '' ? null : v))
+  .nullable()
+  .optional();
+
+const trackMood = z
+  .string()
+  .max(40)
+  .transform(cleanText)
+  .transform((v) => (v === '' ? null : v))
+  .nullable()
+  .optional();
+
+const trackSource = z.string().max(200).transform(cleanText).pipe(z.string().min(1, 'Source / provider is required'));
+const trackLicenceType = z.enum(REEL_TRACK_LICENCE_TYPES);
+
+export const CreateReelTrackDto = z
+  .object({
+    title: z.string().max(120).transform(cleanText).pipe(z.string().min(1)),
+    artist: trackArtist,
+    credit: trackCredit,
+    mood: trackMood,
+    source: trackSource,
+    licenceType: trackLicenceType,
+  })
+  .superRefine((v, ctx) => {
+    if (v.licenceType === 'CC_BY' && !v.credit) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['credit'], message: 'A licence credit is required for CC BY tracks' });
+    }
+  });
+
+export const UpdateReelTrackDto = z
+  .object({
+    title: z.string().max(120).transform(cleanText).pipe(z.string().min(1)).optional(),
+    artist: trackArtist.optional(),
+    credit: trackCredit,
+    mood: trackMood,
+    source: trackSource.optional(),
+    licenceType: trackLicenceType.optional(),
+    isActive: booleanish.optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.licenceType === 'CC_BY' && v.credit === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['credit'], message: 'A licence credit is required for CC BY tracks' });
+    }
+  });
 
 export type CreateReelTrackDtoType = z.infer<typeof CreateReelTrackDto>;
 export type UpdateReelTrackDtoType = z.infer<typeof UpdateReelTrackDto>;

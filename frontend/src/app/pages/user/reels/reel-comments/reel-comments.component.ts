@@ -9,6 +9,7 @@ import { AuthPromptService } from '../../../../core/services/auth-prompt.service
 import { RelativeTimeService } from '../../../../core/services/relative-time.service';
 import { ReportService } from '../../../../core/services/report.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { WritingService } from '../../../../core/services/writing.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ScrollLockDirective } from '../../../../shared/directives/scroll-lock.directive';
 import { EmojiPickerComponent } from '../../../../shared/components/emoji-picker/emoji-picker.component';
@@ -34,6 +35,7 @@ export class ReelCommentsComponent {
   private relativeTime = inject(RelativeTimeService);
   private reportService = inject(ReportService);
   private toast = inject(ToastService);
+  private writingService = inject(WritingService);
 
   readonly reel = input<Reel | null>(null);
   readonly closed = output<void>();
@@ -51,6 +53,13 @@ export class ReelCommentsComponent {
   /** Comment id awaiting a second tap to confirm deletion. */
   confirmingDelete = signal<string | null>(null);
   deleting = signal<string | null>(null);
+  private confirmDeleteTimer?: ReturnType<typeof setTimeout>;
+
+  // ── Fix grammar ──────────────────────────────────────────────────────────
+  fixingGrammar = signal(false);
+  grammarUndo = signal<string | null>(null);
+  grammarError = signal<string | null>(null);
+  grammarNoChange = signal(false);
 
   isAuthenticated = this.auth.isAuthenticated;
   maxLength = () => this.reelService.config()?.commentMaxLength ?? 1000;
@@ -67,7 +76,11 @@ export class ReelCommentsComponent {
     this.comments.set([]);
     this.nextCursor.set(null);
     this.draft.set('');
+    clearTimeout(this.confirmDeleteTimer);
     this.confirmingDelete.set(null);
+    this.grammarUndo.set(null);
+    this.grammarError.set(null);
+    this.grammarNoChange.set(false);
     this.loadFailed.set(false);
     this.loading.set(true);
     this.reelService.getComments(reelId).subscribe({
@@ -130,10 +143,12 @@ export class ReelCommentsComponent {
     });
   }
 
-  /** Two-step delete: first tap asks, second tap deletes. */
+  /** Two-step delete: first tap asks, second tap deletes. The ask auto-resets after 4s. */
   requestDelete(comment: ReelComment): void {
+    clearTimeout(this.confirmDeleteTimer);
     if (this.confirmingDelete() !== comment.id) {
       this.confirmingDelete.set(comment.id);
+      this.confirmDeleteTimer = setTimeout(() => this.confirmingDelete.set(null), 4000);
       return;
     }
     this.deleting.set(comment.id);
@@ -151,6 +166,36 @@ export class ReelCommentsComponent {
         this.confirmingDelete.set(null);
       },
     });
+  }
+
+  fixGrammar(): void {
+    const text = this.draft().trim();
+    if (!text || this.fixingGrammar()) return;
+    this.grammarError.set(null);
+    this.grammarNoChange.set(false);
+    this.fixingGrammar.set(true);
+    this.writingService.fixGrammar(text).subscribe({
+      next: ({ corrected, changed }) => {
+        this.fixingGrammar.set(false);
+        if (changed) {
+          this.grammarUndo.set(this.draft());
+          this.draft.set(corrected);
+        } else {
+          this.grammarNoChange.set(true);
+        }
+      },
+      error: () => {
+        this.fixingGrammar.set(false);
+        this.grammarError.set('shared.writing.unavailable');
+      },
+    });
+  }
+
+  undoGrammar(): void {
+    const previous = this.grammarUndo();
+    if (previous === null) return;
+    this.draft.set(previous);
+    this.grammarUndo.set(null);
   }
 
   report(comment: ReelComment): void {
@@ -192,6 +237,15 @@ export class ReelCommentsComponent {
 
   onDraft(value: string): void {
     this.draft.set(value);
+    this.grammarUndo.set(null);
+    this.grammarError.set(null);
+    this.grammarNoChange.set(false);
+  }
+
+  /** Tapping the composer counts as "tapped elsewhere" for a pending delete confirmation. */
+  resetDeleteConfirm(): void {
+    clearTimeout(this.confirmDeleteTimer);
+    this.confirmingDelete.set(null);
   }
 
   name(comment: ReelComment): string {

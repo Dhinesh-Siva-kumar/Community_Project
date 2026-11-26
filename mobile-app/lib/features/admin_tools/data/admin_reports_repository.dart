@@ -52,15 +52,23 @@ class AdminReport {
 
 /// Filters for the Reports list.
 class AdminReportQuery {
-  const AdminReportQuery({this.status = 'PENDING', this.targetType, this.search = ''});
+  const AdminReportQuery({this.status = 'PENDING', this.targetType, this.targetId, this.search = ''});
 
-  final String? status, targetType;
+  final String? status, targetType, targetId;
   final String search;
 
-  AdminReportQuery copyWith({String? status, bool clearStatus = false, String? targetType, bool clearType = false, String? search}) =>
+  AdminReportQuery copyWith({
+    String? status,
+    bool clearStatus = false,
+    String? targetType,
+    bool clearType = false,
+    String? targetId,
+    String? search,
+  }) =>
       AdminReportQuery(
         status: clearStatus ? null : (status ?? this.status),
         targetType: clearType ? null : (targetType ?? this.targetType),
+        targetId: targetId ?? this.targetId,
         search: search ?? this.search,
       );
 }
@@ -77,6 +85,7 @@ class AdminReportsRepository {
           'limit': 20,
           'status': ?q.status,
           'targetType': ?q.targetType,
+          'targetId': ?q.targetId,
           if (q.search.trim().isNotEmpty) 'search': q.search.trim(),
         });
         final json = jsonObject(res.data);

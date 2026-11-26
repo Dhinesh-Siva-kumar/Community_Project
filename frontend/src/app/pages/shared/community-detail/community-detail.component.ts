@@ -17,6 +17,7 @@ import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { WritingService } from '../../../core/services/writing.service';
 import { InlineSpinnerComponent } from '../../../shared/components/inline-spinner/inline-spinner.component';
 import { Community, CommunityChatState, CommunityMember, Post, Comment, PostType, ReportReason } from '../../../core/models';
 import { ReportService } from '../../../core/services/report.service';
@@ -73,6 +74,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private environmentInjector = inject(EnvironmentInjector);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
+  private writingService = inject(WritingService);
 
   protected categoryIcon(name?: string | null): string {
     return getCategoryIcon(name);
@@ -100,6 +102,12 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   selectedPostImages = signal<File[]>([]);
   selectedPostVideo = signal<File | null>(null);
   postImageResetCounter = signal(0);
+
+  // Fix grammar (post composer)
+  fixingPostGrammar = signal(false);
+  postGrammarUndo = signal<string | null>(null);
+  postGrammarError = signal<string | null>(null);
+  postGrammarNoChange = signal(false);
   postVideoResetCounter = signal(0);
   selectedPostType = signal<PostType>('GENERAL');
 
@@ -372,6 +380,38 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
       el?.setSelectionRange(r.caret, r.caret);
     });
   }
+  fixPostGrammar(): void {
+    const control = this.postForm.get('content');
+    const text = String(control?.value ?? '').trim();
+    if (!text || !control || this.fixingPostGrammar()) return;
+    this.postGrammarError.set(null);
+    this.postGrammarNoChange.set(false);
+    this.fixingPostGrammar.set(true);
+    this.writingService.fixGrammar(text).subscribe({
+      next: ({ corrected, changed }) => {
+        this.fixingPostGrammar.set(false);
+        if (changed) {
+          this.postGrammarUndo.set(String(control.value ?? ''));
+          control.setValue(corrected);
+          control.markAsDirty();
+        } else {
+          this.postGrammarNoChange.set(true);
+        }
+      },
+      error: () => {
+        this.fixingPostGrammar.set(false);
+        this.postGrammarError.set('shared.writing.unavailable');
+      },
+    });
+  }
+
+  undoPostGrammar(): void {
+    const previous = this.postGrammarUndo();
+    if (previous === null) return;
+    this.postForm.get('content')?.setValue(previous);
+    this.postGrammarUndo.set(null);
+  }
+
   readonly postContentPreviewLimit = 220;
 
   postForm: FormGroup = this.fb.group({
@@ -1003,6 +1043,9 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
         this.selectedPostVideo.set(null);
         this.postImageResetCounter.update((n) => n + 1);
         this.postVideoResetCounter.update((n) => n + 1);
+        this.postGrammarUndo.set(null);
+        this.postGrammarError.set(null);
+        this.postGrammarNoChange.set(false);
         this.submittingPost.set(false);
         if (post.status === 'APPROVED') {
           this.posts.update((current) => (current.some((p) => p.id === post.id) ? current : [post, ...current]));

@@ -8,6 +8,7 @@ export interface AdminListReportsParams {
   limit?: number;
   status?: ReportStatus;
   targetType?: ReportTargetType;
+  targetId?: string;
   reason?: ReportReason;
   search?: string;
 }
