@@ -12,6 +12,7 @@ import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/async_section.dart';
 import '../data/chat_repository.dart';
 import 'chat_providers.dart';
+import 'chat_settings_screen.dart';
 import 'chat_thread_screen.dart';
 
 export 'chat_thread_screen.dart';
@@ -35,7 +36,18 @@ class MessagesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        appBar: AppBar(title: Text(tr('Messages'))),
+        appBar: AppBar(
+          title: Text(tr('Messages')),
+          actions: [
+            IconButton(
+              tooltip: tr('Chat settings'),
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ChatSettingsScreen()),
+              ),
+            ),
+          ],
+        ),
         body: SafeArea(child: ChatInboxList(basePath: basePath)),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _newMessage(context),
@@ -97,6 +109,8 @@ class _ChatInboxListState extends ConsumerState<ChatInboxList> {
 
   @override
   Widget build(BuildContext context) {
+    // Chat settings' "Message requests" row brings the user back here on that filter.
+    ref.listen(inboxRequestsJumpProvider, (_, _) => setState(() => _filter = _InboxFilter.requests));
     final showingRequests = _filter == _InboxFilter.requests;
     final threads = ref.watch(showingRequests ? chatRequestsProvider : chatConversationsProvider);
     final requestCount = ref.watch(chatRequestCountProvider).value ?? 0;

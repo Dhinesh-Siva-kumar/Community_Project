@@ -1,11 +1,17 @@
-<div class="mh" [class.mh--open]="!!conversationId()" [class.mh--info]="infoOpen() && !!active()">
+<div class="mh" [class.mh--open]="!!conversationId() || settingsOpen()" [class.mh--info]="infoOpen() && !!active() && !settingsOpen()">
   <!-- ── Left: conversations & people ── -->
   <aside class="mh__list" [attr.aria-label]="'messages.title' | translate">
     <div class="mh__list-head">
       <h1>{{ 'messages.title' | translate }}</h1>
-      <button type="button" class="mh__new" (click)="newMessage(searchInput)">
-        <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ 'messages.newMessage' | translate }}
-      </button>
+      <span class="mh__head-actions">
+        <button type="button" class="mh__new" (click)="newMessage(searchInput)">
+          <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ 'messages.newMessage' | translate }}
+        </button>
+        <button type="button" class="mh__gear" [class.on]="settingsOpen()" (click)="openSettings()"
+          [title]="'messages.settings.title' | translate" [attr.aria-label]="'messages.settings.title' | translate">
+          <i class="bi bi-gear" aria-hidden="true"></i>
+        </button>
+      </span>
     </div>
 
     <div class="mh__search">
@@ -136,20 +142,24 @@
 
   <!-- ── Centre: open conversation ── -->
   <main class="mh__chat">
-    @if (active(); as conv) {
-      <app-chat-thread [conversation]="conv" [showBack]="true" [showInfoToggle]="true"
-        (back)="closeConversation()" (toggleInfo)="infoOpen.set(!infoOpen())" (mediaChange)="media.set($event)" />
+    @if (settingsOpen()) {
+      <app-chat-settings [requestCount]="chat.requestCount()" (close)="closeSettings()" (openRequests)="showRequests()" />
     } @else {
-      <div class="mh__placeholder">
-        <i class="bi bi-chat-heart" aria-hidden="true"></i>
-        <h2>{{ 'messages.selectThread' | translate }}</h2>
-        <p>{{ 'messages.selectHint' | translate }}</p>
-      </div>
+      @if (active(); as conv) {
+        <app-chat-thread [conversation]="conv" [showBack]="true" [showInfoToggle]="true"
+          (back)="closeConversation()" (toggleInfo)="infoOpen.set(!infoOpen())" (mediaChange)="media.set($event)" />
+      } @else {
+        <div class="mh__placeholder">
+          <i class="bi bi-chat-heart" aria-hidden="true"></i>
+          <h2>{{ 'messages.selectThread' | translate }}</h2>
+          <p>{{ 'messages.selectHint' | translate }}</p>
+        </div>
+      }
     }
   </main>
 
   <!-- ── Right: details ── -->
-  @if (active(); as conv) {
+  @if (!settingsOpen() && active(); as conv) {
     <aside class="mh__info" [attr.aria-label]="'messages.details' | translate">
       <button type="button" class="mh__info-close" (click)="infoOpen.set(false)" [attr.aria-label]="'common.close' | translate"><i class="bi bi-x-lg"></i></button>
       <span class="mh__av mh__av--xl">

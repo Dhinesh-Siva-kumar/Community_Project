@@ -492,6 +492,20 @@
       "successAll": "Forwarded to {{count}} chats",
       "successSome": "Sent to {{sent}}, failed for {{failed}}",
       "failedAll": "Forwarding failed for all selected chats."
+    },
+    "settings": {
+      "title": "Chat settings",
+      "privacy": "Privacy",
+      "notifications": "Notifications",
+      "messageNotifications": "Message notifications",
+      "messageNotificationsOn": "You get a notification for new messages when you're away.",
+      "messageNotificationsOff": "New messages arrive silently. You'll still see them in Messages.",
+      "muteChatHint": "To silence one person only, use Mute in that chat's menu.",
+      "requests": "Message requests",
+      "messageRequests": "Message requests",
+      "requestsHint": "Messages from people you haven't chatted with yet. Accept, decline or block them.",
+      "blockHint": "Blocked people can't message you or see when you're online. You can block someone from the menu in your chat with them.",
+      "saveFailed": "Couldn't save that setting. Please try again."
     }
   },
   "profile": {

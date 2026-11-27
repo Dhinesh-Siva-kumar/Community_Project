@@ -1034,4 +1034,16 @@ const taStrings = <String, String>{
   "Show when I'm online": 'நான் ஆன்லைனில் இருக்கும்போது காட்டு',
   "Others can see when you're online or when you were last active": 'நீங்கள் ஆன்லைனில் இருப்பதையும் கடைசியாக இயங்கிய நேரத்தையும் மற்றவர்கள் காணலாம்',
   "Your online status and last seen are hidden — and you won't see anyone else's either": 'உங்கள் ஆன்லைன் நிலையும் கடைசியாக பார்த்த நேரமும் மறைக்கப்படும் — மற்றவர்களுடையதும் உங்களுக்குத் தெரியாது',
+  // ── Chat settings ──
+  'Chat settings': 'அரட்டை அமைப்புகள்',
+  'Privacy': 'தனியுரிமை',
+  'Message notifications': 'செய்தி அறிவிப்புகள்',
+  "You get a notification for new messages when you're away.": 'நீங்கள் இல்லாதபோது புதிய செய்திகளுக்கு அறிவிப்பு வரும்.',
+  "New messages arrive silently. You'll still see them in Messages.": 'புதிய செய்திகள் அமைதியாக வரும். அவற்றை செய்திகளில் பார்க்கலாம்.',
+  "To silence one person only, use Mute in that chat's menu.": 'ஒருவரை மட்டும் அமைதியாக்க, அந்த அரட்டையின் மெனுவில் உள்ள முடக்கு என்பதைப் பயன்படுத்தவும்.',
+  'Message requests': 'செய்தி கோரிக்கைகள்',
+  "Messages from people you haven't chatted with yet. Accept, decline or block them.": 'நீங்கள் இதுவரை அரட்டை செய்யாதவர்களிடமிருந்து வரும் செய்திகள். ஏற்கலாம், மறுக்கலாம் அல்லது தடுக்கலாம்.',
+  'Blocked members': 'தடுக்கப்பட்ட உறுப்பினர்கள்',
+  'Manage blocked members': 'தடுக்கப்பட்ட உறுப்பினர்களை நிர்வகி',
+  "Blocked people can't message you or see when you're online. You can block someone from the menu in your chat with them.": 'தடுக்கப்பட்டவர்கள் உங்களுக்கு செய்தி அனுப்பவோ நீங்கள் ஆன்லைனில் இருப்பதைப் பார்க்கவோ முடியாது. அவருடனான அரட்டை மெனுவிலிருந்து தடுக்கலாம்.',
 };
