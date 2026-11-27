@@ -67,7 +67,7 @@
           </div>
         }
 
-        <div class="mh__filters" role="tablist">
+        <div class="mh__filters" role="tablist" [attr.aria-label]="'messages.filterTabsLabel' | translate">
           @for (f of (chat.requestCount() > 0 || filter() === 'requests' ? ['all', 'unread', 'online', 'requests'] : ['all', 'unread', 'online']); track f) {
             <button type="button" role="tab" [class.on]="filter() === f" [attr.aria-selected]="filter() === f" (click)="filter.set($any(f))">
               {{ 'messages.filter.' + f | translate }}
@@ -98,7 +98,7 @@
             <button type="button" (click)="refreshSuggestions()" [disabled]="suggestionsLoading()" [title]="'messages.refreshSuggestions' | translate" [attr.aria-label]="'messages.refreshSuggestions' | translate">
               <i class="bi bi-arrow-clockwise" [class.mh__spin]="suggestionsLoading()"></i>
             </button>
-            @if (suggestions().length >= 6 || suggestionsExpanded()) {
+            @if (suggestions().length > 0) {
               <button type="button" class="mh__link" (click)="toggleSuggestions()">
                 {{ (suggestionsExpanded() ? 'messages.showLess' : 'messages.seeAll') | translate }}
               </button>

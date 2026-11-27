@@ -1,11 +1,12 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ReelTrack, ReelTrackLicenceType } from '../../../core/models';
 import { ReelService } from '../../../core/services/reel.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { LocalizedDatePipe } from '../../../shared/pipes/localized-date.pipe';
+import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 
 type TrackFilter = 'all' | 'active' | 'inactive' | 'needsLicence';
 type TrackSort = 'title' | 'newest' | 'length';
@@ -31,13 +32,14 @@ interface TrackDraft {
 @Component({
   selector: 'app-admin-reel-music',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, LocalizedDatePipe],
+  imports: [FormsModule, TranslatePipe, LocalizedDatePipe, SearchableSelectComponent],
   templateUrl: './admin-reel-music.component.html',
   styleUrls: ['./admin-reel-music.component.scss'],
 })
 export class AdminReelMusicComponent implements OnInit, OnDestroy {
   private reelService = inject(ReelService);
   private toast = inject(ToastService);
+  private translate = inject(TranslateService);
   private readonly urlPipe = new ImageUrlPipe();
 
   readonly skeletons = [1, 2, 3, 4, 5];
@@ -64,6 +66,15 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
   saving = signal(false);
 
   readonly licenceTypeOptions = REEL_TRACK_LICENCE_TYPES;
+  licenceTypeSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: '—' },
+    ...this.licenceTypeOptions.map((lt) => ({ value: lt, label: this.translate.instant('admin.reels.music.licenceTypes.' + lt) })),
+  ]);
+  sortSelectOptions = computed<SelectOption[]>(() => [
+    { value: 'title', label: this.translate.instant('admin.reels.music.sort.title') },
+    { value: 'newest', label: this.translate.instant('admin.reels.music.sort.newest') },
+    { value: 'length', label: this.translate.instant('admin.reels.music.sort.length') },
+  ]);
 
   // Row state
   editing = signal<TrackDraft | null>(null);

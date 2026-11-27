@@ -23,6 +23,7 @@ import {
   UnregisterDeviceDto,
   ConversationIdDto,
   MuteConversationDto,
+  ForwardMessageDto,
 } from './chat.dto';
 
 /** Multipart file names arrive latin1-decoded, so a Tamil/accented name would be garbled; re-read the bytes as UTF-8. */
@@ -63,6 +64,14 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
   try {
     const body = SendMessageDto.parse(req.body);
     res.status(201).json(await chatService.sendMessage(req.user!.sub, convId(req), body.text, body.attachment, body.reelId, body.clientId));
+  } catch (err) { next(err); }
+}
+
+export async function forwardMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const messageId = MessageIdDto.parse(req.params['id']);
+    const body = ForwardMessageDto.parse(req.body);
+    res.json(await chatService.forwardMessage(req.user!.sub, messageId, body.conversationIds, body.clientId));
   } catch (err) { next(err); }
 }
 

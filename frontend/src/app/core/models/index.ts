@@ -89,6 +89,7 @@ export interface interests {
 export interface User {
   id: string;
   chatAllowed?: boolean;
+  showPresence?: boolean;
   isPrivate?: boolean;
   email: string | null;
   userName: string;
@@ -1073,6 +1074,8 @@ export interface ChatMessage {
   attachment?: ChatAttachment | null;
   /** A reel sent from its Share menu. `available` is false once it is no longer public. */
   sharedReel?: SharedReelCard | null;
+  /** Set when this message was created by forwarding another one; no sender/conversation attribution is exposed. */
+  forwardedFrom?: { id: string } | null;
 }
 
 export interface SharedReelCard {

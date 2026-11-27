@@ -50,6 +50,7 @@ export class SettingsComponent {
   changingPassword = signal(false);
 
   selfChatAllowed = computed(() => this.auth.currentUser()?.chatAllowed !== false);
+  selfShowPresence = computed(() => this.auth.currentUser()?.showPresence !== false);
   selfPrivateAccount = computed(() => !!this.auth.currentUser()?.isPrivate);
 
   passwordForm: FormGroup;
@@ -125,6 +126,16 @@ export class SettingsComponent {
     };
     apply(!prev);
     this.users.setChatAllowed(!prev).subscribe({ error: () => { apply(prev); this.toast.error('user.profile.chatAllowed.failed'); } });
+  }
+
+  toggleSelfShowPresence(): void {
+    const prev = this.selfShowPresence();
+    const apply = (v: boolean) => {
+      const u = this.auth.currentUser();
+      if (u) this.auth.currentUser.set({ ...u, showPresence: v });
+    };
+    apply(!prev);
+    this.users.setShowPresence(!prev).subscribe({ error: () => { apply(prev); this.toast.error('user.profile.showPresence.failed'); } });
   }
 
   togglePrivateAccount(): void {

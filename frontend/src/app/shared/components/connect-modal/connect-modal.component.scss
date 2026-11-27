@@ -178,10 +178,9 @@
 }
 
 .cn-topic-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
-.cn-topic-select {
-  width: 100%; min-height: 44px; margin-bottom: 12px; padding: 0 12px; border-radius: 10px;
-  border: 1.5px solid var(--color-border, #e7e5e4); background: transparent; color: inherit; font: inherit; font-size: 14px;
-}
+// Sizes the shared app-searchable-select component (its own styling supplies
+// the visible border, matching every other dropdown in the app).
+.cn-topic-select { display: block; width: 100%; margin-bottom: 12px; }
 
 // ── Compact mobile chrome — less dead padding and smaller decorative
 // cover-shapes so the popup doesn't read as a shrunk desktop dialog.

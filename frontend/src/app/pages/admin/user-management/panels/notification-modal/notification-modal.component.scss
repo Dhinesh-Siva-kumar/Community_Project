@@ -25,8 +25,7 @@
 .nm-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .nm-char-count { font-size: $font-xs; color: $color-text-muted; &--warn { color: $color-danger; font-weight: $font-semibold; } }
 
-.nm-inline-field { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.nm-select { padding: 7px 10px; border: 1.5px solid $color-border; border-radius: $radius-md; font-size: $font-sm; background: $color-bg-page; cursor: pointer; outline: none; &:focus { border-color: $color-primary; } &--full { width: 100%; } }
+.nm-inline-field { display: flex; align-items: center; gap: 10px; margin-top: 8px; app-searchable-select { flex: 1; } }
 .nm-input { flex: 1; padding: 7px 10px; border: 1.5px solid $color-border; border-radius: $radius-md; font-size: $font-sm; background: $color-bg-page; outline: none; &:focus { border-color: $color-primary; } }
 .nm-textarea { width: 100%; padding: 10px 12px; border: 1.5px solid $color-border; border-radius: $radius-md; font-size: $font-sm; color: $color-text-body; background: $color-bg-page; resize: vertical; outline: none; transition: border-color 0.15s; &:focus { border-color: $color-primary; } &--warn { border-color: $color-danger; } }
 

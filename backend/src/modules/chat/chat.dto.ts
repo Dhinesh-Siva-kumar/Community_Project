@@ -73,7 +73,14 @@ export const ConversationIdDto = uuid();
 
 export const MuteConversationDto = z.object({ muted: z.boolean() });
 
+// Forwarding to several conversations at once (e.g. a multi-select picker); capped like a share-sheet, not a broadcast.
+export const ForwardMessageDto = z.object({
+  conversationIds: z.array(uuid()).min(1).max(5),
+  clientId: z.string().trim().min(8).max(64).optional(),
+});
+
 export type SendMessageDtoType = z.infer<typeof SendMessageDto>;
+export type ForwardMessageDtoType = z.infer<typeof ForwardMessageDto>;
 export type StartConversationDtoType = z.infer<typeof StartConversationDto>;
 export type ListConversationsQueryDtoType = z.infer<typeof ListConversationsQueryDto>;
 export type ListMessagesQueryDtoType = z.infer<typeof ListMessagesQueryDto>;

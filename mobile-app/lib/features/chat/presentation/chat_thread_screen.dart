@@ -27,6 +27,7 @@ import '../data/chat_socket.dart';
 import 'chat_providers.dart';
 import 'chat_widgets.dart';
 import 'emoji_panel.dart';
+import 'forward_picker_screen.dart';
 
 export 'chat_widgets.dart' show ChatVideoScreen, ChatPhotoViewer;
 
@@ -580,6 +581,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 title: Text(tr('Edit')),
                 onTap: () => Navigator.of(context).pop('edit'),
               ),
+            ListTile(
+              leading: const Icon(Icons.forward),
+              title: Text(tr('Forward')),
+              onTap: () => Navigator.of(context).pop('forward'),
+            ),
             if (!mine)
               ListTile(
                 leading: const Icon(Icons.flag_outlined),
@@ -612,7 +618,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         await _delete(m);
       case 'report':
         await _report(m);
+      case 'forward':
+        await _forward(m);
     }
+  }
+
+  Future<void> _forward(ChatMessage m) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ForwardPickerScreen(messageId: m.id)),
+    );
   }
 
   Future<void> _report(ChatMessage m) async {
@@ -1217,6 +1231,18 @@ class _MessageBubble extends StatelessWidget {
                           ],
                         )
                       else ...[
+                        if (m.isForwarded)
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: hasMedia ? 8 : 0, vertical: hasMedia ? 4 : 0),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.forward, size: 12, color: meta),
+                                const SizedBox(width: 4),
+                                Text(tr('Forwarded'), style: TextStyle(fontSize: 11, color: meta)),
+                              ],
+                            ),
+                          ),
                         if (m.sharedReel != null) SharedReelBubble(card: m.sharedReel!, mine: mine),
                         if (m.attachment != null)
                           if (m.attachment!.isVideo)

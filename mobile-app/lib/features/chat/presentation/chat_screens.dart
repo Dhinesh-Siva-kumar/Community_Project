@@ -249,8 +249,12 @@ class _InboxRow extends ConsumerWidget {
   }
 }
 
+/// Matches the web Messages page's short-page-then-expand sizes.
+const _suggestPage = 6;
+const _suggestExpanded = 18;
+
 final _chatSuggestionsProvider = FutureProvider.autoDispose<List<ChatContact>>(
-  (ref) => ref.watch(chatRepositoryProvider).suggestions(),
+  (ref) => ref.watch(chatRepositoryProvider).suggestions(limit: _suggestPage),
 );
 
 /// Pick someone to message: member search, with suggestions before typing.
@@ -269,6 +273,32 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
   Object? _error;
   bool _searching = false;
   String? _starting;
+
+  bool _suggestionsExpanded = false;
+  bool _expandingSuggestions = false;
+  List<ChatContact>? _expandedSuggestions;
+
+  Future<void> _toggleSuggestions() async {
+    if (_suggestionsExpanded) {
+      setState(() {
+        _suggestionsExpanded = false;
+        _expandedSuggestions = null;
+      });
+      return;
+    }
+    setState(() {
+      _suggestionsExpanded = true;
+      _expandingSuggestions = true;
+    });
+    try {
+      final list = await ref.read(chatRepositoryProvider).suggestions(limit: _suggestExpanded);
+      if (mounted) setState(() => _expandedSuggestions = list);
+    } on Object {
+      // Keep the short page visible; the toggle can be tried again.
+    } finally {
+      if (mounted) setState(() => _expandingSuggestions = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -377,24 +407,39 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
               ...suggestions.when(
                 loading: () => const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
                 error: (_, _) => const <Widget>[],
-                data: (list) => list.isEmpty
-                    ? <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            tr('Type at least 2 letters to find a member.'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                data: (list) {
+                  final shown = _expandedSuggestions ?? list;
+                  if (shown.isEmpty) {
+                    return <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          tr('Type at least 2 letters to find a member.'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ];
+                  }
+                  return [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(tr('Suggested'), style: theme.textTheme.titleSmall),
+                          TextButton(
+                            onPressed: _expandingSuggestions ? null : _toggleSuggestions,
+                            child: Text(tr(_suggestionsExpanded ? 'Show less' : 'See all')),
                           ),
-                        ),
-                      ]
-                    : [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                          child: Text(tr('Suggested'), style: theme.textTheme.titleSmall),
-                        ),
-                        for (final c in list) _row(c),
-                      ],
+                        ],
+                      ),
+                    ),
+                    if (_expandingSuggestions)
+                      const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+                    for (final c in shown) _row(c),
+                  ];
+                },
               ),
           ],
         ),

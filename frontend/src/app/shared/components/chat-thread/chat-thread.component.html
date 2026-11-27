@@ -88,6 +88,9 @@
                   @if (row.m.deletedAt) {
                     <i class="bi bi-slash-circle" aria-hidden="true"></i> {{ 'messages.deleted' | translate }}
                   } @else {
+                    @if (row.m.forwardedFrom) {
+                      <span class="ct__fwd"><i class="bi bi-arrow-90deg-right" aria-hidden="true"></i> {{ 'messages.forwarded' | translate }}</span>
+                    }
                     @if (row.m.sharedReel; as reel) {
                       @if (reel.available) {
                         <a class="ct__reel" [routerLink]="['/user/reels', reel.id]" [attr.aria-label]="'messages.reel.open' | translate">
@@ -126,7 +129,7 @@
                     @if (row.m.text) { <span class="ct__text">{{ displayText(row.m) }}</span> }
                   }
                 </div>
-                @if (row.m.senderId === myId && !row.m.deletedAt) {
+                @if (!row.m.deletedAt) {
                   <button type="button" class="ct__more" [class.ct__more--open]="menuId() === row.m.id"
                     (click)="toggleMenu(row.m.id, $event)" [attr.aria-label]="'messages.options' | translate"
                     aria-haspopup="menu" [attr.aria-expanded]="menuId() === row.m.id">
@@ -135,9 +138,17 @@
                   @if (menuId() === row.m.id) {
                     <div class="ct__menu" role="menu">
                       @if (row.m.text) {
-                        <button type="button" role="menuitem" (click)="startEdit(row.m)"><i class="bi bi-pencil"></i> {{ 'messages.edit' | translate }}</button>
+                        <button type="button" role="menuitem" (click)="copyText(row.m)"><i class="bi bi-clipboard"></i> {{ 'messages.copyText' | translate }}</button>
                       }
-                      <button type="button" role="menuitem" class="ct__menu-danger" (click)="askDelete(row.m)"><i class="bi bi-trash"></i> {{ 'messages.delete' | translate }}</button>
+                      <button type="button" role="menuitem" (click)="openForward(row.m)"><i class="bi bi-arrow-90deg-right"></i> {{ 'messages.forward' | translate }}</button>
+                      @if (row.m.senderId === myId) {
+                        @if (row.m.text) {
+                          <button type="button" role="menuitem" (click)="startEdit(row.m)"><i class="bi bi-pencil"></i> {{ 'messages.edit' | translate }}</button>
+                        }
+                        <button type="button" role="menuitem" class="ct__menu-danger" (click)="askDelete(row.m)"><i class="bi bi-trash"></i> {{ 'messages.delete' | translate }}</button>
+                      } @else {
+                        <button type="button" role="menuitem" (click)="reportable() ? report.emit(row.m) : openReport(row.m)"><i class="bi bi-flag"></i> {{ 'shared.report.action' | translate }}</button>
+                      }
                     </div>
                   }
                 }
@@ -153,11 +164,6 @@
               }
             </div>
           </div>
-          @if (row.m.senderId !== myId && !row.m.deletedAt) {
-            <button type="button" class="ct__report" (click)="reportable() ? report.emit(row.m) : openReport(row.m)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
-              <i class="bi bi-flag"></i>
-            </button>
-          }
         </div>
       } @empty {
         <div class="ct__empty">
@@ -273,3 +279,5 @@
     [submitting]="reportSubmitting()" (closed)="reportingMessage.set(null)" (submit)="submitReport($event)">
   </app-report-modal>
 }
+
+<app-forward-picker [open]="forwardOpen()" [messageId]="forwardMessageId()" (closed)="closeForward()" />

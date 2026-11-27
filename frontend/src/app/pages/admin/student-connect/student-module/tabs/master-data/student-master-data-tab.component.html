@@ -63,7 +63,7 @@
             <tr>
               <td class="sm-cell-main sm-td--title">{{ u.name }}</td>
               <td [attr.data-label]="'admin.students.cols.country' | translate">{{ u.countryName ?? '—' }}</td>
-              <td [attr.data-label]="'admin.students.masterData.regionCity' | translate">{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
+              <td class="sm-td--region" [attr.data-label]="'admin.students.masterData.regionCity' | translate">{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
               <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.courses' | translate">{{ u.courseCount }}</td>
               <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.students' | translate">{{ u.studentCount }}</td>
               <td class="sm-td--actions">
@@ -182,10 +182,8 @@
         </div>
         <div class="sm-field">
           <span class="sm-field__label">{{ 'admin.students.masterData.studyLevel' | translate }}</span>
-          <select class="sm-input" name="linkLevel" [ngModel]="linkLevel()" (ngModelChange)="linkLevel.set($event)">
-            <option value="">{{ 'admin.students.masterData.anyLevel' | translate }}</option>
-            @for (lv of studyLevels; track lv) { <option [value]="lv">{{ lv }}</option> }
-          </select>
+          <app-searchable-select name="linkLevel" [options]="studyLevelOptions()" [ngModel]="linkLevel()"
+            (ngModelChange)="linkLevel.set($any($event))"></app-searchable-select>
         </div>
       </div>
       <div class="sm-dialog__actions">

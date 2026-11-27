@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/media_url.dart';
 import '../../../../core/widgets/app_avatar.dart';
@@ -199,6 +201,7 @@ class _AdminReelPreviewScreenState extends ConsumerState<AdminReelPreviewScreen>
               leading: AppAvatar(name: r.user.name, imagePath: r.user.avatar),
               title: Text(r.user.name),
               subtitle: Text('@${r.user.userName}'),
+              onTap: () => context.push(AppRoutes.adminUserDetail(r.user.id)),
             ),
             if (r.caption.trim().isNotEmpty) Text(r.caption.trim(), style: theme.textTheme.bodyLarge),
             if (r.hashtags.isNotEmpty) ...[

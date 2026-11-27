@@ -706,6 +706,8 @@ const taStrings = <String, String>{
   'No members found.': 'உறுப்பினர்கள் யாரும் கிடைக்கவில்லை.',
   'Type at least 2 letters to find a member.': 'உறுப்பினரைக் கண்டறிய குறைந்தது 2 எழுத்துகளைத் தட்டச்சு செய்யவும்.',
   'Suggested': 'பரிந்துரைக்கப்பட்டவை',
+  'See all': 'அனைத்தையும் காட்டு',
+  'Show less': 'குறைவாகக் காட்டு',
   // ── Chat: emoji + menu ──────────────────────────────────────────────────────────────
   'Show keyboard': 'விசைப்பலகையைக் காட்டு',
   'Emoji': 'எமோஜி',
@@ -1017,4 +1019,19 @@ const taStrings = <String, String>{
   'No one to show yet.': 'காட்ட யாரும் இல்லை.',
   'View my profile': 'என் சுயவிவரத்தைப் பார்',
   'Followers, following and your posts': 'பின்தொடர்வோர், பின்தொடர்பவர்கள் மற்றும் உங்கள் இடுகைகள்',
+
+  // ── Chat: forward, online-status toggle ─────────────────────────────────
+  'Forward': 'அனுப்பு',
+  'Forward message': 'செய்தியை அனுப்பு',
+  'Forwarded': 'அனுப்பப்பட்டது',
+  'You can forward to up to 5 chats at a time.': 'ஒரே நேரத்தில் 5 அரட்டைகள் வரை மட்டுமே அனுப்ப முடியும்.',
+  'No conversations to forward to yet.': 'அனுப்புவதற்கு இன்னும் உரையாடல்கள் இல்லை.',
+  'No matches.': 'பொருத்தங்கள் இல்லை.',
+  'Sending…': 'அனுப்புகிறது…',
+  'Forwarded to {n} chats': '{n} அரட்டைகளுக்கு அனுப்பப்பட்டது',
+  'Forwarding failed for all selected chats.': 'தேர்ந்தெடுக்கப்பட்ட அனைத்து அரட்டைகளுக்கும் அனுப்புவது தோல்வியடைந்தது.',
+  'Sent to {sent}, failed for {failed}': '{sent} பேருக்கு அனுப்பப்பட்டது, {failed} பேருக்கு தோல்வி',
+  "Show when I'm online": 'நான் ஆன்லைனில் இருக்கும்போது காட்டு',
+  "Others can see when you're online or when you were last active": 'நீங்கள் ஆன்லைனில் இருப்பதையும் கடைசியாக இயங்கிய நேரத்தையும் மற்றவர்கள் காணலாம்',
+  "Your online status and last seen are hidden — and you won't see anyone else's either": 'உங்கள் ஆன்லைன் நிலையும் கடைசியாக பார்த்த நேரமும் மறைக்கப்படும் — மற்றவர்களுடையதும் உங்களுக்குத் தெரியாது',
 };

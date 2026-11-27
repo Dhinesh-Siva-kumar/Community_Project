@@ -3,13 +3,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { Reel, ReelAdminStats, ReelCategory, ReelStatus } from '../../../core/models';
 import { ReelService } from '../../../core/services/reel.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { LocalizedDatePipe } from '../../../shared/pipes/localized-date.pipe';
+import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { AdminReelCategoriesComponent } from './admin-reel-categories.component';
 import { AdminReelMusicComponent } from './admin-reel-music.component';
 import { ReelReportsPanelComponent } from './reel-reports-panel/reel-reports-panel.component';
@@ -46,7 +47,7 @@ interface StatCard {
 @Component({
   selector: 'app-admin-reels',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, ReelReportsPanelComponent, RouterLink],
+  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, ReelReportsPanelComponent, RouterLink, SearchableSelectComponent],
   templateUrl: './admin-reels.component.html',
   styleUrls: ['./admin-reels.component.scss'],
 })
@@ -55,6 +56,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
+  private translate = inject(TranslateService);
 
   readonly views: { id: AdminReelsView; icon: string; label: string }[] = [
     { id: 'reels', icon: 'bi-camera-reels', label: 'admin.reels.views.reels' },
@@ -68,6 +70,10 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   enabled = signal<boolean | null>(null);
   stats = signal<ReelAdminStats | null>(null);
   categories = signal<ReelCategory[]>([]);
+  categoryOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.translate.instant('admin.reels.filter.allCategories') },
+    ...this.categories().map((c) => ({ value: c.id, label: c.name })),
+  ]);
 
   status = signal<StatusFilter>('PENDING');
   search = signal('');
@@ -231,7 +237,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     this.searchTimer = setTimeout(() => this.load(1), 350);
   }
 
-  onCategory(value: string): void {
+  onCategory(value: string | number): void {
     this.categoryId.set(value ? Number(value) : null);
     this.load(1);
   }
