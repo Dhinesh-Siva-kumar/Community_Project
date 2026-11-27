@@ -4,8 +4,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { FormsModule, NgForm } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ThemeService } from '../../core/services/theme.service';
 import { LanguageService } from '../../core/services/language.service';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
@@ -30,7 +30,8 @@ interface ModulePreviewRow {
   meta?: string; desc?: string; image?: string | null;
   loc?: string; tags?: string[]; day?: string; mon?: string;
   wk?: string; time?: string; host?: string; hostAvatar?: string | null;
-  salary?: string; posted?: string; exp?: string; flag?: string; catIcon?: string;
+  salary?: string; posted?: string; exp?: string; flag?: string; flagHot?: boolean; catIcon?: string;
+  imgError?: boolean;
 }
 
 interface StatMeta { grad: string; avatarColors: string[]; subKey: string; }
@@ -122,6 +123,7 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
     private contactService: ContactService,
     private discoveryService: DiscoveryService,
     private studentConnectService: StudentConnectService,
+    private translate: TranslateService,
     public platformStats: PlatformStatsService,
   ) {}
 
@@ -271,7 +273,11 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   contactSubmitted = false;
   contactSubmitting = signal(false);
 
-  submitContact(): void {
+  submitContact(form: NgForm): void {
+    if (form.invalid) {
+      form.form.markAllAsTouched();
+      return;
+    }
     this.contactSubmitting.set(true);
     this.contactService.submit(this.contact).subscribe({
       next: () => {
@@ -435,10 +441,10 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private formatAge(days: number): string {
-    if (days <= 0) return 'Today';
-    if (days < 7) return `${days}d ago`;
-    if (days < 30) return `${Math.floor(days / 7)}w ago`;
-    return `${Math.floor(days / 30)}mo ago`;
+    if (days <= 0) return this.translate.instant('landing.job_age_today');
+    if (days < 7) return this.translate.instant('landing.job_age_days_ago').replace('{n}', String(days));
+    if (days < 30) return this.translate.instant('landing.job_age_weeks_ago').replace('{n}', String(Math.floor(days / 7)));
+    return this.translate.instant('landing.job_age_months_ago').replace('{n}', String(Math.floor(days / 30)));
   }
 
   private formatExperience(min?: number | null, max?: number | null): string | undefined {
@@ -488,7 +494,10 @@ export class LandingComponent implements OnInit, OnDestroy, AfterViewInit {
           salary: this.formatSalary(j),
           posted: this.formatAge(ageDays),
           exp: this.formatExperience(j.expMin, j.expMax),
-          flag: j.isClosingSoon ? 'Closing soon' : ageDays <= 3 ? 'New' : undefined,
+          flag: j.isClosingSoon
+            ? this.translate.instant('landing.job_flag_closing_soon')
+            : ageDays <= 3 ? this.translate.instant('landing.job_flag_new') : undefined,
+          flagHot: !!j.isClosingSoon,
         };
       }) })),
       error: () => {},

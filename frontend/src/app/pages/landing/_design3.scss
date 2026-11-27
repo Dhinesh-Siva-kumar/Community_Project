@@ -579,6 +579,7 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   border: 1px solid var(--lp-border);
   img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
 }
+.jb-logo-initial { font-weight: $font-weight-bold; font-family: $lp-font; }
 .jb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .jb-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .jb-title { min-width: 0; font-size: 14.5px; line-height: 1.3; color: var(--lp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -636,6 +637,7 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac2) 45%, transparent), 0 6px 14px rgba(60, 30, 5, 0.18);
   img { width: 100%; height: 100%; object-fit: cover; }
 }
+.bz-logo-initial { font-weight: $font-weight-bold; font-family: $lp-font; }
 .bz-name { max-width: 100%; font-size: 14.5px; line-height: 1.3; color: var(--lp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bz-cat {
   display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 10px; border-radius: 999px;
@@ -2082,6 +2084,7 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
 .sf-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
   gap: $spacing-lg;
   @include media-sm { grid-template-columns: 1fr; }
 }
@@ -2090,14 +2093,12 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex; flex-direction: column;
 
   h4 { font-family: $lp-font; font-size: $font-size-md; font-weight: $font-weight-semibold; color: var(--lp-text); margin: $spacing-sm 0 $spacing-xs; }
-  // Clamped to a fixed 3 lines so the two rows of this 2x2 grid land on
-  // matching heights regardless of each card's actual description length
-  // (grid row-stretch only equalizes cards within the same row, not across
-  // both rows — without this, a longer description in row 1 left the grid
-  // looking stair-stepped next to a shorter row 2).
+  // No fixed line clamp: longer descriptions were being cut off mid-sentence.
+  // `grid-auto-rows: 1fr` on .sf-list now stretches every card in a row to
+  // match its tallest sibling, so the rows still line up evenly without
+  // truncating any card's text.
   p {
     font-size: $font-size-sm; color: var(--lp-muted); margin: 0; line-height: $line-height-lg;
-    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
 }
 // Flat --lp-card-bg (plain white) read as stark/washed-out against this
@@ -2315,6 +2316,10 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: inline-flex; align-items: center; gap: 10px;
   padding: 9px 18px; border-radius: 14px;
   background: #000; color: #fff;
+  // A flat black pill otherwise blends straight into dark theme's own near-black
+  // page background with no visible edge — a subtle border keeps it defined there
+  // too, not just in light mode where the surrounding card already gives contrast.
+  border: 1px solid rgba(255, 255, 255, 0.16);
   opacity: 0.92;
   i { font-size: 22px; }
 

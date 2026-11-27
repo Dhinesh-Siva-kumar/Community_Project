@@ -16,6 +16,7 @@ import {
   ReelConfig,
   ReelExplore,
   ReelTrack,
+  ReelTrackLicenceType,
   ReelFeedTab,
   ReelStatus,
   ReelUpdate,
@@ -37,6 +38,7 @@ export interface ActiveReelUpload {
 }
 
 export interface AdminReelsParams {
+  id?: string;
   status?: ReelStatus;
   visibility?: ReelVisibility;
   categoryId?: number;
@@ -322,6 +324,25 @@ export class ReelService {
       .subscribe();
   }
 
+  /**
+   * Same as `recordView`, but for the `pagehide` moment: an in-flight
+   * HttpClient request is aborted when the tab actually closes, so this
+   * goes around Angular entirely with a `keepalive` fetch, which the browser
+   * guarantees to finish even after the page is gone.
+   */
+  recordViewOnUnload(id: string, watchMs: number, completed: boolean): void {
+    const token = localStorage.getItem('accessToken');
+    void fetch(`${environment.apiUrl}/reels/${id}/view`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ watchMs: Math.round(watchMs), completed, sessionId: this.sessionId() }),
+    }).catch(() => undefined);
+  }
+
   recordShare(id: string): void {
     this.api
       .post(`/reels/${id}/share`)
@@ -367,7 +388,7 @@ export class ReelService {
     return this.api.put<Reel>(`/reels/${id}/reject`, { reason });
   }
 
-  hide(id: string, reason?: string): Observable<Reel> {
+  hide(id: string, reason: string): Observable<Reel> {
     return this.api.put<Reel>(`/reels/${id}/hide`, { reason });
   }
 
@@ -384,17 +405,33 @@ export class ReelService {
     return this.api.get<ReelTrack[]>(`/reels/tracks${all ? '?all=1' : ''}`);
   }
 
-  createTrack(file: File, data: { title: string; artist: string; mood?: string; credit?: string }): Observable<ReelTrack> {
+  createTrack(
+    file: File,
+    data: { title: string; artist: string; mood?: string; credit?: string; source: string; licenceType: ReelTrackLicenceType },
+  ): Observable<ReelTrack> {
     const form = new FormData();
     form.append('title', data.title);
     form.append('artist', data.artist);
     if (data.mood) form.append('mood', data.mood);
     if (data.credit) form.append('credit', data.credit);
+    form.append('source', data.source);
+    form.append('licenceType', data.licenceType);
     form.append('audio', file, file.name);
     return this.http.post<ReelTrack>(`${environment.apiUrl}/reels/tracks`, form);
   }
 
-  updateTrack(id: string, data: Partial<{ title: string; artist: string; mood: string | null; credit: string | null; isActive: boolean }>): Observable<ReelTrack> {
+  updateTrack(
+    id: string,
+    data: Partial<{
+      title: string;
+      artist: string;
+      mood: string | null;
+      credit: string | null;
+      source: string;
+      licenceType: ReelTrackLicenceType;
+      isActive: boolean;
+    }>,
+  ): Observable<ReelTrack> {
     return this.api.patch<ReelTrack>(`/reels/tracks/${id}`, data);
   }
 

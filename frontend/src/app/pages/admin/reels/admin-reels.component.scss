@@ -637,6 +637,10 @@ button.adr__stat {
   gap: 10px;
   min-width: 0;
   margin-bottom: 8px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .adr__who-text strong { text-decoration: underline; }
 }
 
 .adr__avatar {
@@ -707,6 +711,17 @@ button.adr__stat {
   &--flag {
     background: $color-error-bg;
     color: $color-danger-text;
+  }
+
+  &--clickable {
+    border: none;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+      filter: brightness(0.94);
+    }
   }
 }
 
@@ -838,6 +853,12 @@ button.adr__stat {
   .adr__actions {
     padding-top: 8px;
   }
+}
+
+.adr__reason-hint {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: $color-danger-text;
 }
 
 .adr__card--sk {

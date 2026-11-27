@@ -21,12 +21,16 @@ import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme
 import { TranslatePipe } from '@ngx-translate/core';
 import { LanguageToggleComponent } from '../../shared/components/language-toggle/language-toggle.component';
 import { ScrollLockDirective } from '../../shared/directives/scroll-lock.directive';
+import { EnumLabelPipe } from '../../shared/pipes/enum-label.pipe';
+import { isSuperAdmin } from '../../shared/utils/roles';
 
 interface NavItem {
   label: string;
   icon: string;
   route: string;
   sectionLabel?: string;
+  /** Shown to Super Admins only (the backend refuses Admins too). */
+  superAdminOnly?: boolean;
 }
 
 // Catalog keys, not display text — the template pipes them through
@@ -51,7 +55,7 @@ const ROUTE_TITLES: Record<string, string> = {
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [NgClass, RouterOutlet, RouterLink, RouterLinkActive, ImageUrlPipe, NotificationPanelComponent, ThemeToggleComponent, LanguageToggleComponent, ScrollLockDirective, TranslatePipe],
+  imports: [NgClass, RouterOutlet, RouterLink, RouterLinkActive, ImageUrlPipe, NotificationPanelComponent, ThemeToggleComponent, LanguageToggleComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe],
   templateUrl: './admin-layout.component.html',
   styleUrls: ['./admin-layout.component.scss'],
 })
@@ -115,7 +119,7 @@ export class AdminLayoutComponent {
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
     { label: 'nav.reports',        icon: 'bi-flag',           route: '/admin/reports'                                               },
     { label: 'nav.analytics',      icon: 'bi-graph-up',       route: '/admin/analytics'                                             },
-    { label: 'nav.auditLog',       icon: 'bi-clock-history',  route: '/admin/audit-log'                                             },
+    { label: 'nav.auditLog',       icon: 'bi-clock-history',  route: '/admin/audit-log', superAdminOnly: true                       },
     { label: 'nav.profile',        icon: 'bi-person-circle',  route: '/admin/profile',         sectionLabel: 'nav.section.account'  },
   ];
 
@@ -126,7 +130,8 @@ export class AdminLayoutComponent {
   // always shows the complete site map, not just the leftovers.
   private readonly bottomTabRoutes = ['/admin/dashboard', '/admin/community', '/admin/approval', '/admin/user-management'];
   bottomTabItems: NavItem[] = this.navItems.filter((i) => this.bottomTabRoutes.includes(i.route));
-  sidebarNavItems = computed<NavItem[]>(() => this.navItems);
+  sidebarNavItems = computed<NavItem[]>(() =>
+    this.navItems.filter((i) => !i.superAdminOnly || isSuperAdmin(this.authService.currentUser()?.role)));
 
   constructor() {
     // Mirrors the old checkScreenSize() side effect: entering mobile mode

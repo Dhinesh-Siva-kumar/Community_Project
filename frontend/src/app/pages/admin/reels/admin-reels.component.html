@@ -100,13 +100,10 @@
           <i class="bi bi-search" aria-hidden="true"></i>
           <input type="search" [value]="search()" (input)="onSearch($any($event.target).value)" [placeholder]="'admin.reels.filter.search' | translate" [attr.aria-label]="'admin.reels.filter.search' | translate" />
         </div>
-        <div class="adr__select-wrap">
-          <i class="bi bi-funnel" aria-hidden="true"></i>
-          <select class="adr__select" [ngModel]="categoryId() ?? ''" (ngModelChange)="onCategory($event)" [attr.aria-label]="'admin.reels.filter.category' | translate">
-            <option value="">{{ 'admin.reels.filter.allCategories' | translate }}</option>
-            @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }
-          </select>
-        </div>
+        <app-searchable-select class="adr__select-wrap"
+          [ngModel]="categoryId() ?? ''" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onCategory($any($event))"
+          [options]="categoryOptions()" [placeholder]="'admin.reels.filter.category' | translate">
+        </app-searchable-select>
         <button type="button" class="adr__toggle" [class.is-active]="reportedOnly()" (click)="toggleReported()" [attr.aria-pressed]="reportedOnly()">
           <i class="bi" [class.bi-flag-fill]="reportedOnly()" [class.bi-flag]="!reportedOnly()" aria-hidden="true"></i> {{ 'admin.reels.filter.reported' | translate }}
         </button>
@@ -170,7 +167,7 @@
             </div>
 
             <div class="adr__body">
-              <div class="adr__who">
+              <a class="adr__who" routerLink="/admin/user-management" [queryParams]="{ userId: reel.user.id }">
                 @if (reel.user.avatar) {
                   <img class="adr__avatar" [src]="reel.user.avatar | imageUrl" alt="" loading="lazy" />
                 } @else {
@@ -180,13 +177,17 @@
                   <strong>{{ name(reel) }}</strong>
                   <small>{{ reel.createdAt | localizedDate: 'medium' }}</small>
                 </span>
-              </div>
+              </a>
 
               <div class="adr__badges">
                 <span class="adr__badge"><i class="bi" [class.bi-globe2]="reel.visibility === 'PUBLIC'" [class.bi-lock]="reel.visibility !== 'PUBLIC'" aria-hidden="true"></i> {{ ('user.reels.visibility.' + reel.visibility) | translate }}</span>
                 @if (reel.category) { <span class="adr__badge"><i class="bi bi-tag" aria-hidden="true"></i> {{ reel.category.name }}</span> }
                 @if (reel.isFeatured) { <span class="adr__badge adr__badge--star"><i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'user.reels.featuredLabel' | translate }}</span> }
-                @if (reel.pendingReports) { <span class="adr__badge adr__badge--flag"><i class="bi bi-flag-fill" aria-hidden="true"></i> {{ 'admin.reels.reports' | translate: { count: reel.pendingReports } }}</span> }
+                @if (reel.pendingReports) {
+                  <button type="button" class="adr__badge adr__badge--flag adr__badge--clickable" (click)="openReports(reel)">
+                    <i class="bi bi-flag-fill" aria-hidden="true"></i> {{ 'admin.reels.reports' | translate: { count: reel.pendingReports } }}
+                  </button>
+                }
                 @if (reel.deletedAt) { <span class="adr__badge adr__badge--flag"><i class="bi bi-trash" aria-hidden="true"></i> {{ 'admin.reels.deleted' | translate }}</span> }
               </div>
 
@@ -205,10 +206,11 @@
               }
 
               <ul class="adr__counts">
-                <li [attr.title]="'admin.reels.stat.views' | translate"><i class="bi bi-eye" aria-hidden="true"></i> {{ reel.counts.views | number }}</li>
-                <li><i class="bi bi-heart" aria-hidden="true"></i> {{ reel.counts.likes | number }}</li>
-                <li><i class="bi bi-chat" aria-hidden="true"></i> {{ reel.counts.comments | number }}</li>
-                <li><i class="bi bi-send" aria-hidden="true"></i> {{ reel.counts.shares | number }}</li>
+                <li [attr.title]="'admin.reels.count.views' | translate" [attr.aria-label]="'admin.reels.count.views' | translate"><i class="bi bi-eye" aria-hidden="true"></i> {{ reel.counts.views | number }}</li>
+                <li [attr.title]="'admin.reels.count.likes' | translate" [attr.aria-label]="'admin.reels.count.likes' | translate"><i class="bi bi-heart" aria-hidden="true"></i> {{ reel.counts.likes | number }}</li>
+                <li [attr.title]="'admin.reels.count.comments' | translate" [attr.aria-label]="'admin.reels.count.comments' | translate"><i class="bi bi-chat" aria-hidden="true"></i> {{ reel.counts.comments | number }}</li>
+                <li [attr.title]="'admin.reels.count.shares' | translate" [attr.aria-label]="'admin.reels.count.shares' | translate"><i class="bi bi-send" aria-hidden="true"></i> {{ reel.counts.shares | number }}</li>
+                <li [attr.title]="'admin.reels.count.saves' | translate" [attr.aria-label]="'admin.reels.count.saves' | translate"><i class="bi bi-bookmark" aria-hidden="true"></i> {{ reel.counts.saves | number }}</li>
               </ul>
             </div>
 
@@ -218,8 +220,11 @@
                   <div class="adr__reason-box">
                     <label [for]="'reason-' + reel.id">{{ ('admin.reels.reasonFor.' + reasonFor()!.action) | translate }}</label>
                     <textarea [id]="'reason-' + reel.id" rows="2" maxlength="500" [ngModel]="reasonText()" (ngModelChange)="reasonText.set($event)" [placeholder]="'admin.reels.reasonPlaceholder' | translate"></textarea>
+                    @if (reasonRequired(reasonFor()!.action) && reasonText().trim().length > 0 && reasonText().trim().length < 3) {
+                      <p class="adr__reason-hint">{{ 'admin.reels.reasonTooShort' | translate }}</p>
+                    }
                     <div class="adr__actions">
-                      <button type="button" class="adr__btn adr__btn--danger" (click)="confirmReason()" [disabled]="working() === reel.id">
+                      <button type="button" class="adr__btn adr__btn--danger" (click)="confirmReason()" [disabled]="working() === reel.id || (reasonRequired(reasonFor()!.action) && reasonText().trim().length < 3)">
                         {{ ('admin.reels.action.' + reasonFor()!.action) | translate }}
                       </button>
                       <button type="button" class="adr__btn adr__btn--ghost" (click)="cancelReason()">{{ 'common.cancel' | translate }}</button>
@@ -280,5 +285,9 @@
     }
   } @else {
     <div class="adr__state" role="status"><span class="adr__spinner" aria-hidden="true"></span></div>
+  }
+
+  @if (reportsFor(); as reel) {
+    <app-reel-reports-panel [reel]="reel" (close)="closeReports()" (reelChanged)="onReportsPanelReelChanged()" />
   }
 </div>

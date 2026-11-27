@@ -75,16 +75,16 @@
             </span>
             <span class="ud-pill"
               [class.ud-pill--active]="!u.isBlocked && u.isActive"
-              [class.ud-pill--blocked]="u.isBlocked"
-              [class.ud-pill--inactive]="!u.isBlocked && !u.isActive">
+              [class.ud-pill--blocked]="u.isActive && u.isBlocked"
+              [class.ud-pill--inactive]="!u.isActive">
               <i class="bi" aria-hidden="true"
                 [class.bi-check-circle-fill]="!u.isBlocked && u.isActive"
-                [class.bi-slash-circle-fill]="u.isBlocked"
-                [class.bi-dash-circle-fill]="!u.isBlocked && !u.isActive"></i>
+                [class.bi-slash-circle-fill]="u.isActive && u.isBlocked"
+                [class.bi-dash-circle-fill]="!u.isActive"></i>
               {{ getStatusLabel(u) }}
             </span>
-            @if (u.isTrusted) {
-              <span class="ud-pill ud-pill--trusted">
+            @if (u.isTrusted && !isStaff()) {
+              <span class="ud-pill ud-pill--trusted" [title]="'admin.userManagement.trustedHelp' | translate">
                 <i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'admin.userDetail.trusted' | translate }}
               </span>
             }
@@ -135,6 +135,28 @@
         <!-- ──────────── OVERVIEW ──────────── -->
         @if (activeTab() === 'overview') {
 
+          @if (isStaff()) {
+          <!-- Staff account: role and what it can do, instead of the member profile checklist -->
+          <section class="ud-card ud-staff">
+            <div class="ud-staff__head">
+              <span class="ud-pill" [class.ud-pill--super-admin]="u.role === 'SUPER_ADMIN'" [class.ud-pill--admin]="u.role === 'ADMIN'">
+                <i class="bi" [class.bi-shield-fill]="u.role === 'SUPER_ADMIN'" [class.bi-shield-fill-check]="u.role === 'ADMIN'" aria-hidden="true"></i>
+                {{ u.role | enumLabel:'role' }}
+              </span>
+              <span class="ud-card__title">{{ 'admin.userDetail.staff.title' | translate }}</span>
+            </div>
+            <ul class="ud-staff__list">
+              @for (key of staffPermissionKeys(); track key) {
+                <li><i class="bi bi-check2" aria-hidden="true"></i> {{ key | translate }}</li>
+              }
+            </ul>
+            @if (u.role === 'ADMIN') {
+              <p class="ud-staff__note"><i class="bi bi-lock" aria-hidden="true"></i> {{ 'admin.userDetail.staff.adminLimits' | translate }}</p>
+            } @else {
+              <p class="ud-staff__note"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ 'admin.permissions.superAdminProtected' | translate }}</p>
+            }
+          </section>
+          } @else {
           <!-- Profile completion -->
           <section class="ud-card ud-completion">
             <div class="ud-completion__header">
@@ -187,6 +209,7 @@
               }
             }
           </section>
+          }
 
           <!-- Contact -->
           <section class="ud-card">
@@ -412,7 +435,8 @@
             </div>
           }
 
-          <!-- Trust -->
+          <!-- Trust (member accounts only) -->
+          @if (!isStaff()) {
           <div class="ud-action-card" [class.ud-action-card--trusted]="u.isTrusted">
             <div class="ud-action-card__left">
               <span class="ud-ico ud-ico--lg ud-ico--warning"><i class="bi bi-star-fill"></i></span>
@@ -431,6 +455,7 @@
               {{ (u.isTrusted ? 'admin.userDetail.removeTrust' : 'admin.userDetail.markTrusted') | translate }}
             </button>
           </div>
+          }
 
           <!-- Reset password -->
           <div class="ud-action-card">
@@ -503,7 +528,7 @@
             </div>
             @if (confirming() !== 'block') {
               <button class="ud-btn" [class.ud-btn--success]="u.isBlocked" [class.ud-btn--danger]="!u.isBlocked"
-                [disabled]="working() === 'block' || (!canActOnTarget() && !u.isBlocked)" (click)="requestBlockToggle()">
+                [disabled]="working() === 'block' || !canActOnTarget()" (click)="requestBlockToggle()">
                 @if (working() === 'block') {
                   <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                 } @else {

@@ -25,6 +25,7 @@ class AdminReel {
 class AdminReelStats {
   const AdminReelStats({
     this.byStatus = const {},
+    this.total = 0,
     this.views = 0,
     this.likes = 0,
     this.uploadsLast7Days = 0,
@@ -39,6 +40,7 @@ class AdminReelStats {
     final status = j['byStatus'] is Map ? (j['byStatus'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
     return AdminReelStats(
       byStatus: {for (final e in status.entries) e.key: _int(e.value)},
+      total: _int(j['total']),
       views: _int(totals['views']),
       likes: _int(totals['likes']),
       uploadsLast7Days: _int(j['uploadsLast7Days']),
@@ -50,25 +52,67 @@ class AdminReelStats {
   }
 
   final Map<String, int> byStatus;
-  final int views, likes, uploadsLast7Days, pendingReports, failuresLast7Days, processingQueue;
+  final int total, views, likes, uploadsLast7Days, pendingReports, failuresLast7Days, processingQueue;
   final bool ffmpegAvailable;
 
   int count(String status) => byStatus[status] ?? 0;
 }
 
-/// A music library track as admins see it (with on/off state).
-class AdminTrack {
-  const AdminTrack({required this.track, this.isActive = true, this.createdAt});
+/// Who added a track and when (admin view only).
+class AdminTrackAddedBy {
+  const AdminTrackAddedBy({required this.id, this.displayName});
 
-  factory AdminTrack.fromJson(Map<String, dynamic> j) => AdminTrack(
-        track: ReelTrack.fromJson(j),
-        isActive: j['isActive'] != false,
-        createdAt: parseServerDate(j['createdAt'] as String?),
-      );
+  final String id;
+  final String? displayName;
+}
+
+/// `reel_tracks.licence_type` — the terms a track may be used under.
+enum ReelTrackLicenceType {
+  original('ORIGINAL', 'Original recording'),
+  royaltyFree('ROYALTY_FREE', 'Royalty-free'),
+  ccBy('CC_BY', 'CC BY (attribution)'),
+  purchased('PURCHASED', 'Purchased');
+
+  const ReelTrackLicenceType(this.api, this.label);
+  final String api;
+  final String label;
+
+  static ReelTrackLicenceType? fromApi(Object? value) =>
+      value == null ? null : ReelTrackLicenceType.values.where((t) => t.api == value).firstOrNull;
+}
+
+/// A music library track as admins see it (with on/off state and licence info).
+class AdminTrack {
+  const AdminTrack({
+    required this.track,
+    this.isActive = true,
+    this.createdAt,
+    this.source,
+    this.licenceType,
+    this.addedBy,
+    this.needsLicenceInfo = false,
+  });
+
+  factory AdminTrack.fromJson(Map<String, dynamic> j) {
+    final addedByJson = j['addedBy'] is Map ? (j['addedBy'] as Map).cast<String, dynamic>() : null;
+    return AdminTrack(
+      track: ReelTrack.fromJson(j),
+      isActive: j['isActive'] != false,
+      createdAt: parseServerDate(j['createdAt'] as String?),
+      source: j['source'] as String?,
+      licenceType: ReelTrackLicenceType.fromApi(j['licenceType']),
+      addedBy: addedByJson == null ? null : AdminTrackAddedBy(id: '${addedByJson['id']}', displayName: addedByJson['displayName'] as String?),
+      needsLicenceInfo: j['needsLicenceInfo'] == true,
+    );
+  }
 
   final ReelTrack track;
   final bool isActive;
   final DateTime? createdAt;
+  final String? source;
+  final ReelTrackLicenceType? licenceType;
+  final AdminTrackAddedBy? addedBy;
+  final bool needsLicenceInfo;
 }
 
 /// A reel category as admins see it (inactive ones too).
@@ -178,6 +222,8 @@ class AdminReelsRepository {
     required String filename,
     required String title,
     required String artist,
+    required String source,
+    required ReelTrackLicenceType licenceType,
     String? mood,
     String? credit,
   }) =>
@@ -188,6 +234,8 @@ class AdminReelsRepository {
           ..fields.addAll([
             MapEntry('title', title.trim()),
             MapEntry('artist', artist.trim()),
+            MapEntry('source', source.trim()),
+            MapEntry('licenceType', licenceType.api),
             if (mood != null && mood.trim().isNotEmpty) MapEntry('mood', mood.trim()),
             if (credit != null && credit.trim().isNotEmpty) MapEntry('credit', credit.trim()),
           ])
@@ -209,6 +257,8 @@ class AdminReelsRepository {
     String? artist,
     String? mood,
     String? credit,
+    String? source,
+    ReelTrackLicenceType? licenceType,
     bool? isActive,
   }) =>
       guardApi(() async {
@@ -217,6 +267,8 @@ class AdminReelsRepository {
           'artist': ?artist,
           'mood': ?mood,
           'credit': ?credit,
+          'source': ?source,
+          'licenceType': ?licenceType?.api,
           'isActive': ?isActive,
         });
         return AdminTrack.fromJson(jsonObject(res.data));

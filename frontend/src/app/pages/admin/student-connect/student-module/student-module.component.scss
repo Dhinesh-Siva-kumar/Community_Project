@@ -317,12 +317,23 @@
   }
 
   .sm-th--sortable { cursor: pointer; user-select: none; &:hover { color: $color-primary-darker; } }
-  .sm-th--actions, .sm-td--actions { text-align: right; white-space: nowrap; }
+  // A fixed width keeps the Actions column (and everything to its left) from
+  // shifting row-to-row regardless of how long a name/region cell gets.
+  .sm-th--actions, .sm-td--actions { width: 140px; text-align: right; white-space: nowrap; }
   .sm-td--actions { > * + * { margin-left: 6px; } }
   .sm-th--num, .sm-td--num { text-align: right; font-variant-numeric: tabular-nums; }
   .sm-row--inactive td { opacity: 0.6; }
 
-  .sm-cell-main { display: block; font-weight: $font-weight-semibold; color: $color-text-primary; }
+  // Long university/course names or "Region · City" strings no longer force
+  // their column wide and squeeze every other column out of alignment.
+  .sm-cell-main, .sm-td--region {
+    display: block;
+    max-width: 260px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sm-cell-main { font-weight: $font-weight-semibold; color: $color-text-primary; }
   .sm-cell-sub { display: block; font-size: $font-size-xs; color: $color-text-muted; margin-top: 2px; }
   .sm-cell-date { white-space: nowrap; color: $color-text-muted; }
   .sm-quote { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
@@ -778,9 +789,13 @@
         color: $color-text-muted;
       }
 
+      // Cards are full-width, so the desktop column-width cap/ellipsis would
+      // only clip text unnecessarily here — let it wrap naturally instead.
+      .sm-cell-main, .sm-td--region { max-width: none; overflow: visible; white-space: normal; text-overflow: clip; }
       .sm-td--title { padding: 10px 0; }
       .sm-td--num { text-align: left; }
 
+      .sm-th--actions, .sm-td--actions { width: auto; }
       .sm-td--actions {
         display: flex;
         justify-content: flex-end;

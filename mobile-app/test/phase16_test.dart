@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:tamilya/app.dart';
 import 'package:tamilya/features/admin_tools/data/admin_tools_repository.dart';
 import 'package:tamilya/features/admin_tools/presentation/admin_tools_controllers.dart';
+import 'package:tamilya/features/auth/domain/entities/app_user.dart';
 
 import 'helpers/api_harness.dart';
 import 'helpers/fakes.dart';
@@ -123,7 +124,7 @@ void main() {
   group('screens', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-    Future<FakeAdminToolsRepository> pumpAdmin(WidgetTester tester) async {
+    Future<FakeAdminToolsRepository> pumpAdmin(WidgetTester tester, {AppUser user = testAdmin}) async {
       tester.view
         ..physicalSize = const Size(800, 2000)
         ..devicePixelRatio = 1.0;
@@ -131,7 +132,7 @@ void main() {
       final tools = FakeAdminToolsRepository();
       await tester.pumpWidget(ProviderScope(
         retry: (_, _) => null,
-        overrides: signedInOverrides(testAdmin, adminTools: tools),
+        overrides: signedInOverrides(user, adminTools: tools),
         child: const TamilyaApp(),
       ));
       await tester.pumpAndSettle();
@@ -171,11 +172,15 @@ void main() {
       final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField));
       await tester.enterText(fields.at(0), 'short');
       await tap(tester, inDialog(find.text('Reset')));
-      expect(find.text('At least 8 characters'), findsOneWidget);
+      // Same policy as registration.
+      expect(find.text('Password must be at least 8 characters'), findsOneWidget);
       await tester.enterText(fields.at(0), 'longenough1');
-      await tester.enterText(fields.at(1), 'longenough1');
       await tap(tester, inDialog(find.text('Reset')));
-      expect(tools.calls.last, 'reset:u2:longenough1');
+      expect(find.text('Password must contain at least one uppercase letter'), findsOneWidget);
+      await tester.enterText(fields.at(0), 'Longenough1!');
+      await tester.enterText(fields.at(1), 'Longenough1!');
+      await tap(tester, inDialog(find.text('Reset')));
+      expect(tools.calls.last, 'reset:u2:Longenough1!');
 
       await tap(tester, find.byTooltip('Actions'));
       await tap(tester, find.text('Delete user'));
@@ -190,21 +195,23 @@ void main() {
       await tap(tester, find.text('Add user'));
 
       await tap(tester, find.text('Create user'));
-      expect(find.text('3–30 characters'), findsOneWidget);
+      expect(find.text('3–20 characters'), findsOneWidget);
       expect(find.text('Display name is required'), findsOneWidget);
+      expect(find.text('Enter an email or a phone number'), findsOneWidget);
 
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'new_member');
       await tester.enterText(fields.at(1), 'New Member');
       await tester.enterText(fields.at(2), 'new@x.com');
-      await tester.enterText(fields.at(4), 'password1');
+      await tester.enterText(fields.at(4), 'Password1!');
       await tap(tester, find.text('Create user'));
       expect(tools.calls, contains('create:new_member:new@x.com'));
       expect(find.text('Add user'), findsOneWidget); // back on the list (button)
     });
 
     testWidgets('analytics shows KPIs and switches period; audit log filters', (tester) async {
-      final tools = await pumpAdmin(tester);
+      // The audit log is Super Admin only.
+      final tools = await pumpAdmin(tester, user: testSuperAdmin);
       await tap(tester, find.widgetWithText(NavigationDestination, 'More'));
       await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.text('Analytics')));
       expect(find.text('Active today'), findsOneWidget);

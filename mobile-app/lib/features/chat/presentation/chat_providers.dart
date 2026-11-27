@@ -5,6 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/chat_repository.dart';
 import '../data/chat_socket.dart';
 
+/// Bumped by Chat settings' "Message requests" row so the inbox switches to
+/// its Requests filter when the user comes back to it.
+class InboxRequestsJump extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void jump() => state++;
+}
+
+final inboxRequestsJumpProvider = NotifierProvider<InboxRequestsJump, int>(InboxRequestsJump.new);
+
 /// Re-runs [ref]'s provider whenever the chat socket reports something that
 /// changes the inbox (new message, read receipt, reconnect).
 void _refreshOnChatEvents(Ref ref) {

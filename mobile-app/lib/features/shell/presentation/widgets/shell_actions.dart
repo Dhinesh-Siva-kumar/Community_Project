@@ -469,6 +469,7 @@ class MoreSheet extends ConsumerWidget {
     // Sections in the order the items are listed in NavConfig.
     final sections = <String, List<MoreItem>>{};
     for (final item in config.more) {
+      if (item.superAdminOnly && !(user?.isSuperAdmin ?? false)) continue;
       (sections[item.section] ??= []).add(item);
     }
 

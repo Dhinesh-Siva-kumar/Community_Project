@@ -10,6 +10,11 @@ export type ReelStatus = (typeof REEL_STATUSES)[number];
 export const REEL_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
 export type ReelVisibility = (typeof REEL_VISIBILITIES)[number];
 
+export const REEL_TRACK_LICENCE_TYPES = ['ORIGINAL', 'ROYALTY_FREE', 'CC_BY', 'PURCHASED'] as const;
+export type ReelTrackLicenceType = (typeof REEL_TRACK_LICENCE_TYPES)[number];
+/** Case-insensitive, trimmed — rejected as a real artist name on a licensed track. */
+export const REEL_TRACK_ARTIST_PLACEHOLDERS = ['unknown', 'n/a', 'na', 'none', '-', 'tbd', 'test', 'artist', 'various'] as const;
+
 export const REEL_CAPTION_MAX = 2200;
 export const REEL_HASHTAG_MAX_COUNT = 15;
 export const REEL_HASHTAG_MAX_LENGTH = 50;

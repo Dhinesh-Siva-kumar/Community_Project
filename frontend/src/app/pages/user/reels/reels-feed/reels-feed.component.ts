@@ -412,6 +412,19 @@ export class ReelsFeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.reelService.recordView(watched.id, watched.watchedMs, watched.completed);
   }
 
+  /**
+   * Same as `flushView`, for the moment the tab actually closes: a normal
+   * HttpClient request made here would be aborted before it lands, so this
+   * uses a `keepalive` fetch instead. Does not clear `this.watching` — the
+   * tab closing means there is nothing left to keep tracking anyway.
+   */
+  @HostListener('window:pagehide')
+  onPageHide(): void {
+    const watched = this.watching;
+    if (!watched || watched.watchedMs < 500) return;
+    this.reelService.recordViewOnUnload(watched.id, watched.watchedMs, watched.completed);
+  }
+
   // ── Keyboard / connectivity ──────────────────────────────────────────────
 
   @HostListener('document:keydown', ['$event'])

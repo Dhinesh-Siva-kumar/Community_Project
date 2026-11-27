@@ -335,3 +335,9 @@
   .au-modal .au-body { padding-left: $spacing-md; padding-right: $spacing-md; }
   .au-modal .au-footer { padding: $spacing-sm $spacing-md; }
 }
+
+// Helper line under the contact fields ("email or phone required").
+.au-hint {
+  font-size: 12px;
+  color: $color-text-muted;
+}

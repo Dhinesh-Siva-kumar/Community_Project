@@ -47,6 +47,13 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
+      // Skip toast for a reel upload — reel-upload-banner already shows this
+      // request's error inline (ActiveReelUpload.errorKey), a toast on top
+      // would just repeat it.
+      if (req.url.includes('/reels/uploads')) {
+        return throwError(() => error);
+      }
+
       toastService.error(resolveMessage(error, translate));
 
       return throwError(() => error);

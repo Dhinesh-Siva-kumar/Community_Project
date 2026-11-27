@@ -11,6 +11,11 @@ export const CreateReportDto = z.object({
   targetId: z.string().uuid(),
   reason: z.enum(REPORT_REASONS),
   details: z.string().trim().max(500).optional(),
+}).superRefine((d, ctx) => {
+  // "Other" says nothing on its own, so the reporter must describe the problem.
+  if (d.reason === 'OTHER' && !d.details) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Please describe the problem when choosing "Other"' });
+  }
 });
 
 export const AdminListReportsQueryDto = z.object({
@@ -18,6 +23,7 @@ export const AdminListReportsQueryDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(REPORT_STATUSES).optional(),
   targetType: z.enum(REPORT_TARGET_TYPES).optional(),
+  targetId: z.string().uuid().optional(),
   reason: z.enum(REPORT_REASONS).optional(),
   search: z.string().trim().optional(),
 });

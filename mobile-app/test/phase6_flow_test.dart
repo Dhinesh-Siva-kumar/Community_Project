@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tamilya/app.dart';
 import 'package:tamilya/features/admin_tools/data/admin_tools_repository.dart';
+import 'package:tamilya/features/auth/domain/entities/app_user.dart';
 
 import 'helpers/api_harness.dart';
 import 'helpers/fakes.dart';
@@ -79,12 +80,12 @@ void main() {
   group('screens', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-    Future<FakeAdminToolsRepository> pumpAdmin(WidgetTester tester) async {
+    Future<FakeAdminToolsRepository> pumpAdmin(WidgetTester tester, {AppUser user = testAdmin}) async {
       final tools = FakeAdminToolsRepository();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
-          overrides: signedInOverrides(testAdmin, adminTools: tools),
+          overrides: signedInOverrides(user, adminTools: tools),
           child: const TamilyaApp(),
         ),
       );
@@ -157,7 +158,8 @@ void main() {
     });
 
     testWidgets('More: jobs (read-only), audit log, analytics', (tester) async {
-      await pumpAdmin(tester);
+      // The audit log is Super Admin only.
+      await pumpAdmin(tester, user: testSuperAdmin);
 
       await openMore(tester, 'Jobs');
       expect(find.text('Delivery Driver'), findsOneWidget);

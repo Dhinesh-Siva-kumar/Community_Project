@@ -25,6 +25,10 @@
 .mh__list-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px;
   h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: $color-text-primary; }
 }
+.mh__head-actions { display: inline-flex; align-items: center; gap: 6px; }
+.mh__gear { border: 0; background: none; color: $color-text-muted; width: 32px; height: 32px; border-radius: $radius-full; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px;
+  &:hover, &.on { background: $color-primary-lighter; color: $color-primary-darker; }
+  &:focus-visible { outline: 2px solid $color-primary-dark; outline-offset: 1px; } }
 .mh__new { border: 0; background: $color-primary-lighter; color: $color-primary-darker; border-radius: $radius-full; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; &:hover { background: $color-primary-light; } }
 
 .mh__search input[type="search"]::-webkit-search-cancel-button { display: none; }

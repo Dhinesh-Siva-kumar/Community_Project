@@ -37,7 +37,8 @@ class AdminDashboardRemoteDataSource {
   Future<List<AuditLogDto>> auditLogs({required int limit}) => guardApi(() async {
         final res = await _dio.get<Object?>(
           ApiEndpoints.auditLogs,
-          queryParameters: {'limit': limit},
+          // Staff actions only, sign-in/out excluded (server-side `scope=admin`).
+          queryParameters: {'limit': limit, 'scope': 'admin'},
         );
         return parseDataList(res.data, AuditLogDto.fromJson);
       });

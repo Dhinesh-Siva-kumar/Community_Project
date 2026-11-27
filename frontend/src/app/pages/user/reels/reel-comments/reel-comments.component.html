@@ -85,15 +85,28 @@
           type="text"
           name="comment"
           autocomplete="off"
+          spellcheck="true"
           [maxLength]="maxLength()"
           [placeholder]="'user.reels.comments.placeholder' | translate"
           [ngModel]="draft()"
           (ngModelChange)="onDraft($event)"
+          (focus)="resetDeleteConfirm()"
         />
+        <button type="button" class="rc-grammar-btn" (click)="fixGrammar()" [disabled]="!draft().trim() || fixingGrammar()"
+          [attr.aria-label]="'shared.writing.fixGrammar' | translate" [attr.title]="'shared.writing.fixGrammar' | translate">
+          @if (fixingGrammar()) { <span class="rc-grammar-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-magic" aria-hidden="true"></i> }
+        </button>
         <button type="submit" class="rc-send" [disabled]="!draft().trim() || sending()" [attr.aria-label]="'user.reels.comments.send' | translate">
           <i class="bi bi-send-fill" aria-hidden="true"></i>
         </button>
       }
     </form>
+    @if (grammarUndo()) {
+      <p class="rc-grammar-note">{{ 'shared.writing.corrected' | translate }} <button type="button" class="rc-grammar-undo" (click)="undoGrammar()">{{ 'shared.writing.undo' | translate }}</button></p>
+    } @else if (grammarNoChange()) {
+      <p class="rc-grammar-note">{{ 'shared.writing.noChanges' | translate }}</p>
+    } @else if (grammarError()) {
+      <p class="rc-grammar-note rc-grammar-note--error">{{ grammarError()! | translate }}</p>
+    }
   </aside>
 }

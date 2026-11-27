@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -79,23 +80,11 @@ void main() {
   });
 
   group('users CSV export', () {
-    test('quotes every cell, doubles quotes, keeps Tamil, starts with a BOM', () {
-      final csv = buildCsv(['Name', 'Bio'], [
-        ['சீதா', 'Says "hi", often'],
-      ]);
-      expect(csv, '\uFEFF"Name","Bio"\r\n"சீதா","Says ""hi"", often"\r\n');
-    });
-
-    test('a row follows the web columns', () {
-      final row = userExportRow({
-        'id': 'u1', 'displayName': 'Priya', 'userName': 'priya', 'email': null, 'role': 'USER',
-        'isBlocked': false, 'isActive': true, 'isTrusted': true, 'interests': ['Music', 'Food'], 'profileCompletion': 80,
-      });
-      expect(row.length, userExportHeaders.length);
-      expect(row.sublist(0, 8), ['u1', 'Priya', 'priya', '', '', 'USER', 'Active', 'Yes']);
-      expect(row[12], 'Music; Food');
-      expect(userExportRow({'isBlocked': true})[6], 'Blocked');
-      expect(userExportRow({'isActive': false})[6], 'Inactive');
+    test('counts data rows, ignoring line breaks inside quoted cells', () {
+      const csv = '﻿ID,Bio\r\nu1,"Line one\nline two"\r\nu2,Plain\r\n';
+      expect(countCsvRows(utf8.encode(csv)), 2);
+      expect(countCsvRows(utf8.encode('ID\r\n')), 0);
+      expect(countCsvRows(const []), 0);
     });
   });
 
@@ -160,15 +149,14 @@ void main() {
       expect(ApiHarness.bodyOf(api.requests.last), {'status': 'REVIEWED', 'adminNote': 'handled', 'blockTarget': true});
     });
 
-    test('export reads every page of users', () async {
-      api.on('GET /users', [
-        (200, {'data': [{'id': 'a', 'userName': 'a'}], 'total': 2, 'page': 1, 'totalPages': 2}),
-        (200, {'data': [{'id': 'b', 'userName': 'b'}], 'total': 2, 'page': 2, 'totalPages': 2}),
+    test('export downloads the server-built CSV (Super Admin only, audited there)', () async {
+      api.on('GET /users/export', [
+        (200, '﻿ID,Display name\r\na,Asha\r\nb,Bala\r\n'),
       ]);
       final file = await AdminToolsRepositoryImpl(api.dio).exportUsersCsv();
       expect(file.count, 2);
-      expect(api.requests.map((r) => r.queryParameters['page']), [1, 2]);
-      expect(String.fromCharCodes(file.bytes), contains('"Display Name"'));
+      expect(api.requests.single.path, '/users/export');
+      expect(utf8.decode(file.bytes), contains('Display name'));
     });
 
     test('broadcast picks the recipient from what is given', () async {

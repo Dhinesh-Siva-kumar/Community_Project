@@ -55,7 +55,7 @@
       <div class="db-hero__text">
         <p class="db-hero__eyebrow">
           <span>{{ today() | date: 'EEEE, d MMMM' }}</span>
-          <span class="db-hero__role"><i class="bi bi-shield-check" aria-hidden="true"></i>{{ 'nav.administrator' | translate }}</span>
+          <span class="db-hero__role"><i class="bi bi-shield-check" aria-hidden="true"></i> {{ getAdminRole() }}</span>
         </p>
         <h1 class="db-hero__title" id="db-hero-title">{{ getGreetingText() }}</h1>
         <p class="db-hero__sub">{{ 'admin.dashboard.heroSub' | translate }}</p>
@@ -360,8 +360,13 @@
             <span class="gl-tile__icon" aria-hidden="true"><i class="bi bi-calendar-event-fill"></i></span>
             <span class="gl-tile__label">{{ 'admin.dashboard.glanceUpcomingEvents' | translate }}</span>
           </div>
-          <span class="gl-tile__value">{{ chartData()?.eventsUpcoming ?? 0 | number }}</span>
-          <p class="gl-tile__note">{{ 'admin.dashboard.glanceHeld30dNote' | translate: { count: chartData()?.eventsPast30d ?? 0 } }}</p>
+          @if (chartError()) {
+            <span class="gl-tile__value" [title]="'admin.dashboard.countsUnavailable' | translate">—</span>
+            <p class="gl-tile__note">{{ 'admin.dashboard.countsUnavailable' | translate }}</p>
+          } @else {
+            <span class="gl-tile__value">{{ chartData()?.eventsUpcoming ?? 0 | number }}</span>
+            <p class="gl-tile__note">{{ 'admin.dashboard.glanceHeld30dNote' | translate: { count: chartData()?.eventsPast30d ?? 0 } }}</p>
+          }
         </a>
 
         <!-- Communities: how big they typically are -->

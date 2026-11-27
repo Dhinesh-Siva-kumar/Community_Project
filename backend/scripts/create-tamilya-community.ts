@@ -57,7 +57,7 @@ export async function ensureTamilyaCommunity(options: EnsureOptions = {}): Promi
   const repair = options.repair === true;
 
   const adminQuery = db('users').where({ role: 'ADMIN' });
-  if (options.adminEmail) adminQuery.andWhere({ email: options.adminEmail });
+  if (options.adminEmail) adminQuery.andWhereRaw('LOWER(email) = LOWER(?)', [options.adminEmail.trim()]);
   const admin = await adminQuery.orderBy('created_at', 'asc').select('id', 'email').first() as
     { id: string; email: string | null } | undefined;
   if (!admin) {

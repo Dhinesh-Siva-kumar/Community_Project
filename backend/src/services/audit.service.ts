@@ -1,5 +1,6 @@
 import db from '../config/db';
 import { getRequestContext } from './request-context';
+import { escapeLike } from '../common/like';
 
 export type AuditAction =
   // Auth
@@ -125,39 +126,100 @@ export interface AuditLogFilters {
   resource?: string;
   /** Who performed the action (audit_logs.user_id). */
   actorId?: string;
-  /** Legacy per-user drawer filter: actions recorded against this user as the target. */
+  /** Per-user drawer filter: actions recorded against this user as the target. */
   targetUserId?: string;
-  /** Inclusive date range, YYYY-MM-DD. */
+  /**
+   * Inclusive range. Either a full ISO instant (the web client sends the
+   * admin's local-day bounds) or a bare YYYY-MM-DD, read as a UTC day.
+   */
   dateFrom?: string;
   dateTo?: string;
+  /** Free-text search over action, resource, target id, metadata and actor. */
+  q?: string;
+  /** 'admin' = only actions by ADMIN/SUPER_ADMIN accounts, sign-in/out excluded. */
+  scope?: 'all' | 'admin';
 }
 
+/** Sign-in/out rows are noise in an "admin actions" view. */
+const SESSION_ACTIONS = ['USER_LOGIN', 'USER_LOGOUT'];
+
+function rangeBound(value: string, edge: 'start' | 'end'): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return edge === 'start' ? `${value}T00:00:00.000Z` : `${value}T23:59:59.999Z`;
+  }
+  return new Date(value).toISOString();
+}
+
+/**
+ * Applied identically to the page query and the count query, so the total
+ * always matches the rows the filters can return. Every column is qualified:
+ * users also has created_at, which made the old unqualified date filter fail.
+ */
+function applyAuditFilters(q: ReturnType<typeof db>, f: AuditLogFilters): void {
+  if (f.action) q.where('al.action', f.action);
+  if (f.resource) q.where('al.resource', f.resource);
+  if (f.actorId) q.where('al.user_id', f.actorId);
+  if (f.targetUserId) q.where({ 'al.resource': 'users', 'al.resource_id': f.targetUserId });
+  if (f.dateFrom) q.where('al.created_at', '>=', rangeBound(f.dateFrom, 'start'));
+  if (f.dateTo) q.where('al.created_at', '<=', rangeBound(f.dateTo, 'end'));
+  if (f.scope === 'admin') {
+    q.whereIn('u.role', ['ADMIN', 'SUPER_ADMIN']).whereNotIn('al.action', SESSION_ACTIONS);
+  }
+  if (f.q && f.q.trim()) {
+    const term = `%${escapeLike(f.q.trim())}%`;
+    q.where((b) => {
+      b.whereILike('al.action', term)
+        .orWhereILike('al.resource', term)
+        .orWhereILike('al.resource_id', term)
+        .orWhereILike('al.metadata', term)
+        .orWhereILike('al.ip_address', term)
+        .orWhereILike('u.user_name', term)
+        .orWhereILike('u.display_name', term);
+    });
+  }
+}
+
+function auditBaseQuery() {
+  return db('audit_logs as al').leftJoin('users as u', 'al.user_id', 'u.id');
+}
+
+function mapAuditRow(l: any) {
+  return {
+    id:            l.id,
+    action:        l.action,
+    resource:      l.resource,
+    resourceId:    l.resource_id,
+    metadata:      l.metadata ? (() => { try { return JSON.parse(l.metadata); } catch { return l.metadata; } })() : null,
+    // ISO-8601 UTC; clients render it in the viewer's timezone and label it.
+    createdAt:     l.created_at instanceof Date ? l.created_at.toISOString() : new Date(l.created_at).toISOString(),
+    ipAddress:     l.ip_address ?? null,
+    userAgent:     l.user_agent ?? null,
+    actor: l.actor_id ? {
+      id:          l.actor_id,
+      displayName: l.actor_name,
+      userName:    l.actor_username,
+      avatar:      l.actor_avatar,
+      role:        l.actor_role,
+    } : null,
+  };
+}
+
+const AUDIT_COLUMNS = [
+  'al.id', 'al.action', 'al.resource', 'al.resource_id',
+  'al.metadata', 'al.created_at', 'al.ip_address', 'al.user_agent',
+  'u.id as actor_id', 'u.display_name as actor_name',
+  'u.user_name as actor_username', 'u.avatar as actor_avatar', 'u.role as actor_role',
+];
+
 export async function listAuditLogs(filters: AuditLogFilters) {
-  const { page, limit, action, resource, actorId, targetUserId, dateFrom, dateTo } = filters;
+  const { page, limit } = filters;
   const offset = (page - 1) * limit;
 
-  function applyFilters(q: ReturnType<typeof db>) {
-    if (action) q.where('action', action);
-    if (resource) q.where('resource', resource);
-    if (actorId) q.where('user_id', actorId);
-    if (targetUserId) q.where({ resource: 'users', resource_id: targetUserId });
-    if (dateFrom) q.where('created_at', '>=', `${dateFrom}T00:00:00.000Z`);
-    if (dateTo) q.where('created_at', '<=', `${dateTo}T23:59:59.999Z`);
-  }
+  const query = auditBaseQuery().select(AUDIT_COLUMNS).orderBy([{ column: 'al.created_at', order: 'desc' }, { column: 'al.id', order: 'desc' }]);
+  applyAuditFilters(query, filters);
 
-  const query = db('audit_logs as al')
-    .leftJoin('users as u', 'al.user_id', 'u.id')
-    .select(
-      'al.id', 'al.action', 'al.resource', 'al.resource_id',
-      'al.metadata', 'al.created_at', 'al.ip_address', 'al.user_agent',
-      'u.id as actor_id', 'u.display_name as actor_name',
-      'u.user_name as actor_username', 'u.avatar as actor_avatar',
-    )
-    .orderBy('al.created_at', 'desc');
-  applyFilters(query);
-
-  const countQuery = db('audit_logs');
-  applyFilters(countQuery);
+  const countQuery = auditBaseQuery();
+  applyAuditFilters(countQuery, filters);
 
   const [logs, [{ total }]] = await Promise.all([
     query.limit(limit).offset(offset),
@@ -165,27 +227,22 @@ export async function listAuditLogs(filters: AuditLogFilters) {
   ]);
 
   return {
-    data: (logs as any[]).map((l) => ({
-      id:            l.id,
-      action:        l.action,
-      resource:      l.resource,
-      resourceId:    l.resource_id,
-      metadata:      l.metadata ? (() => { try { return JSON.parse(l.metadata); } catch { return l.metadata; } })() : null,
-      createdAt:     String(l.created_at),
-      ipAddress:     l.ip_address ?? null,
-      userAgent:     l.user_agent ?? null,
-      actor: l.actor_id ? {
-        id:          l.actor_id,
-        displayName: l.actor_name,
-        userName:    l.actor_username,
-        avatar:      l.actor_avatar,
-      } : null,
-    })),
+    data:       (logs as any[]).map(mapAuditRow),
     total:      Number(total),
     page,
     limit,
     totalPages: Math.ceil(Number(total) / limit),
   };
+}
+
+/** Hard ceiling for one export so a huge log can't exhaust memory. */
+export const AUDIT_EXPORT_MAX_ROWS = 50_000;
+
+/** All rows matching the filters (newest first, capped), for CSV export. */
+export async function listAuditLogsForExport(filters: Omit<AuditLogFilters, 'page' | 'limit'>) {
+  const query = auditBaseQuery().select(AUDIT_COLUMNS).orderBy('al.created_at', 'desc').limit(AUDIT_EXPORT_MAX_ROWS);
+  applyAuditFilters(query, { ...filters, page: 1, limit: AUDIT_EXPORT_MAX_ROWS });
+  return (await query as any[]).map(mapAuditRow);
 }
 
 /** Distinct action/resource values and actors seen so far, for admin filter dropdowns. */
@@ -195,14 +252,14 @@ export async function getAuditLogFacets() {
     db('audit_logs').distinct('resource').whereNotNull('resource').orderBy('resource') as Promise<{ resource: string }[]>,
     db('audit_logs as al')
       .join('users as u', 'al.user_id', 'u.id')
-      .distinct('u.id', 'u.display_name', 'u.user_name', 'u.avatar')
-      .orderBy('u.display_name') as Promise<{ id: string; display_name: string; user_name: string; avatar: string | null }[]>,
+      .distinct('u.id', 'u.display_name', 'u.user_name', 'u.avatar', 'u.role')
+      .orderBy('u.display_name') as Promise<{ id: string; display_name: string; user_name: string; avatar: string | null; role: string }[]>,
   ]);
   return {
     actions:   actions.map((a) => a.action),
     resources: resources.map((r) => r.resource),
     actors:    actors.map((a) => ({
-      id: a.id, displayName: a.display_name, userName: a.user_name, avatar: a.avatar,
+      id: a.id, displayName: a.display_name, userName: a.user_name, avatar: a.avatar, role: a.role,
     })),
   };
 }

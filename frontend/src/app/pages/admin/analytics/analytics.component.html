@@ -126,7 +126,10 @@
         <div class="an-retention-summary">
           <span class="an-retention-summary__rate">{{ ov.retentionRate.rate }}%</span>
           <span class="an-retention-summary__desc">
-            {{ ov.retentionRate.returned | number }} of {{ ov.retentionRate.eligible | number }} eligible users returned
+            {{ 'admin.analytics.retentionSummary' | translate: { returned: (ov.retentionRate.returned | number), eligible: (ov.retentionRate.eligible | number) } }}
+          </span>
+          <span class="an-retention-summary__desc an-retention-summary__def">
+            <i class="bi bi-info-circle" aria-hidden="true"></i> {{ 'admin.analytics.retentionDefinition' | translate }}
           </span>
         </div>
       </div>

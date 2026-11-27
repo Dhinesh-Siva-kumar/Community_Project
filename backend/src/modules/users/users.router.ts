@@ -45,7 +45,10 @@ router.delete('/followers/:userId',       usersController.removeFollower);
 // ── Admin — listing & audit ───────────────────────────────────────────────────
 router.get('/charts',       authorize('ADMIN', 'SUPER_ADMIN'), usersController.getCharts);
 router.get('/',             authorize('ADMIN', 'SUPER_ADMIN'), usersController.getUsers);
+// Admins: one user's history only (?userId=); the full trail is checked as Super Admin in the service.
 router.get('/audit-logs',   authorize('ADMIN', 'SUPER_ADMIN'), usersController.getAuditLogs);
+// User data export (emails/phones of every account) is Super Admin only and audited.
+router.get('/export',       authorize('SUPER_ADMIN'),          usersController.exportUsers);
 router.post('/broadcast',   authorize('ADMIN', 'SUPER_ADMIN'), usersController.broadcastNotification);
 
 // ── Admin — per-user CRUD (must come after named routes) ─────────────────────

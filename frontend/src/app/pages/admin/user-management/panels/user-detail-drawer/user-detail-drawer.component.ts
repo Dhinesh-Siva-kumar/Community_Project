@@ -14,6 +14,7 @@ import { ScrollLockDirective } from '../../../../../shared/directives/scroll-loc
 import { LanguageService } from '../../../../../core/services/language.service';
 import { TranslationService } from '../../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../../shared/components/inline-spinner/inline-spinner.component';
+import { isAdminRole } from '../../../../../shared/utils/roles';
 
 type DrawerTab = 'overview' | 'activity' | 'actions';
 /** Actions that change access get an inline "are you sure?" step first. */
@@ -100,6 +101,23 @@ export class UserDetailDrawerComponent implements OnInit {
     if (targetRole === 'SUPER_ADMIN') return false;
     if (targetRole === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
     return true;
+  });
+
+  /** Staff (Admin / Super Admin) accounts: shown with their permissions, not the member checklist. */
+  isStaff = computed(() => isAdminRole(this.user()?.role));
+
+  /** What this staff account can do — same rules as the Roles & permissions table. */
+  staffPermissionKeys = computed(() => {
+    const base = [
+      'admin.permissions.label.accessAdminPanel',
+      'admin.permissions.label.manageUsers',
+      'admin.permissions.label.moderateContent',
+      'admin.permissions.label.viewReports',
+      'admin.permissions.label.viewAnalytics',
+    ];
+    return this.user()?.role === 'SUPER_ADMIN'
+      ? [...base, 'admin.permissions.label.manageAdmins', 'admin.permissions.label.viewAuditLog', 'admin.permissions.label.exportUserData']
+      : base;
   });
 
   /** Only a super admin may promote/demote, and a super admin is never a valid target. */
@@ -270,9 +288,10 @@ export class UserDetailDrawerComponent implements OnInit {
     return (u.displayName ?? u.userName ?? '?').charAt(0).toUpperCase();
   }
 
+  /** Deactivated wins over Blocked: deactivation sets both flags. */
   getStatusLabel(u: UserDetail): string {
+    if (!u.isActive) return this.translate.instant('admin.userStatus.deactivated');
     if (u.isBlocked) return this.translate.instant('admin.userStatus.blocked');
-    if (!u.isActive) return this.translate.instant('admin.userStatus.inactive');
     return this.translate.instant('admin.userStatus.active');
   }
 

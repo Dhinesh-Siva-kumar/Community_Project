@@ -8,6 +8,7 @@ import { contentChanged } from '../../common/moderation';
 import { isAdminRole } from '../../common/roles';
 import { getUsableTrack } from './reels.tracks';
 import * as notificationsService from '../notifications/notifications.service';
+import * as reportsService from '../reports/reports.service';
 import {
   deleteReelMedia,
   deleteReelSource,
@@ -675,6 +676,9 @@ export async function publish(reelId: string, viewer: Viewer) {
       break;
     case 'DRAFT':
     case 'REJECTED':
+      if (row['visibility'] === 'PUBLIC' && !row['category_id']) {
+        throw new AppError(400, 'A category is required for public reels', 'REEL_CATEGORY_REQUIRED');
+      }
       await applyPublish(row, viewer.isAdmin);
       break;
     case 'FAILED':
@@ -701,6 +705,12 @@ export async function update(reelId: string, viewer: Viewer, data: UpdateReelDto
   if (!isOwner && !viewer.isAdmin) throw NOT_FOUND();
 
   if (data.categoryId) await assertUsableCategory(data.categoryId);
+
+  const nextVisibilityForCategoryCheck = data.visibility ?? (row['visibility'] as string);
+  const nextCategoryId = data.categoryId !== undefined ? data.categoryId : row['category_id'];
+  if (nextVisibilityForCategoryCheck === 'PUBLIC' && !nextCategoryId) {
+    throw new AppError(400, 'A category is required for public reels', 'REEL_CATEGORY_REQUIRED');
+  }
 
   const fields: Row = {};
   if (data.caption !== undefined) fields['caption'] = data.caption;
@@ -772,6 +782,9 @@ export async function remove(reelId: string, viewer: Viewer, reason?: string) {
   const row = await loadRow(reelId);
   const isOwner = row['user_id'] === viewer.id;
   if (!isOwner && !viewer.isAdmin) throw NOT_FOUND();
+  if (!isOwner && (!reason || reason.trim().length < 3)) {
+    throw new AppError(400, 'A reason is required', 'REEL_REMOVAL_REASON_REQUIRED');
+  }
 
   await db('reels')
     .where({ id: reelId })
@@ -791,6 +804,9 @@ export async function remove(reelId: string, viewer: Viewer, reason?: string) {
     );
   }
   await logAudit(viewer.id ?? null, isOwner ? 'REEL_DELETED' : 'REEL_REMOVED_BY_ADMIN', { reason: reason ?? null }, 'reels', reelId);
+  if (!isOwner) {
+    await reportsService.resolvePendingReportsForTarget('REEL', reelId, viewer.id as string, 'Reel removed by admin');
+  }
   return { message: 'Reel deleted successfully' };
 }
 
@@ -1389,10 +1405,11 @@ export async function countPending() {
 const ADMIN_VIEWER = (adminId: string): Viewer => ({ id: adminId, isAdmin: true });
 
 export async function adminList(query: AdminListReelsQueryDtoType, adminId: string) {
-  const { status, visibility, categoryId, userId, search: term, featured, reported, includeDeleted, dateFrom, dateTo, page, limit } = query;
+  const { id, status, visibility, categoryId, userId, search: term, featured, reported, includeDeleted, dateFrom, dateTo, page, limit } = query;
 
   const scope = (qb: Knex.QueryBuilder) => {
     if (!includeDeleted) qb.whereNull('r.deleted_at');
+    if (id) qb.where('r.id', id);
     if (status) qb.where('r.status', status);
     if (visibility) qb.where('r.visibility', visibility);
     if (categoryId) qb.where('r.category_id', categoryId);
@@ -1446,23 +1463,26 @@ export async function adminList(query: AdminListReelsQueryDtoType, adminId: stri
 
 /** Headline numbers for the admin Reels page. */
 export async function adminStats() {
-  const [statusRows, [totals], [uploads], [reports], [failures]] = await Promise.all([
+  const [statusRows, [totals], [uploads], [reports], [failures], [total]] = await Promise.all([
     db('reels').whereNull('deleted_at').groupBy('status').select('status').count({ total: '*' }),
-    db('reels').whereNull('deleted_at').sum({ views: 'view_count', likes: 'like_count', comments: 'comment_count', shares: 'share_count' }),
+    db('reels').whereNull('deleted_at').sum({ views: 'view_count', likes: 'like_count', comments: 'comment_count', shares: 'share_count', saves: 'save_count' }),
     db('reels').where('created_at', '>', db.raw("now() - interval '7 days'")).count({ total: '*' }),
     db('reports').whereIn('target_type', ['REEL', 'REEL_COMMENT']).where({ status: 'PENDING' }).count({ total: '*' }),
     db('reel_processing_jobs').where({ status: 'FAILED' }).where('created_at', '>', db.raw("now() - interval '7 days'")).count({ total: '*' }),
+    db('reels').whereNull('deleted_at').count({ total: '*' }),
   ]);
   const [queue] = await db('reel_processing_jobs').whereIn('status', ['QUEUED', 'RUNNING']).count({ total: '*' });
 
   const t = totals as Row;
   return {
     byStatus: Object.fromEntries((statusRows as Row[]).map((s) => [s['status'] as string, Number(s['total'])])),
+    total: Number((total as Row)['total']),
     totals: {
       views: Number(t['views'] ?? 0),
       likes: Number(t['likes'] ?? 0),
       comments: Number(t['comments'] ?? 0),
       shares: Number(t['shares'] ?? 0),
+      saves: Number(t['saves'] ?? 0),
     },
     uploadsLast7Days: Number((uploads as Row)['total']),
     pendingReports: Number((reports as Row)['total']),
@@ -1527,19 +1547,21 @@ export async function reject(reelId: string, adminId: string, reason?: string) {
 }
 
 /** Takes a live reel down without deleting it (e.g. while a report is reviewed). */
-export async function hide(reelId: string, adminId: string, reason?: string) {
-  return moderate(
+export async function hide(reelId: string, adminId: string, reason: string) {
+  const result = await moderate(
     reelId,
     adminId,
     ['APPROVED'],
-    { status: 'HIDDEN', rejection_reason: reason ?? null, is_featured: false },
+    { status: 'HIDDEN', rejection_reason: reason, is_featured: false },
     'HIDDEN',
     {
       type: 'REEL_REMOVED',
-      message: reason ? `Your reel was hidden by an admin: ${reason}` : 'Your reel was hidden by an admin.',
-      params: reason ? { reason } : {},
+      message: `Your reel was hidden by an admin: ${reason}`,
+      params: { reason },
     },
   );
+  await reportsService.resolvePendingReportsForTarget('REEL', reelId, adminId, 'Reel hidden by admin');
+  return result;
 }
 
 export async function unhide(reelId: string, adminId: string) {

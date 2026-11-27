@@ -1,8 +1,10 @@
 import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
+import { strongPassword } from '../../common/password';
+import { usernameSchema } from '../../common/user-lookup';
 
 export const UpdateUserDto = z.object({
-  userName:             z.string().min(1).optional(),
+  userName:             usernameSchema().optional(),
   displayName:          z.string().min(2).max(60).optional(),
   phoneNo:              z.string().max(20).optional(),
   whatsappNo:           z.string().max(20).optional(),
@@ -37,7 +39,11 @@ export const UpdateUserDto = z.object({
 });
 
 export const ChatSettingsDto = z.object({
-  chatAllowed: z.boolean(),
+  chatAllowed: z.boolean().optional(),
+  // Hide online/last-seen from others; reciprocal — hiding it also hides everyone else's from you.
+  showPresence: z.boolean().optional(),
+}).refine((v) => v.chatAllowed !== undefined || v.showPresence !== undefined, {
+  message: 'Provide at least one setting to update',
 });
 
 export const PrivacySettingsDto = z.object({
@@ -49,7 +55,7 @@ export const ListUsersQueryDto =z.object({
   limit:   z.coerce.number().int().min(1).max(100).default(20),
   search:  z.string().optional(),
   role:    z.enum(['ADMIN', 'USER', 'SUPER_ADMIN']).optional(),
-  status:  z.enum(['active', 'blocked', 'trusted']).optional(),
+  status:  z.enum(['active', 'blocked', 'deactivated', 'trusted']).optional(),
   joined:  z.enum(['today', '7d', '30d', '90d']).optional(),
   country: z.string().optional(),
   sortBy:  z.enum(['name', 'email', 'joined', 'role']).default('joined'),
@@ -66,19 +72,29 @@ export const SearchMembersQueryDto = z.object({
 });
 
 export const AdminCreateUserDto = z.object({
-  userName:    z.string().min(3).max(30),
-  displayName: z.string().min(1).max(60),
-  email:       z.string().email().optional(),
-  phoneNo:     z.string().optional(),
-  password:    z.string().min(8),
+  userName:    usernameSchema(),
+  displayName: z.string().trim().min(1).max(60),
+  // '' from an untouched form field means "not provided".
+  email:       z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().email().optional()),
+  phoneNo:     z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().min(6).max(20).optional()),
+  password:    strongPassword(),
   countryId:   z.number().int().positive().optional(),
   // SUPER_ADMIN deliberately excluded — that role is seed-only. The service
   // layer also enforces that only a SUPER_ADMIN caller may set 'ADMIN' here.
   role:        z.enum(['USER', 'ADMIN']).optional(),
+}).superRefine((d, ctx) => {
+  // Staff accounts must be reachable by email (password recovery, audit trail);
+  // members need at least one way to be contacted.
+  if ((d.role ?? 'USER') === 'ADMIN' && !d.email) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['email'], message: 'Email is required for admin accounts' });
+  }
+  if (!d.email && !d.phoneNo) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['email'], message: 'Provide an email or a phone number' });
+  }
 });
 
 export const AdminResetPasswordDto = z.object({
-  newPassword: z.string().min(8),
+  newPassword: strongPassword(),
 });
 
 export const ChangeUserRoleDto = z.object({
@@ -90,7 +106,12 @@ export const AuditLogQueryDto = z.object({
   limit:  z.coerce.number().int().min(1).max(100).default(20),
   action: z.string().optional(),
   userId: z.string().uuid().optional(),
+  // 'admin' = actions by staff accounts only, sign-in/out excluded (dashboard widget).
+  scope:  z.enum(['all', 'admin']).default('all'),
 });
+
+/** Same filters as the user list, minus paging. */
+export const ExportUsersQueryDto = ListUsersQueryDto.omit({ page: true, limit: true });
 
 export const ChartDataQueryDto = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from must be YYYY-MM-DD').optional(),
@@ -140,6 +161,7 @@ export type AdminCreateUserDtoType       = z.infer<typeof AdminCreateUserDto>;
 export type AdminResetPasswordDtoType    = z.infer<typeof AdminResetPasswordDto>;
 export type ChangeUserRoleDtoType        = z.infer<typeof ChangeUserRoleDto>;
 export type AuditLogQueryDtoType         = z.infer<typeof AuditLogQueryDto>;
+export type ExportUsersQueryDtoType      = z.infer<typeof ExportUsersQueryDto>;
 export type BroadcastNotificationDtoType = z.infer<typeof BroadcastNotificationDto>;
 export type ChartDataQueryDtoType        = z.infer<typeof ChartDataQueryDto>;
 export type FollowListQueryDtoType       = z.infer<typeof FollowListQueryDto>;

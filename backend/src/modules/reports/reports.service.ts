@@ -122,12 +122,13 @@ async function resolveTargetLabel(targetType: string, targetId: string): Promise
 }
 
 export async function adminListReports(query: AdminListReportsQueryDtoType) {
-  const { page, limit, status, targetType, reason, search } = query;
+  const { page, limit, status, targetType, targetId, reason, search } = query;
   const offset = (page - 1) * limit;
 
   const applyFilters = (qb: Knex.QueryBuilder) => {
     if (status) qb.where('r.status', status);
     if (targetType) qb.where('r.target_type', targetType);
+    if (targetId) qb.where('r.target_id', targetId);
     if (reason) qb.where('r.reason', reason);
     if (search) {
       const term = `%${escapeLike(search)}%`;
@@ -178,13 +179,34 @@ export async function adminListReports(query: AdminListReportsQueryDtoType) {
   return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } };
 }
 
-export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType) {
+/**
+ * Auto-resolves every PENDING report against a target once an admin has
+ * already acted on it directly (hide/remove) — a report shouldn't stay
+ * open on a reel that's already been dealt with.
+ */
+export async function resolvePendingReportsForTarget(
+  targetType: CreateReportDtoType['targetType'],
+  targetId: string,
+  adminId: string,
+  note: string,
+): Promise<void> {
+  const pending = await db('reports').where({ target_type: targetType, target_id: targetId, status: 'PENDING' }).select('id');
+  if (!pending.length) return;
+  await db('reports')
+    .where({ target_type: targetType, target_id: targetId, status: 'PENDING' })
+    .update({ status: 'REVIEWED', admin_note: note, resolved_by: adminId, resolved_at: db.fn.now(), updated_at: db.fn.now() });
+  for (const { id } of pending as Array<{ id: string }>) {
+    await logAudit(adminId, 'REPORT_REVIEWED', { adminNote: note, autoResolved: true }, 'reports', id);
+  }
+}
+
+export async function adminResolveReport(reportId: string, adminId: string, dto: AdminResolveReportDtoType, callerRole?: string) {
   const report = await db('reports').where({ id: reportId }).first() as Record<string, unknown> | undefined;
   if (!report) throw new AppError(404, 'Report not found', 'REPORT_NOT_FOUND');
 
   // Block first: blockUser refuses admin targets, and a refused block must not leave the report marked resolved.
   if (dto.blockTarget && report['target_type'] === 'USER') {
-    await usersService.blockUser(report['target_id'] as string, adminId);
+    await usersService.blockUser(report['target_id'] as string, adminId, callerRole);
   }
 
   await db('reports').where({ id: reportId }).update({

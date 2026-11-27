@@ -207,10 +207,14 @@ $lp-cat-colors: (
   'teal':    #0d9488,
 );
 
+// --lp-cat-tint was hardcoded to the same fixed teal rgba() for every single
+// $name in this loop, so every category card's icon chip rendered with the
+// exact same tint regardless of its own $hue — derive it from $hue instead,
+// so each card actually gets its own colour.
 @each $name, $hue in $lp-cat-colors {
   [data-color="#{$name}"] {
     --lp-cat-color: #{$hue};
-    --lp-cat-tint: rgba(13, 148, 136, 0.12)
+    --lp-cat-tint: rgba(#{red($hue)}, #{green($hue)}, #{blue($hue)}, 0.12)
   }
 }
 // A 12%-opacity tint reads fine on a light card, but the same tint over
@@ -221,7 +225,7 @@ $lp-cat-colors: (
 :host[data-theme="dark"] {
   @each $name, $hue in $lp-cat-colors {
     [data-color="#{$name}"] {
-      --lp-cat-tint: rgba(13, 148, 136, 0.28)
+      --lp-cat-tint: rgba(#{red($hue)}, #{green($hue)}, #{blue($hue)}, 0.28)
     }
   }
 }
@@ -319,12 +323,27 @@ $lp-cat-colors: (
   box-shadow: $shadow-primary-sm;
   &:hover { background: $color-primary-dark; box-shadow: $shadow-primary-md; }
 }
+// Contact form submit: stays fully coloured at rest (only [disabled] while
+// actually sending dims it via the shared .lp-btn &:disabled rule above) —
+// a darker amber border gives it a bit more definition than the plain CTA.
+.lp-btn-submit {
+  border-color: $color-primary-dark;
+  &:hover:not(:disabled) { border-color: $color-primary-dark; background: $color-primary-dark; }
+}
 .lp-btn-shimmer { position: relative; overflow: hidden; }
 .lp-btn-ghost {
   background: transparent;
   color: var(--lp-text);
   border-color: var(--lp-border);
   &:hover { border-color: var(--lp-primary); background: rgba(251, 191, 36, 0.08); }
+}
+// The base --lp-border token is only 8%-opacity white in dark theme — fine for
+// hairline dividers, but it left this button's outline effectively invisible
+// wherever it's used outside the navbar (which has its own glass-bordered
+// override further down). A dedicated, more visible border in dark mode only.
+:host[data-theme="dark"] .lp-btn-ghost {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--lp-text);
 }
 .lp-btn-glass, .lp-btn-cta-secondary {
   background: rgba(255, 255, 255, 0.06);
@@ -691,15 +710,25 @@ $lp-cat-colors: (
 }
 .hero-motto {
   margin: 18px 0 0; // title → subtitle
+  display: inline-block;
   font-family: $lp-font;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 16px;
   line-height: 1.55;
   letter-spacing: 0.01em;
   color: var(--lp-motto);
   max-width: 100%;
-  // One line on tablet/desktop; wraps naturally on phones.
-  @media (min-width: 900px) { white-space: nowrap; }
+  // A stronger backing chip (not just a text-shadow) so the line stays
+  // legible over the hero photo in both themes, not just light.
+  padding: 8px 18px;
+  border-radius: $radius-full;
+  background: var(--lp-chip-bg);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--lp-chip-shadow);
+  // One line only once there's enough width for it; wraps below that instead
+  // of forcing an overflow/ellipsis on narrower desktop/tablet widths.
+  @media (min-width: 1200px) { white-space: nowrap; }
   @media (max-width: 640px) { max-width: 34em; }
 }
 // Extra insurance for light theme only — the hero backdrop here is a photo
@@ -1110,7 +1139,6 @@ $lp-cat-colors: (
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   color: var(--lp-muted);
-  opacity: 0.5;
 }
 .lp-discover-row-icon {
   flex-shrink: 0;
@@ -1197,9 +1225,9 @@ $lp-cat-colors: (
   color: var(--lp-marigold-2);
 }
 .lp-cp-text { display: flex; flex-direction: column; }
-.lp-cp-label { font-size: $font-size-xs; color: rgba(255, 246, 232, 0.6); }
+.lp-cp-label { font-size: $font-size-xs; color: rgba(255, 246, 232, 0.82); }
 .lp-cp-value { font-size: $font-size-sm; font-weight: $font-weight-semibold; color: var(--lp-maroon-text); }
-.lp-cp-note { font-size: 11px; color: rgba(255, 246, 232, 0.6); }
+.lp-cp-note { font-size: 11px; color: rgba(255, 246, 232, 0.82); }
 .lp-cp-social {
   display: flex; gap: $spacing-sm;
   a {
@@ -1262,6 +1290,10 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   .lp-footer-desc { font-size: $font-size-sm; line-height: $line-height-lg; margin: $spacing-md 0 $spacing-sm; max-width: 320px; }
   .lp-footer-tagline { font-size: $font-size-sm; font-weight: $font-weight-medium; color: $color-primary; margin: 0 0 $spacing-md; }
 }
+// $color-primary (amber) on light theme's near-white footer background reads
+// as low-contrast; dark theme's footer background is dark enough that the
+// same amber still pops, so only light mode needs the swap to the themed text token.
+:host[data-theme="light"] .lp-footer-tagline { color: var(--lp-text); }
 .lp-social { display: flex; gap: $spacing-sm; }
 .lp-social a {
   display: flex; align-items: center; justify-content: center;

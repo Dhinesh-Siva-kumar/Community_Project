@@ -5,6 +5,7 @@ import { verifySocketToken } from '../../services/notifications.gateway';
 import { SendMessageDto, ConversationIdDto } from './chat.dto';
 import * as chatService from './chat.service';
 import { registerCommunityChatHandlers } from '../community-chat/community-chat.gateway';
+import { runWithRequestContext, parseAcceptLanguage, type RequestContext } from '../../services/request-context';
 
 let chatNs: Namespace | null = null;
 
@@ -81,6 +82,24 @@ function makeSocketLimiter(): (kind: keyof typeof SOCKET_LIMITS) => boolean {
   };
 }
 
+/**
+ * Request context for socket events, so audit rows written while handling
+ * chat:* / cchat:* (e.g. CHAT_MESSAGE_SENT) carry an IP and device like HTTP
+ * ones. Mirrors Express with `trust proxy` 1: the right-most X-Forwarded-For
+ * entry is the address the reverse proxy saw.
+ */
+function socketRequestContext(handshake: { address: string; headers: Record<string, string | string[] | undefined> }): RequestContext {
+  const xff = handshake.headers['x-forwarded-for'];
+  const forwarded = (Array.isArray(xff) ? xff.join(',') : xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ua = handshake.headers['user-agent'];
+  const lang = handshake.headers['accept-language'];
+  return {
+    ipAddress: forwarded.length ? forwarded[forwarded.length - 1]! : handshake.address || null,
+    userAgent: (Array.isArray(ua) ? ua[0] : ua) ?? null,
+    lang: parseAcceptLanguage(Array.isArray(lang) ? lang[0] : lang),
+  };
+}
+
 export function initChatGateway(io: SocketIOServer): void {
   chatNs = io.of('/chat');
   chatNs.use(verifySocketToken);
@@ -106,6 +125,10 @@ export function initChatGateway(io: SocketIOServer): void {
     });
 
     const allow = makeSocketLimiter();
+
+    // Every event handler on this socket runs inside the handshake's request context.
+    const ctx = socketRequestContext(socket.handshake);
+    socket.use((_packet, next) => runWithRequestContext(ctx, () => next()));
 
     // Community group chat events (cchat:*) share this connection and its rate budget.
     registerCommunityChatHandlers(socket, allow, respond);

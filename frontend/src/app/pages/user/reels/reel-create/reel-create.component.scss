@@ -444,7 +444,6 @@ $_card: var(--color-bg-card, #fff);
   }
 
   textarea,
-  select,
   > input[type='text'] {
     width: 100%;
     padding: 10px 12px;
@@ -466,9 +465,15 @@ $_card: var(--color-bg-card, #fff);
     min-height: 96px;
   }
 
-  select,
   > input[type='text'] {
     height: 44px;
+  }
+
+  // Sizes the shared app-searchable-select component (its own styling
+  // supplies the visible border, matching every other dropdown in the app).
+  > app-searchable-select {
+    display: block;
+    width: 100%;
   }
 }
 

@@ -79,7 +79,7 @@
         </div>
         <div class="sidebar-user-info">
           <span class="sidebar-user-name">{{ getUserFullName() }}</span>
-          <span class="sidebar-user-role">{{ 'nav.administrator' | translate }}</span>
+          <span class="sidebar-user-role">{{ authService.currentUser()?.role | enumLabel:'role' }}</span>
         </div>
       </div>
     </div>

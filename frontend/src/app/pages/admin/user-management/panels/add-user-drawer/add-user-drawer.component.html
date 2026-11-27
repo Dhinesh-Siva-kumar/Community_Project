@@ -82,11 +82,13 @@
         <div class="au-fields">
 
           <div class="au-field">
-            <label class="au-label">{{ 'admin.addUser.email' | translate }}</label>
+            <label class="au-label">{{ 'admin.addUser.email' | translate }} @if (emailRequired()) {<span class="au-req">*</span>}</label>
             <div class="au-input-wrap">
               <i class="bi bi-envelope au-icon"></i>
               <input type="email" class="au-input"
                 formControlName="email"
+                name="newUserEmail"
+                autocomplete="email"
                 [placeholder]="'admin.addUser.johnExampleCom' | translate"
                 [class.au-input--error]="hasError('email','email')" />
             </div>
@@ -99,11 +101,21 @@
             <label class="au-label">{{ 'admin.addUser.phone' | translate }}</label>
             <div class="au-input-wrap">
               <i class="bi bi-phone au-icon"></i>
-              <input type="text" class="au-input"
+              <input type="tel" class="au-input"
                 formControlName="phoneNo"
+                name="newUserPhone"
+                autocomplete="tel"
                 placeholder="+91 9500000000" />
             </div>
           </div>
+
+          @if (form.hasError('adminEmailRequired') && (form.get('email')?.touched || form.get('role')?.dirty)) {
+            <span class="au-error"><i class="bi bi-exclamation-circle-fill"></i> {{ 'admin.addUser.adminEmailRequired' | translate }}</span>
+          } @else if (form.hasError('contactRequired') && (form.get('email')?.touched || form.get('phoneNo')?.touched)) {
+            <span class="au-error"><i class="bi bi-exclamation-circle-fill"></i> {{ 'admin.addUser.contactRequired' | translate }}</span>
+          } @else {
+            <span class="au-hint">{{ 'admin.addUser.contactHint' | translate }}</span>
+          }
 
         </div>
       </div>
@@ -121,7 +133,7 @@
                 class="au-input au-input--trailing"
                 formControlName="password"
                 [placeholder]="'admin.addUser.min8Characters' | translate"
-                [class.au-input--error]="hasError('password','required') || hasError('password','minlength')" />
+                [class.au-input--error]="hasError('password','required') || hasError('password','minlength') || hasError('password','weakPassword')" />
               <button type="button" class="au-eye" (click)="toggleShowPassword()">
                 <i class="bi" [class.bi-eye]="!showPassword()" [class.bi-eye-slash]="showPassword()"></i>
               </button>
@@ -137,6 +149,9 @@
                   {{ passwordStrength().label | translate }}
                 </span>
               </div>
+            }
+            @if (hasError('password','weakPassword')) {
+              <span class="au-error"><i class="bi bi-exclamation-circle-fill"></i> {{ 'admin.addUser.passwordRule' | translate }}</span>
             }
           </div>
 
@@ -188,13 +203,10 @@
         @if (isSuperAdmin()) {
           <div class="au-field">
             <label class="au-label">{{ 'admin.addUser.role' | translate }}</label>
-            <div class="au-input-wrap">
-              <i class="bi bi-shield-lock au-icon"></i>
-              <select class="au-input" formControlName="role">
-                <option value="USER">{{ 'admin.addUser.roleUser' | translate }}</option>
-                <option value="ADMIN">{{ 'admin.addUser.roleAdmin' | translate }}</option>
-              </select>
-            </div>
+            <app-searchable-select
+              [formControl]="$any(form.get('role'))"
+              [options]="roleOptions()">
+            </app-searchable-select>
           </div>
         }
 

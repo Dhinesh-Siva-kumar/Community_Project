@@ -1,13 +1,17 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
-import { ReelTrack } from '../../../core/models';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ReelTrack, ReelTrackLicenceType } from '../../../core/models';
 import { ReelService } from '../../../core/services/reel.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
+import { LocalizedDatePipe } from '../../../shared/pipes/localized-date.pipe';
+import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 
-type TrackFilter = 'all' | 'active' | 'inactive';
+type TrackFilter = 'all' | 'active' | 'inactive' | 'needsLicence';
 type TrackSort = 'title' | 'newest' | 'length';
+
+export const REEL_TRACK_LICENCE_TYPES: ReelTrackLicenceType[] = ['ORIGINAL', 'ROYALTY_FREE', 'CC_BY', 'PURCHASED'];
 
 interface TrackDraft {
   id: string;
@@ -15,6 +19,8 @@ interface TrackDraft {
   artist: string;
   mood: string;
   credit: string;
+  source: string;
+  licenceType: ReelTrackLicenceType | '';
 }
 
 /**
@@ -26,13 +32,14 @@ interface TrackDraft {
 @Component({
   selector: 'app-admin-reel-music',
   standalone: true,
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, LocalizedDatePipe, SearchableSelectComponent],
   templateUrl: './admin-reel-music.component.html',
   styleUrls: ['./admin-reel-music.component.scss'],
 })
 export class AdminReelMusicComponent implements OnInit, OnDestroy {
   private reelService = inject(ReelService);
   private toast = inject(ToastService);
+  private translate = inject(TranslateService);
   private readonly urlPipe = new ImageUrlPipe();
 
   readonly skeletons = [1, 2, 3, 4, 5];
@@ -54,7 +61,20 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
   artist = signal('');
   moodInput = signal('');
   credit = signal('');
+  source = signal('');
+  licenceType = signal<ReelTrackLicenceType | ''>('');
   saving = signal(false);
+
+  readonly licenceTypeOptions = REEL_TRACK_LICENCE_TYPES;
+  licenceTypeSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: '—' },
+    ...this.licenceTypeOptions.map((lt) => ({ value: lt, label: this.translate.instant('admin.reels.music.licenceTypes.' + lt) })),
+  ]);
+  sortSelectOptions = computed<SelectOption[]>(() => [
+    { value: 'title', label: this.translate.instant('admin.reels.music.sort.title') },
+    { value: 'newest', label: this.translate.instant('admin.reels.music.sort.newest') },
+    { value: 'length', label: this.translate.instant('admin.reels.music.sort.length') },
+  ]);
 
   // Row state
   editing = signal<TrackDraft | null>(null);
@@ -70,6 +90,7 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
   readonly activeCount = computed(() => this.tracks().filter((t) => t.isActive).length);
   readonly inactiveCount = computed(() => this.tracks().length - this.activeCount());
   readonly totalMs = computed(() => this.tracks().reduce((sum, t) => sum + (t.durationMs || 0), 0));
+  readonly needsLicenceCount = computed(() => this.tracks().filter((t) => t.needsLicenceInfo).length);
 
   /** Moods in use, most common first, with how many tracks carry each. */
   readonly moods = computed(() => {
@@ -88,6 +109,7 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
     const list = this.tracks().filter((t) => {
       if (filter === 'active' && !t.isActive) return false;
       if (filter === 'inactive' && t.isActive) return false;
+      if (filter === 'needsLicence' && !t.needsLicenceInfo) return false;
       if (mood && t.mood?.trim() !== mood) return false;
       if (!q) return true;
       return [t.title, t.artist, t.mood ?? ''].some((v) => v.toLowerCase().includes(q));
@@ -153,28 +175,53 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
     this.artist.set('');
     this.moodInput.set('');
     this.credit.set('');
+    this.source.set('');
+    this.licenceType.set('');
+  }
+
+  /** Create requires source + licence type; CC BY also requires a credit. */
+  canAdd(): boolean {
+    const licenceType = this.licenceType();
+    return (
+      !!this.file() &&
+      !!this.title().trim() &&
+      !!this.artist().trim() &&
+      !!this.source().trim() &&
+      !!licenceType &&
+      (licenceType !== 'CC_BY' || !!this.credit().trim())
+    );
   }
 
   add(): void {
     const file = this.file();
     const title = this.title().trim();
     const artist = this.artist().trim();
-    if (!file || !title || !artist || this.saving()) return;
+    const licenceType = this.licenceType();
+    if (!file || !title || !artist || !licenceType || this.saving() || !this.canAdd()) return;
     this.saving.set(true);
-    this.reelService.createTrack(file, { title, artist, mood: this.moodInput().trim() || undefined, credit: this.credit().trim() || undefined }).subscribe({
-      next: (track) => {
-        this.saving.set(false);
-        this.resetForm();
-        this.toast.success('admin.reels.music.added');
-        // Show the new track first so the admin can check it straight away.
-        if (track?.id) this.tracks.update((list) => [track, ...list.filter((t) => t.id !== track.id)]);
-        else this.load();
-      },
-      error: () => {
-        this.saving.set(false);
-        this.toast.error('admin.reels.music.addFailed');
-      },
-    });
+    this.reelService
+      .createTrack(file, {
+        title,
+        artist,
+        mood: this.moodInput().trim() || undefined,
+        credit: this.credit().trim() || undefined,
+        source: this.source().trim(),
+        licenceType,
+      })
+      .subscribe({
+        next: (track) => {
+          this.saving.set(false);
+          this.resetForm();
+          this.toast.success('admin.reels.music.added');
+          // Show the new track first so the admin can check it straight away.
+          if (track?.id) this.tracks.update((list) => [track, ...list.filter((t) => t.id !== track.id)]);
+          else this.load();
+        },
+        error: () => {
+          this.saving.set(false);
+          this.toast.error('admin.reels.music.addFailed');
+        },
+      });
   }
 
   // ── Row actions ──────────────────────────────────────────────────────────
@@ -200,21 +247,44 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
 
   startEdit(track: ReelTrack): void {
     this.confirmRemove.set(null);
-    this.editing.set({ id: track.id, title: track.title, artist: track.artist, mood: track.mood ?? '', credit: track.credit ?? '' });
+    this.editing.set({
+      id: track.id,
+      title: track.title,
+      artist: track.artist,
+      mood: track.mood ?? '',
+      credit: track.credit ?? '',
+      source: track.source ?? '',
+      licenceType: track.licenceType ?? '',
+    });
   }
 
   editField(field: keyof Omit<TrackDraft, 'id'>, value: string): void {
     this.editing.update((d) => (d ? { ...d, [field]: value } : d));
   }
 
+  /** On edit, the final row must end up with both source and licence type (CC BY also needs a credit). */
+  canSaveEdit(): boolean {
+    const draft = this.editing();
+    if (!draft) return false;
+    return (
+      !!draft.title.trim() &&
+      !!draft.artist.trim() &&
+      !!draft.source.trim() &&
+      !!draft.licenceType &&
+      (draft.licenceType !== 'CC_BY' || !!draft.credit.trim())
+    );
+  }
+
   saveEdit(): void {
     const draft = this.editing();
-    if (!draft || !draft.title.trim() || !draft.artist.trim() || this.busy()) return;
+    if (!draft || this.busy() || !this.canSaveEdit()) return;
     const changes = {
       title: draft.title.trim(),
       artist: draft.artist.trim(),
       mood: draft.mood.trim() || null,
       credit: draft.credit.trim() || null,
+      source: draft.source.trim(),
+      licenceType: draft.licenceType as ReelTrackLicenceType,
     };
     this.busy.set(draft.id);
     this.reelService.updateTrack(draft.id, changes).subscribe({

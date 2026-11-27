@@ -184,6 +184,16 @@ abstract final class AppRoutes {
         final landing = landingFor(user);
         if (location == splash || _guestOnly.contains(location)) return landing;
         if (_sharedSignedIn.contains(location) || location.startsWith('/posts/')) return null;
+        // A shared reel or profile link an admin followed goes to its admin equivalent
+        // instead of a dead-end dashboard bounce (mirrors web's noAdminGuard).
+        if (user.isAdmin && !isAdminPath(location)) {
+          // 'create'/'explore' aren't reel ids — a shared link is always a real id.
+          final reelMatch = RegExp(r'^/reels/([^/?]+)').firstMatch(location);
+          final reelId = reelMatch?.group(1);
+          if (reelId != null && reelId != 'create' && reelId != 'explore') return adminReelDetail(reelId);
+          final memberMatch = RegExp(r'^/members/([^/?]+)').firstMatch(location);
+          if (memberMatch != null) return adminUserDetail(memberMatch.group(1)!);
+        }
         // Admins stay in the console; users never see it (web admin/noAdmin guards).
         return user.isAdmin == isAdminPath(location) ? null : landing;
     }

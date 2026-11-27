@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import * as shareService from './share.service';
 import type { ShareData } from './share.service';
 import { env } from '../../config/env';
+import { AppError } from '../../middleware/errorHandler';
 
 function escapeHtml(value: string): string {
   return value
@@ -153,9 +154,39 @@ export async function eventSharePage(req: Request, res: Response, next: NextFunc
   } catch (err) { next(err); }
 }
 
+/**
+ * A reel share link is shared far more widely (chat, "Send in a message")
+ * and goes stale far more often (hidden/removed/privated) than a post/job/etc
+ * share link, so a human opening a dead one gets a small readable page
+ * instead of a raw JSON 404 from the error handler.
+ */
+function renderReelUnavailablePage(req: Request, res: Response): void {
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>This reel isn't available</title>
+  <meta name="robots" content="noindex, nofollow" />
+</head>
+<body style="font-family: sans-serif; text-align: center; padding: 48px 16px;">
+  <p>This reel isn't available anymore.</p>
+  <p><a href="${requestOrigin}">Open Tamilya</a></p>
+</body>
+</html>`;
+  res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+}
+
 export async function reelSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const shared = await shareService.getReelShareData(req.params['id'] as string);
     renderSharePage(req, res, '/share/reel', shared);
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'REEL_NOT_FOUND') {
+      renderReelUnavailablePage(req, res);
+      return;
+    }
+    next(err);
+  }
 }

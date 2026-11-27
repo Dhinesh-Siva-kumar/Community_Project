@@ -26,6 +26,7 @@ import { InlineSpinnerComponent } from '../inline-spinner/inline-spinner.compone
 import { EmojiPickerComponent } from '../emoji-picker/emoji-picker.component';
 import { insertAtCursor } from '../../utils/insert-at-cursor';
 import { ImageViewerComponent } from '../image-viewer/image-viewer.component';
+import { ForwardPickerComponent } from '../forward-picker/forward-picker.component';
 
 const PAGE_SIZE = 30;
 /** Most messages one reconnect resync will fetch before falling back to reloading the thread. */
@@ -47,7 +48,7 @@ const CHAT_IMAGE_TARGET_BYTES = 600 * 1024;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, AutofocusDirective, InlineSpinnerComponent,
-    ImageViewerComponent, ReportModalComponent, EmojiPickerComponent,
+    ImageViewerComponent, ReportModalComponent, EmojiPickerComponent, ForwardPickerComponent,
   ],
   templateUrl: './chat-thread.component.html',
   styleUrls: ['./chat-thread.component.scss'],
@@ -105,6 +106,9 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
   editingId = signal<string | null>(null);
   editText = signal('');
   confirmDeleteId = signal<string | null>(null);
+
+  forwardOpen = signal(false);
+  forwardMessageId = signal<string | null>(null);
 
   isTranslating = signal(false);
   private translated = signal<Map<string, string>>(new Map());
@@ -646,6 +650,46 @@ export class ChatThreadComponent implements OnInit, OnChanges, OnDestroy {
         this.toast.error('shared.report.toastFailed');
       },
     });
+  }
+
+  /** Clipboard API on secure contexts; a hidden-textarea execCommand fallback on plain HTTP staging. */
+  copyText(m: ChatMessage): void {
+    this.menuId.set(null);
+    const text = m.text;
+    if (!text) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => this.toast.success('messages.copiedToast'))
+        .catch(() => this.toast.error('messages.copyFailedToast'));
+      return;
+    }
+    if (this.copyWithHiddenTextarea(text)) this.toast.success('messages.copiedToast');
+    else this.toast.error('messages.copyFailedToast');
+  }
+
+  private copyWithHiddenTextarea(text: string): boolean {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    document.body.removeChild(textarea);
+    return copied;
+  }
+
+  openForward(m: ChatMessage): void {
+    this.menuId.set(null);
+    this.forwardMessageId.set(m.id);
+    this.forwardOpen.set(true);
+  }
+
+  closeForward(): void {
+    this.forwardOpen.set(false);
   }
 
   startEdit(m: ChatMessage): void {

@@ -13,6 +13,7 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/share.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/reason_dialog.dart';
+import '../../../../core/writing/writing.dart';
 import '../../data/reels_repository.dart';
 import '../../domain/reel.dart';
 import '../reel_create_screen.dart' show ReelEditorResult;
@@ -170,6 +171,10 @@ class _CommentsSheet extends ConsumerStatefulWidget {
 class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final _text = TextEditingController();
   bool _sending = false;
+  bool _fixingGrammar = false;
+  String? _grammarUndo;
+  String? _grammarMessage;
+  bool _grammarMessageIsError = false;
 
   @override
   void initState() {
@@ -191,6 +196,46 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
+  Future<void> _fixGrammar() async {
+    final text = _text.text.trim();
+    if (text.isEmpty || _fixingGrammar) return;
+    setState(() {
+      _fixingGrammar = true;
+      _grammarMessage = null;
+    });
+    try {
+      final result = await ref.read(writingRepositoryProvider).fixGrammar(text);
+      if (!mounted) return;
+      setState(() {
+        _fixingGrammar = false;
+        if (result.changed) {
+          _grammarUndo = _text.text;
+          _text.text = result.corrected;
+          _grammarMessage = null;
+        } else {
+          _grammarMessage = tr('No changes needed.');
+          _grammarMessageIsError = false;
+        }
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fixingGrammar = false;
+        _grammarMessage = e.message;
+        _grammarMessageIsError = true;
+      });
+    }
+  }
+
+  void _undoGrammar() {
+    final previous = _grammarUndo;
+    if (previous == null) return;
+    setState(() {
+      _text.text = previous;
+      _grammarUndo = null;
+    });
+  }
+
   Future<void> _send() async {
     final text = _text.text.trim();
     if (text.isEmpty || _sending) return;
@@ -199,6 +244,12 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       await ref.read(reelCommentsProvider(widget.reel.id).notifier).add(text);
       _text.clear();
       widget.onCountChanged(1);
+      if (mounted) {
+        setState(() {
+          _grammarUndo = null;
+          _grammarMessage = null;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) context.showSnack(e.message, error: true);
     } finally {
@@ -297,6 +348,24 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           ),
         ),
         const Divider(height: 1),
+        if (_grammarUndo != null || _grammarMessage != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Row(
+              children: [
+                if (_grammarUndo != null) ...[
+                  Expanded(child: Text(tr('Grammar fixed.'), style: theme.textTheme.bodySmall)),
+                  TextButton(onPressed: _undoGrammar, child: Text(tr('Undo'))),
+                ] else
+                  Expanded(
+                    child: Text(
+                      _grammarMessage!,
+                      style: theme.textTheme.bodySmall?.copyWith(color: _grammarMessageIsError ? theme.colorScheme.error : null),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Padding(
           padding: EdgeInsets.fromLTRB(12, 8, 8, 8 + MediaQuery.viewInsetsOf(context).bottom),
           child: Row(
@@ -315,6 +384,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   maxLength: maxLength,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
+                  onChanged: (_) => setState(() {
+                    _grammarUndo = null;
+                    _grammarMessage = null;
+                  }),
                   decoration: InputDecoration(
                     hintText: tr('Add a comment…'),
                     counterText: '',
@@ -323,7 +396,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              IconButton(
+                tooltip: tr('Fix grammar'),
+                onPressed: (_sending || _fixingGrammar || _text.text.trim().isEmpty) ? null : _fixGrammar,
+                icon: _fixingGrammar
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.auto_fix_high_outlined),
+              ),
               IconButton.filled(
                 tooltip: tr('Send'),
                 onPressed: _sending ? null : _send,
@@ -375,6 +454,8 @@ Future<void> showReelReport(BuildContext context, WidgetRef ref, Reel reel) asyn
       context,
       title: tr('Tell us more'),
       confirmLabel: tr('Send report'),
+      // The server requires a description for "Other".
+      required: reason == ReelReportReason.other,
     );
     if (details == null || !context.mounted) return;
   }

@@ -33,7 +33,7 @@ router.get('/check-username/:username', usernameCheckLimiter, authController.che
 router.get('/lookup-user', accountLookupLimiter, authController.lookupUser);
 
 // POST /api/auth/forgot-password/send-otp
-router.post('/forgot-password/send-otp', authController.forgotPasswordSendOtp);
+router.post('/forgot-password/send-otp', credentialLimiter, authController.forgotPasswordSendOtp);
 
 // POST /api/auth/reset-password/verify
 router.post('/reset-password/verify', credentialLimiter, authController.resetPasswordVerify);

@@ -6,21 +6,23 @@ import '../../../core/theme/app_colors.dart';
 /// One row of the role permissions table.
 typedef RolePermission = ({String label, String description, bool superAdmin, bool admin, bool user});
 
-/// What each role can do — the same table as the web's Role Permissions
-/// window. Read-only: the rules live in the server.
+/// What each role can do — the same table as the web's Roles & permissions
+/// window, matching what the server enforces. There is no separate Employee
+/// role: staff accounts are Admins. Read-only.
 const rolePermissions = <RolePermission>[
-  (label: 'Manage Admins', description: 'Create and manage admin accounts', superAdmin: true, admin: false, user: false),
-  (label: 'Manage Users', description: 'View, create, edit and delete user accounts', superAdmin: true, admin: true, user: false),
-  (label: 'Manage Posts', description: 'Approve, reject and delete community posts', superAdmin: true, admin: true, user: true),
-  (label: 'Manage Communities', description: 'Create, edit and delete communities', superAdmin: true, admin: true, user: true),
-  (label: 'Manage Businesses', description: 'Create and manage business listings', superAdmin: true, admin: true, user: true),
-  (label: 'Manage Events', description: 'Create and manage platform events', superAdmin: true, admin: true, user: true),
-  (label: 'Manage Jobs', description: 'Post and manage job listings', superAdmin: true, admin: true, user: true),
-  (label: 'Block Users', description: 'Block or unblock user accounts', superAdmin: true, admin: true, user: false),
-  (label: 'Delete Content', description: 'Delete any post, comment or listing', superAdmin: true, admin: true, user: false),
+  (label: 'Access Admin Panel', description: 'Access the administrative dashboard', superAdmin: true, admin: true, user: false),
+  (label: 'Manage Users', description: 'View, create and edit member accounts', superAdmin: true, admin: true, user: false),
+  (label: 'Block Users', description: 'Block, unblock, deactivate and reset passwords of member accounts', superAdmin: true, admin: true, user: false),
+  (label: 'Trusted badge', description: 'Give or remove the Trusted badge (members only; no extra rights)', superAdmin: true, admin: true, user: false),
+  (label: 'Moderate content', description: 'Approve, reject and remove posts, communities, businesses, events, jobs and reels', superAdmin: true, admin: true, user: false),
   (label: 'View Reports', description: 'View and act on reported content', superAdmin: true, admin: true, user: false),
   (label: 'Send Notifications', description: 'Broadcast notifications to users', superAdmin: true, admin: true, user: false),
-  (label: 'Access Admin Panel', description: 'Access the administrative dashboard', superAdmin: true, admin: true, user: false),
+  (label: 'Dashboard & analytics', description: 'View platform statistics and analytics', superAdmin: true, admin: true, user: false),
+  (label: 'Member activity history', description: 'See the actions recorded on one member, from their detail page', superAdmin: true, admin: true, user: false),
+  (label: 'Full audit log', description: 'Every recorded action with IP address and device, plus audit export', superAdmin: true, admin: false, user: false),
+  (label: 'Export user data', description: 'Download all accounts with email and phone (CSV)', superAdmin: true, admin: false, user: false),
+  (label: 'Manage Admins', description: 'Create admins, change roles, and block, deactivate or reset admin accounts', superAdmin: true, admin: false, user: false),
+  (label: 'Post and take part', description: 'Join communities, post, comment, message, and list businesses, events and jobs', superAdmin: true, admin: true, user: true),
 ];
 
 class AdminPermissionsScreen extends StatelessWidget {

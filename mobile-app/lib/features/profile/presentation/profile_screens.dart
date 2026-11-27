@@ -158,6 +158,22 @@ class ProfileScreen extends ConsumerWidget {
                             }
                           },
                         ),
+                      if (!p.isAdmin)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.circle),
+                          title: Text(tr("Show when I'm online")),
+                          subtitle: Text(tr(p.showPresence
+                              ? "Others can see when you're online or when you were last active"
+                              : "Your online status and last seen are hidden — and you won't see anyone else's either")),
+                          value: p.showPresence,
+                          onChanged: (on) async {
+                            try {
+                              await ref.read(profileProvider.notifier).setShowPresence(on);
+                            } on ApiException catch (e) {
+                              if (context.mounted) context.showSnack(e.message, error: true);
+                            }
+                          },
+                        ),
                       ListTile(
                         leading: const Icon(Icons.block),
                         title: Text(tr('Blocked users')),

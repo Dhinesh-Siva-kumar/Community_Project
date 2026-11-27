@@ -486,13 +486,9 @@
 
             <div class="rcr__row">
               <div class="rcr__field">
-                <label for="reelCategory">{{ 'user.reels.create.details.category' | translate }}</label>
-                <select id="reelCategory" name="category" [ngModel]="categoryId() ?? ''" (ngModelChange)="onCategory($event)">
-                  <option value="">{{ 'user.reels.create.details.noCategory' | translate }}</option>
-                  @for (category of categories(); track category.id) {
-                    <option [value]="category.id">{{ category.name }}</option>
-                  }
-                </select>
+                <label>{{ 'user.reels.create.details.category' | translate }}</label>
+                <app-searchable-select name="category" [ngModel]="categoryId() ?? ''" [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onCategory($any($event))" [options]="categoryOptions()"></app-searchable-select>
               </div>
               <div class="rcr__field">
                 <label for="reelLocation">

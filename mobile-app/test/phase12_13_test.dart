@@ -31,7 +31,8 @@ void main() {
         ..on('POST /reports', [(201, {'id': 'r1'})])
         ..on('DELETE /posts/comments/c1', [(200, {'message': 'ok'})]);
       await repo.reportPost('p1', ' Spam link ');
-      expect(ApiHarness.bodyOf(api.requests.last), {'targetType': 'POST', 'targetId': 'p1', 'reason': 'Spam link'});
+      // The server's reason is an enum: free text goes as OTHER + details.
+      expect(ApiHarness.bodyOf(api.requests.last), {'targetType': 'POST', 'targetId': 'p1', 'reason': 'OTHER', 'details': 'Spam link'});
       await repo.deleteComment('c1');
       expect(api.requests.last.path, '/posts/comments/c1');
     });

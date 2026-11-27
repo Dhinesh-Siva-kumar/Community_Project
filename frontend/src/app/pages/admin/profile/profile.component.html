@@ -258,7 +258,7 @@
               <div class="prf-item prf-item--static">
                 <div class="prf-item__body">
                   <small class="prf-item__meta d-block mb-1">{{ 'admin.profile.role' | translate }}</small>
-                  <span class="badge bg-danger">{{ u.role | enumLabel:'role' }}</span>
+                  <span class="badge bg-danger"><i class="bi bi-shield-fill-check me-1" aria-hidden="true"></i>{{ u.role | enumLabel:'role' }}</span>
                 </div>
               </div>
             </div>
@@ -266,15 +266,16 @@
               <div class="prf-item prf-item--static">
                 <div class="prf-item__body">
                   <small class="prf-item__meta d-block mb-1">{{ 'admin.profile.accountStatus' | translate }}</small>
-                  <span class="prf-badge" [class.prf-badge--active]="u.isActive" [class.prf-badge--inactive]="!u.isActive">{{ u.isActive ? 'Active' : 'Inactive' }}</span>
+                  <span class="prf-badge" [class.prf-badge--active]="u.isActive" [class.prf-badge--inactive]="!u.isActive">{{ (u.isActive ? 'admin.userStatus.active' : 'admin.userStatus.deactivated') | translate }}</span>
                 </div>
               </div>
             </div>
             <div class="col-md-6">
               <div class="prf-item prf-item--static">
                 <div class="prf-item__body">
-                  <small class="prf-item__meta d-block mb-1">{{ 'admin.profile.trustStatus' | translate }}</small>
-                  <span class="prf-badge" [class.prf-badge--active]="u.isTrusted" [class.prf-badge--pending]="!u.isTrusted">{{ u.isTrusted ? 'Trusted' : 'Untrusted' }}</span>
+                  <!-- Trusted is a member badge; for a staff account show what the role can do instead. -->
+                  <small class="prf-item__meta d-block mb-1">{{ 'admin.profile.permissions' | translate }}</small>
+                  <span class="d-block small">{{ (u.role === 'SUPER_ADMIN' ? 'admin.profile.permissionsSuperAdmin' : 'admin.profile.permissionsAdmin') | translate }}</span>
                 </div>
               </div>
             </div>

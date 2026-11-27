@@ -83,6 +83,14 @@ void main() {
       expect(AppRoutes.redirect(auth, AppRoutes.messages), AppRoutes.adminDashboard);
       expect(AppRoutes.redirect(auth, AppRoutes.messageThread('c1')), AppRoutes.adminDashboard);
     });
+
+    test('a shared reel or profile link lands on its admin equivalent, not a dead-end dashboard', () {
+      expect(AppRoutes.redirect(auth, AppRoutes.reelDetail('r1')), AppRoutes.adminReelDetail('r1'));
+      expect(AppRoutes.redirect(auth, AppRoutes.memberProfile('u9')), AppRoutes.adminUserDetail('u9'));
+      // 'create'/'explore' are member-only reel pages, not ids — still a dashboard bounce.
+      expect(AppRoutes.redirect(auth, AppRoutes.reelCreate), AppRoutes.adminDashboard);
+      expect(AppRoutes.redirect(auth, AppRoutes.reelsExplore()), AppRoutes.adminDashboard);
+    });
   });
 
   test('isAdminPath only matches the /admin segment', () {

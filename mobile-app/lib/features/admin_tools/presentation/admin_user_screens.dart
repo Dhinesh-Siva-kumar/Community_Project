@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/utils/roles.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/form_fields.dart';
@@ -34,7 +35,7 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
     final (title, message, label, destructive) = switch (action) {
       'block' => ('Block ${u.name}?', "They won't be able to sign in or post until unblocked.", 'Block', true),
       'unblock' => ('Unblock ${u.name}?', 'They can sign in and post again.', 'Unblock', false),
-      'trust' => ('Mark ${u.name} as trusted?', 'Trusted members get a verified badge.', 'Trust', false),
+      'trust' => ('Mark ${u.name} as trusted?', 'Trusted members get a verified badge. It gives no extra rights: their posts still need approval.', 'Trust', false),
       'untrust' => ('Remove trusted status?', '${u.name} loses the verified badge.', 'Remove', true),
       'promote' => (
           'Make ${u.name} an admin?',
@@ -142,7 +143,11 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
               controller: _pw,
               label: tr('New password'),
               autofillHints: const [AutofillHints.newPassword],
-              validator: (v) => (v ?? '').length < 8 ? tr('At least 8 characters') : null,
+              // Same policy as registration (backend common/password.ts).
+              validator: (v) {
+                final e = Validators.strongPassword(v);
+                return e == null ? null : tr(e);
+              },
             ),
             const SizedBox(height: 12),
             PasswordField(
@@ -444,7 +449,8 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userNameRe = RegExp(r'^[A-Za-z0-9_.]+$');
+    // Same rule as the server (backend common/user-lookup.ts usernameSchema).
+    final userNameRe = RegExp(r'^[A-Za-z0-9_\u0B80-\u0BFF]+$');
     final emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
     return Scaffold(
       appBar: AppBar(title: Text(tr('Add user'))),
@@ -460,8 +466,8 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                 textInputAction: TextInputAction.next,
                 validator: (v) {
                   final t = (v ?? '').trim();
-                  if (t.length < 3 || t.length > 30) return tr('3–30 characters');
-                  return userNameRe.hasMatch(t) ? null : tr('Letters, numbers, _ and . only');
+                  if (t.length < 3 || t.length > 20) return tr('3–20 characters');
+                  return userNameRe.hasMatch(t) ? null : tr('Letters, numbers and _ only');
                 },
               ),
               const SizedBox(height: 12),
@@ -474,15 +480,22 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _email,
-                decoration: InputDecoration(labelText: tr('Email (optional)')),
+                decoration: InputDecoration(labelText: _role == 'ADMIN' ? tr('Email') : tr('Email or phone')),
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
-                validator: (v) => (v ?? '').trim().isEmpty || emailRe.hasMatch(v!.trim()) ? null : tr('Enter a valid email'),
+                // Same rules as the server: admins need an email, anyone needs email or phone.
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isNotEmpty && !emailRe.hasMatch(t)) return tr('Enter a valid email');
+                  if (t.isEmpty && _role == 'ADMIN') return tr('Email is required for admin accounts');
+                  if (t.isEmpty && _phone.text.trim().isEmpty) return tr('Enter an email or a phone number');
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phone,
-                decoration: InputDecoration(labelText: tr('Phone (optional)'), hintText: '+44…'),
+                decoration: InputDecoration(labelText: tr('Phone'), hintText: '+44…'),
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
               ),
@@ -491,7 +504,10 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                 controller: _password,
                 label: tr('Password'),
                 autofillHints: const [AutofillHints.newPassword],
-                validator: (v) => (v ?? '').length < 8 ? tr('At least 8 characters') : null,
+                validator: (v) {
+                  final e = Validators.strongPassword(v);
+                  return e == null ? null : tr(e);
+                },
               ),
               const SizedBox(height: 12),
               LocationFields(

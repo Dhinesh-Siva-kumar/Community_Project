@@ -23,6 +23,7 @@ import '../widgets/reel_page.dart' show compactCount;
 import 'admin_reel_categories.dart';
 import 'admin_reel_music.dart';
 import 'admin_reel_preview.dart';
+import 'reel_reports_sheet.dart';
 
 // ── State ───────────────────────────────────────────────────────────────────
 
@@ -122,6 +123,9 @@ Future<({Reel reel, bool removed})?> runReelAction(
   String? reason;
   switch (action) {
     case 'reject' || 'hide' || 'remove':
+      // Hide and an admin Remove must explain themselves to the creator
+      // (min 3 chars, matching the server); Reject stays optional.
+      final reasonRequired = action == 'hide' || action == 'remove';
       reason = await showReasonDialog(
         context,
         title: tr(switch (action) {
@@ -135,6 +139,8 @@ Future<({Reel reel, bool removed})?> runReelAction(
           _ => 'It is deleted for everyone. This cannot be undone from the app.',
         }),
         confirmLabel: reelActionLabel(action),
+        required: reasonRequired,
+        minLength: 3,
         destructive: action != 'hide',
       );
       if (reason == null) return null;
@@ -236,6 +242,7 @@ class _ReviewTab extends ConsumerStatefulWidget {
 class _ReviewTabState extends ConsumerState<_ReviewTab> {
   late final _search = TextEditingController(text: ref.read(adminReelQueryProvider).search);
   Timer? _debounce;
+  bool _defaultTabApplied = false;
 
   static const _filters = <(String?, String)>[
     ('PENDING', 'Pending'),
@@ -259,6 +266,15 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
     final result = await Navigator.of(context).push<({Reel reel, bool removed})>(
       MaterialPageRoute(builder: (_) => AdminReelPreviewScreen(item: item)),
     );
+    _applyResult(result);
+  }
+
+  Future<void> _openReports(AdminReel item) async {
+    final result = await showReelReportsSheet(context, item);
+    _applyResult(result);
+  }
+
+  void _applyResult(({Reel reel, bool removed})? result) {
     if (result == null || !mounted) return;
     final c = ref.read(adminReelsProvider.notifier);
     result.removed ? c.removed(result.reel.id) : c.applied(result.reel);
@@ -267,8 +283,20 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
   @override
   Widget build(BuildContext context) {
     final query = ref.watch(adminReelQueryProvider);
-    final stats = ref.watch(adminReelStatsProvider).value;
+    final statsAsync = ref.watch(adminReelStatsProvider);
+    final stats = statsAsync.value;
     final theme = Theme.of(context);
+
+    // No explicit tab chosen yet: default to Pending while there's a queue,
+    // otherwise land on All rather than an empty Pending tab (web parity).
+    if (!_defaultTabApplied && stats != null) {
+      _defaultTabApplied = true;
+      if (query.status == 'PENDING' && stats.count('PENDING') == 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(adminReelQueryProvider.notifier).setStatus(null);
+        });
+      }
+    }
 
     return PagedListView<AdminReel>(
       provider: adminReelsProvider,
@@ -317,7 +345,7 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
           ]),
         ),
       ]),
-      itemBuilder: (context, item) => _AdminReelTile(item: item, onTap: () => _open(item)),
+      itemBuilder: (context, item) => _AdminReelTile(item: item, onTap: () => _open(item), onReports: () => _openReports(item)),
     );
   }
 
@@ -325,6 +353,7 @@ class _ReviewTabState extends ConsumerState<_ReviewTab> {
     final n = switch (value) {
       'REPORTED' => stats?.pendingReports,
       'PENDING' || 'HIDDEN' || 'REJECTED' || 'FAILED' => stats?.count(value!),
+      null => stats?.total,
       _ => null,
     };
     return n == null || n == 0 ? tr(label) : '${tr(label)} ($n)';
@@ -403,10 +432,10 @@ class ReelStatusPill extends StatelessWidget {
 }
 
 class _AdminReelTile extends StatelessWidget {
-  const _AdminReelTile({required this.item, required this.onTap});
+  const _AdminReelTile({required this.item, required this.onTap, required this.onReports});
 
   final AdminReel item;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onReports;
 
   @override
   Widget build(BuildContext context) {
@@ -456,12 +485,16 @@ class _AdminReelTile extends StatelessWidget {
                   if (!r.isPublic) _MiniTag(icon: Icons.lock_outline, label: tr('Only me')),
                   if (r.isFeatured) _MiniTag(icon: Icons.star, label: tr('Featured')),
                   if (item.pendingReports > 0)
-                    _MiniTag(
-                      icon: Icons.flag,
-                      label: item.pendingReports == 1
-                          ? tr('1 report')
-                          : tr('{n} reports').replaceAll('{n}', '${item.pendingReports}'),
-                      color: theme.colorScheme.error,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: onReports,
+                      child: _MiniTag(
+                        icon: Icons.flag,
+                        label: item.pendingReports == 1
+                            ? tr('1 report')
+                            : tr('{n} reports').replaceAll('{n}', '${item.pendingReports}'),
+                        color: theme.colorScheme.error,
+                      ),
                     ),
                 ]),
                 const SizedBox(height: 6),
@@ -490,7 +523,10 @@ class _AdminReelTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${compactCount(r.views)} ${tr('views')} · ${compactCount(r.likes)} ${tr('likes')}'
+                  ' · ${compactCount(r.comments)} ${tr('comments')} · ${compactCount(r.shares)} ${tr('shares')}'
                   '${r.category == null ? '' : ' · ${r.category!.name}'}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
                 if (r.rejectionReason != null && r.rejectionReason!.trim().isNotEmpty) ...[

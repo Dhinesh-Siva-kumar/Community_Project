@@ -1,11 +1,12 @@
-import { Component, Output, EventEmitter, inject, signal, OnInit, Input } from '@angular/core';
+import { Component, Output, EventEmitter, inject, signal, OnInit, Input, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UserService, BroadcastPayload } from '../../../../../core/services/user.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { NotificationType } from '../../../../../core/models';
 import { RadioGroupComponent, RadioOption } from '../../../../../shared/components/radio-group/radio-group.component';
-import { TranslatePipe } from '@ngx-translate/core';
+import { SearchableSelectComponent, SelectOption } from '../../../../../shared/components/searchable-select/searchable-select.component';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../../../../shared/directives/scroll-lock.directive';
 
 type RecipientType = 'all' | 'role' | 'user';
@@ -13,7 +14,7 @@ type RecipientType = 'all' | 'role' | 'user';
 @Component({
   selector: 'app-notification-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, RadioGroupComponent, TranslatePipe, ScrollLockDirective],
+  imports: [CommonModule, FormsModule, RadioGroupComponent, SearchableSelectComponent, TranslatePipe, ScrollLockDirective],
   templateUrl: './notification-modal.component.html',
   styleUrls: ['./notification-modal.component.scss'],
 })
@@ -23,6 +24,7 @@ export class NotificationModalComponent {
 
   private userService = inject(UserService);
   private toast       = inject(ToastService);
+  private translate   = inject(TranslateService);
 
   recipient    = signal<RecipientType>('all');
 
@@ -52,6 +54,14 @@ export class NotificationModalComponent {
     { value: 'EVENT_CREATED',   label: 'admin.notificationModal.label.eventCreated'  },
     { value: 'JOB_POSTED',      label: 'admin.notificationModal.label.jobPosted'     },
   ];
+
+  roleTargetOptions = computed<SelectOption[]>(() => [
+    { value: 'USER', label: this.translate.instant('admin.notificationModal.user') },
+    { value: 'ADMIN', label: this.translate.instant('admin.notificationModal.admin') },
+  ]);
+  notifTypeOptions = computed<SelectOption[]>(() =>
+    this.typeOptions.map((t) => ({ value: t.value, label: this.translate.instant(t.label) }))
+  );
 
   msgLength = () => this.message().length;
   canSend   = () => this.message().trim().length > 0 && this.message().length <= 500;

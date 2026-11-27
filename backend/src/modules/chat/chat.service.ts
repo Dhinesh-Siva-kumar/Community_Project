@@ -4,13 +4,14 @@ import { truncateText } from '../../common/text';
 import { logAudit } from '../../services/audit.service';
 import { sendPushToUser } from '../../services/push.service';
 import { emitToUser, isUserOnline, getOnlineUserIds } from './chat.gateway';
-import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { assertOwnsUploads, recordUpload } from '../../services/upload-ownership.service';
 import { deleteUploadedFile } from '../../services/upload-storage.service';
 import {
   CHAT_PRIVATE_PREFIX,
   chatAttachmentUrl,
   chatFileFromRef,
   chatFileInfo,
+  copyChatFile,
   deleteChatFile,
   takeVideoThumbnail,
 } from '../../services/chat-storage.service';
@@ -54,6 +55,7 @@ function mapMessage(row: Row, reels?: Map<string, SharedReelCard>) {
     deliveredAt: row['delivered_at'] ?? null,
     readAt: row['read_at'] ?? null,
     clientId: row['client_message_id'] ?? null,
+    forwardedFrom: row['forwarded_from_id'] ? { id: row['forwarded_from_id'] } : null,
   };
 }
 
@@ -190,7 +192,9 @@ async function summariseMany(convs: Row[], userId: string) {
   const otherIds = convs.map((c) => otherParticipant(c, userId));
   const convIds = convs.map((c) => c['id'] as string);
   const [others, unread, blocked, settings] = await Promise.all([
-    db('users').whereIn('id', otherIds).select('id', 'display_name', 'user_name', 'avatar', 'last_active_at', 'chat_allowed') as Promise<Row[]>,
+    // The viewer's own row rides along (for their show_presence flag) — it never matches an `otherId` lookup below.
+    db('users').whereIn('id', [...otherIds, userId])
+      .select('id', 'display_name', 'user_name', 'avatar', 'last_active_at', 'chat_allowed', 'show_presence') as Promise<Row[]>,
     db('chat_messages')
       .whereIn('conversation_id', convIds)
       .whereNull('read_at')
@@ -207,10 +211,14 @@ async function summariseMany(convs: Row[], userId: string) {
   const byId = new Map(others.map((o) => [o['id'] as string, o]));
   const unreadBy = new Map(unread.map((u) => [u.conversation_id, Number(u.total)]));
   const online = getOnlineUserIds();
+  // Reciprocal (WhatsApp-style): hiding your own status also hides everyone else's from you.
+  const viewerShowsPresence = (byId.get(userId)?.['show_presence'] as boolean | undefined) !== false;
 
   return convs.map((conv) => {
     const otherId = otherParticipant(conv, userId);
     const other = byId.get(otherId);
+    const otherShowsPresence = (other?.['show_presence'] as boolean | undefined) !== false;
+    const presenceAllowed = viewerShowsPresence && otherShowsPresence;
     return {
       id: conv['id'],
       contextType: conv['context_type'] ?? null,
@@ -219,9 +227,9 @@ async function summariseMany(convs: Row[], userId: string) {
         displayName: (other?.['display_name'] as string | null) ?? (other?.['user_name'] as string | null) ?? null,
         avatar: (other?.['avatar'] as string | null) ?? null,
         chatAllowed: other?.['chat_allowed'] !== false,
-        // Blocked partners (either direction) never see presence.
-        online: !blocked.has(otherId) && online.has(otherId),
-        lastActiveAt: blocked.has(otherId) ? null : ((other?.['last_active_at'] as string | null) ?? null),
+        // Blocked partners (either direction) never see presence; hidden presence is mutual.
+        online: !blocked.has(otherId) && presenceAllowed && online.has(otherId),
+        lastActiveAt: (blocked.has(otherId) || !presenceAllowed) ? null : ((other?.['last_active_at'] as string | null) ?? null),
       },
       lastMessagePreview: conv['last_message_preview'] ?? null,
       lastMessageAt: conv['last_message_at'] ?? null,
@@ -355,32 +363,8 @@ export async function assertPrivateAttachment(
   return { size: info.size, mime: info.mime, thumb: type === 'video' ? await takeVideoThumbnail(file) : null };
 }
 
-export async function sendMessage(
-  userId: string,
-  conversationId: string,
-  text: string,
-  attachment?: SendMessageDtoType['attachment'],
-  reelId?: string,
-  clientId?: string,
-) {
-  if (!text && !attachment && !reelId) throw new AppError(400, 'Message is empty', 'CHAT_EMPTY_MESSAGE');
-  const conv = await assertParticipant(userId, conversationId);
-  // A retried send (ack timeout, REST fallback) returns the stored message instead of posting twice.
-  if (clientId) {
-    const existing = await db('chat_messages')
-      .where({ conversation_id: conversationId, sender_id: userId, client_message_id: clientId })
-      .first() as Row | undefined;
-    if (existing) return (await mapMessages([existing]))[0];
-  }
-  // Admins are never chat participants' uploaders of record here: ownership always applies.
-  let attachmentMeta: { size: number | null; mime: string | null; thumb: string | null } = { size: null, mime: null, thumb: null };
-  if (attachment?.type === 'image') {
-    await assertOwnsUploads(userId, false, attachment.url);
-  } else if (attachment) {
-    attachmentMeta = await assertPrivateAttachment(userId, attachment.url, attachment.type);
-  }
-  const recipientId = otherParticipant(conv, userId);
-  // An open socket outlives the handshake check, so re-verify both accounts on every send.
+/** An open socket outlives the handshake check, so re-verify both accounts on every send. */
+async function assertActiveAndUnblocked(userId: string, recipientId: string): Promise<void> {
   const accounts = await db('users').whereIn('id', [userId, recipientId]).select('id', 'is_blocked', 'is_active', 'chat_allowed') as
     Array<{ id: string; is_blocked: boolean; is_active: boolean; chat_allowed: boolean }>;
   const sender = accounts.find((u) => u.id === userId);
@@ -396,10 +380,22 @@ export async function sendMessage(
   }
   if (recipient.chat_allowed === false) throw chatDisabled('recipient');
   if (sender.chat_allowed === false) throw chatDisabled('sender');
-  // Only published public reels the sender can see; sending one counts as a share.
-  if (reelId) await assertShareableInChat(reelId, userId);
+}
 
-  // Message-request rules. The requester gets one plain text message until the recipient accepts or replies.
+interface RequestState {
+  status: string;
+  iAmRequester: boolean;
+  acceptsByReplying: boolean;
+  reopens: boolean;
+}
+
+/** Message-request rules. The requester gets one plain text message until the recipient accepts or replies. */
+async function resolveRequestState(
+  userId: string,
+  conversationId: string,
+  conv: Row,
+  hasAttachmentOrReel: boolean,
+): Promise<RequestState> {
   const status = (conv['status'] as string | undefined) ?? 'ACCEPTED';
   const iAmRequester = conv['requested_by'] === userId;
   const acceptsByReplying = status === 'PENDING' && !iAmRequester;
@@ -407,7 +403,7 @@ export async function sendMessage(
     throw new AppError(403, 'This member is not accepting messages from you', 'CHAT_REQUEST_DECLINED');
   }
   if (status === 'PENDING' && iAmRequester) {
-    if (attachment || reelId) {
+    if (hasAttachmentOrReel) {
       throw new AppError(409, 'Attachments and reels can be sent once your message request is accepted', 'CHAT_REQUEST_PENDING');
     }
     const [sent] = await db('chat_messages')
@@ -419,7 +415,24 @@ export async function sendMessage(
   }
   // A DECLINED conversation can only be written to by the decliner, which re-opens it.
   const reopens = status === 'DECLINED' && !iAmRequester;
+  return { status, iAmRequester, acceptsByReplying, reopens };
+}
 
+/** The actual insert + inbox pointer + realtime/push side effects, shared by a normal send and a forward. */
+async function insertAndEmit(
+  userId: string,
+  conversationId: string,
+  conv: Row,
+  text: string,
+  attachment: SendMessageDtoType['attachment'] | undefined,
+  attachmentMeta: { size: number | null; mime: string | null; thumb: string | null },
+  reelId: string | undefined,
+  clientId: string | undefined,
+  recipientId: string,
+  reqState: RequestState,
+  forwardedFromId?: string,
+): Promise<Row> {
+  const { status, iAmRequester, acceptsByReplying, reopens } = reqState;
   const fallbackPreview = reelId ? '🎬 Reel' : attachmentPreview(attachment?.type, attachment?.name);
   const online = isUserOnline(recipientId);
   const preview = text ? truncateText(text, 200) : fallbackPreview;
@@ -439,6 +452,7 @@ export async function sendMessage(
           attachment_thumb: attachmentMeta.thumb,
           shared_reel_id: reelId ?? null,
           client_message_id: clientId ?? null,
+          forwarded_from_id: forwardedFromId ?? null,
           delivered_at: online ? db.fn.now() : null,
         })
         .returning('*') as Row[];
@@ -465,7 +479,7 @@ export async function sendMessage(
       const existing = await db('chat_messages')
         .where({ conversation_id: conversationId, sender_id: userId, client_message_id: clientId })
         .first() as Row | undefined;
-      if (existing) return (await mapMessages([existing]))[0];
+      if (existing) return existing;
     }
     throw err;
   }
@@ -489,8 +503,176 @@ export async function sendMessage(
     pushIncoming(userId, recipientId, conversationId, isIncomingRequest ? 'sent you a message request' : (text || fallbackPreview))
       .catch(() => undefined);
   }
+  return row;
+}
+
+export async function sendMessage(
+  userId: string,
+  conversationId: string,
+  text: string,
+  attachment?: SendMessageDtoType['attachment'],
+  reelId?: string,
+  clientId?: string,
+) {
+  if (!text && !attachment && !reelId) throw new AppError(400, 'Message is empty', 'CHAT_EMPTY_MESSAGE');
+  const conv = await assertParticipant(userId, conversationId);
+  // A retried send (ack timeout, REST fallback) returns the stored message instead of posting twice.
+  if (clientId) {
+    const existing = await db('chat_messages')
+      .where({ conversation_id: conversationId, sender_id: userId, client_message_id: clientId })
+      .first() as Row | undefined;
+    if (existing) return (await mapMessages([existing]))[0];
+  }
+  // Admins are never chat participants' uploaders of record here: ownership always applies.
+  let attachmentMeta: { size: number | null; mime: string | null; thumb: string | null } = { size: null, mime: null, thumb: null };
+  if (attachment?.type === 'image') {
+    await assertOwnsUploads(userId, false, attachment.url);
+  } else if (attachment) {
+    attachmentMeta = await assertPrivateAttachment(userId, attachment.url, attachment.type);
+  }
+  const recipientId = otherParticipant(conv, userId);
+  await assertActiveAndUnblocked(userId, recipientId);
+  // Only published public reels the sender can see; sending one counts as a share.
+  if (reelId) await assertShareableInChat(reelId, userId);
+  const reqState = await resolveRequestState(userId, conversationId, conv, !!attachment || !!reelId);
+
+  const row = await insertAndEmit(userId, conversationId, conv, text, attachment, attachmentMeta, reelId, clientId, recipientId, reqState);
   void logAudit(userId, 'CHAT_MESSAGE_SENT', {}, 'chat_messages', row['id'] as string);
-  return message;
+  return (await mapMessages([row]))[0];
+}
+
+// ------------------------------------------------------------------
+// Forward
+// ------------------------------------------------------------------
+
+// Mirrors chatMessageLimiter's per-user cap (60/min): a forward fans out to several targets in one
+// request, so the HTTP middleware (which only counts the request itself) can't weight it by target
+// count. In-process only — same single-instance trade-off as presence/the socket limiters above.
+const FORWARD_LIMIT = 60;
+const FORWARD_WINDOW_MS = 60_000;
+const forwardCounters = new Map<string, { count: number; windowStart: number }>();
+
+function consumeForwardBudget(userId: string, weight: number): void {
+  const now = Date.now();
+  const entry = forwardCounters.get(userId);
+  if (!entry || now - entry.windowStart >= FORWARD_WINDOW_MS) {
+    forwardCounters.set(userId, { count: weight, windowStart: now });
+  } else if (entry.count + weight > FORWARD_LIMIT) {
+    throw new AppError(429, 'Too many messages, please slow down.', 'RATE_LIMITED');
+  } else {
+    entry.count += weight;
+  }
+}
+
+/** Copies a video/document attachment to a brand-new private file owned by the forwarder. */
+async function copyPrivateChatFile(ref: string, forwarderId: string): Promise<{ ref: string; size: number; mime: string }> {
+  const copy = await copyChatFile(ref);
+  if (!copy) throw new AppError(404, 'Attachment not found', 'CHAT_ATTACHMENT_INVALID');
+  await recordUpload(copy.ref, forwarderId);
+  return copy;
+}
+
+export interface ForwardResult {
+  conversationId: string;
+  status: 'sent' | 'error';
+  message?: ReturnType<typeof mapMessage>;
+  error?: { code: string; message: string };
+}
+
+async function forwardToOne(userId: string, original: Row, targetConversationId: string, clientId: string | undefined): Promise<ForwardResult> {
+  try {
+    const conv = await assertParticipant(userId, targetConversationId);
+    // A retried forward (same clientId) returns what's already stored for this target instead of duplicating.
+    if (clientId) {
+      const existing = await db('chat_messages')
+        .where({ conversation_id: targetConversationId, sender_id: userId, client_message_id: clientId })
+        .first() as Row | undefined;
+      if (existing) return { conversationId: targetConversationId, status: 'sent', message: (await mapMessages([existing]))[0] };
+    }
+
+    const reelId = (original['shared_reel_id'] as string | null) ?? undefined;
+    const originalType = original['attachment_type'] as string | null;
+    let text = '';
+    let attachment: SendMessageDtoType['attachment'] | undefined;
+    let attachmentMeta: { size: number | null; mime: string | null; thumb: string | null } = { size: null, mime: null, thumb: null };
+
+    if (reelId) {
+      // text stays '' — the card is rebuilt from the reel id on read, same as a normal share.
+    } else if (originalType === 'image' && original['attachment_url']) {
+      // Photos are public and reused by reference: no new file, no new ownership row (the path is a
+      // primary key with a single owner already) — the forwarder just points a new message at it.
+      attachment = {
+        type: 'image',
+        url: original['attachment_url'] as string,
+        ...(original['attachment_name'] ? { name: original['attachment_name'] as string } : {}),
+      };
+      attachmentMeta = {
+        size: original['attachment_size'] != null ? Number(original['attachment_size']) : null,
+        mime: (original['attachment_mime'] as string | null) ?? null,
+        thumb: null,
+      };
+    } else if ((originalType === 'video' || originalType === 'file') && original['attachment_url']) {
+      // Private files are one-per-message: copy the bytes to a fresh file the forwarder owns.
+      const copy = await copyPrivateChatFile(original['attachment_url'] as string, userId);
+      attachment = {
+        type: originalType as 'video' | 'file',
+        url: copy.ref,
+        ...(original['attachment_name'] ? { name: original['attachment_name'] as string } : {}),
+      };
+      // The preview frame is already a data URI on the original row — copy that value, not a file.
+      attachmentMeta = { size: copy.size, mime: copy.mime, thumb: (original['attachment_thumb'] as string | null) ?? null };
+    } else {
+      text = (original['body'] as string | null) ?? '';
+    }
+
+    const recipientId = otherParticipant(conv, userId);
+    await assertActiveAndUnblocked(userId, recipientId);
+    // Re-validated fresh for every target: a reel can go private/be removed between forwards.
+    if (reelId) await assertShareableInChat(reelId, userId);
+    const reqState = await resolveRequestState(userId, targetConversationId, conv, !!attachment || !!reelId);
+
+    const row = await insertAndEmit(
+      userId, targetConversationId, conv, text, attachment, attachmentMeta, reelId, clientId, recipientId, reqState,
+      original['id'] as string,
+    );
+    void logAudit(userId, 'CHAT_MESSAGE_FORWARDED', {
+      originalMessageId: original['id'],
+      sourceConversationId: original['conversation_id'],
+      targetConversationId,
+      newMessageId: row['id'],
+    }, 'chat_messages', row['id'] as string);
+    return { conversationId: targetConversationId, status: 'sent', message: (await mapMessages([row]))[0] };
+  } catch (err) {
+    if (err instanceof AppError) {
+      return { conversationId: targetConversationId, status: 'error', error: { code: err.code ?? 'CHAT_FORWARD_FAILED', message: err.message } };
+    }
+    console.error('[Chat] forward to one target failed:', err);
+    return { conversationId: targetConversationId, status: 'error', error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } };
+  }
+}
+
+/**
+ * Forwards one message into up to 5 conversations. Each target is independently validated and
+ * reported: one blocked/pending/rate-limited target does not stop the others from going through.
+ */
+export async function forwardMessage(
+  userId: string,
+  messageId: string,
+  conversationIds: string[],
+  clientId?: string,
+): Promise<{ results: ForwardResult[] }> {
+  const original = await db('chat_messages').where({ id: messageId }).first() as Row | undefined;
+  if (!original || original['deleted_at']) throw new AppError(404, 'Message not found', 'CHAT_MESSAGE_NOT_FOUND');
+  await assertParticipant(userId, original['conversation_id'] as string);
+
+  const targets = [...new Set(conversationIds)];
+  consumeForwardBudget(userId, targets.length);
+
+  const results: ForwardResult[] = [];
+  for (const targetId of targets) {
+    results.push(await forwardToOne(userId, original, targetId, clientId));
+  }
+  return { results };
 }
 
 /** Tells everyone who has a conversation with `userId` that they came online / went offline. */
@@ -499,9 +681,20 @@ export async function broadcastPresence(userId: string, online: boolean): Promis
     .where((b) => b.where('user_a_id', userId).orWhere('user_b_id', userId))
     .select('user_a_id', 'user_b_id') as Array<{ user_a_id: string; user_b_id: string }>;
   const partners = rows.map((r) => (r.user_a_id === userId ? r.user_b_id : r.user_a_id));
-  const blocked = await blockedAmong(userId, partners);
+  if (partners.length === 0) return;
+  const [blocked, presenceRows] = await Promise.all([
+    blockedAmong(userId, partners),
+    db('users').whereIn('id', [...partners, userId]).select('id', 'show_presence') as
+      Promise<Array<{ id: string; show_presence: boolean }>>,
+  ]);
+  const showsPresence = new Map(presenceRows.map((r) => [r.id, r.show_presence !== false]));
+  // Hiding my own status: nobody is told, regardless of their own setting.
+  if (showsPresence.get(userId) === false) return;
   const payload = { userId, online, lastActiveAt: online ? null : new Date().toISOString() };
-  for (const p of partners) if (!blocked.has(p)) emitToUser(p, 'chat:presence', payload);
+  for (const p of partners) {
+    // Reciprocal: a partner who has hidden their own status doesn't see mine either.
+    if (!blocked.has(p) && showsPresence.get(p) !== false) emitToUser(p, 'chat:presence', payload);
+  }
 }
 
 /** Relays a typing hint to the other participant unless the pair is blocked. Throws for non-participants. */

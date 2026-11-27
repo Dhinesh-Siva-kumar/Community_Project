@@ -38,9 +38,33 @@ export class ShareService {
   }
 
   copyLink(url: string): void {
-    navigator.clipboard.writeText(url)
-      .then(() => this.toast.success('shared.share.linkCopied'))
-      .catch(() => this.toast.error('shared.share.failedCopyLink'));
+    // navigator.clipboard is only defined on secure contexts (HTTPS, or
+    // localhost) — on plain HTTP staging it's undefined, so calling
+    // .writeText on it throws synchronously rather than rejecting a promise.
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url)
+        .then(() => this.toast.success('shared.share.linkCopied'))
+        .catch(() => this.toast.error('shared.share.failedCopyLink'));
+      return;
+    }
+    if (this.copyWithHiddenTextarea(url)) this.toast.success('shared.share.linkCopied');
+    else this.toast.error('shared.share.failedCopyLink');
+  }
+
+  /** execCommand('copy') fallback for insecure contexts where the Clipboard API doesn't exist. */
+  private copyWithHiddenTextarea(text: string): boolean {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    document.body.removeChild(textarea);
+    return copied;
   }
 
   shareWhatsapp(url: string, text?: string): void {

@@ -12,6 +12,13 @@ const CONVERSATION_PAGE = 30;
 export interface ChatUploadResult { url: string; type: 'video' | 'file'; name: string; size: number; mime: string }
 export type ChatUploadEvent = { progress: number } | { done: ChatUploadResult };
 
+export interface ForwardResult {
+  conversationId: string;
+  status: 'sent' | 'error';
+  message?: ChatMessage;
+  error?: { code: string; message: string };
+}
+
 interface Ack<T> { ok: boolean; data?: T; error?: string; code?: string }
 
 /**
@@ -323,6 +330,14 @@ export class ChatService {
         else resolve(res.data);
       });
     });
+  }
+
+  /** Forwards one message to up to 5 conversations at once; each target succeeds or fails independently. */
+  forwardMessage(messageId: string, conversationIds: string[]): Observable<{ results: ForwardResult[] }> {
+    const clientId = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return this.api.post<{ results: ForwardResult[] }>(`/chat/messages/${messageId}/forward`, { conversationIds, clientId }).pipe(tap((res) => {
+      for (const r of res.results) if (r.status === 'sent' && r.message) this.touchConversation(r.message);
+    }));
   }
 
   editMessage(conversationId: string, messageId: string, text: string): Observable<ChatMessage> {

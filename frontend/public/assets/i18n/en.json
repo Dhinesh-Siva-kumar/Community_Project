@@ -473,6 +473,39 @@
       "blocked": "Member blocked",
       "waiting": "Your message request was sent. You can chat further once they accept.",
       "refused": "This member is not accepting messages from you."
+    },
+    "copyText": "Copy text",
+    "copiedToast": "Copied to clipboard",
+    "copyFailedToast": "Couldn't copy to clipboard.",
+    "forward": "Forward",
+    "forwarded": "Forwarded",
+    "filterTabsLabel": "Message filters",
+    "forwardPicker": {
+      "title": "Forward message",
+      "searchPlaceholder": "Search conversations",
+      "noConversations": "No conversations to forward to yet.",
+      "noResults": "No matches.",
+      "maxReached": "You can forward to up to 5 chats at a time.",
+      "send": "Send",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "successAll": "Forwarded to {{count}} chats",
+      "successSome": "Sent to {{sent}}, failed for {{failed}}",
+      "failedAll": "Forwarding failed for all selected chats."
+    },
+    "settings": {
+      "title": "Chat settings",
+      "privacy": "Privacy",
+      "notifications": "Notifications",
+      "messageNotifications": "Message notifications",
+      "messageNotificationsOn": "You get a notification for new messages when you're away.",
+      "messageNotificationsOff": "New messages arrive silently. You'll still see them in Messages.",
+      "muteChatHint": "To silence one person only, use Mute in that chat's menu.",
+      "requests": "Message requests",
+      "messageRequests": "Message requests",
+      "requestsHint": "Messages from people you haven't chatted with yet. Accept, decline or block them.",
+      "blockHint": "Blocked people can't message you or see when you're online. You can block someone from the menu in your chat with them.",
+      "saveFailed": "Couldn't save that setting. Please try again."
     }
   },
   "profile": {
@@ -832,7 +865,7 @@
       "DATE_RANGE_TOO_LARGE": "That date range is too large. Please choose a shorter period.",
       "CATEGORY_IN_USE": "This category cannot be deleted while businesses are still using it.",
       "OTP_VERIFICATION_FAILED": "That OTP could not be verified. Please request a new one.",
-      "UPLOAD_LIMIT_FILE_SIZE": "Image size is too large. Please upload a smaller image.",
+      "UPLOAD_LIMIT_FILE_SIZE": "This file is too large to upload.",
       "UPLOAD_LIMIT_FILE_COUNT": "Too many files in one upload.",
       "UPLOAD_INVALID_TYPE": "That file type is not supported.",
       "POST_MEDIA_CONFLICT": "A post can have either images or a video, not both.",
@@ -849,21 +882,21 @@
   },
   "landing": {
     "nav_home": "Home",
-    "nav_categories": "Categories",
-    "nav_how_it_works": "How It Works",
+    "nav_categories": "Explore",
+    "nav_how_it_works": "How it works",
     "nav_about": "About",
     "nav_contact": "Contact",
     "nav_explore": "Explore Tamilya",
-    "nav_login": "Log In",
-    "nav_get_started": "Get Started",
-    "mobile_light_mode": "Light Mode",
-    "mobile_dark_mode": "Dark Mode",
-    "hero_h1_pre": "The Global Community for",
+    "nav_login": "Log in",
+    "nav_get_started": "Get started",
+    "mobile_light_mode": "Light mode",
+    "mobile_dark_mode": "Dark mode",
+    "hero_h1_pre": "The global community for",
     "hero_h1_accent": "Tamils",
-    "hero_h1_post": "Living Abroad",
+    "hero_h1_post": "living abroad",
     "hero_h1_sub": "Whether you are from Tamil Nadu or Sri Lanka — students, workers, professionals, and families — this platform is for all Tamils.",
     "hero_motto": "One home, wherever the world takes you",
-    "hero_desc": "You are not alone abroad — your Tamil community is already waiting for you.",
+    "hero_desc": "For Tamils from Tamil Nadu, Sri Lanka and beyond — your community is already waiting for you.",
     "hero_power_line": "Everything you need to begin your journey in a new country — by Tamils, for Tamils.",
     "hero_support_line": "Jobs, friends, housing, guidance, and emergency support — everything you need abroad, all in one place.",
     "hero_join_community": "Join Tamilya",
@@ -979,26 +1012,14 @@
         "city": "Berlin"
       }
     ],
-    "hero_how_it_works": "How it Works",
-    "pill_jobs_label": "Jobs",
-    "pill_jobs_stat": "2.5K+ listings",
-    "pill_communities_label": "Communities",
-    "pill_communities_stat": "500+ groups",
-    "pill_events_label": "Events",
-    "pill_events_stat": "1K+ hosted",
-    "pill_support_label": "Support",
-    "pill_support_stat": "24/7 active",
-    "pill_help_label": "Help",
-    "pill_help_stat": "Always here",
-    "pill_business_label": "Business",
-    "pill_business_stat": "800+ listed",
+    "hero_how_it_works": "How it works",
     "trust_secure": "Secure & Private",
     "trust_free": "Free for everyone",
     "trust_worldwide": "Available worldwide",
-    "categories_pill": "Explore Everything",
-    "categories_title1": "Everything In",
-    "categories_title2": "One App",
-    "categories_sub": "Jump straight to what you need — browse as a guest, join free anytime.",
+    "categories_pill": "Explore everything",
+    "categories_title1": "Explore",
+    "categories_title2": "everything in one app",
+    "categories_sub": "Jump straight to what you need — browse as a guest, then join free.",
     "categories_cta": "Explore now",
     "mainCategories": [
       {
@@ -1123,44 +1144,37 @@
     "timeline_pill": "How It Works",
     "timeline_title1": "Your Journey in",
     "timeline_title2": "Four Simple Steps",
-    "timeline_sub": "Takes only a few minutes to join — support available for a lifetime.",
+    "timeline_sub": "Takes only a few minutes to join.",
     "testi_pill": "Real Stories",
     "testi_title_pre": "Real",
     "testi_title_accent": "Stories",
     "testi_sub": "Hear how Tamil people connect, support each other, and build opportunities through Tamilya (Illustrative Member Story)",
     "about_pill": "About Us",
-    "about_title1": "Our Mission is",
-    "about_title2": "Your Community",
-    "about_sub": "Connecting, supporting, and empowering Tamils living across the globe.",
+    "about_title1": "Our mission is",
+    "about_title2": "your community",
+    "about_sub": "For Tamils from Tamil Nadu, Sri Lanka and beyond.",
     "about_mission_title": "Why We Built This",
     "about_mission_text": "Tamilya was born from a simple truth — Tamils abroad often feel alone. We built this platform so that wherever you go in the world, your Tamil community is already there waiting for you. Whether you are a student, a worker, a professional, or a business owner, you never have to face a new country alone. Tamilya exists to connect, support, and empower Tamils living across the globe. Tamils from both Tamil Nadu and Sri Lanka are equally welcome here — Tamilya belongs to all of us.",
     "about_mission_closing": "For every Tamil living abroad — Tamilya is your digital family.",
     "about_location": "Available Worldwide",
     "about_join_now": "Join Now",
     "about_log_in": "Log In",
-    "trust_badge": "Trust & Safety",
-    "trust_title1": "Your Safety Comes",
-    "trust_title2": "First.",
+    "trust_badge": "Trust & safety",
+    "trust_title1": "Your safety comes",
+    "trust_title2": "first.",
     "trust_sub": "Tamilya is built to help members connect, communicate, and support each other in a secure and trusted environment.",
     "trust_tagline": "Connect with confidence. Your safety and privacy are always protected on Tamilya.",
-    "emergency_title": "Need Emergency Help Abroad?",
-    "emergency_text": "Facing a legal problem, medical emergency, or been cheated in a foreign country? Connect instantly with verified Tamil community members who can guide and support you — in any country, at any time.",
-    "emergency_btn": "Get Help Now",
+    "emergency_title": "Need emergency help abroad?",
+    "emergency_text": "Facing a legal problem, medical emergency, or been cheated in a foreign country? Post an emergency request to your community for guidance and support.",
+    "emergency_btn": "Get help now",
     "first30_pill": "Quick Start Guide",
     "first30_title": "Your First 30 Days in Any New Country",
     "first30_sub": "No matter which country you move to — here is how Tamilya helps from day one.",
     "discover_pill": "Explore More",
-    "discover_title1": "There's More to",
-    "discover_title2": "Discover",
-    "discover_sub": "Jobs, guidance, community stories, and more — everything Tamilya has to offer.",
+    "discover_title1": "More from",
+    "discover_title2": "Tamilya",
+    "discover_sub": "Guidance, stories and extra features from across Tamilya.",
     "discoverCards": [
-      {
-        "icon": "bi-briefcase-fill",
-        "color": "green",
-        "fragment": "opportunities",
-        "title": "Jobs Available Now",
-        "blurb": "Fresh openings and gigs shared by the community."
-      },
       {
         "icon": "bi-chat-dots-fill",
         "color": "blue",
@@ -1183,13 +1197,6 @@
         "blurb": "Guides and stories from the community."
       },
       {
-        "icon": "bi-shop",
-        "color": "primary",
-        "fragment": "business-directory",
-        "title": "Tamil Business Directory",
-        "blurb": "Discover Tamil-owned businesses near you."
-      },
-      {
         "icon": "bi-people-fill",
         "color": "accent",
         "fragment": "everyone",
@@ -1204,25 +1211,11 @@
         "blurb": "Everything you need abroad, all in one place."
       },
       {
-        "icon": "bi-globe2",
-        "color": "violet",
-        "fragment": "communities",
-        "title": "Country Communities",
-        "blurb": "Find your Tamil community wherever you live."
-      },
-      {
         "icon": "bi-chat-quote-fill",
         "color": "pink",
         "fragment": "testimonials",
         "title": "Real Stories",
         "blurb": "Hear how Tamils abroad connect and support each other."
-      },
-      {
-        "icon": "bi-calendar-event-fill",
-        "color": "green",
-        "fragment": "events",
-        "title": "Community Events",
-        "blurb": "Meetups, festivals, and gatherings hosted by Tamils abroad."
       }
     ],
     "why_pill": "Why Us",
@@ -1231,17 +1224,17 @@
     "why_chat_1": "anyone up for Pongal in London? 🌾",
     "why_chat_2": "Traditional foods 🍲",
     "why_chat_3": "Rent help 🏠",
-    "why_support_verified": "Admin Verified",
+    "why_support_verified": "Admin verified",
     "why_support_active": "Active",
     "why_free_cta": "Get started in 2m",
-    "why_free_stamp": "Free forever, really!",
+    "why_free_stamp": "Free to join",
     "whyBenefits": [
       {
         "icon": "bi-heart-fill",
         "color": "primary",
         "c1": "#F59E0B",
         "c2": "#FBBF24",
-        "title": "Made For Tamils",
+        "title": "Made for Tamils",
         "desc": "Built by Tamils who understand life abroad, your language, festivals and homesickness included."
       },
       {
@@ -1249,15 +1242,15 @@
         "color": "green",
         "c1": "#059669",
         "c2": "#34D399",
-        "title": "Join Free",
-        "desc": "Sign up in minutes. No fees, ever."
+        "title": "Free to join",
+        "desc": "Sign up in minutes — free to join."
       },
       {
         "icon": "bi-globe2",
         "color": "violet",
         "c1": "#EA580C",
         "c2": "#FDBA74",
-        "title": "Worldwide Network",
+        "title": "Worldwide network",
         "desc": "Tamils connected across every country, in your new city or your own hometown."
       },
       {
@@ -1265,14 +1258,14 @@
         "color": "pink",
         "c1": "#E11D48",
         "c2": "#FB7185",
-        "title": "Real Human Support",
-        "desc": "Genuine people ready to help, anytime. Admins keep posts useful and kind."
+        "title": "Real human support",
+        "desc": "Genuine people ready to help. Admins keep posts useful and kind."
       }
     ],
-    "country_pill": "Global Community",
+    "country_pill": "Global community",
     "country_title1": "Find Your",
     "country_title2": "Country",
-    "country_sub": "Thousands of Tamils are already connected abroad — find your country and join them.",
+    "country_sub": "A growing Tamil community around the world — find your country and join them.",
     "country_cta": "View All Countries",
     "opportunities_pill": "Jobs Available Now",
     "opportunities_heading": "Opportunities Available Today",
@@ -1364,12 +1357,6 @@
         "label": "Student Support Network",
         "desc": "Student support network — always available",
         "color": "violet"
-      },
-      {
-        "icon": "bi-shield-fill-check",
-        "label": "Emergency Help Network 24/7",
-        "desc": "Emergency help network — available 24/7",
-        "color": "pink"
       },
       {
         "icon": "bi-calendar-event-fill",
@@ -1465,31 +1452,31 @@
     "blog_title2": "Tamilya",
     "blog_sub": "Tips, guides, community updates, and opportunities for Tamils living around the world.",
     "blog_read_more": "Read More",
-    "contact_pill": "Contact Us",
-    "contact_title1": "We're Here",
-    "contact_title2": "For You",
+    "contact_pill": "Contact us",
+    "contact_title1": "We're here",
+    "contact_title2": "for you",
     "contact_sub": "Have a question or need help settling in? The Tamilya team is ready to support you wherever you are.",
-    "contact_badge": "Every question answered. Every Tamil supported.",
+    "contact_badge": "Here to support every Tamil abroad.",
     "contact_panel_title": "We're here to help every Tamil abroad.",
-    "contact_panel_desc": "Whether you have a question about the platform, need support, or want to provide feedback, our team is always available.",
+    "contact_panel_desc": "Whether you have a question about the platform, need support, or want to share feedback, reach out and our team will get back to you.",
     "contact_email_label": "Email Us",
-    "contact_email_note": "We reply within 24 hours",
+    "contact_email_note": "We aim to reply within 2 working days",
     "contact_whatsapp_label": "WhatsApp Support",
     "contact_whatsapp_value": "Community Help Channel",
-    "contact_whatsapp_note": "Quick responses",
+    "contact_whatsapp_note": "For general questions",
     "contact_worldwide_label": "Available Worldwide",
     "contact_worldwide_value": "Tamils helping Tamils",
     "contact_worldwide_note": "Wherever you live",
-    "contact_form_title": "Send us a Message",
-    "contact_success_title": "Message Sent!",
-    "contact_success_desc": "Thanks for reaching out. We'll get back to you within 24 hours.",
-    "contact_send_another": "Send Another Message",
-    "contact_first_name": "First Name",
-    "contact_last_name": "Last Name",
-    "contact_email_address": "Email Address",
+    "contact_form_title": "Send us a message",
+    "contact_success_title": "Message sent!",
+    "contact_success_desc": "Thanks for reaching out. We aim to reply within 2 working days.",
+    "contact_send_another": "Send another message",
+    "contact_first_name": "First name",
+    "contact_last_name": "Last name",
+    "contact_email_address": "Email address",
     "contact_subject_label": "Subject",
     "contact_message_label": "Message",
-    "contact_send_message_btn": "Send Message",
+    "contact_send_message_btn": "Send message",
     "contact_select_topic": "Select a topic...",
     "contact_tell_us": "Tell us how we can help...",
     "err_first_name": "First name is required.",
@@ -1498,24 +1485,20 @@
     "err_subject": "Please select a subject.",
     "err_message": "Message must be at least 10 characters.",
     "cta_badge": "Wherever you are in the world, your Tamil community is with you.",
-    "cta_title1": "You're Not Alone",
+    "cta_title1": "You're not alone",
     "cta_title2": "Abroad",
-    "cta_desc": "Millions of Tamils live across the world. Whether you are studying, working, running a business, or starting a new life in another country, Tamilya helps you connect with people who understand your journey.",
-    "cta_join_free": "Join Tamilya Free",
+    "cta_desc": "A growing Tamil community lives across the world. Whether you are studying, working, running a business, or starting a new life in another country, Tamilya helps you connect with people who understand your journey.",
+    "cta_join_free": "Join free",
     "cta_already_member": "Already a member? Log in",
-    "cta_network_text": "Connect with Tamils across 40+ countries and build your network today.",
-    "cta_trust1": "40+ Countries",
-    "cta_trust2": "10M+ Tamils Worldwide",
-    "cta_trust3": "Join Free Today",
-    "app_soon_badge": "Coming Soon",
-    "app_soon_title1": "Mobile App",
-    "app_soon_title2": "Coming Soon",
+    "app_soon_badge": "Coming soon",
+    "app_soon_title1": "Mobile app",
+    "app_soon_title2": "coming soon",
     "app_soon_desc": "Tamilya on iOS & Android — your community always in your hands.",
     "app_soon_appstore_label": "Download on the",
     "app_soon_appstore_name": "App Store",
-    "app_soon_googleplay_label": "GET IT ON",
+    "app_soon_googleplay_label": "Get it on",
     "app_soon_googleplay_name": "Google Play",
-    "app_soon_waitlist_cta": "Join Waitlist",
+    "app_soon_waitlist_cta": "Join waitlist",
     "app_soon_waitlist_note": "Be the first to use the app when we launch — Join the Waitlist above",
     "footer_desc": "Connecting Tamils living abroad through community, support, opportunities, and meaningful relationships.",
     "footer_tagline": "Your Digital Home for the Global Tamil Community.",
@@ -1523,7 +1506,7 @@
     "footer_platform_communities": "Country Communities",
     "footer_platform_jobs": "Jobs & Career",
     "footer_platform_students": "Students Section",
-    "footer_platform_help": "Help Center",
+    "footer_platform_help": "Help Centre",
     "footer_platform_events": "Events & Festivals",
     "footer_platform_share": "Share Items",
     "footer_platform_chat": "Direct Chat",
@@ -1720,7 +1703,7 @@
         "num": "03",
         "icon": "bi-life-preserver",
         "title": "Get Help or Offer Support",
-        "desc": "Find jobs, get legal help, share items, or support others — everything your community needs, all in one place.",
+        "desc": "Find jobs, get guidance from the community, share items, or support others — everything your community needs, all in one place.",
         "color": "green",
         "c1": "#059669",
         "c2": "#34D399"
@@ -1782,26 +1765,26 @@
     "trustCards": [
       {
         "icon": "bi-patch-check-fill",
-        "title": "Verified Profiles",
-        "desc": "Members can verify their profiles to build trust within the community. Verified users receive a badge, helping others connect with genuine and reliable people.",
+        "title": "Verified profiles",
+        "desc": "Admins can mark trusted members with a verified badge, helping others connect with genuine and reliable people.",
         "color": "green"
       },
       {
         "icon": "bi-shield-fill-x",
-        "title": "Block & Report",
-        "desc": "Instantly block unwanted users and report inappropriate behavior, harassment, spam, or suspicious activity. Reported accounts are reviewed by administrators.",
+        "title": "Block & report",
+        "desc": "Instantly block unwanted users and report inappropriate behaviour, harassment, spam, or suspicious activity. Reported accounts are reviewed by administrators.",
         "color": "pink"
       },
       {
         "icon": "bi-lock-fill",
-        "title": "Privacy First",
+        "title": "Privacy first",
         "desc": "Personal information is protected and only shared according to your privacy settings. You have full control over what others can see.",
         "color": "blue"
       },
       {
         "icon": "bi-funnel-fill",
-        "title": "Spam Detection",
-        "desc": "Suspicious activities, fake accounts, and spam messages are automatically detected and removed to keep the platform safe and trustworthy.",
+        "title": "Spam protection",
+        "desc": "Rate limits, member reporting, and admin review work together to keep the platform safe and trustworthy.",
         "color": "teal"
       }
     ],
@@ -1834,7 +1817,7 @@
     "contactSubjectOptions": [
       {
         "value": "general",
-        "label": "General Inquiry"
+        "label": "General Enquiry"
       },
       {
         "value": "question",
@@ -1984,9 +1967,9 @@
       {
         "key": "jobs",
         "title": "Jobs",
-        "desc": "Find job openings shared by the community.",
-        "headlinePre": "Openings",
-        "headlineEm": "shared by the community",
+        "desc": "Openings shared by Tamil employers and members",
+        "headlinePre": "Real jobs,",
+        "headlineEm": "shared first-hand",
         "longDesc": "Tamils abroad often hear about work back home late, or not at all. On Tamilya, members and admins post real openings with the pay, place and qualifications up front, so you can judge a job in seconds instead of chasing it through forwarded messages.",
         "icon": "bi-briefcase-fill",
         "color": "green",
@@ -2017,9 +2000,9 @@
       {
         "key": "business",
         "title": "Businesses",
-        "desc": "Explore Tamil-owned shops and services.",
-        "headlinePre": "Tamil-owned shops and services,",
-        "headlineEm": "one tap away",
+        "desc": "Tamil-owned shops, services and professionals near you",
+        "headlinePre": "Support local,",
+        "headlineEm": "shop Tamil",
         "longDesc": "The Business Directory lists Tamil-owned shops, schools and services with the details people actually need: what they do, where they are, when they are open, and how to reach them. Support a business from your own community, or list yours so people can find you.",
         "icon": "bi-shop",
         "color": "primary",
@@ -2080,7 +2063,26 @@
           }
         ]
       }
-    ]
+    ],
+    "country_cta_sub": "All countries, one tap away.",
+    "bc_stat_members_suffix": "members across Tamilya communities",
+    "about_mock_greeting": "Vanakkam",
+    "about_mock_greeting_sub": "A global space for Tamils, everywhere.",
+    "sc_showcase_connecting": "already connecting",
+    "sc_count_student_singular": "student",
+    "sc_count_student_plural": "students",
+    "sc_count_country_singular": "country",
+    "sc_count_country_plural": "countries",
+    "sc_count_university_singular": "university",
+    "sc_count_university_plural": "universities",
+    "sc_count_mentor_singular": "mentor",
+    "sc_count_mentor_plural": "mentors",
+    "job_age_today": "Today",
+    "job_age_days_ago": "{n}d ago",
+    "job_age_weeks_ago": "{n}w ago",
+    "job_age_months_ago": "{n}mo ago",
+    "job_flag_closing_soon": "Closing soon",
+    "job_flag_new": "New"
   },
   "components": {
     "deleteModal": {
@@ -2591,7 +2593,8 @@
         "harassment": "Harassment",
         "copyright": "Copyright",
         "other": "Other"
-      }
+      },
+      "detailsRequired": "Required when you choose “Other”."
     },
     "guestPreview": {
       "title": "You're not registered or logged in",
@@ -2778,6 +2781,13 @@
       "failed": "Something went wrong. Please try again.",
       "blockedMembers": "Blocked members",
       "noBlockedMembers": "You haven't blocked anyone."
+    },
+    "writing": {
+      "fixGrammar": "Fix grammar",
+      "corrected": "Grammar fixed.",
+      "undo": "Undo",
+      "noChanges": "No changes needed.",
+      "unavailable": "Grammar check is unavailable right now. Please try again."
     }
   },
   "user": {
@@ -4274,6 +4284,13 @@
         "offHint": "You're hidden from member search and nobody can message you.",
         "failed": "Couldn't update your chat setting."
       },
+      "showPresence": {
+        "title": "Online status",
+        "label": "Show when I'm online",
+        "onHint": "Others can see when you're online or when you were last active.",
+        "offHint": "Your online status and last seen are hidden — and you won't see anyone else's either.",
+        "failed": "Couldn't update your online status setting."
+      },
       "privateAccount": {
         "title": "Privacy",
         "label": "Private account",
@@ -4363,7 +4380,7 @@
         "statTracks": "Tracks",
         "statActive": "Available to members",
         "statLength": "Total length",
-        "statMoods": "Moods",
+        "statMoods": "Mood tags",
         "tracksTitle": "Tracks",
         "sortLabel": "Sort tracks",
         "sort": {
@@ -4415,7 +4432,23 @@
         "remove": "Remove",
         "added": "Track added",
         "addFailed": "Could not add the track. Check the file is audio between 5 seconds and 10 minutes.",
-        "removed": "Track removed"
+        "removed": "Track removed",
+        "source": "Source / provider",
+        "sourceExample": "e.g. Epidemic Sound, Artlist, original recording",
+        "sourceRequired": "Source / provider is required",
+        "licenceType": "Licence type",
+        "licenceTypeRequired": "Choose a licence type",
+        "licenceTypes": {
+          "ORIGINAL": "Original recording",
+          "ROYALTY_FREE": "Royalty-free",
+          "CC_BY": "CC BY (attribution)",
+          "PURCHASED": "Purchased"
+        },
+        "creditRequiredForCcBy": "A licence credit is required for CC BY tracks.",
+        "needsLicenceInfo": "Needs licence info",
+        "filterNeedsLicence": "Needs licence info",
+        "addedBy": "Added by {{name}}",
+        "dateAdded": "Date added"
       },
       "categories": {
         "statTotal": "Categories",
@@ -4467,7 +4500,7 @@
         "hide": "Reason for hiding (shown to the creator)",
         "remove": "Reason for removing (shown to the creator)"
       },
-      "reasonPlaceholder": "Optional",
+      "reasonPlaceholder": "Explain why",
       "action": {
         "approve": "Approve",
         "reject": "Reject",
@@ -4491,6 +4524,24 @@
         "removed": "Reel removed",
         "invalidState": "This reel has changed since the page loaded. The list has been refreshed.",
         "failed": "That didn't work. Please try again."
+      },
+      "count": {
+        "views": "Views",
+        "likes": "Likes",
+        "comments": "Comments",
+        "shares": "Shares",
+        "saves": "Saves"
+      },
+      "reasonTooShort": "A reason must be at least 3 characters.",
+      "reportsPanel": {
+        "title": "Reports",
+        "openCount": "{{count}} open report(s)",
+        "empty": "No reports on this reel.",
+        "filedBy": "Filed by {{name}}",
+        "resolvedBy": "Resolved by {{name}}",
+        "toastReviewed": "Report marked as reviewed.",
+        "toastDismissed": "Report dismissed.",
+        "toastFailed": "Could not update the report."
       }
     },
     "students": {
@@ -4672,7 +4723,7 @@
       "comingSoon": "Coming soon",
       "online": "Online",
       "recentActivitySub": "The latest things members did on the platform",
-      "recentAdminActionsSub": "Changes made by admins, newest first",
+      "recentAdminActionsSub": "Changes made by Admin and Super Admin accounts (sign-ins excluded)",
       "filterActivity": "Filter activity by type",
       "showingRange": "Showing {{from}}–{{to}} of {{total}}",
       "viewFullAuditLog": "View full audit log",
@@ -4767,7 +4818,8 @@
       "range30": "Last 30 days",
       "range90": "Last 90 days",
       "todaysSummary": "Here's today's community summary.",
-      "goToPage": "Go to page {{page}}"
+      "goToPage": "Go to page {{page}}",
+      "countsUnavailable": "Counts unavailable — refresh to try again"
     },
     "community": {
       "searchByNameDescription": "Search by name, description…",
@@ -5647,7 +5699,8 @@
         "userDeactivated": "User deactivated",
         "failedDeleteUser": "Failed to delete user",
         "userCreatedSuccessfully": "User created successfully",
-        "exportFailed": "Export failed"
+        "exportFailed": "Export failed",
+        "exported": "Exported {{count}} users"
       },
       "label": {
         "allRoles": "All Roles",
@@ -5664,7 +5717,8 @@
         "last30Days": "Last 30 Days",
         "last3Months": "Last 3 Months"
       },
-      "removeFilter": "Remove {{name}} filter"
+      "removeFilter": "Remove {{name}} filter",
+      "trustedHelp": "Trusted is a verified badge shown on the member’s profile, posts and reels. It gives no extra rights: their content still goes through approval."
     },
     "approval": {
       "viewDocument": "View document",
@@ -5997,7 +6051,9 @@
         "eligibleUsers": "Eligible Users (30+ days old)",
         "returnedLast30Days": "Returned in Last 30 Days"
       },
-      "subtitle": "Platform-wide growth, engagement and retention insights · {{range}}"
+      "subtitle": "Platform-wide growth, engagement and retention insights · {{range}}",
+      "retentionSummary": "{{returned}} of {{eligible}} eligible members returned",
+      "retentionDefinition": "Eligible: member accounts (not staff, not deactivated) that joined at least a day ago. Returned: active in the last 30 days, at least a day after joining."
     },
     "auditLog": {
       "allActions": "All Actions",
@@ -6042,7 +6098,8 @@
       "device": "Device",
       "toast": {
         "failedLoadAuditLogs": "Failed to load audit logs",
-        "exportFailed": "Export failed"
+        "exportFailed": "Export failed",
+        "exported": "Exported {{count}} log entries"
       },
       "label": {
         "allActions": "All Actions",
@@ -6050,7 +6107,12 @@
         "allActors": "All Actors"
       },
       "removeFilter": "Remove {{name}} filter",
-      "unknownDevice": "Unknown device"
+      "unknownDevice": "Unknown device",
+      "timesShownIn": "Times shown in {{tz}}",
+      "view": "Audit log view",
+      "scopeAll": "All activity",
+      "scopeAdmin": "Admin actions",
+      "searchPlaceholder": "Search action, user, target, IP…"
     },
     "profile": {
       "phoneNumber": "Phone number",
@@ -6127,7 +6189,10 @@
         "professionalCategory": "Professional Category",
         "personalInfo": "Personal Info",
         "adminInfo": "Admin Info"
-      }
+      },
+      "permissions": "Permissions",
+      "permissionsSuperAdmin": "Full access, including the audit log, user data export and managing admin accounts.",
+      "permissionsAdmin": "Manage members and moderate content. No audit log, user export or admin-account management."
     },
     "userDetail": {
       "newPasswordMin8Chars": "New password (min 8 chars)",
@@ -6224,7 +6289,11 @@
       "unblockUser": "Unblock User",
       "confirmBlock": "Block {{name}}? They won’t be able to log in or post until unblocked.",
       "deactivate": "Deactivate",
-      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content."
+      "confirmDeactivate": "Deactivate {{name}}’s account? This disables login and hides all their content.",
+      "staff": {
+        "title": "Staff account — what this role can do",
+        "adminLimits": "Admins can’t open the full audit log, export user data, or act on other Admin or Super Admin accounts."
+      }
     },
     "addUser": {
       "eGJohnSmith": "e.g. John Smith",
@@ -6262,7 +6331,11 @@
         "fair": "Fair",
         "good": "Good",
         "strong": "Strong"
-      }
+      },
+      "adminEmailRequired": "Email is required for admin accounts.",
+      "contactRequired": "Enter an email or a phone number.",
+      "contactHint": "Email or phone is required (email for admin accounts).",
+      "passwordRule": "Use 8–64 characters with an uppercase letter, a lowercase letter, a number and a special character."
     },
     "notificationModal": {
       "pasteUserUuidHere": "Paste user UUID here",
@@ -6310,7 +6383,7 @@
       "admin": "Admin",
       "user": "User",
       "permission": "Permission",
-      "rolePermissionsDefinedByPlatform": "Role permissions are defined by the platform. Contact the developer to modify them.",
+      "rolePermissionsDefinedByPlatform": "There is no separate Employee role: staff accounts are Admins. Role permissions are fixed by the platform.",
       "label": {
         "manageAdmins": "Manage Admins",
         "createManageAdminAccounts": "Create and manage admin accounts",
@@ -6335,8 +6408,27 @@
         "sendNotifications": "Send Notifications",
         "broadcastNotificationsUsers": "Broadcast notifications to users",
         "accessAdminPanel": "Access Admin Panel",
-        "accessAdministrativeDashboard": "Access the administrative dashboard"
-      }
+        "accessAdministrativeDashboard": "Access the administrative dashboard",
+        "manageMembersDesc": "View, create and edit member accounts",
+        "blockMembersDesc": "Block, unblock, deactivate and reset passwords of member accounts",
+        "trustMembers": "Trusted badge",
+        "trustMembersDesc": "Give or remove the Trusted badge (members only; no extra rights)",
+        "moderateContent": "Moderate content",
+        "moderateContentDesc": "Approve, reject and remove posts, communities, businesses, events, jobs and reels",
+        "viewAnalytics": "Dashboard & analytics",
+        "viewAnalyticsDesc": "View platform statistics and analytics",
+        "viewUserHistory": "Member activity history",
+        "viewUserHistoryDesc": "See the actions recorded on one member, from their detail panel",
+        "viewAuditLog": "Full audit log",
+        "viewAuditLogDesc": "Every recorded action with IP address and device, plus audit export",
+        "exportUserData": "Export user data",
+        "exportUserDataDesc": "Download all accounts with email and phone (CSV/Excel)",
+        "manageAdminsDesc": "Create admins, change roles, and block, deactivate or reset admin accounts",
+        "createContent": "Post and take part",
+        "createContentDesc": "Join communities, post, comment, message, and list businesses, events and jobs"
+      },
+      "button": "Roles & permissions",
+      "superAdminProtected": "Super Admin accounts can’t be blocked, deactivated, demoted or have their password reset by anyone. Only a Super Admin can act on Admin accounts."
     },
     "geo": {
       "selectLevel": "Select {{level}}",
@@ -6348,7 +6440,8 @@
     "userStatus": {
       "blocked": "Blocked",
       "inactive": "Inactive",
-      "active": "Active"
+      "active": "Active",
+      "deactivated": "Deactivated"
     }
   },
   "notification": {
@@ -6502,7 +6595,9 @@
       "EVENT_DELETED": "Event Deleted",
       "JOB_CREATED": "Job Created",
       "JOB_UPDATED": "Job Updated",
-      "JOB_DELETED": "Job Deleted"
+      "JOB_DELETED": "Job Deleted",
+      "USER_DATA_EXPORTED": "User Data Exported",
+      "AUDIT_EXPORTED": "Audit Log Exported"
     },
     "resource": {
       "users": "Users",
@@ -6527,7 +6622,8 @@
       "byAdmin": "Performed by admin",
       "adminPanel": "Admin panel sign-in",
       "selfService": "Self-service",
-      "viaGoogle": "Via Google sign-in"
+      "viaGoogle": "Via Google sign-in",
+      "createdUserWithRole": "Created {{name}} ({{role}})"
     }
   },
   "jobs": {

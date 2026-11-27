@@ -398,7 +398,7 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
   void _validateAndUpload() {
     _commitTag();
     setState(() => _triedPublish = true);
-    if (_tagError != null || !_rights) return;
+    if (_tagError != null || !_rights || (_public && _categoryId == null)) return;
     final source = _source;
     if (source == null) return;
     _pausePreview();
@@ -756,9 +756,12 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
         error: (_, _) => const SizedBox.shrink(),
         data: (list) => DropdownButtonFormField<int?>(
           initialValue: list.any((cat) => cat.id == _categoryId) ? _categoryId : null,
-          decoration: InputDecoration(labelText: tr('Category')),
+          decoration: InputDecoration(
+            labelText: _public ? tr('Category *') : tr('Category'),
+            errorText: _triedPublish && _public && _categoryId == null ? tr('A category is required for public reels.') : null,
+          ),
           items: [
-            DropdownMenuItem<int?>(value: null, child: Text(tr('No category'))),
+            if (!_public) DropdownMenuItem<int?>(value: null, child: Text(tr('No category'))),
             for (final cat in list) DropdownMenuItem<int?>(value: cat.id, child: Text(cat.name)),
           ],
           onChanged: (v) => setState(() => _categoryId = v),
