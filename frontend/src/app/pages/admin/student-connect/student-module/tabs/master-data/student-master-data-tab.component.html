@@ -61,9 +61,9 @@
         <tbody>
           @for (u of universities(); track u.id) {
             <tr>
-              <td class="sm-cell-main sm-td--title">{{ u.name }}</td>
+              <td class="sm-td--title"><span class="sm-cell-main" [title]="u.name">{{ u.name }}</span></td>
               <td [attr.data-label]="'admin.students.cols.country' | translate">{{ u.countryName ?? '—' }}</td>
-              <td class="sm-td--region" [attr.data-label]="'admin.students.masterData.regionCity' | translate">{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</td>
+              <td [attr.data-label]="'admin.students.masterData.regionCity' | translate"><span class="sm-td--region">{{ u.regionName ?? '—' }}@if (u.cityName) { · {{ u.cityName }} }</span></td>
               <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.courses' | translate">{{ u.courseCount }}</td>
               <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.students' | translate">{{ u.studentCount }}</td>
               <td class="sm-td--actions">
@@ -97,7 +97,7 @@
         <tbody>
           @for (c of courses(); track c.id) {
             <tr>
-              <td class="sm-cell-main sm-td--title">{{ c.name }}</td>
+              <td class="sm-td--title"><span class="sm-cell-main" [title]="c.name">{{ c.name }}</span></td>
               <td class="sm-td--num" [attr.data-label]="'admin.students.masterData.students' | translate">{{ c.studentCount }}</td>
               <td class="sm-td--actions">
                 <button type="button" class="sm-iab" [title]="'common.edit' | translate" (click)="openCourseForm(c)"><i class="bi bi-pencil"></i></button>

@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { Reel, ReelAdminStats, ReelCategory, ReelStatus } from '../../../core/models';
@@ -55,6 +55,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   private reelService = inject(ReelService);
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
 
@@ -93,7 +94,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   reasonFor = signal<{ reel: Reel; action: ReasonAction } | null>(null);
   reasonText = signal('');
 
-  /** Deep link: /admin/reels?reel=<id> filters the list to that reel and opens its reports drawer. */
+  /** Deep link: /admin/reels?reel=<id>&reports=1 filters the list to that reel and opens its reports drawer (without reports=1 the reel plays full screen). */
   reelFilterId = signal<string | null>(null);
   reportsFor = signal<Reel | null>(null);
 
@@ -128,9 +129,16 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     const statusParam = params.get('status') as StatusFilter | null;
     let explicitStatus = false;
 
+    if (reelId && params.get('reports') !== '1') {
+      // A plain reel link (e.g. a shared link pasted by an admin) plays the
+      // reel full screen, like the member page does.
+      this.router.navigate(['/admin/reels/watch', reelId], { replaceUrl: true });
+      return;
+    }
+
     if (reelId) {
-      // Deep link from the Reported Content page: show just this reel and
-      // open its reports drawer once it has loaded.
+      // Deep link from the Reported Content page (?reel=<id>&reports=1): show
+      // just this reel and open its reports drawer once it has loaded.
       this.reelFilterId.set(reelId);
       this.status.set('ALL');
       explicitStatus = true;

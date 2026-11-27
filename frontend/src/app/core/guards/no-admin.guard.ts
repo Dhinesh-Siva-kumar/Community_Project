@@ -24,7 +24,8 @@ export const noAdminGuard: CanActivateFn = (_route, state) => {
     const reelId = reelMatch && reelMatch[1] !== 'create' && reelMatch[1] !== 'explore' ? reelMatch[1] : null;
     const profileMatch = PROFILE_LINK.exec(state.url);
     if (reelId) {
-      router.navigate(['/admin/reels'], { queryParams: { reel: reelId } });
+      // Same player as the member page (the console's copy of the feed).
+      router.navigate(['/admin/reels/watch', reelId]);
     } else if (profileMatch) {
       router.navigate(['/admin/user-management'], { queryParams: { userId: profileMatch[1] } });
     } else {
