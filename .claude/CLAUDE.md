@@ -324,8 +324,7 @@ test      npm test           # ng test (Karma + Jasmine)
   (`AUDIT_EXPORTED`, `USER_DATA_EXPORTED`). Audit list filters live in `services/audit.service.ts::applyAuditFilters` (shared by rows and count,
   columns qualified `al.*`): `actorId`, `q` search, `scope=admin` (staff actors, no USER_LOGIN/LOGOUT), dates as ISO instants or YYYY-MM-DD;
   `createdAt` is ISO UTC. Socket handlers run inside a request context built from the handshake (`chat.gateway.ts`), so chat audit rows get IP/device.
-- **Case-insensitive identity:** usernames and emails are unique on `LOWER(...)` (migration 20240111, which aborts and lists accounts if
-  case-variant duplicates exist — rename them, then re-run). Always look users up through `common/user-lookup.ts` (`whereUserName`,
+- **Case-insensitive identity:** usernames and emails are matched on `LOWER(...)` (no unique index: migration 20240111 was removed because production has case-variant duplicates, so a duplicated name matches both accounts at login until they are renamed; new sign-ups are still checked case-insensitively). Always look users up through `common/user-lookup.ts` (`whereUserName`,
   `whereEmail`, `whereIdentifier`), never `where({ user_name })`. Username rule `usernameSchema()` (3–20, letters incl. Tamil, digits, `_`);
   password rule `strongPassword()` (`common/password.ts`) for register, self reset and admin reset. Admin-created accounts: ADMIN needs an email,
   anyone needs email or phone. Trusted is a member-only badge with no extra rights (staff targets refused).
