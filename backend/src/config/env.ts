@@ -140,6 +140,15 @@ const envSchema = z.object({
   // push is a silent no-op when unset.
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
 
+  // Chat (one-to-one messages and community group chat). CHAT_ENABLED is the feature flag: while it is
+  // not 'true' every /api/chat and /api/community-chat route answers 404, the /chat socket namespace
+  // refuses connections, chat notifications are hidden, and the web and mobile apps hide every chat
+  // entry point (they read GET /api/chat/config). Nothing is deleted: turning it on restores everything.
+  CHAT_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+
   // Reels (short vertical videos). REELS_ENABLED is the feature flag: while it
   // is not 'true' every /api/reels route answers 404 and the clients hide the
   // section (they read GET /api/reels/config). REELS_PUBLISHING_ENABLED is the

@@ -80,7 +80,9 @@ class _ReelShareSheetState extends ConsumerState<_ReelShareSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final chats = ref.watch(chatConversationsProvider);
+    // "Send in a message" exists only while chat is switched on server-side (CHAT_ENABLED).
+    final chatOn = ref.watch(chatEnabledProvider).value ?? false;
+    final chats = chatOn ? ref.watch(chatConversationsProvider) : const AsyncValue<List<ChatConversation>>.data([]);
     final q = _query.text.trim().toLowerCase();
 
     return ListView(
@@ -97,6 +99,7 @@ class _ReelShareSheetState extends ConsumerState<_ReelShareSheet> {
           subtitle: Text(tr('WhatsApp, copy link and more')),
           onTap: () => Navigator.of(context).pop(true),
         ),
+        if (chatOn) ...[
         const Divider(height: 24),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -160,6 +163,7 @@ class _ReelShareSheetState extends ConsumerState<_ReelShareSheet> {
             ];
           },
         ),
+        ],
       ],
     );
   }

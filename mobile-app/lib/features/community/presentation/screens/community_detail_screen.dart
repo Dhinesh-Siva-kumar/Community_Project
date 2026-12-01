@@ -16,6 +16,7 @@ import '../../../../core/widgets/network_image_box.dart';
 import '../../../../core/widgets/paged_list.dart';
 import '../../../../core/widgets/reason_dialog.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../chat/data/chat_repository.dart' show chatEnabledProvider;
 import '../../../community_chat/data/community_chat_socket.dart';
 import '../../../feed/data/repositories/feed_repository_impl.dart';
 import '../../../feed/domain/entities/post.dart';
@@ -138,7 +139,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final userId = ref.watch(currentUserProvider.select((u) => u?.id));
     final owner = c.isOwnedBy(userId);
     final canPost = !admin && (c.isJoined || owner);
-    final chat = ref.watch(communityChatStateProvider(c.id)).value;
+    // Group chat shows only while chat is switched on server-side (CHAT_ENABLED); no request is made otherwise.
+    final chatOn = ref.watch(chatEnabledProvider).value ?? false;
+    final chat = chatOn ? ref.watch(communityChatStateProvider(c.id)).value : null;
     final tabs = admin ? const ['Posts', 'Members', 'About'] : const ['Posts', 'My posts', 'Members', 'About'];
 
     return DefaultTabController(

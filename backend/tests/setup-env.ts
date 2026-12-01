@@ -6,6 +6,7 @@ import fs from 'fs';
 const uploads = fs.mkdtempSync(path.join(os.tmpdir(), 'tamilya-test-uploads-'));
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  CHAT_ENABLED: 'true', // chat is off by default; the tests exercise it
   DB_HOST: 'localhost',
   DB_NAME: 'test',
   DB_USER: 'test',

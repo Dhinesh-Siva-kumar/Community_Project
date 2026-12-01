@@ -215,13 +215,15 @@ class ChatSocket {
 /// Opens the socket while signed in and closes it on sign-out. Watch it once
 /// near the app root (see `TamilyaApp`) so it is alive for the whole session.
 final chatSocketProvider = Provider<ChatSocket>((ref) {
+  // Chat switched off on the server: never open the socket (see chatEnabledProvider).
+  final enabled = ref.watch(chatEnabledProvider).value ?? false;
   final socket = ChatSocket(
     ref.watch(appConfigProvider),
     ref.watch(tokenStorageProvider),
     ref.watch(chatRepositoryProvider),
   );
   ref.listen(currentUserProvider, (_, user) {
-    user == null ? socket.disconnect() : socket.connect();
+    user == null || !enabled ? socket.disconnect() : socket.connect();
   }, fireImmediately: true);
   ref.onDispose(socket.dispose);
   return socket;

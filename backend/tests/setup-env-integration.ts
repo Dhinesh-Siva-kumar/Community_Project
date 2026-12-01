@@ -16,6 +16,7 @@ if (!/_test$/.test(dbName)) {
 const uploads = fs.mkdtempSync(path.join(os.tmpdir(), 'tamilya-int-uploads-'));
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  CHAT_ENABLED: 'true', // chat is off by default; the tests exercise it
   DB_NAME: dbName,
   JWT_SECRET: 'a'.repeat(40),
   JWT_REFRESH_SECRET: 'b'.repeat(40),

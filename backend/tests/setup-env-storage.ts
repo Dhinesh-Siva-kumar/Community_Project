@@ -9,6 +9,7 @@ export const TEST_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'tamilya-storage-
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  CHAT_ENABLED: 'true', // chat is off by default; the tests exercise it
   DB_HOST: 'localhost',
   DB_NAME: 'test',
   DB_USER: 'test',

@@ -1,10 +1,21 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
+import { env } from '../../config/env';
+import { AppError } from '../../middleware/errorHandler';
 import { authenticate } from '../../middleware/authenticate';
 import { uploadChatAttachment } from '../../config/multer';
 import { chatMessageLimiter, chatStartLimiter, uploadLimiter } from '../../middleware/rateLimiter';
 import * as ctrl from './chat.controller';
 
 const router = Router();
+
+// Always answers, even with chat off: this is how the clients learn whether to show chat at all.
+router.get('/config', ctrl.getConfig);
+
+// Feature flag. With CHAT_ENABLED unset the whole module is indistinguishable from one that does not exist.
+router.use((_req: Request, _res: Response, next: NextFunction) => {
+  if (env.CHAT_ENABLED) return next();
+  next(new AppError(404, 'Not found', 'CHAT_DISABLED'));
+});
 
 // Token-gated stream for private videos/documents: <video>/<a> can't send a Bearer header, so it sits before authenticate.
 router.get('/attachments/:messageId', ctrl.streamAttachment);

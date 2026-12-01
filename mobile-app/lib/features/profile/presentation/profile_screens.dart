@@ -21,6 +21,7 @@ import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import '../../chat/data/chat_repository.dart' show chatEnabledProvider;
 import '../../community/domain/entities/community.dart';
 import '../../community/presentation/screens/create_post_screen.dart';
 import '../../feed/domain/entities/post.dart';
@@ -142,7 +143,7 @@ class ProfileScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('$basePath/notifications'),
                       ),
-                      if (!p.isAdmin)
+                      if (!p.isAdmin && (ref.watch(chatEnabledProvider).value ?? false))
                         SwitchListTile(
                           secondary: const Icon(Icons.chat_bubble_outline),
                           title: Text(tr('Allow chats')),
@@ -158,7 +159,7 @@ class ProfileScreen extends ConsumerWidget {
                             }
                           },
                         ),
-                      if (!p.isAdmin)
+                      if (!p.isAdmin && (ref.watch(chatEnabledProvider).value ?? false))
                         SwitchListTile(
                           secondary: const Icon(Icons.circle),
                           title: Text(tr("Show when I'm online")),

@@ -4,6 +4,7 @@ import { Observable, Subject, filter, map, tap } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
+import { FeatureFlagsService } from './feature-flags.service';
 import { ChatConversation, ChatMessage } from '../models';
 import { environment } from '../../../environments/environment';
 
@@ -64,9 +65,12 @@ export class ChatService {
   /** The conversation the user is looking at; its incoming messages are not counted unread. */
   activeConversationId: string | null = null;
 
+  private flags = inject(FeatureFlagsService);
+
   constructor() {
     this.auth.authStateChanges$.subscribe((user) => {
-      if (user) {
+      // Chat switched off on the server: no socket, no polling (see FeatureFlagsService).
+      if (user && this.flags.chatEnabled()) {
         this.connect();
         this.refresh();
       } else {

@@ -7,6 +7,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
+import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { CommunityChatService } from '../../../core/services/community-chat.service';
 import { CommunityChatComponent } from '../../../shared/components/community-chat/community-chat.component';
 import { finalize } from 'rxjs/operators';
@@ -61,6 +62,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   private postService = inject(PostService);
   private realtime = inject(CommunityRealtimeService);
   private communityChat = inject(CommunityChatService);
+  private flags = inject(FeatureFlagsService);
   private destroyRef = inject(DestroyRef);
   /** Community whose live room this page currently holds. */
   private joinedCommunityId: string | null = null;
@@ -462,7 +464,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   chatUnread = signal(0);
   showChatTab = computed(() => {
     const st = this.chatState();
-    return !!st && (st.available || (st.reason === 'DISABLED' && st.isModerator));
+    return this.flags.chatEnabled() && !!st && (st.available || (st.reason === 'DISABLED' && st.isModerator));
   });
   private chatJoinedId: string | null = null;
 
@@ -735,7 +737,7 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   /** Asks the server whether this user has a chat here (membership, read-only, switched off) and joins its live room. */
   loadChatState(): void {
     const id = this.communityId();
-    if (!id || !this.authService.isAuthenticated()) return;
+    if (!id || !this.authService.isAuthenticated() || !this.flags.chatEnabled()) return;
     this.communityChat.getState(id).subscribe({
       next: (state) => {
         if (id !== this.communityId()) return;

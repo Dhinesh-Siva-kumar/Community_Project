@@ -63,6 +63,7 @@ final chatRequestCountProvider = FutureProvider.autoDispose<int>((ref) {
 
 /// Total unread messages (for badges).
 final chatUnreadProvider = FutureProvider.autoDispose<int>((ref) {
+  if (!(ref.watch(chatEnabledProvider).value ?? false)) return Future.value(0);
   _refreshOnChatEvents(ref);
   return ref.watch(chatRepositoryProvider).unreadCount();
 });

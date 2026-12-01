@@ -6,6 +6,7 @@ import { finalize } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { UserService } from '../../../core/services/user.service';
 import { ALL_NOTIFICATION_TYPES, BlockedMember, NotificationType } from '../../../core/models';
 import { notificationTypeLabel } from '../../../shared/utils/notification-display';
@@ -33,6 +34,7 @@ import { ToggleComponent } from '../../../shared/components/toggle/toggle.compon
 export class SettingsComponent {
   protected auth = inject(AuthService);
   private users = inject(UserService);
+  protected flags = inject(FeatureFlagsService);
   private notificationService = inject(NotificationService);
   private toast = inject(ToastService);
   private router = inject(Router);

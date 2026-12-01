@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { ChatService } from '../../../core/services/chat.service';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -41,6 +42,7 @@ export class SearchResultsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private chat = inject(ChatService);
+  flags = inject(FeatureFlagsService);
   private discoveryService = inject(DiscoveryService);
   private geographyService = inject(GeographyService);
   private toast = inject(ToastService);

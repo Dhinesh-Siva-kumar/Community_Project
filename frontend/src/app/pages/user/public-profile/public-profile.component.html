@@ -106,7 +106,7 @@
                   }
                 </div>
               }
-              @if (!isSelf() && !p.isBlockedByMe && profile()?.chatAllowed !== false) {
+              @if (flags.chatEnabled() && !isSelf() && !p.isBlockedByMe && profile()?.chatAllowed !== false) {
                 <button type="button" class="pp-btn pp-btn--primary" [disabled]="starting()" (click)="message()">
                   <i class="bi bi-chat-dots"></i> {{ 'messages.message' | translate }}
                 </button>

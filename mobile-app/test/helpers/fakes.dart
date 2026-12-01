@@ -1193,6 +1193,9 @@ List<Override> signedInOverrides(
 
 
 class FakeChatRepository implements ChatRepository {
+  @override
+  Future<bool> isEnabled() async => true;
+
   final sentMessages = <String>[];
   final sentClientIds = <String?>[];
   final sentReels = <String>[];

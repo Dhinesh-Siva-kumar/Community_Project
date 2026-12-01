@@ -1,4 +1,5 @@
 import db from '../../config/db';
+import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { sendNotification } from '../../services/notifications.gateway';
 
@@ -193,16 +194,21 @@ export async function create(
   return toClientNotification(notification);
 }
 
+/** Chat notification types, hidden from the list and the unread count while CHAT_ENABLED is off (rows are kept). */
+const CHAT_NOTIFICATION_TYPES = ['CHAT_MESSAGE', 'COMMUNITY_CHAT_MENTION', 'STUDENT_CHAT_MESSAGE'];
+function withoutHiddenTypes<T extends { whereNotIn: (column: string, values: string[]) => T }>(qb: T): T {
+  return env.CHAT_ENABLED ? qb : qb.whereNotIn('type', CHAT_NOTIFICATION_TYPES);
+}
+
 export async function findAll(userId: string, page: number, limit: number) {
   const offset = (page - 1) * limit;
 
   const [notifications, [{ total }]] = await Promise.all([
-    db('notifications')
-      .where({ user_id: userId })
+    withoutHiddenTypes(db('notifications').where({ user_id: userId }))
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset),
-    db('notifications').where({ user_id: userId }).count({ total: '*' }),
+    withoutHiddenTypes(db('notifications').where({ user_id: userId })).count({ total: '*' }),
   ]);
 
   return {
@@ -236,8 +242,7 @@ export async function markAllAsRead(userId: string) {
 }
 
 export async function getUnreadCount(userId: string) {
-  const [{ total }] = await db('notifications')
-    .where({ user_id: userId, is_read: false })
+  const [{ total }] = await withoutHiddenTypes(db('notifications').where({ user_id: userId, is_read: false }))
     .count({ total: '*' });
 
   return { count: Number(total) };

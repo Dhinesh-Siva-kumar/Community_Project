@@ -45,7 +45,7 @@
         </button>
       </div>
 
-      @if (chatReelId(); as reelId) {
+      @if (flags.chatEnabled() && chatReelId(); as reelId) {
         <app-send-in-chat [reelId]="reelId" (sent)="shared.emit('chat')" />
       }
     </div>
