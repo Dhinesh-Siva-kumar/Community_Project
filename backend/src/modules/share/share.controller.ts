@@ -3,6 +3,7 @@ import * as shareService from './share.service';
 import type { ShareData } from './share.service';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
+import { storage, publicRefFromPath } from '../../services/storage';
 
 function escapeHtml(value: string): string {
   return value
@@ -18,7 +19,10 @@ function resolveAssetUrl(pathOrUrl: string | null, assetBaseOrigin: string): str
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
   if (pathOrUrl.startsWith('//')) return `https:${pathOrUrl}`;
   const clean = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-  return `${assetBaseOrigin}${clean}`;
+  // With object storage, point crawlers straight at the file instead of the redirect.
+  const ref = publicRefFromPath(clean);
+  const direct = ref ? storage.publicUrl(ref.key) : null;
+  return direct ?? `${assetBaseOrigin}${clean}`;
 }
 
 function safeOrigin(urlLike: string, fallbackOrigin: string): string {

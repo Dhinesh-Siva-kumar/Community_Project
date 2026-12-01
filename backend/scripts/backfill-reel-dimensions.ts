@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import * as fs from 'fs';
 import db from '../src/config/db';
-import { mediaPath } from '../src/services/reel-storage.service';
+import { mediaRef } from '../src/services/reel-storage.service';
+import { storage, ObjectNotFoundError } from '../src/services/storage';
 import { probe } from '../src/modules/reels/reels.processing';
 
 /**
@@ -39,15 +39,10 @@ async function main(): Promise<void> {
   let probeFailed = 0;
 
   for (const reel of reels) {
-    const filePath = mediaPath(reel.video_file as string, !!reel.is_public_media);
-    if (!fs.existsSync(filePath)) {
-      console.warn(`  [skip] ${reel.id}: file not found at ${filePath}`);
-      missingFile++;
-      continue;
-    }
+    const ref = mediaRef(reel.video_file as string, !!reel.is_public_media);
 
     try {
-      const info = await probe(filePath);
+      const info = await storage.withLocalFile(ref, probe);
       const aspectRatio = info.height > 0 ? info.width / info.height : null;
       console.log(`  ${reel.id}: ${info.width}x${info.height} (aspect ${aspectRatio?.toFixed(4) ?? 'n/a'})`);
 
@@ -58,6 +53,11 @@ async function main(): Promise<void> {
       }
       updated++;
     } catch (err) {
+      if (err instanceof ObjectNotFoundError) {
+        console.warn(`  [skip] ${reel.id}: file not found (${ref.scope}/${ref.key})`);
+        missingFile++;
+        continue;
+      }
       console.warn(`  [skip] ${reel.id}: probe failed (${err instanceof Error ? err.message : String(err)})`);
       probeFailed++;
     }

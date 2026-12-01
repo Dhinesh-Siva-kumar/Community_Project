@@ -1,5 +1,4 @@
 import type { Knex } from 'knex';
-import { promises as fs } from 'fs';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../../config/db';
@@ -7,7 +6,7 @@ import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
 import * as notificationsService from '../notifications/notifications.service';
-import { UPLOADS_BASE } from '../../services/upload-storage.service';
+import { storage, ObjectRef } from '../../services/storage';
 import { FileValidationService } from '../../services/file-validation.service';
 import { isAdminRole } from '../../common/roles';
 import type {
@@ -1370,11 +1369,10 @@ export async function adminResolveReport(reportId: string, adminId: string, dto:
 
 // ============================================================
 // Verification document (optional proof of student status).
-// Stored OUTSIDE the public /uploads static root, one folder per user, and
-// only ever streamed back to its owner or an admin — never linked publicly.
-// A small JSON sidecar keeps the original filename / MIME for display.
+// Kept in PRIVATE storage, one folder per user, and only ever streamed back
+// to its owner or an admin — never linked publicly. A small JSON sidecar
+// keeps the original filename / MIME for display.
 // ============================================================
-const VERIFICATION_DOCS_DIR = path.resolve(path.dirname(UPLOADS_BASE), 'private-uploads', 'student-verification');
 
 const DOCUMENT_EXT_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -1385,9 +1383,9 @@ const DOCUMENT_EXT_BY_MIME: Record<string, string> = {
 
 interface StoredDocument { file: string; name: string; mimeType: string }
 
-function userDocsDir(userId: string): string {
-  // userId is a UUID from the verified JWT, but keep the join traversal-proof anyway.
-  return path.join(VERIFICATION_DOCS_DIR, path.basename(userId));
+function documentRef(userId: string, filename: string): ObjectRef {
+  // userId is a UUID from the verified JWT, but keep the key traversal-proof anyway.
+  return { scope: 'private', key: `student-verification/${path.basename(userId)}/${path.basename(filename)}` };
 }
 
 export async function uploadVerificationDocument(userId: string, file: Express.Multer.File | undefined) {
@@ -1406,13 +1404,14 @@ export async function uploadVerificationDocument(userId: string, file: Express.M
     if (!result.valid) throw new AppError(400, result.error ?? 'Invalid image', 'STUDENT_DOCUMENT_INVALID_TYPE');
   }
 
-  const dir = userDocsDir(userId);
-  await fs.mkdir(dir, { recursive: true });
   const filename = `${uuidv4()}.${ext}`;
   const originalName = path.basename(file.originalname || `document.${ext}`).slice(0, 255);
 
-  await fs.writeFile(path.join(dir, filename), file.buffer);
-  await fs.writeFile(path.join(dir, `${filename}.json`), JSON.stringify({ name: originalName, mimeType: file.mimetype }));
+  await storage.putBuffer(documentRef(userId, filename), file.buffer);
+  await storage.putBuffer(
+    documentRef(userId, `${filename}.json`),
+    Buffer.from(JSON.stringify({ name: originalName, mimeType: file.mimetype })),
+  );
 
   return { document: filename, name: originalName, mimeType: file.mimetype, size: file.size };
 }
@@ -1421,13 +1420,17 @@ export async function uploadVerificationDocument(userId: string, file: Express.M
  * folder), so a profile can never reference someone else's document. */
 async function resolveVerificationDocument(userId: string, filename: string): Promise<StoredDocument> {
   const base = path.basename(filename);
-  const dir = userDocsDir(userId);
+  const notFound = () =>
+    new AppError(400, 'Verification document not found — please upload it again', 'STUDENT_DOCUMENT_NOT_FOUND');
   try {
-    await fs.access(path.join(dir, base));
-    const meta = JSON.parse(await fs.readFile(path.join(dir, `${base}.json`), 'utf8')) as { name?: string; mimeType?: string };
+    if (!(await storage.head(documentRef(userId, base)))) throw notFound();
+    const sidecar = await storage.read(documentRef(userId, `${base}.json`));
+    const meta = JSON.parse(sidecar.toString('utf8')) as { name?: string; mimeType?: string };
     return { file: base, name: meta.name ?? base, mimeType: meta.mimeType ?? 'application/octet-stream' };
-  } catch {
-    throw new AppError(400, 'Verification document not found — please upload it again', 'STUDENT_DOCUMENT_NOT_FOUND');
+  } catch (err) {
+    // A storage outage is not the member's fault: report it as itself.
+    if (err instanceof AppError && err.code === 'STORAGE_UNAVAILABLE') throw err;
+    throw notFound();
   }
 }
 
@@ -1443,10 +1446,8 @@ export async function getVerificationDocumentFile(requester: { sub: string; role
     .first() as Record<string, string | null> | undefined;
   if (!row?.['verification_document']) throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
 
-  const absPath = path.join(userDocsDir(targetUserId), path.basename(row['verification_document']));
-  try {
-    await fs.access(absPath);
-  } catch {
+  const ref = documentRef(targetUserId, row['verification_document']);
+  if (!(await storage.head(ref))) {
     throw new AppError(404, 'Document not found', 'STUDENT_DOCUMENT_NOT_FOUND');
   }
 
@@ -1455,7 +1456,7 @@ export async function getVerificationDocumentFile(requester: { sub: string; role
   }
 
   return {
-    absPath,
+    ref,
     name: row['verification_document_name'] ?? 'document',
     mimeType: row['verification_document_mime'] ?? 'application/octet-stream',
   };

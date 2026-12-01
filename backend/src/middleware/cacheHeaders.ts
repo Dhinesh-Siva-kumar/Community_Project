@@ -31,7 +31,7 @@ const CACHE_CONFIG: Record<string, { maxAge: number; immutable: boolean }> = {
 
 // Extensions that are safe to render inline from the uploads directory (SVG is
 // deliberately excluded because it can carry script).
-const INLINE_SAFE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.ico', '.webm', '.mp4']);
+export const INLINE_SAFE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.ico', '.webm', '.mp4']);
 
 /**
  * Cache-busting key generator based on file content

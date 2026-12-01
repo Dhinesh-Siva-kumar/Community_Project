@@ -23,7 +23,8 @@ in the prompt, not here.
 - **Key backend libraries:** `knex` + `pg` (DB & migrations/seeds), `zod` (validation of both env
   and request DTOs), `jsonwebtoken` (auth), `socket.io` (real-time), `helmet` +
   `express-rate-limit` (security), `multer` (uploads), `nodemailer` (email), `twilio`
-  (WhatsApp OTP), `openai`, `google-auth-library` (Google sign-in), `bcryptjs`, `uuid`.
+  (WhatsApp OTP), `openai`, `google-auth-library` (Google sign-in), `bcryptjs`, `uuid`,
+  `@aws-sdk/client-s3` + `lib-storage` + `s3-request-presigner` (Cloudflare R2).
 - **Key frontend libraries:** `@angular/material`, `@angular/cdk`, `@angular/google-maps`,
   `bootstrap`, `@ngx-translate/core` (i18n), `socket.io-client`, `libphonenumber-js`, `rxjs`.
 - **Package manager:** npm (separate `package.json` in `backend/` and `frontend/`).
@@ -41,7 +42,8 @@ backend/
   knexfile.ts            → Knex config (pg connection, migrations + seeds dirs)
   migrations/            → Knex migration files (timestamped .ts)
   seeds/                 → Knex seed files (e.g. 01_seed.ts: countries, interests, admin user)
-  uploads/               → Uploaded files (profiles/, videos/, resumes/, certificates/)
+  uploads/               → Public uploads with local storage (profiles/, posts/, videos/, reels/, …; not committed)
+  private-uploads/       → Private files with local storage (chat/, reels/, student-verification/; not committed)
   src/
     server.ts            → Process entry: HTTP + Socket.IO bootstrap
     app.ts               → Express app: middleware order, router mounting, error handler
@@ -104,7 +106,7 @@ API — never add mobile-only business logic or schema changes. Full guide: `mob
 install            npm install
 dev                npm run dev              # nodemon + ts-node, watches src/
 build              npm run build            # tsc -> dist/
-test               npm test                 # security unit tests (node:test, no DB)
+test               npm test                 # security, text and storage unit tests (node:test, no DB)
 test:integration   npm run test:integration # DB-backed; only runs on a *_test database (see README)
 start              npm run start            # node dist/src/server.js
 migrate            npm run migrate          # knex migrate:latest
@@ -113,6 +115,7 @@ seed               npm run seed             # knex seed:run
 backfill:business-latlng  npm run backfill:business-latlng # geocode existing businesses missing lat/lng
 backfill:reel-dimensions  npm run backfill:reel-dimensions -- [--confirm] # re-probe processed reels missing width/height/aspect_ratio (dry run without --confirm)
 delete:user        npm run delete:user -- <userId> [--confirm] # HARD delete one user + all their data (dry run without --confirm)
+storage:migrate    npm run storage:migrate -- [--confirm] [--prune] | [--verify] # copy local uploads into R2 / check them (dry run without --confirm; --prune only while STORAGE_DRIVER=local; see README "File Storage")
 create:tamilya-community  npm run create:tamilya-community [-- [--admin=<email>] [--repair]] # create the official Tamilya community if missing + enrol missing users (MANUAL, one-time: NOT run by scripts/deploy.sh; idempotent; --repair re-applies its settings)
 ```
 
@@ -186,9 +189,22 @@ test      npm test           # ng test (Karma + Jasmine)
 
 ## 9. Known Issues / Quirks
 - **Security hardening (done):** `.env.example` and `knexfile.ts` no longer carry/print secrets, and the
-  default access-token TTL is 2h. `backend/.env` and `backend/uploads/` were once tracked in git; they are now
-  untracked and ignored, but **the old secrets still exist in git history and must be rotated**. `scripts/deploy.sh`
-  backs up/restores `backend/.env` and `backend/uploads/` around `git pull` for that reason.
+  default access-token TTL is 2h. `backend/.env` and `backend/uploads/` were tracked in git until the R2 storage
+  change untracked them (until that reaches `main`, `main` still tracks them); **the old secrets stay in git history
+  and must be rotated**. `scripts/deploy.sh` backs up/restores both around `git pull` for that reason; local edits to
+  a tracked `.env` on the server make the pull abort (README "File Storage" has the manual steps).
+- **File storage (`services/storage/`):** every stored file goes through the exported `storage` driver, chosen by
+  `STORAGE_DRIVER=local|r2` (default `local`). **Never use `fs`/`UPLOADS_PATH` directly for an uploaded file.** A file is
+  an `ObjectRef {scope: public|private, key}`; the key is its path under `uploads/` or `private-uploads/`, and the DB
+  keeps the same `/uploads/...` and `chat-private/<file>` values in both modes. Write with `putBuffer`, or write to
+  `stagingPath(ref)` (multer, ffmpeg) and then `commitFile(ref)` after validation; read with `withLocalFile`/`read`;
+  serve with `send` (R2: signed redirect, or `stream: true` for verification documents). With R2, `/uploads/*` is a 302
+  to `MEDIA_PUBLIC_URL` (`middleware/mediaRedirect.ts`), staging lives in `tmp-uploads/` (swept by
+  `storage-sweeper.service.ts`, except reel sources awaiting processing), public deletes/moves purge Cloudflare's cache
+  when configured, and storage failures are 502 `STORAGE_UNAVAILABLE`. New media hosts must be added to the CSP via
+  `storage.mediaOrigins()`. A new DB column that names a file must be added to `storage/references.ts` (used by
+  `npm run storage:migrate -- --verify`). Dev and production need separate buckets (sweepers delete unknown files).
+  Tests force `local`; `tests/storage.test.ts` runs the R2 driver against `tests/fake-s3.ts`.
 - **Uploads ownership:** `saveBufferToFile` records each stored file in `upload_ownership` (user bound via
   `services/user-context.ts` by `authenticate`). Services that accept client-supplied `/uploads/...` paths call
   `assertOwnsUploads()`; non-admins can only reference files they uploaded or that are already on the record.
@@ -319,7 +335,8 @@ test      npm test           # ng test (Karma + Jasmine)
   invalidates the web session's refresh token and vice versa.
 
 - **Private uploads:** student verification documents (ID card / enrolment letter) are stored in
-  `backend/private-uploads/student-verification/<userId>/`, **outside** the public `/uploads` static
+  `backend/private-uploads/student-verification/<userId>/` (the private R2 bucket with `STORAGE_DRIVER=r2`; the
+  `private-uploads/...` paths in the notes above are likewise object keys then), **outside** the public `/uploads` static
   root, and are only streamed by `GET /api/student-connect/verification-document/:userId` to the owner
   or an ADMIN. Never move them under `uploads/` or link them directly.
 

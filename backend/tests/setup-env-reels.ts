@@ -25,6 +25,7 @@ Object.assign(process.env, {
   JWT_REFRESH_SECRET: 'b'.repeat(40),
   OTP_TOKEN_SECRET: 'c'.repeat(40),
   UPLOADS_PATH: path.join(TEST_ROOT, 'uploads'),
+  STORAGE_DRIVER: 'local', // whatever .env says: these tests must never reach a real bucket
   REELS_ENABLED: 'true',
   REELS_PUBLISHING_ENABLED: 'true',
   REEL_DAILY_UPLOAD_LIMIT: '50',

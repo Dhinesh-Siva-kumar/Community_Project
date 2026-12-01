@@ -13,6 +13,8 @@
 # Runtime data (user uploads, private verification documents) and logs
 backend/uploads/
 backend/private-uploads/
+backend/tmp-uploads/
+backend/storage-migration-report.json
 *.log
 node_modules/
 

@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/** A setting that may be left out; an empty `NAME=` line counts as left out. */
+const optionalText = z
+  .string()
+  .optional()
+  .transform((v) => v?.trim() || undefined);
+
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -49,6 +55,25 @@ const envSchema = z.object({
   // on the next redeploy/rebuild, since a relative path just recreates an
   // empty folder inside whatever fresh app directory gets deployed.
   UPLOADS_PATH: z.string().min(1).default('uploads'),
+
+  // Where uploaded files are kept: this machine's disk ('local') or Cloudflare R2 ('r2').
+  // The R2_* values are required for 'r2'; the migration script also reads them while the
+  // app still runs on 'local'. With 'r2', UPLOADS_PATH only locates the temporary work
+  // folder (tmp-uploads, next to it). Never point a development machine at production
+  // buckets: the clean-up jobs delete files its database does not know about.
+  STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),
+  R2_ACCOUNT_ID: optionalText,
+  R2_ACCESS_KEY_ID: optionalText,
+  R2_SECRET_ACCESS_KEY: optionalText,
+  R2_PUBLIC_BUCKET: optionalText,
+  R2_PRIVATE_BUCKET: optionalText,
+  // Custom domain attached to the public bucket, e.g. https://media.example.com
+  MEDIA_PUBLIC_URL: optionalText.refine((v) => !v || /^https?:\/\/[^/]+/.test(v), 'must be an http(s) URL'),
+  // Only for a non-default S3 endpoint (an R2 jurisdiction, or a local test server).
+  R2_ENDPOINT: optionalText,
+  // Optional: removes hidden/deleted files from Cloudflare's edge cache at once.
+  CLOUDFLARE_ZONE_ID: optionalText,
+  CLOUDFLARE_PURGE_TOKEN: optionalText,
 
   // Image uploads. IMAGE_MAX_UPLOAD_BYTES is the largest file multer will
   // ACCEPT — a DoS ceiling, not a UX limit: anything larger than

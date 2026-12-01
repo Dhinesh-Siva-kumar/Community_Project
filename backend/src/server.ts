@@ -10,6 +10,8 @@ import { ensureUploadDirs } from './services/upload-storage.service';
 import { startDigestScheduler } from './services/digest.service';
 import { startReelWorker } from './modules/reels/reels.processing';
 import { startChatUploadSweeper } from './services/chat-storage.service';
+import { storage } from './services/storage';
+import { startStagingSweeper } from './services/storage-sweeper.service';
 
 async function bootstrap(): Promise<void> {
   // ------------------------------------------------------------------
@@ -24,9 +26,26 @@ async function bootstrap(): Promise<void> {
   }
 
   // ------------------------------------------------------------------
-  // 2. Ensure upload sub-directories exist
+  // 2. Prepare file storage: local folders, or check the R2 buckets
   // ------------------------------------------------------------------
-  ensureUploadDirs();
+  if (storage.name === 'local') {
+    ensureUploadDirs();
+  } else {
+    try {
+      await storage.check();
+      console.log('[Storage] Cloudflare R2 buckets are reachable and writable');
+    } catch {
+      console.error('[Storage] Cannot use the R2 buckets; check the R2_* settings and the API token permission');
+      process.exit(1);
+    }
+    if (!env.CLOUDFLARE_ZONE_ID || !env.CLOUDFLARE_PURGE_TOKEN) {
+      console.warn(
+        '[Storage] CLOUDFLARE_ZONE_ID / CLOUDFLARE_PURGE_TOKEN are not set: hidden or deleted files ' +
+          'can stay in Cloudflare\'s cache until it expires.',
+      );
+    }
+    startStagingSweeper();
+  }
 
   // ------------------------------------------------------------------
   // 3. Create HTTP server and attach Socket.IO

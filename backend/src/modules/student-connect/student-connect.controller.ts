@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as studentConnectService from './student-connect.service';
+import { storage } from '../../services/storage';
 import {
   RegisterStudentProfileDto,
   UpdateStudentProfileDto,
@@ -263,11 +264,15 @@ export async function uploadVerificationDocument(req: Request, res: Response, ne
 export async function downloadVerificationDocument(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const doc = await studentConnectService.getVerificationDocumentFile(req.user!, req.params['userId'] as string);
-    res.setHeader('Content-Type', doc.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(doc.name)}`);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.sendFile(doc.absPath, (err) => { if (err) next(err); });
+    // Streamed through the API, never redirected: it is sensitive, and the clients
+    // fetch it with an Authorization header.
+    await storage.send(res, doc.ref, {
+      stream: true,
+      contentType: doc.mimeType,
+      contentDisposition: `inline; filename*=UTF-8''${encodeURIComponent(doc.name)}`,
+      cacheControl: 'private, no-store',
+      headers: { 'X-Content-Type-Options': 'nosniff' },
+    });
   } catch (err) { next(err); }
 }
 

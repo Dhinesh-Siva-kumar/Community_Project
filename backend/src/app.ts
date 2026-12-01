@@ -9,7 +9,8 @@ import { apiLimiter } from './middleware/rateLimiter';
 import { errorHandler } from './middleware/errorHandler';
 import { imageServeWithCache } from './middleware/cacheHeaders';
 import { requestContext } from './middleware/requestContext';
-import { UPLOADS_BASE } from './services/upload-storage.service';
+import { storage, UPLOADS_BASE } from './services/storage';
+import { redirectToMedia } from './middleware/mediaRedirect';
 
 // Routers
 import authRouter from './modules/auth/auth.router';
@@ -53,7 +54,10 @@ app.use(helmet({
       // The video pickers (reels create flow, post video upload) preview the
       // chosen file through an object URL (blob:) and read its duration from
       // it; without this the default `default-src 'self'` blocks the preview.
-      'media-src': ["'self'", 'blob:'],
+      // With R2 storage, images and videos redirect to the bucket's hosts, which
+      // the policy has to allow as well.
+      'media-src': ["'self'", 'blob:', ...storage.mediaOrigins()],
+      'img-src': ["'self'", 'data:', ...storage.mediaOrigins()],
     },
   },
 }));
@@ -87,16 +91,21 @@ app.use('/api', apiLimiter);
 //     without every service function threading `req` through.
 app.use(requestContext);
 
-// 7. Serve static uploads with cache headers
-app.use(
-  '/uploads',
-  imageServeWithCache,
-  express.static(UPLOADS_BASE, {
-    maxAge: '30d',
-    index: false,
-    dotfiles: 'deny',
-  }),
-);
+// 7. Public uploads: served from disk with cache headers, or (R2 storage)
+//    redirected to the bucket's own domain so stored `/uploads/...` links keep working.
+if (storage.name === 'r2') {
+  app.use('/uploads', redirectToMedia(storage));
+} else {
+  app.use(
+    '/uploads',
+    imageServeWithCache,
+    express.static(UPLOADS_BASE, {
+      maxAge: '30d',
+      index: false,
+      dotfiles: 'deny',
+    }),
+  );
+}
 
 // 8. Health check
 app.get('/health', (_req, res) => {

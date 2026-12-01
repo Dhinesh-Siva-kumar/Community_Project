@@ -16,6 +16,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
+import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { enumLabelKey } from '../../../shared/constants/enum-labels';
 import { parseCsv, downloadText } from '../../../shared/utils/csv';
 
@@ -33,7 +34,7 @@ const VIEW_STORAGE_KEY = 'admin-audit-log:viewMode';
   selector: 'app-audit-log',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DateInputComponent, CommonModule, DatePipe, FormsModule, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe],
+  imports: [DateInputComponent, CommonModule, DatePipe, FormsModule, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe, ImageUrlPipe],
   templateUrl: './audit-log.component.html',
   styleUrls: ['./audit-log.component.scss'],
 })
