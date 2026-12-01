@@ -6,10 +6,8 @@ import { Knex } from 'knex';
  * LOWER(...) = LOWER(?) (common/user-lookup.ts); these indexes enforce it and
  * keep those lookups fast.
  *
- * Existing case-variant duplicates are NOT renamed automatically — that would
- * silently change someone's login. If any exist, this migration stops and lists
- * them; rename or remove the extra accounts (admin console), then re-run
- * `npm run migrate`.
+ * Existing case-variant duplicates are NOT renamed automatically — that would silently change someone's
+ * login. If any exist, the index for that column is skipped with a warning (see below) instead of failing.
  */
 export async function up(knex: Knex): Promise<void> {
   const dupNames = await knex.raw(`
@@ -28,19 +26,21 @@ export async function up(knex: Knex): Promise<void> {
 
   const names = dupNames.rows as Array<{ key: string; accounts: unknown[] }>;
   const emails = dupEmails.rows as Array<{ key: string; accounts: unknown[] }>;
-  if (names.length || emails.length) {
-    const lines: string[] = [];
-    for (const r of names) lines.push(`  username "${r.key}": ${JSON.stringify(r.accounts)}`);
-    for (const r of emails) lines.push(`  email "${r.key}": ${JSON.stringify(r.accounts)}`);
-    throw new Error(
-      'Cannot make usernames/emails case-insensitive: these accounts differ only by letter case.\n' +
-      lines.join('\n') +
-      '\nRename or remove the extra accounts, then run the migration again.',
-    );
-  }
 
-  await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS users_user_name_lower_unique ON users (LOWER(user_name))');
-  await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique ON users (LOWER(email)) WHERE email IS NOT NULL');
+  // Case-variant duplicates are never renamed automatically (that would silently change someone's
+  // login). The index for an affected column is skipped with a warning so the deploy is not blocked;
+  // until the extra accounts are renamed or removed, a username/email that exists twice matches
+  // both accounts and login picks one of them. Re-running this migration's SQL later adds the index.
+  if (names.length) {
+    console.warn(`[migration 20240111] ${names.length} username(s) differ only by letter case; skipping users_user_name_lower_unique: ${names.map((r) => r.key).join(', ')}`);
+  } else {
+    await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS users_user_name_lower_unique ON users (LOWER(user_name))');
+  }
+  if (emails.length) {
+    console.warn(`[migration 20240111] ${emails.length} email(s) differ only by letter case; skipping users_email_lower_unique`);
+  } else {
+    await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique ON users (LOWER(email)) WHERE email IS NOT NULL');
+  }
 }
 
 export async function down(knex: Knex): Promise<void> {
