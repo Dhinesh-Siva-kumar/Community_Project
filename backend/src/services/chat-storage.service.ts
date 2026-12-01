@@ -96,6 +96,28 @@ export function thumbFileName(file: string): string {
   return file.replace(/\.[^.]+$/, '-thumb.jpg');
 }
 
+/**
+ * Copies a sent message's private video/document to a brand-new file (forwarding: one file per
+ * message, so the forward can't just point at the original — deleting either would break the other).
+ * The preview thumbnail is NOT copied here: it is already embedded as a data URI on the message row,
+ * so the caller copies that value directly instead of re-deriving it from a file.
+ */
+export async function copyChatFile(sourceRef: unknown): Promise<{ ref: string; size: number; mime: string } | null> {
+  const sourceFile = chatFileFromRef(sourceRef);
+  if (!sourceFile) return null;
+  const ext = path.extname(sourceFile);
+  const mime = MIME_FOR_EXT[ext];
+  if (!mime) return null;
+  const newFile = `${crypto.randomUUID()}${ext}`;
+  try {
+    await fs.promises.copyFile(chatFilePath(sourceFile), chatFilePath(newFile));
+    const stat = await fs.promises.stat(chatFilePath(newFile));
+    return { ref: `${CHAT_PRIVATE_PREFIX}${newFile}`, size: stat.size, mime };
+  } catch {
+    return null;
+  }
+}
+
 export function deleteChatFile(ref: unknown): void {
   const file = chatFileFromRef(ref);
   if (!file) return;

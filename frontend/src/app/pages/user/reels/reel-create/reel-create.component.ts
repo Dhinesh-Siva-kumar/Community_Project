@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription, timer } from 'rxjs';
 import { Reel, ReelCategory, ReelTrack, ReelVisibility } from '../../../../core/models';
 import { ReelService } from '../../../../core/services/reel.service';
@@ -9,6 +9,7 @@ import { LayoutService } from '../../../../core/services/layout.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../../shared/pipes/image-url.pipe';
 import { ReelFitMode, reelFitMode } from '../../../../shared/utils/reel-fit';
+import { SearchableSelectComponent, SelectOption } from '../../../../shared/components/searchable-select/searchable-select.component';
 
 type Step = 'pick' | 'edit' | 'details';
 
@@ -53,7 +54,7 @@ const EXTENSIONS = /\.(mp4|m4v|mov|webm)$/i;
 @Component({
   selector: 'app-reel-create',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, ImageUrlPipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, SearchableSelectComponent],
   templateUrl: './reel-create.component.html',
   styleUrls: ['./reel-create.component.scss'],
 })
@@ -63,6 +64,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private translate = inject(TranslateService);
 
   @ViewChild('preview') private preview?: ElementRef<HTMLVideoElement>;
   /** Hidden <audio> that plays the chosen track in sync with the preview video. */
@@ -155,6 +157,10 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
 
   // ── Details ──────────────────────────────────────────────────────────────
   categories = signal<ReelCategory[]>([]);
+  categoryOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.translate.instant('user.reels.create.details.noCategory') },
+    ...this.categories().map((c) => ({ value: c.id, label: c.name })),
+  ]);
   caption = signal('');
   hashtags = signal<string[]>([]);
   tagDraft = signal('');
@@ -993,7 +999,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
 
   // ── Template helpers ─────────────────────────────────────────────────────
 
-  onCategory(value: string): void {
+  onCategory(value: string | number): void {
     this.categoryId.set(value ? Number(value) : null);
   }
 

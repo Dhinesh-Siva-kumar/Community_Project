@@ -1,0 +1,50 @@
+@if (open) {
+  <div class="fwp-backdrop" (click)="requestClose()"></div>
+  <div class="fwp-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="forwardPickerTitle" (click)="$event.stopPropagation()">
+
+    <div class="fwp-header">
+      <h5 class="fwp-title" id="forwardPickerTitle">{{ 'messages.forwardPicker.title' | translate }}</h5>
+      <button type="button" class="fwp-close" (click)="requestClose()" [disabled]="sending()" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="fwp-search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)"
+        [placeholder]="'messages.forwardPicker.searchPlaceholder' | translate" [attr.aria-label]="'messages.forwardPicker.searchPlaceholder' | translate" autocomplete="off" />
+    </div>
+
+    @if (selected().size >= maxTargets) {
+      <p class="fwp-hint">{{ 'messages.forwardPicker.maxReached' | translate }}</p>
+    }
+
+    <div class="fwp-list">
+      @for (c of filtered(); track c.id) {
+        <label class="fwp-row" [class.fwp-row--selected]="isSelected(c.id)">
+          <input type="checkbox" [checked]="isSelected(c.id)" (change)="toggle(c.id)" [disabled]="!isSelected(c.id) && selected().size >= maxTargets" />
+          <span class="fwp-av">
+            @if (c.otherUser.avatar) { <img [src]="c.otherUser.avatar | imageUrl" alt="" loading="lazy" /> } @else { {{ initial(c.otherUser.displayName) }} }
+          </span>
+          <span class="fwp-name">{{ c.otherUser.displayName }}</span>
+        </label>
+      } @empty {
+        <p class="fwp-empty">{{ (query() ? 'messages.forwardPicker.noResults' : 'messages.forwardPicker.noConversations') | translate }}</p>
+      }
+    </div>
+
+    <div class="fwp-footer">
+      <button type="button" class="fwp-btn fwp-btn--ghost" (click)="requestClose()" [disabled]="sending()">
+        {{ 'messages.forwardPicker.cancel' | translate }}
+      </button>
+      <button type="button" class="fwp-btn fwp-btn--primary" (click)="send()" [disabled]="sending() || selected().size === 0">
+        @if (sending()) {
+          <span class="spinner-border spinner-border-sm"></span> {{ 'messages.forwardPicker.sending' | translate }}
+        } @else {
+          <i class="bi bi-send"></i> {{ 'messages.forwardPicker.send' | translate }}@if (selected().size) { ({{ selected().size }}) }
+        }
+      </button>
+    </div>
+
+  </div>
+}

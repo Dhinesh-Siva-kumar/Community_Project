@@ -2,14 +2,15 @@ import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { Reel, ReelAdminStats, ReelCategory, ReelStatus } from '../../../core/models';
 import { ReelService } from '../../../core/services/reel.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { LocalizedDatePipe } from '../../../shared/pipes/localized-date.pipe';
+import { SearchableSelectComponent, SelectOption } from '../../../shared/components/searchable-select/searchable-select.component';
 import { AdminReelCategoriesComponent } from './admin-reel-categories.component';
 import { AdminReelMusicComponent } from './admin-reel-music.component';
 import { ReelReportsPanelComponent } from './reel-reports-panel/reel-reports-panel.component';
@@ -46,7 +47,7 @@ interface StatCard {
 @Component({
   selector: 'app-admin-reels',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, ReelReportsPanelComponent, RouterLink],
+  imports: [DecimalPipe, FormsModule, TranslatePipe, ImageUrlPipe, LocalizedDatePipe, AdminReelMusicComponent, AdminReelCategoriesComponent, ReelReportsPanelComponent, RouterLink, SearchableSelectComponent],
   templateUrl: './admin-reels.component.html',
   styleUrls: ['./admin-reels.component.scss'],
 })
@@ -54,7 +55,9 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   private reelService = inject(ReelService);
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private translate = inject(TranslateService);
 
   readonly views: { id: AdminReelsView; icon: string; label: string }[] = [
     { id: 'reels', icon: 'bi-camera-reels', label: 'admin.reels.views.reels' },
@@ -68,6 +71,10 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   enabled = signal<boolean | null>(null);
   stats = signal<ReelAdminStats | null>(null);
   categories = signal<ReelCategory[]>([]);
+  categoryOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.translate.instant('admin.reels.filter.allCategories') },
+    ...this.categories().map((c) => ({ value: c.id, label: c.name })),
+  ]);
 
   status = signal<StatusFilter>('PENDING');
   search = signal('');
@@ -87,7 +94,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
   reasonFor = signal<{ reel: Reel; action: ReasonAction } | null>(null);
   reasonText = signal('');
 
-  /** Deep link: /admin/reels?reel=<id> filters the list to that reel and opens its reports drawer. */
+  /** Deep link: /admin/reels?reel=<id>&reports=1 filters the list to that reel and opens its reports drawer (without reports=1 the reel plays full screen). */
   reelFilterId = signal<string | null>(null);
   reportsFor = signal<Reel | null>(null);
 
@@ -122,9 +129,16 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     const statusParam = params.get('status') as StatusFilter | null;
     let explicitStatus = false;
 
+    if (reelId && params.get('reports') !== '1') {
+      // A plain reel link (e.g. a shared link pasted by an admin) plays the
+      // reel full screen, like the member page does.
+      this.router.navigate(['/admin/reels/watch', reelId], { replaceUrl: true });
+      return;
+    }
+
     if (reelId) {
-      // Deep link from the Reported Content page: show just this reel and
-      // open its reports drawer once it has loaded.
+      // Deep link from the Reported Content page (?reel=<id>&reports=1): show
+      // just this reel and open its reports drawer once it has loaded.
       this.reelFilterId.set(reelId);
       this.status.set('ALL');
       explicitStatus = true;
@@ -231,7 +245,7 @@ export class AdminReelsComponent implements OnInit, OnDestroy {
     this.searchTimer = setTimeout(() => this.load(1), 350);
   }
 
-  onCategory(value: string): void {
+  onCategory(value: string | number): void {
     this.categoryId.set(value ? Number(value) : null);
     this.load(1);
   }

@@ -1,9 +1,18 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/json_utils.dart';
 import '../../../core/utils/date_utils.dart';
+
+/// Random key for an idempotent write (mirrors `ChatSocket.newClientId`, duplicated here
+/// rather than imported to avoid a circular import — `chat_socket.dart` already imports this file).
+String _newClientId() {
+  final r = Random.secure();
+  return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
 
 /// Tick state of a message the user sent.
 enum MessageStatus { sent, delivered, read }
@@ -189,6 +198,7 @@ class ChatMessage {
     this.deletedAt,
     this.attachment,
     this.sharedReel,
+    this.forwardedFromId,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -207,6 +217,7 @@ class ChatMessage {
         sharedReel: j['sharedReel'] is Map
             ? SharedReelCard.fromJson((j['sharedReel'] as Map).cast<String, dynamic>())
             : null,
+        forwardedFromId: (j['forwardedFrom'] as Map?)?['id'] as String?,
       );
 
   final String id, conversationId, senderId, text;
@@ -214,7 +225,11 @@ class ChatMessage {
   final ChatAttachment? attachment;
   final SharedReelCard? sharedReel;
 
+  /// Set when this message was created by forwarding another one; no sender/conversation attribution is exposed.
+  final String? forwardedFromId;
+
   bool get isDeleted => deletedAt != null;
+  bool get isForwarded => forwardedFromId != null;
 
   MessageStatus get status =>
       readAt != null ? MessageStatus.read : (deliveredAt != null ? MessageStatus.delivered : MessageStatus.sent);
@@ -231,7 +246,27 @@ class ChatMessage {
         deletedAt: deletedAt,
         attachment: attachment,
         sharedReel: sharedReel,
+        forwardedFromId: forwardedFromId,
       );
+}
+
+/// Outcome of forwarding to one conversation (`POST /chat/messages/:id/forward`).
+class ForwardResult {
+  const ForwardResult({required this.conversationId, required this.status, this.message, this.errorMessage});
+
+  factory ForwardResult.fromJson(Map<String, dynamic> j) => ForwardResult(
+        conversationId: '${j['conversationId']}',
+        status: '${j['status']}',
+        message: j['message'] is Map ? ChatMessage.fromJson((j['message'] as Map).cast<String, dynamic>()) : null,
+        errorMessage: (j['error'] as Map?)?['message'] as String?,
+      );
+
+  final String conversationId;
+  final String status;
+  final ChatMessage? message;
+  final String? errorMessage;
+
+  bool get sent => status == 'sent';
 }
 
 /// Someone to start a conversation with (`GET /users/members` and `/users/members/suggestions`).
@@ -306,6 +341,9 @@ abstract interface class ChatRepository {
 
   Future<ChatMessage> delete(String conversationId, String messageId);
 
+  /// Forwards [messageId] to up to 5 conversations at once; each target succeeds or fails independently.
+  Future<List<ForwardResult>> forward(String messageId, List<String> conversationIds);
+
   /// Uploads a photo for a message and returns its `/uploads/...` path.
   Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'});
 
@@ -326,7 +364,7 @@ abstract interface class ChatRepository {
   Future<List<ChatContact>> searchMembers(String query);
 
   /// People the user might want to message (shared communities first).
-  Future<List<ChatContact>> suggestions();
+  Future<List<ChatContact>> suggestions({int limit = 12});
 
   Future<void> markRead(String conversationId);
 
@@ -470,6 +508,15 @@ class ChatRepositoryImpl implements ChatRepository {
       });
 
   @override
+  Future<List<ForwardResult>> forward(String messageId, List<String> conversationIds) => guardApi(() async {
+        final res = await _dio.post<Object?>(
+          '$_base/messages/${_id(messageId)}/forward',
+          data: {'conversationIds': conversationIds, 'clientId': _newClientId()},
+        );
+        return parseList(jsonObject(res.data)['results'], ForwardResult.fromJson);
+      });
+
+  @override
   Future<String> uploadPhoto(List<int> bytes, String filename, {String subtype = 'jpeg'}) => guardApi(() async {
         final form = FormData()
           ..fields.add(const MapEntry('folder', 'chat'))
@@ -517,8 +564,8 @@ class ChatRepositoryImpl implements ChatRepository {
       });
 
   @override
-  Future<List<ChatContact>> suggestions() => guardApi(() async {
-        final res = await _dio.get<Object?>('/users/members/suggestions', queryParameters: {'limit': 12});
+  Future<List<ChatContact>> suggestions({int limit = 12}) => guardApi(() async {
+        final res = await _dio.get<Object?>('/users/members/suggestions', queryParameters: {'limit': limit});
         return parseList(res.data, ChatContact.fromJson);
       });
 

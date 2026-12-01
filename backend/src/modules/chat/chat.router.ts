@@ -14,6 +14,8 @@ router.use(authenticate);
 router.get('/messages/:messageId/attachment', ctrl.refreshAttachmentUrl);
 router.post('/uploads', uploadLimiter, uploadChatAttachment.single('file'), ctrl.uploadAttachment);
 
+router.post('/messages/:id/forward', chatMessageLimiter, ctrl.forwardMessage);
+
 router.get('/conversations', ctrl.listConversations);
 router.post('/conversations', chatStartLimiter, ctrl.startConversation);
 router.get('/conversations/:id', ctrl.getConversation);

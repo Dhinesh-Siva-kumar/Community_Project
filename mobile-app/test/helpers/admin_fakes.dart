@@ -98,7 +98,16 @@ class FakeAdminReelsRepository extends AdminReelsRepository {
   Future<List<AdminTrack>> tracks() async => trackList;
 
   @override
-  Future<AdminTrack> updateTrack(String id, {String? title, String? artist, String? mood, String? credit, bool? isActive}) async {
+  Future<AdminTrack> updateTrack(
+    String id, {
+    String? title,
+    String? artist,
+    String? mood,
+    String? credit,
+    bool? isActive,
+    String? source,
+    ReelTrackLicenceType? licenceType,
+  }) async {
     calls.add('track:$id:${isActive ?? title}');
     final old = trackList.firstWhere((t) => t.track.id == id);
     final next = AdminTrack(track: old.track, isActive: isActive ?? old.isActive);

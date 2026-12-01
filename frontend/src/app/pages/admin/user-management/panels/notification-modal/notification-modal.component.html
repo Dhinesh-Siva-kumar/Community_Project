@@ -43,10 +43,11 @@
         @if (recipient() === 'role') {
           <div class="nm-inline-field">
             <label class="nm-label-sm">{{ 'admin.notificationModal.role' | translate }}</label>
-            <select class="nm-select" [ngModel]="roleTarget()" (ngModelChange)="roleTarget.set($event)">
-              <option value="USER">{{ 'admin.notificationModal.user' | translate }}</option>
-              <option value="ADMIN">{{ 'admin.notificationModal.admin' | translate }}</option>
-            </select>
+            <app-searchable-select
+              [ngModel]="roleTarget()" (ngModelChange)="roleTarget.set($any($event))"
+              [ngModelOptions]="{ standalone: true }"
+              [options]="roleTargetOptions()">
+            </app-searchable-select>
           </div>
         }
 
@@ -61,11 +62,11 @@
 
       <div class="nm-field">
         <label class="nm-label">{{ 'admin.notificationModal.notificationType' | translate }}</label>
-        <select class="nm-select nm-select--full" [ngModel]="notifType()" (ngModelChange)="notifType.set($event)">
-          @for (t of typeOptions; track t.value) {
-            <option [value]="t.value">{{ t.label | translate }}</option>
-          }
-        </select>
+        <app-searchable-select
+          [ngModel]="notifType()" (ngModelChange)="notifType.set($any($event))"
+          [ngModelOptions]="{ standalone: true }"
+          [options]="notifTypeOptions()">
+        </app-searchable-select>
       </div>
 
       <div class="nm-field">

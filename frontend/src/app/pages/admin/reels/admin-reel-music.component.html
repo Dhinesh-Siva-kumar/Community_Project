@@ -38,14 +38,10 @@
           <button type="button" [class.is-active]="filter() === 'inactive'" [attr.aria-pressed]="filter() === 'inactive'" (click)="filter.set('inactive')">{{ 'admin.reels.music.inactive' | translate }} <small>{{ inactiveCount() }}</small></button>
           <button type="button" [class.is-active]="filter() === 'needsLicence'" [attr.aria-pressed]="filter() === 'needsLicence'" (click)="filter.set('needsLicence')">{{ 'admin.reels.music.filterNeedsLicence' | translate }} <small>{{ needsLicenceCount() }}</small></button>
         </div>
-        <div class="adr__select-wrap mus__sort">
-          <i class="bi bi-sort-down" aria-hidden="true"></i>
-          <select class="adr__select" [ngModel]="sort()" (ngModelChange)="sort.set($event)" [attr.aria-label]="'admin.reels.music.sortLabel' | translate">
-            <option value="title">{{ 'admin.reels.music.sort.title' | translate }}</option>
-            <option value="newest">{{ 'admin.reels.music.sort.newest' | translate }}</option>
-            <option value="length">{{ 'admin.reels.music.sort.length' | translate }}</option>
-          </select>
-        </div>
+        <app-searchable-select class="adr__select-wrap mus__sort"
+          [ngModel]="sort()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="sort.set($any($event))"
+          [options]="sortSelectOptions()" [placeholder]="'admin.reels.music.sortLabel' | translate">
+        </app-searchable-select>
       </div>
 
       @if (moods().length) {
@@ -106,10 +102,10 @@
                   </label>
                   <label class="mus-field">
                     <span>{{ 'admin.reels.music.licenceType' | translate }} *</span>
-                    <select class="adr__input" name="editLicenceType" [ngModel]="editing()!.licenceType" (ngModelChange)="editField('licenceType', $event)">
-                      <option value="">—</option>
-                      @for (lt of licenceTypeOptions; track lt) { <option [value]="lt">{{ ('admin.reels.music.licenceTypes.' + lt) | translate }}</option> }
-                    </select>
+                    <app-searchable-select
+                      [ngModel]="editing()!.licenceType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="editField('licenceType', $any($event))"
+                      [options]="licenceTypeSelectOptions()">
+                    </app-searchable-select>
                   </label>
                   <label class="mus-field mus-field--wide">
                     <span>{{ 'admin.reels.music.credit' | translate }} {{ editing()!.licenceType === 'CC_BY' ? '*' : '' }}</span>
@@ -234,10 +230,10 @@
             </label>
             <label class="mus-field">
               <span>{{ 'admin.reels.music.licenceType' | translate }} *</span>
-              <select class="adr__input" name="licenceType" [ngModel]="licenceType()" (ngModelChange)="licenceType.set($event)">
-                <option value="">—</option>
-                @for (lt of licenceTypeOptions; track lt) { <option [value]="lt">{{ ('admin.reels.music.licenceTypes.' + lt) | translate }}</option> }
-              </select>
+              <app-searchable-select
+                [ngModel]="licenceType()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="licenceType.set($any($event))"
+                [options]="licenceTypeSelectOptions()">
+              </app-searchable-select>
             </label>
             <label class="mus-field">
               <span>{{ 'admin.reels.music.credit' | translate }} {{ licenceType() === 'CC_BY' ? '*' : '' }}</span>

@@ -39,7 +39,11 @@ export const UpdateUserDto = z.object({
 });
 
 export const ChatSettingsDto = z.object({
-  chatAllowed: z.boolean(),
+  chatAllowed: z.boolean().optional(),
+  // Hide online/last-seen from others; reciprocal — hiding it also hides everyone else's from you.
+  showPresence: z.boolean().optional(),
+}).refine((v) => v.chatAllowed !== undefined || v.showPresence !== undefined, {
+  message: 'Provide at least one setting to update',
 });
 
 export const PrivacySettingsDto = z.object({

@@ -124,7 +124,7 @@
     &:hover { background: $color-bg-hover; } i { font-size: 14px; color: $color-text-muted; } }
 }
 .ct__menu-danger { color: $color-danger !important; i { color: $color-danger !important; } }
-.ct__report { align-self: center; border: 0; background: none; color: $color-text-muted; opacity: 0; cursor: pointer; .ct__row:hover & { opacity: 1; } }
+.ct__fwd { display: flex; align-items: center; gap: 4px; font-size: 11px; color: $color-text-muted; opacity: .8; margin-bottom: 2px; }
 
 .ct__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; input { flex: 1; min-width: 140px; border: 1px solid $color-border; border-radius: $radius-md; padding: 6px 10px; background: $color-bg-card; color: $color-text-primary; } }
 .ct__q { font-size: 12px; color: $color-text-body; }

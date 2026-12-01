@@ -6,6 +6,7 @@ import { StudentConnectService } from '../../../core/services/student-connect.se
 import { ToastService } from '../../../core/services/toast.service';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
 import { AvatarRingComponent } from '../avatar-ring/avatar-ring.component';
+import { SearchableSelectComponent, SelectOption } from '../searchable-select/searchable-select.component';
 
 /**
  * Send-a-connection-request popup (STUDENT_CONNECT_SPEC.md §5.8) — a
@@ -14,7 +15,7 @@ import { AvatarRingComponent } from '../avatar-ring/avatar-ring.component';
 @Component({
   selector: 'app-connect-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, ScrollLockDirective, AvatarRingComponent],
+  imports: [CommonModule, FormsModule, TranslatePipe, ScrollLockDirective, AvatarRingComponent, SearchableSelectComponent],
   templateUrl: './connect-modal.component.html',
   styleUrls: ['./connect-modal.component.scss'],
 })
@@ -39,6 +40,16 @@ export class ConnectModalComponent {
   message = signal('');
   topic = signal('');
   sending = signal(false);
+
+  topicOptions(): SelectOption[] {
+    return [
+      { value: '', label: this.translate.instant('user.studentConnect.connectModal.topicAny') },
+      ...this.targetGuidanceAreas.map((area) => ({
+        value: area,
+        label: this.translate.instant('user.studentConnect.guidanceArea.' + area),
+      })),
+    ];
+  }
 
   ngOnChanges(): void {
     if (this.open && this.targetName) {

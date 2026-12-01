@@ -660,6 +660,9 @@ class FakeProfileRepository implements ProfileRepository {
   bool? chatAllowedSet;
   @override
   Future<void> setChatAllowed(bool value) async => chatAllowedSet = value;
+  bool? showPresenceSet;
+  @override
+  Future<void> setShowPresence(bool value) async => showPresenceSet = value;
   ProfileUpdate? lastUpdate;
   bool avatarSent = false;
   NotificationPreferences prefs = const NotificationPreferences(mutedTypes: {'COMMUNITY_POST'});
@@ -1279,8 +1282,15 @@ class FakeChatRepository implements ChatRepository {
       [const ChatContact(id: 's3', name: 'Kavya Raman', subtitle: 'Designer')];
 
   @override
-  Future<List<ChatContact>> suggestions() async =>
+  Future<List<ChatContact>> suggestions({int limit = 12}) async =>
       [const ChatContact(id: 's4', name: 'Meena', sharedCommunities: 2, online: true)];
+
+  final forwarded = <(String, List<String>)>[];
+  @override
+  Future<List<ForwardResult>> forward(String messageId, List<String> conversationIds) async {
+    forwarded.add((messageId, conversationIds));
+    return [for (final id in conversationIds) ForwardResult(conversationId: id, status: 'sent')];
+  }
 
   @override
   Future<ChatMessage> send(String conversationId, String text, {String? reelId, ChatAttachment? attachment, String? clientId}) async {

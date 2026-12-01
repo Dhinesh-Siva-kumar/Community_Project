@@ -32,6 +32,13 @@
     </div>
   </app-profile-info-card>
 
+  <app-profile-info-card [title]="'user.profile.showPresence.title' | translate" icon="bi-circle-fill" [showEdit]="false">
+    <div class="ntf-prefs-digest">
+      <app-toggle [ngModel]="selfShowPresence()" (ngModelChange)="toggleSelfShowPresence()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.showPresence.label' | translate"></app-toggle>
+      <div><span class="ntf-prefs-digest-title">{{ 'user.profile.showPresence.label' | translate }}</span><span class="ntf-prefs-digest-sub">{{ (selfShowPresence() ? 'user.profile.showPresence.onHint' : 'user.profile.showPresence.offHint') | translate }}</span></div>
+    </div>
+  </app-profile-info-card>
+
   <app-profile-info-card [title]="'user.profile.privateAccount.title' | translate" icon="bi-shield-lock" [showEdit]="false">
     <div class="ntf-prefs-digest">
       <app-toggle [ngModel]="selfPrivateAccount()" (ngModelChange)="togglePrivateAccount()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.privateAccount.label' | translate"></app-toggle>

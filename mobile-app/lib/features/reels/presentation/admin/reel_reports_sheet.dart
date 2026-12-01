@@ -6,7 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../admin_tools/data/admin_reports_repository.dart';
-import '../../../admin_tools/presentation/admin_reports_screen.dart' show reportReasonLabel, reportStatusLabel;
+import '../../../admin_tools/presentation/admin_reports_screen.dart' show adminPendingReportsProvider, reportReasonLabel, reportStatusLabel;
 import '../../data/admin_reels_repository.dart';
 import '../../domain/reel.dart';
 import 'admin_reels_screen.dart';

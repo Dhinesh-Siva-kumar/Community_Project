@@ -161,7 +161,7 @@
               </ul>
               @let ps = platformStats.stats();
               @if (ps) {
-                <div class="bc-stat"><i class="bi bi-people-fill"></i><b>{{ ps.members | number }}</b> members across Tamilya communities</div>
+                <div class="bc-stat"><i class="bi bi-people-fill"></i><b>{{ ps.members | number }}</b> {{ 'landing.bc_stat_members_suffix' | translate }}</div>
               }
             }
 
@@ -185,13 +185,13 @@
                       </div>
                       <div class="st-count">
                         <b>{{ sc.students | number }}</b>
-                        <small>{{ sc.students === 1 ? 'student' : 'students' }} already connecting</small>
+                        <small>{{ (sc.students === 1 ? 'landing.sc_count_student_singular' : 'landing.sc_count_student_plural') | translate }} {{ 'landing.sc_showcase_connecting' | translate }}</small>
                       </div>
                     </div>
                     <ul class="st-stats">
-                      @if (sc.countries) { <li><i class="bi bi-globe2"></i><b>{{ sc.countries | number }}</b> {{ sc.countries === 1 ? 'country' : 'countries' }}</li> }
-                      @if (sc.universities) { <li><i class="bi bi-bank2"></i><b>{{ sc.universities | number }}</b> {{ sc.universities === 1 ? 'university' : 'universities' }}</li> }
-                      @if (sc.mentors) { <li><i class="bi bi-patch-check-fill"></i><b>{{ sc.mentors | number }}</b> verified {{ sc.mentors === 1 ? 'mentor' : 'mentors' }}</li> }
+                      @if (sc.countries) { <li><i class="bi bi-globe2"></i><b>{{ sc.countries | number }}</b> {{ (sc.countries === 1 ? 'landing.sc_count_country_singular' : 'landing.sc_count_country_plural') | translate }}</li> }
+                      @if (sc.universities) { <li><i class="bi bi-bank2"></i><b>{{ sc.universities | number }}</b> {{ (sc.universities === 1 ? 'landing.sc_count_university_singular' : 'landing.sc_count_university_plural') | translate }}</li> }
+                      @if (sc.mentors) { <li><i class="bi bi-patch-check-fill"></i><b>{{ sc.mentors | number }}</b> {{ (sc.mentors === 1 ? 'landing.sc_count_mentor_singular' : 'landing.sc_count_mentor_plural') | translate }}</li> }
                     </ul>
                   }
 
@@ -259,8 +259,8 @@
                     <a class="bc-row bc-comm" [routerLink]="m.link" [style.--rimg]="row.image ? 'url(' + (row.image | imageUrl) + ')' : null">
                       <div class="bc-in">
                         <span class="bc-av">
-                          @if (row.image) { <img [src]="row.image | imageUrl" alt="" loading="lazy" /> }
-                          @else { {{ row.title.charAt(0) }} }
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { {{ initialFor(row.title) }} }
                         </span>
                         <div class="bc-rt">
                           <b>{{ row.title }}</b>
@@ -278,13 +278,13 @@
                     @for (row of previewsFor(m.key); track row.id) {
                       <a class="jb-row" [routerLink]="m.link">
                         <span class="jb-logo">
-                          @if (row.image) { <img [src]="row.image | imageUrl" alt="" loading="lazy" /> }
-                          @else { <i class="bi bi-briefcase-fill"></i> }
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { <span class="jb-logo-initial">{{ initialFor(row.title) }}</span> }
                         </span>
                         <div class="jb-main">
                           <div class="jb-head">
                             <b class="jb-title">{{ row.title }}</b>
-                            @if (row.flag) { <span class="jb-flag" [class.jb-flag--hot]="row.flag === 'Closing soon'">{{ row.flag }}</span> }
+                            @if (row.flag) { <span class="jb-flag" [class.jb-flag--hot]="row.flagHot">{{ row.flag }}</span> }
                           </div>
                           <small class="jb-co">
                             @if (row.subtitle) { <span>{{ row.subtitle }}</span> }
@@ -316,8 +316,8 @@
                       <a class="bz-tile" [routerLink]="m.link">
                         <span class="bz-band" aria-hidden="true" [style.--bzimg]="row.image ? 'url(' + (row.image | imageUrl) + ')' : null"></span>
                         <span class="bz-logo">
-                          @if (row.image) { <img [src]="row.image | imageUrl" alt="" loading="lazy" /> }
-                          @else { <i class="bi bi-shop"></i> }
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { <span class="bz-logo-initial">{{ initialFor(row.title) }}</span> }
                         </span>
                         <b class="bz-name">{{ row.title }}</b>
                         @if (row.subtitle) {
@@ -530,7 +530,7 @@
         </span>
         <span class="allc-text">
           <span class="allc-line1">{{ 'landing.country_cta' | translate }}</span>
-          <span class="allc-line2">{{ 'landing.country_sub' | translate }}</span>
+          <span class="allc-line2">{{ 'landing.country_cta_sub' | translate }}</span>
         </span>
         <span class="allc-arrow"><i class="bi bi-arrow-right"></i></span>
       </a>
@@ -662,8 +662,8 @@
                 <span class="ab-mock-side-ic"><i class="bi bi-life-preserver"></i></span>
               </nav>
               <div class="ab-mock-main">
-                <p class="ab-mock-greet">Vanakkam <span class="ab-mock-wave">👋</span></p>
-                <p class="ab-mock-greet-sub">A global space for Tamils, everywhere.</p>
+                <p class="ab-mock-greet">{{ 'landing.about_mock_greeting' | translate }} <span class="ab-mock-wave">👋</span></p>
+                <p class="ab-mock-greet-sub">{{ 'landing.about_mock_greeting_sub' | translate }}</p>
                 <div class="ab-mock-map">
                   <img class="ab-mock-map-img" src="/assets/landing/why/bento/world-map.png" alt="" />
                   <!-- Endpoints match .ab-mock-node--1..6's percentage positions
@@ -999,14 +999,14 @@
             </button>
           </div>
         } @else {
-          <form (ngSubmit)="submitContact()" #contactForm="ngForm" novalidate>
+          <form (ngSubmit)="submitContact(contactForm)" #contactForm="ngForm" novalidate>
             <div class="lp-form-row">
               <div class="lp-form-group">
                 <label class="lp-form-label">{{ 'landing.contact_first_name' | translate }}</label>
                 <input
                   type="text"
                   class="lp-form-control"
-                  placeholder="Dinesh"
+                  placeholder="First name"
                   [(ngModel)]="contact.firstName"
                   name="firstName"
                   required
@@ -1021,7 +1021,7 @@
                 <input
                   type="text"
                   class="lp-form-control"
-                  placeholder="Moorthy"
+                  placeholder="Last name"
                   [(ngModel)]="contact.lastName"
                   name="lastName"
                   required
@@ -1038,7 +1038,7 @@
               <input
                 type="email"
                 class="lp-form-control"
-                placeholder="dineshmoorthy&#64;tamilya.uk"
+                placeholder="you&#64;example.com"
                 [(ngModel)]="contact.email"
                 name="email"
                 required
@@ -1086,7 +1086,7 @@
             <button
               type="submit"
               class="lp-btn lp-btn-neon lp-btn-lg lp-btn-full lp-btn-submit"
-              [disabled]="contactForm.invalid || contactSubmitting()">
+              [disabled]="contactSubmitting()">
               <i class="bi bi-send-fill"></i> {{ 'landing.contact_send_message_btn' | translate }}
             </button>
           </form>

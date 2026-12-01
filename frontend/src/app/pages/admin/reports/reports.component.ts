@@ -158,7 +158,7 @@ export class AdminReportsComponent implements OnInit, OnDestroy {
     if (!base) return;
     // Reels open directly to this reel's own card with its reports drawer.
     if (report.targetType === 'REEL') {
-      this.router.navigate([base], { queryParams: { reel: report.targetId } });
+      this.router.navigate([base], { queryParams: { reel: report.targetId, reports: 1 } });
       return;
     }
     this.router.navigate([base, report.targetId]);

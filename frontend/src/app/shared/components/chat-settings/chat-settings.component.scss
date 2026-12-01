@@ -1,0 +1,135 @@
+@use '../../../../assets/styles/index' as *;
+
+:host { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+
+.cs { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+
+.cs__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid $color-border;
+
+  h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: $color-text-primary; }
+}
+
+.cs__back {
+  border: 0;
+  background: none;
+  color: $color-text-body;
+  width: 36px;
+  height: 36px;
+  border-radius: $radius-full;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover { background: $color-bg-hover-light; }
+  &:focus-visible { outline: 2px solid $color-primary-dark; outline-offset: 1px; }
+}
+
+.cs__body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; max-width: 640px; width: 100%; margin: 0 auto; }
+
+.cs__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+  margin: 18px 4px 8px;
+}
+
+.cs__card {
+  background: $color-bg-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: 4px 14px;
+}
+
+.cs__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  width: 100%;
+
+  & + & { border-top: 1px solid $color-border; }
+
+  &--link {
+    border: 0;
+    background: none;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid $color-primary-dark; outline-offset: 2px; border-radius: $radius-md; }
+  }
+}
+
+.cs__icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-full;
+  background: $color-primary-lighter;
+  color: $color-primary-darker;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &--dot { color: $color-success; font-size: 11px; }
+}
+
+.cs__av {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-full;
+  overflow: hidden;
+  background: $color-primary-light;
+  color: $color-primary-darker;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.cs__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs__title { font-size: 14px; font-weight: 600; color: $color-text-primary; }
+.cs__sub { font-size: 12px; color: $color-text-muted; overflow-wrap: anywhere; }
+
+.cs__hint { margin: 0; padding: 10px 0 12px; font-size: 12px; color: $color-text-muted; }
+.cs__row + .cs__hint { border-top: 1px solid $color-border; }
+
+.cs__badge {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: $radius-full;
+  background: $color-primary;
+  color: $color-on-primary;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cs__chev { color: $color-text-muted; }
+
+.cs__btn {
+  flex-shrink: 0;
+  border: 1px solid $color-border;
+  background: none;
+  color: $color-text-body;
+  border-radius: $radius-full;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { border-color: $color-primary-dark; color: $color-primary-darker; }
+  &:disabled { opacity: .6; cursor: default; }
+}

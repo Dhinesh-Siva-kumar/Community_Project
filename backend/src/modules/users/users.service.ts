@@ -62,6 +62,7 @@ interface UserRow {
   is_blocked: boolean;
   is_active: boolean;
   chat_allowed: boolean;
+  show_presence: boolean;
   is_private: boolean;
   profile_completion: number;
   last_active_at?: Date | null;
@@ -114,6 +115,7 @@ function toClientUser(user: UserRow) {
     isBlocked:            user.is_blocked,
     isActive:             user.is_active,
     chatAllowed:          user.chat_allowed !== false,
+    showPresence:         user.show_presence !== false,
     isPrivate:            !!user.is_private,
     // Derived from the live row, not the stored column (see profile-completion.ts).
     profileCompletion:    calculateProfileCompletion(user),
@@ -394,8 +396,27 @@ export async function searchMembers(options: SearchMembersOptions) {
   applyMemberFilters(query, options);
   applyMemberFilters(countQuery, options);
 
+  // With a search term, rank exact match > prefix match > word-start match > plain
+  // contains (the base filter already guarantees every row is at least a "contains"
+  // match) before falling back to alphabetical; no search term keeps the old plain
+  // alphabetical order since there's no match quality to rank by.
+  if (options.search) {
+    const esc = escapeLike(options.search);
+    query.orderByRaw(
+      `CASE
+        WHEN LOWER(u.display_name) = LOWER(?) OR LOWER(u.user_name) = LOWER(?) THEN 0
+        WHEN u.display_name ILIKE ? OR u.user_name ILIKE ? THEN 1
+        WHEN u.display_name ILIKE ? OR u.user_name ILIKE ? THEN 2
+        ELSE 3
+      END ASC, u.display_name ASC`,
+      [options.search, options.search, `${esc}%`, `${esc}%`, `% ${esc}%`, `% ${esc}%`],
+    );
+  } else {
+    query.orderBy('u.display_name', 'asc');
+  }
+
   const [rows, [{ total }]] = await Promise.all([
-    query.orderBy('u.display_name', 'asc').limit(limit).offset(offset),
+    query.limit(limit).offset(offset),
     countQuery,
   ]);
 
@@ -513,12 +534,20 @@ export async function getMember(id: string, viewer: ProfileViewer) {
   };
 }
 
-/** Turns "accept chats" on/off for the caller. Off hides them from member search/suggestions and blocks new messages. */
-export async function setChatAllowed(userId: string, chatAllowed: boolean) {
-  const n = await db('users').where({ id: userId }).update({ chat_allowed: chatAllowed });
-  if (!n) throw new AppError(404, 'User not found', 'USER_NOT_FOUND');
-  suggestionCache.clear();
-  return { chatAllowed };
+/**
+ * Settings > Chat. `chatAllowed` off hides the caller from member search/suggestions and blocks new
+ * messages. `showPresence` off hides their online/last-seen from others and — reciprocally — hides
+ * everyone else's from them (see chat.service.ts's summariseMany/broadcastPresence).
+ */
+export async function updateChatSettings(userId: string, updates: { chatAllowed?: boolean; showPresence?: boolean }) {
+  const patch: Record<string, boolean> = {};
+  if (updates.chatAllowed !== undefined) patch['chat_allowed'] = updates.chatAllowed;
+  if (updates.showPresence !== undefined) patch['show_presence'] = updates.showPresence;
+  const [row] = await db('users').where({ id: userId }).update(patch).returning(['chat_allowed', 'show_presence']) as
+    Array<{ chat_allowed: boolean; show_presence: boolean }>;
+  if (!row) throw new AppError(404, 'User not found', 'USER_NOT_FOUND');
+  if (updates.chatAllowed !== undefined) suggestionCache.clear();
+  return { chatAllowed: row.chat_allowed !== false, showPresence: row.show_presence !== false };
 }
 
 /** Communities a member belongs to, limited to those the viewer may see. */

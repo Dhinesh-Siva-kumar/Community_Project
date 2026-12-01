@@ -6,7 +6,7 @@ import { UserService, AdminCreateUserPayload } from '../../../../../core/service
 import { AuthService } from '../../../../../core/services/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { SearchableSelectComponent, SelectOption } from '../../../../../shared/components/searchable-select/searchable-select.component';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../../../../shared/directives/scroll-lock.directive';
 
 /** Upper, lower, digit and special character (Tamil letters count for both cases). */
@@ -41,6 +41,7 @@ export class AddUserDrawerComponent implements OnInit {
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private toast       = inject(ToastService);
+  private translate   = inject(TranslateService);
 
   form!: FormGroup;
   submitting    = signal(false);
@@ -55,6 +56,11 @@ export class AddUserDrawerComponent implements OnInit {
   countryOptions  = computed<SelectOption[]>(() =>
     this.countries().map((c) => ({ value: c.id, label: c.name }))
   );
+
+  roleOptions = computed<SelectOption[]>(() => [
+    { value: 'USER', label: this.translate.instant('admin.addUser.roleUser') },
+    { value: 'ADMIN', label: this.translate.instant('admin.addUser.roleAdmin') },
+  ]);
 
   // Only a super admin may grant the ADMIN role when creating a user —
   // mirrors the backend check in users.service.ts::adminCreateUser.

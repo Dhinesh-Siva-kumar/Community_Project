@@ -41,8 +41,7 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
 
 export async function setChatSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { chatAllowed } = ChatSettingsDto.parse(req.body);
-    res.json(await usersService.setChatAllowed(req.user!.sub, chatAllowed));
+    res.json(await usersService.updateChatSettings(req.user!.sub, ChatSettingsDto.parse(req.body)));
   } catch (e) { next(e); }
 }
 

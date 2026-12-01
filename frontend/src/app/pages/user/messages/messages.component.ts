@@ -12,6 +12,7 @@ import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ChatConversation, ChatMessage, MemberPreview, MemberProfile, MemberSuggestion } from '../../../core/models';
 import { ChatThreadComponent } from '../../../shared/components/chat-thread/chat-thread.component';
+import { ChatSettingsComponent } from '../../../shared/components/chat-settings/chat-settings.component';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 
 type Filter = 'all' | 'unread' | 'online' | 'requests';
@@ -29,7 +30,7 @@ const FILTER_MIN_ROWS = 12;
   selector: 'app-messages',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, ChatThreadComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, ImageUrlPipe, ChatThreadComponent, ChatSettingsComponent],
   templateUrl: './messages.component.html',
   styleUrls: ['./messages.component.scss'],
 })
@@ -50,6 +51,8 @@ export class MessagesComponent {
   private base: string = this.route.snapshot.data['base'] ?? '/user/messages';
 
   conversationId = signal<string | null>(this.route.snapshot.paramMap.get('conversationId'));
+  /** Chat settings panel (`?settings=1`, so it can be linked to and closed with Back). */
+  settingsOpen = signal(this.route.snapshot.queryParamMap.get('settings') === '1');
   /** A conversation opened from search / suggestions that is still empty, so not in the inbox list yet. */
   private extraConversation = signal<ChatConversation | null>(null);
 
@@ -103,6 +106,7 @@ export class MessagesComponent {
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((p) => this.conversationId.set(p.get('conversationId')));
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => this.settingsOpen.set(q.get('settings') === '1'));
 
     this.chat.listConversations().pipe(finalize(() => this.loadingList.set(false))).subscribe({ error: () => {} });
     this.chat.refreshUnread().subscribe({ error: () => {} });
@@ -180,6 +184,21 @@ export class MessagesComponent {
 
   closeConversation(): void {
     this.router.navigate([this.base]);
+  }
+
+  openSettings(): void {
+    this.router.navigate([this.base], { queryParams: { settings: 1 } });
+  }
+
+  closeSettings(): void {
+    this.router.navigate([this.base]);
+  }
+
+  /** "Message requests" in settings: back to the inbox, filtered to requests. */
+  showRequests(): void {
+    this.filter.set('requests');
+    this.clearQuery();
+    this.closeSettings();
   }
 
   /** Opens the existing one-to-one conversation with `userId`, or creates it (the backend never duplicates a pair). */

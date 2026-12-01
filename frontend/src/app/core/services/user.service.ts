@@ -63,8 +63,12 @@ export class UserService {
      return this.api.put<User>('/users/profile', data);
    }
 
-  setChatAllowed(chatAllowed: boolean): Observable<{ chatAllowed: boolean }> {
-    return this.api.put<{ chatAllowed: boolean }>('/users/chat-settings', { chatAllowed });
+  setChatAllowed(chatAllowed: boolean): Observable<{ chatAllowed: boolean; showPresence: boolean }> {
+    return this.api.put<{ chatAllowed: boolean; showPresence: boolean }>('/users/chat-settings', { chatAllowed });
+  }
+
+  setShowPresence(showPresence: boolean): Observable<{ chatAllowed: boolean; showPresence: boolean }> {
+    return this.api.put<{ chatAllowed: boolean; showPresence: boolean }>('/users/chat-settings', { showPresence });
   }
 
   getDashboardStats(): Observable<DashboardStats> {

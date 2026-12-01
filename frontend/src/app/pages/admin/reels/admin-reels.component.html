@@ -100,13 +100,10 @@
           <i class="bi bi-search" aria-hidden="true"></i>
           <input type="search" [value]="search()" (input)="onSearch($any($event.target).value)" [placeholder]="'admin.reels.filter.search' | translate" [attr.aria-label]="'admin.reels.filter.search' | translate" />
         </div>
-        <div class="adr__select-wrap">
-          <i class="bi bi-funnel" aria-hidden="true"></i>
-          <select class="adr__select" [ngModel]="categoryId() ?? ''" (ngModelChange)="onCategory($event)" [attr.aria-label]="'admin.reels.filter.category' | translate">
-            <option value="">{{ 'admin.reels.filter.allCategories' | translate }}</option>
-            @for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }
-          </select>
-        </div>
+        <app-searchable-select class="adr__select-wrap"
+          [ngModel]="categoryId() ?? ''" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onCategory($any($event))"
+          [options]="categoryOptions()" [placeholder]="'admin.reels.filter.category' | translate">
+        </app-searchable-select>
         <button type="button" class="adr__toggle" [class.is-active]="reportedOnly()" (click)="toggleReported()" [attr.aria-pressed]="reportedOnly()">
           <i class="bi" [class.bi-flag-fill]="reportedOnly()" [class.bi-flag]="!reportedOnly()" aria-hidden="true"></i> {{ 'admin.reels.filter.reported' | translate }}
         </button>
@@ -170,7 +167,7 @@
             </div>
 
             <div class="adr__body">
-              <div class="adr__who">
+              <a class="adr__who" routerLink="/admin/user-management" [queryParams]="{ userId: reel.user.id }">
                 @if (reel.user.avatar) {
                   <img class="adr__avatar" [src]="reel.user.avatar | imageUrl" alt="" loading="lazy" />
                 } @else {
@@ -180,7 +177,7 @@
                   <strong>{{ name(reel) }}</strong>
                   <small>{{ reel.createdAt | localizedDate: 'medium' }}</small>
                 </span>
-              </div>
+              </a>
 
               <div class="adr__badges">
                 <span class="adr__badge"><i class="bi" [class.bi-globe2]="reel.visibility === 'PUBLIC'" [class.bi-lock]="reel.visibility !== 'PUBLIC'" aria-hidden="true"></i> {{ ('user.reels.visibility.' + reel.visibility) | translate }}</span>
