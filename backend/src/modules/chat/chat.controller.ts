@@ -14,6 +14,7 @@ import {
   verifyChatMediaToken,
 } from '../../services/chat-storage.service';
 import { storage } from '../../services/storage';
+import { env } from '../../config/env';
 import {
   StartConversationDto,
   SendMessageDto,
@@ -35,6 +36,11 @@ function decodeUploadName(name: string): string {
 }
 
 const convId = (req: Request): string => ConversationIdDto.parse(req.params['id']);
+
+/** Always answers, even with chat switched off: this is how the clients learn whether to show chat at all. */
+export function getConfig(_req: Request, res: Response): void {
+  res.json({ enabled: env.CHAT_ENABLED });
+}
 
 export async function listConversations(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {

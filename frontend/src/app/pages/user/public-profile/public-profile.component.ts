@@ -7,6 +7,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, Subscription, combineLatest, of } from 'rxjs';
 import { map, finalize } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
+import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { ChatService } from '../../../core/services/chat.service';
 import { PostService } from '../../../core/services/post.service';
 import { ShareService } from '../../../core/services/share.service';
@@ -108,6 +109,7 @@ export class PublicProfileComponent {
   private destroyRef = inject(DestroyRef);
   protected auth = inject(AuthService);
   private chat = inject(ChatService);
+  flags = inject(FeatureFlagsService);
   private users = inject(UserService);
   private posts = inject(PostService);
   private share = inject(ShareService);

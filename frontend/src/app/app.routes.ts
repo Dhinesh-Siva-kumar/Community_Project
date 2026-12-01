@@ -3,6 +3,7 @@ import { Router, Routes, UrlMatcher } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { userGuard } from './core/guards/user.guard';
+import { chatEnabledGuard } from './core/guards/chat-enabled.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { noAdminGuard } from './core/guards/no-admin.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
@@ -127,6 +128,7 @@ export const routes: Routes = [
       // other way round from a search.
       {
         matcher: messagesMatcher,
+        canActivate: [chatEnabledGuard],
         data: { base: '/admin/messages' },
         loadComponent: () =>
           import('./pages/user/messages/messages.component').then(
@@ -401,7 +403,7 @@ export const routes: Routes = [
       },
       {
         matcher: messagesMatcher,
-        canActivate: [userGuard],
+        canActivate: [userGuard, chatEnabledGuard],
         loadComponent: () =>
           import('./pages/user/messages/messages.component').then(
             (m) => m.MessagesComponent
@@ -467,7 +469,7 @@ export const routes: Routes = [
   },
 
   // Short alias for the messaging hub.
-  { path: 'messages', redirectTo: '/user/messages', pathMatch: 'full' },
+  { path: 'messages', redirectTo: '/user/messages', pathMatch: 'full' }, // the target is guarded by chatEnabledGuard
   { path: 'messages/:conversationId', redirectTo: '/user/messages/:conversationId' },
 
   // Public profile of any member (and your own): /profile/:userId — same shell as the user pages.

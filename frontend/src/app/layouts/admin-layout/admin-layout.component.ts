@@ -6,6 +6,7 @@ import { filter, map } from 'rxjs/operators';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ChatService } from '../../core/services/chat.service';
+import { FeatureFlagsService } from '../../core/services/feature-flags.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { PostService } from '../../core/services/post.service';
 import { CommunityService } from '../../core/services/community.service';
@@ -114,7 +115,10 @@ export class AdminLayoutComponent {
     { label: 'nav.events',         icon: 'bi-calendar-event', route: '/admin/events'                                                },
     { label: 'nav.students',       icon: 'bi-mortarboard',    route: '/admin/students'                                              },
     { label: 'nav.reels',          icon: 'bi-camera-reels',   route: '/admin/reels'                                                 },
-    { label: 'nav.messages',       icon: 'bi-chat-dots',      route: '/admin/messages'                                              },
+    // Messages is listed only while chat is switched on (CHAT_ENABLED on the server).
+    ...(inject(FeatureFlagsService).chatEnabled()
+      ? [{ label: 'nav.messages',       icon: 'bi-chat-dots',      route: '/admin/messages'                                              }]
+      : []),
     { label: 'nav.userManagement', icon: 'bi-person-gear',    route: '/admin/user-management', sectionLabel: 'nav.section.admin'    },
     { label: 'nav.approval',       icon: 'bi-patch-check',    route: '/admin/approval'                                              },
     { label: 'nav.reports',        icon: 'bi-flag',           route: '/admin/reports'                                               },

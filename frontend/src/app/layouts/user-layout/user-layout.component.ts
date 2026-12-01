@@ -8,6 +8,7 @@ import { AuthPromptService } from '../../core/services/auth-prompt.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ChatService } from '../../core/services/chat.service';
+import { FeatureFlagsService } from '../../core/services/feature-flags.service';
 import { ReelService } from '../../core/services/reel.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
@@ -60,6 +61,7 @@ export class UserLayoutComponent {
   private layoutService = inject(LayoutService);
   private router = inject(Router);
   chat = inject(ChatService);
+  flags = inject(FeatureFlagsService);
   private reelService = inject(ReelService);
   /** Full-bleed mode requested by the current page (see LayoutService.immersive). */
   immersive = this.layoutService.immersive;
@@ -102,7 +104,7 @@ export class UserLayoutComponent {
   // since /user/profile is a guarded route a guest can't reach anyway.
   navItems = computed<NavItem[]>(() => [
     { label: 'nav.home',      icon: 'bi-house-door',     route: '/home',           sectionLabel: 'nav.section.main'    },
-    ...(this.authService.isAuthenticated()
+    ...(this.authService.isAuthenticated() && this.flags.chatEnabled()
       ? [{ label: 'nav.messages', icon: 'bi-chat-dots', route: '/user/messages', count: this.chat.unreadCount() } as NavItem]
       : []),
     { label: 'nav.community', icon: 'bi-people',         route: '/user/community', sectionLabel: 'nav.section.explore' },

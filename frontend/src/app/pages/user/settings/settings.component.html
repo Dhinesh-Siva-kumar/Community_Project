@@ -25,6 +25,7 @@
     }
   </app-profile-info-card>
 
+  @if (flags.chatEnabled()) {
   <app-profile-info-card [title]="'user.profile.chatAllowed.title' | translate" icon="bi-chat-dots" [showEdit]="false">
     <div class="ntf-prefs-digest">
       <app-toggle [ngModel]="selfChatAllowed()" (ngModelChange)="toggleSelfChatAllowed()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.chatAllowed.label' | translate"></app-toggle>
@@ -38,6 +39,7 @@
       <div><span class="ntf-prefs-digest-title">{{ 'user.profile.showPresence.label' | translate }}</span><span class="ntf-prefs-digest-sub">{{ (selfShowPresence() ? 'user.profile.showPresence.onHint' : 'user.profile.showPresence.offHint') | translate }}</span></div>
     </div>
   </app-profile-info-card>
+  }
 
   <app-profile-info-card [title]="'user.profile.privateAccount.title' | translate" icon="bi-shield-lock" [showEdit]="false">
     <div class="ntf-prefs-digest">

@@ -16,6 +16,7 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/chat/data/chat_repository.dart' show chatEnabledProvider;
 import '../../features/chat/presentation/chat_screens.dart';
 import '../../features/community/domain/entities/community.dart';
 import '../../features/community/presentation/screens/community_detail_screen.dart';
@@ -213,6 +214,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     })
     ..onDispose(authListenable.dispose);
 
+  // Chat pages (inbox, threads, community chat) redirect to the landing page while chat is switched off on
+  // the server (CHAT_ENABLED); nothing is removed, so a deep link works again once it is turned on.
+  String? chatOff(BuildContext _, GoRouterState _) => (ref.read(chatEnabledProvider).value ?? false) ? null : AppRoutes.home;
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: authListenable,
@@ -254,6 +259,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'chat',
+            redirect: chatOff,
             builder: (_, state) =>
                 CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
           ),
@@ -269,6 +275,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'chat',
+            redirect: chatOff,
             builder: (_, state) =>
                 CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
           ),
@@ -321,6 +328,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // header — the same split the web shell now makes on phones.
       GoRoute(
         path: AppRoutes.messages,
+        redirect: chatOff,
         builder: (_, _) => _more(NavConfig.user, const MessagesScreen()),
         routes: [
           GoRoute(
@@ -334,6 +342,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // path, the global redirect already admits admins and turns members away.
       GoRoute(
         path: AppRoutes.adminMessages,
+        redirect: chatOff,
         builder: (_, _) => _more(NavConfig.admin, const MessagesScreen(basePath: AppRoutes.adminMessages)),
         routes: [
           GoRoute(

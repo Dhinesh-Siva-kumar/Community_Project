@@ -1090,6 +1090,29 @@ test('community chat: replies, mentions, idempotent clientId, edit and moderated
   assert.equal(removed.json['deletedByModerator'], true);
 });
 
+test('with CHAT_ENABLED off, chat routes answer 404, /config still answers, and chat notifications are hidden', async () => {
+  const { env } = await import('../src/config/env');
+  const user = await mkUser('chatflag');
+  const saved = env.CHAT_ENABLED;
+  try {
+    env.CHAT_ENABLED = false;
+    assert.equal((await api('GET', '/chat/conversations', user.token)).status, 404);
+    assert.equal((await api('GET', '/chat/unread-count', user.token)).status, 404);
+    assert.equal((await api('GET', '/community-chat/unread-count', user.token)).status, 404);
+    const config = await api('GET', '/chat/config');
+    assert.equal(config.status, 200);
+    assert.equal(config.json['enabled'], false);
+
+    await db('notifications').insert({ user_id: user.id, type: 'CHAT_MESSAGE', message: 'hidden', is_read: false });
+    assert.equal(((await api('GET', '/notifications/unread-count', user.token)).json as { count: number }).count, 0);
+    env.CHAT_ENABLED = true;
+    assert.equal((await api('GET', '/chat/conversations', user.token)).status, 200);
+    assert.equal(((await api('GET', '/notifications/unread-count', user.token)).json as { count: number }).count, 1);
+  } finally {
+    env.CHAT_ENABLED = saved;
+  }
+});
+
 test('community chat: unread counts, read cursor, seen-by and mute', async () => {
   await freshApiBudget();
   const owner = await mkUser('cc3owner');

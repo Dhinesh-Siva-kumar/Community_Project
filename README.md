@@ -131,6 +131,7 @@ GOOGLE_CLIENT_ID=
 | `APP_URL`               | no       | Public backend URL                                          |
 | `FRONTEND_URL`          | no       | Frontend URL used in links/redirects                        |
 | `UPLOADS_PATH`          | no       | Directory for uploaded files (default `uploads`). With R2 it still anchors the sibling `private-uploads/` and `tmp-uploads/` folders |
+| `CHAT_ENABLED`          | no (off)  | `true` shows one-to-one and community group chat; otherwise chat is hidden in the web and mobile apps and its API answers 404 (nothing is deleted) |
 | `STORAGE_DRIVER`        | no (local)| Where files are stored: `local` or `r2` (see [File Storage](#file-storage-local-disk-or-cloudflare-r2)) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | with `r2` | Cloudflare R2 credentials, the two buckets and the public bucket's custom domain (also needed by `npm run storage:migrate`) |
 | `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` | no | Purge Cloudflare's cache when a public file is deleted or hidden |

@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { FeatureFlagsService } from './feature-flags.service';
 import { ApiService } from './api.service';
 import {
   StudentConnectConfig,
@@ -119,12 +120,13 @@ export interface StudentSearchResponse extends PaginatedResponse<StudentDirector
 export class StudentConnectService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
+  private flags = inject(FeatureFlagsService);
 
   /** Which concept (Contact Sharing vs In-App Chat, see STUDENT_CONNECT_SPEC.md
    * §2) the backend currently has active — fetched once and read via the
    * computed signals below everywhere the UI needs to branch. */
   private config = signal<StudentConnectConfig | null>(null);
-  chatEnabled = computed(() => this.config()?.chatEnabled ?? false);
+  chatEnabled = computed(() => (this.config()?.chatEnabled ?? false) && this.flags.chatEnabled());
   paidMentoringSelectable = computed(() => this.config()?.paidMentoringSelectable ?? false);
   /** Category → guidance-area keys (server-driven); empty until config loads. */
   guidanceAreaGroups = computed(() => Object.entries(this.config()?.guidanceAreaGroups ?? {})

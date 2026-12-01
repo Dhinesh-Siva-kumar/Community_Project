@@ -379,6 +379,9 @@ abstract interface class ChatRepository {
 
   Future<int> unreadCount();
 
+  /// `GET /chat/config`: whether the server has chat switched on (CHAT_ENABLED). Public; always answers.
+  Future<bool> isEnabled();
+
   Future<void> registerDevice(String token, String platform);
 
   Future<void> unregisterDevice(String token);
@@ -575,6 +578,12 @@ class ChatRepositoryImpl implements ChatRepository {
       });
 
   @override
+  Future<bool> isEnabled() => guardApi(() async {
+        final res = await _dio.get<Object?>('$_base/config');
+        return jsonObject(res.data)['enabled'] == true;
+      });
+
+  @override
   Future<int> unreadCount() => guardApi(() async {
         final res = await _dio.get<Object?>('$_base/unread-count');
         return (jsonObject(res.data)['count'] as num?)?.toInt() ?? 0;
@@ -592,3 +601,7 @@ class ChatRepositoryImpl implements ChatRepository {
 }
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) => ChatRepositoryImpl(ref.watch(dioProvider)));
+
+/// Whether chat (one-to-one and community group chat) is switched on server-side. Everything chat related
+/// stays hidden until this is true (`chatEnabledProvider).value ?? false`), so an unreachable server hides it.
+final chatEnabledProvider = FutureProvider<bool>((ref) => ref.watch(chatRepositoryProvider).isEnabled());

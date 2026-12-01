@@ -1,3 +1,4 @@
+import { FeatureFlagsService } from './core/services/feature-flags.service';
 import { ApplicationConfig, provideAppInitializer, provideZoneChangeDetection, inject } from '@angular/core';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -38,5 +39,7 @@ export const appConfig: ApplicationConfig = {
     // so `translate.instant()` is safe to call from TypeScript (ToastService,
     // option arrays, validation messages) from the very first paint.
     provideAppInitializer(() => inject(LanguageService).init()),
+    // Which features the server has switched on (chat). Fails closed: unreachable = hidden.
+    provideAppInitializer(() => inject(FeatureFlagsService).load()),
   ],
 };
