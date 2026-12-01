@@ -2,8 +2,8 @@ import type { Knex } from 'knex';
 import { z } from 'zod';
 
 /**
- * Usernames and emails are unique case-insensitively (migration 20240111 adds
- * unique indexes on LOWER(user_name) / LOWER(email)). Every lookup by either
+ * Usernames and emails are matched case-insensitively (no unique index: existing
+ * case-variant duplicates in production prevent one). Every lookup by either
  * must go through these helpers so "Jeevitha" and "jeevitha" are the same
  * account everywhere: registration, login, availability checks, admin create.
  */

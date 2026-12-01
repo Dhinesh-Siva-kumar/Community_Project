@@ -20,7 +20,7 @@ This answers the 8 groups of findings from the QA team. For each item it says wh
 **Case-insensitive, unique usernames — changed.**
 - Usernames and emails are now unique regardless of letter case: `jeevitha` and `Jeevitha` are the same account. This applies to registration, admin creation, Google sign-up, profile edits and the "username available" check.
 - Login and password recovery also accept any letter case.
-- The database enforces this with unique indexes on `LOWER(user_name)` and `LOWER(email)` (migration `20240111_case_insensitive_identity`).
+- The app checks this on sign-up and login with `LOWER(...)` lookups (there is no unique index in the database yet).
 - **Action needed on staging:** QA reported that case-variant duplicates already exist (e.g. jeevitha/Jeevitha, samuvel/Samuvel). The migration does not rename anyone automatically, because that would silently change someone's login. When it finds duplicates it stops and lists the conflicting accounts. Rename or deactivate the extra accounts in the admin console, then run `npm run migrate` again.
 - Username rule, now the same everywhere: 3–20 characters, letters (including Tamil), numbers and `_`.
 - Also fixed: the "username taken" indicator in the Add user form always said "available". It now reports taken names correctly.
