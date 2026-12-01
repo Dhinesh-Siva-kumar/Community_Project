@@ -58,7 +58,7 @@
               @if (log.actor) {
                 <div class="al-item__actor">
                   @if (log.actor.avatar) {
-                    <img [src]="log.actor.avatar" class="al-item__avatar" alt="" />
+                    <img [src]="log.actor.avatar | imageUrl" class="al-item__avatar" alt="" />
                   } @else {
                     <div class="al-item__avatar al-item__avatar--initials">{{ getInitials(log) }}</div>
                   }

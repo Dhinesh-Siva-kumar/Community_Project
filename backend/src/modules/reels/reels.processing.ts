@@ -12,10 +12,12 @@ import {
   ensureReelDirs,
   isSafeReelFile,
   isSafeTrackFile,
-  mediaPath,
-  sourcePath,
-  trackPath,
+  mediaRef,
+  offloadReelSource,
+  sourceRef,
+  trackRef,
 } from '../../services/reel-storage.service';
+import { storage, ObjectNotFoundError, ObjectRef } from '../../services/storage';
 import {
   REEL_DELETED_MEDIA_RETENTION_DAYS,
   REEL_FAILED_SOURCE_RETENTION_HOURS,
@@ -163,41 +165,53 @@ const seconds = (ms: number): string => (ms / 1000).toFixed(3);
 // One job
 // ---------------------------------------------------------------------------
 
+interface ReelJobParams {
+  trimStartMs?: number;
+  trimEndMs?: number | null;
+  muted?: boolean;
+  coverTimeMs?: number | null;
+  trackId?: string | null;
+  trackStartMs?: number;
+  originalVolume?: number;
+  musicVolume?: number;
+}
+
+/** Runs `fn` on a local copy of a stored input; a missing one is a failure the creator is told about. */
+async function withInput(ref: ObjectRef, gone: ReelProcessingError, fn: (filePath: string) => Promise<void>): Promise<void> {
+  try {
+    await storage.withLocalFile(ref, fn);
+  } catch (err) {
+    throw err instanceof ObjectNotFoundError ? gone : err;
+  }
+}
+
 async function processReel(job: Row): Promise<void> {
   const reelId = job['reel_id'] as string;
   const reel = (await db('reels').where({ id: reelId }).first()) as Row | undefined;
   if (!reel || reel['deleted_at']) throw new ReelProcessingError('REEL_DELETED', 'The reel was deleted');
-  if (!isSafeReelFile(reel['source_file']) || !fs.existsSync(sourcePath(reel['source_file']))) {
-    throw new ReelProcessingError('REEL_SOURCE_GONE', 'The uploaded file is no longer available');
-  }
+  const sourceGone = new ReelProcessingError('REEL_SOURCE_GONE', 'The uploaded file is no longer available');
+  if (!isSafeReelFile(reel['source_file'])) throw sourceGone;
 
-  const source = sourcePath(reel['source_file']);
-  const params = (typeof job['params'] === 'string' ? JSON.parse(job['params']) : job['params'] ?? {}) as {
-    trimStartMs?: number;
-    trimEndMs?: number | null;
-    muted?: boolean;
-    coverTimeMs?: number | null;
-    trackId?: string | null;
-    trackStartMs?: number;
-    originalVolume?: number;
-    musicVolume?: number;
-  };
+  const params = (typeof job['params'] === 'string' ? JSON.parse(job['params']) : job['params'] ?? {}) as ReelJobParams;
 
+  await withInput(sourceRef(reel['source_file']), sourceGone, async (source) => {
+    // Optional background music (admin library). The file outlives a soft-deleted
+    // track, so a job queued before the track was removed still completes.
+    if (!params.trackId) return transcode(reelId, params, source, null);
+
+    const trackGone = new ReelProcessingError('REEL_TRACK_UNAVAILABLE', 'The chosen music track is no longer available');
+    const track = (await db('reel_tracks').where({ id: params.trackId }).first()) as Row | undefined;
+    if (!track || !isSafeTrackFile(track['file_name'])) throw trackGone;
+    return withInput(trackRef(track['file_name']), trackGone, (trackFile) => transcode(reelId, params, source, trackFile));
+  });
+}
+
+async function transcode(reelId: string, params: ReelJobParams, source: string, trackFile: string | null): Promise<void> {
   const info = await probe(source);
   if (info.width < REEL_MIN_WIDTH || info.height < REEL_MIN_HEIGHT) {
     throw new ReelProcessingError('REEL_TOO_LOW_RES', `Video resolution must be at least ${REEL_MIN_WIDTH}x${REEL_MIN_HEIGHT}`);
   }
 
-  // Optional background music (admin library). The file outlives a soft-deleted
-  // track, so a job queued before the track was removed still completes.
-  let trackFile: string | null = null;
-  if (params.trackId) {
-    const track = (await db('reel_tracks').where({ id: params.trackId }).first()) as Row | undefined;
-    if (!track || !isSafeTrackFile(track['file_name']) || !fs.existsSync(trackPath(track['file_name']))) {
-      throw new ReelProcessingError('REEL_TRACK_UNAVAILABLE', 'The chosen music track is no longer available');
-    }
-    trackFile = trackPath(track['file_name']);
-  }
   const originalVolume = Math.min(100, Math.max(0, params.originalVolume ?? 100)) / 100;
   const musicVolume = Math.min(100, Math.max(0, params.musicVolume ?? 70)) / 100;
 
@@ -214,8 +228,8 @@ async function processReel(job: Row): Promise<void> {
   ensureReelDirs();
   const videoFile = `${uuidv4()}.mp4`;
   const coverFile = `${uuidv4()}.jpg`;
-  const videoOut = mediaPath(videoFile, false);
-  const coverOut = mediaPath(coverFile, false);
+  const videoOut = storage.stagingPath(mediaRef(videoFile, false));
+  const coverOut = storage.stagingPath(mediaRef(coverFile, false));
   // The video's own sound is dropped when asked, when there is none, or when its volume is 0.
   const keepOriginal = !params.muted && info.hasAudio && originalVolume > 0;
   const withMusic = !!trackFile && musicVolume > 0;
@@ -303,13 +317,17 @@ async function processReel(job: Row): Promise<void> {
     }
 
     const { size } = await fs.promises.stat(videoOut);
+    // Store the results before the row points at them.
+    const hasCover = fs.existsSync(coverOut);
+    await storage.commitFile(mediaRef(videoFile, false));
+    if (hasCover) await storage.commitFile(mediaRef(coverFile, false));
     const updated = await db('reels')
       .where({ id: reelId })
       .whereNull('deleted_at')
       .update({
         status: 'DRAFT',
         video_file: videoFile,
-        cover_file: fs.existsSync(coverOut) ? coverFile : null,
+        cover_file: hasCover ? coverFile : null,
         is_public_media: false,
         duration_ms: out.durationMs,
         width: out.width,
@@ -331,7 +349,8 @@ async function processReel(job: Row): Promise<void> {
   }
 }
 
-async function finishJob(job: Row, error: unknown): Promise<void> {
+/** Records a job's outcome. Resolves true once the job is over, false when it was queued again. */
+async function finishJob(job: Row, error: unknown): Promise<boolean> {
   const reelId = job['reel_id'] as string;
   const reel = (await db('reels').where({ id: reelId }).first()) as Row | undefined;
 
@@ -346,7 +365,7 @@ async function finishJob(job: Row, error: unknown): Promise<void> {
         await notificationsService.create(reel['user_id'] as string, 'REEL_READY', 'Your reel is ready to publish.', reelId);
       }
     }
-    return;
+    return true;
   }
 
   const permanent = error instanceof ReelProcessingError;
@@ -359,7 +378,7 @@ async function finishJob(job: Row, error: unknown): Promise<void> {
     await db('reel_processing_jobs')
       .where({ id: job['id'] })
       .update({ status: 'QUEUED', error_detail: detail, locked_at: null, updated_at: db.fn.now() });
-    return;
+    return false;
   }
 
   const code = permanent ? (error as ReelProcessingError).code : 'REEL_PROCESSING_FAILED';
@@ -384,6 +403,7 @@ async function finishJob(job: Row, error: unknown): Promise<void> {
       { code },
     );
   }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -426,7 +446,10 @@ async function drain(): Promise<void> {
       } catch (err) {
         failure = err ?? new Error('Unknown processing error');
       }
-      await finishJob(job, failure);
+      if (await finishJob(job, failure)) {
+        const done = (await db('reels').where({ id: job['reel_id'] }).first('source_file')) as Row | undefined;
+        await offloadReelSource(done?.['source_file']);
+      }
     }
 
     if (Date.now() - lastSweep > SWEEP_INTERVAL_MS) {

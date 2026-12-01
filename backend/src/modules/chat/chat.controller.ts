@@ -5,13 +5,15 @@ import { recordUpload } from '../../services/upload-ownership.service';
 import {
   CHAT_MIME_RULES,
   CHAT_PRIVATE_PREFIX,
-  chatFilePath,
+  CHAT_MEDIA_TOKEN_TTL_SECONDS,
+  chatRef,
   chatMaxBytes,
   deleteChatFile,
   generateVideoThumbnail,
   verifyChatFileContent,
   verifyChatMediaToken,
 } from '../../services/chat-storage.service';
+import { storage } from '../../services/storage';
 import {
   StartConversationDto,
   SendMessageDto,
@@ -168,6 +170,7 @@ export async function uploadAttachment(req: Request, res: Response, next: NextFu
       throw new AppError(400, 'File content does not match its type', 'UPLOAD_INVALID_TYPE');
     }
     if (rule.kind === 'video') await generateVideoThumbnail(file.filename);
+    await storage.commitFile(chatRef(file.filename));
     const ref = `${CHAT_PRIVATE_PREFIX}${file.filename}`;
     await recordUpload(ref, req.user!.sub);
     res.status(201).json({
@@ -201,18 +204,17 @@ export async function streamAttachment(req: Request, res: Response): Promise<voi
     const inline = att.kind === 'video' || att.mime === 'application/pdf';
     // RFC 5987 filename*, with a plain-ASCII fallback.
     const ascii = att.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-    res.setHeader('Content-Type', att.mime);
-    res.setHeader(
-      'Content-Disposition',
-      `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(att.name)}`,
-    );
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
-    res.setHeader('Cache-Control', 'private, max-age=300');
-    res.sendFile(chatFilePath(att.file), { acceptRanges: true, dotfiles: 'deny' }, (err) => {
-      if (err && !res.headersSent) notFound();
+    await storage.send(res, chatRef(att.file), {
+      contentType: att.mime,
+      contentDisposition: `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(att.name)}`,
+      cacheControl: 'private, max-age=300',
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+      },
+      expiresInSeconds: CHAT_MEDIA_TOKEN_TTL_SECONDS,
     });
   } catch {
-    notFound();
+    if (!res.headersSent) notFound();
   }
 }

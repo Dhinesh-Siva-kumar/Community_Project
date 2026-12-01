@@ -1,15 +1,9 @@
 import multer, { StorageEngine } from 'multer';
-import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { Request } from 'express';
-import { UPLOADS_BASE, ensureUploadDirs } from '../services/upload-storage.service';
-import { REELS_SOURCE_DIR, REEL_TRACKS_DIR, ensureReelDirs } from '../services/reel-storage.service';
-import {
-  CHAT_ALLOWED_MIMES,
-  CHAT_MIME_RULES,
-  CHAT_PRIVATE_DIR,
-  ensureChatDir,
-} from '../services/chat-storage.service';
+import { ensureUploadDirs } from '../services/upload-storage.service';
+import { storage, StorageScope } from '../services/storage';
+import { CHAT_ALLOWED_MIMES, CHAT_MIME_RULES } from '../services/chat-storage.service';
 import { env } from './env';
 import { AppError } from '../middleware/errorHandler';
 
@@ -28,11 +22,19 @@ const EXTENSION_FOR_MIME: Record<string, string> = {
   'image/png': '.png',
 };
 
+/**
+ * Files streamed to disk land in the storage driver's staging folder; the controller
+ * (or the reel worker) validates them there and then calls storage.commitFile().
+ */
+function stagedIn(scope: StorageScope, dir: string) {
+  return (_req: Request, _file: Express.Multer.File, cb: (error: Error | null, destination: string) => void) => {
+    cb(null, storage.stagingDir(scope, dir));
+  };
+}
+
 function makeStorage(folder: string): StorageEngine {
   return multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      cb(null, path.join(UPLOADS_BASE, folder));
-    },
+    destination: stagedIn('public', folder),
     filename: (_req, file, cb) => {
       const ext = EXTENSION_FOR_MIME[file.mimetype];
       if (!ext) {
@@ -138,22 +140,6 @@ export const uploadProfile = multer({
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 1 },
 });
 
-export const uploadResume = multer({
-  storage: makeStorage('resumes'),
-  fileFilter: mimeFilter([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ]),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
-});
-
-export const uploadCertificate = multer({
-  storage: makeStorage('certificates'),
-  fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png']),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
-});
-
 // Student Connect proof of student status (ID card / enrolment letter).
 // Memory storage: the service checks the bytes and writes it to a PRIVATE
 // directory itself — it must never land under the public /uploads root.
@@ -219,10 +205,7 @@ const TRACK_EXTENSIONS: Record<string, string> = {
 
 export const uploadReelTrack = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      ensureReelDirs();
-      cb(null, REEL_TRACKS_DIR);
-    },
+    destination: stagedIn('public', 'reel-tracks'),
     filename: (_req, file, cb) => {
       const ext = TRACK_EXTENSIONS[file.mimetype];
       if (!ext) {
@@ -243,10 +226,7 @@ export const uploadReelTrack = multer({
  */
 export const uploadChatAttachment = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      ensureChatDir();
-      cb(null, CHAT_PRIVATE_DIR);
-    },
+    destination: stagedIn('private', 'chat'),
     filename: (_req, file, cb) => {
       const rule = CHAT_MIME_RULES[file.mimetype];
       if (!rule) {
@@ -267,10 +247,7 @@ export const uploadChatAttachment = multer({
 
 export const uploadReelSource = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      ensureReelDirs();
-      cb(null, REELS_SOURCE_DIR);
-    },
+    destination: stagedIn('private', 'reels/source'),
     filename: (_req, file, cb) => {
       const ext = EXTENSION_FOR_MIME[file.mimetype];
       if (!ext) {

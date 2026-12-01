@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../../middleware/errorHandler';
 import { isAdminRole } from '../../common/roles';
-import { deleteReelSource, verifyReelMediaToken } from '../../services/reel-storage.service';
+import { deleteReelSource, verifyReelMediaToken, MEDIA_TOKEN_TTL_SECONDS } from '../../services/reel-storage.service';
+import { storage, ObjectNotFoundError } from '../../services/storage';
 import * as reelsService from './reels.service';
 import { kickReelWorker } from './reels.processing';
 import {
@@ -72,7 +73,7 @@ export async function retry(req: Request, res: Response, next: NextFunction): Pr
   } catch (err) { next(err); }
 }
 
-// ── Media (non-public reels only; public ones are served from /uploads) ─────
+// ── Media (non-public reels; public ones are reached through /uploads) ──────
 
 function streamMedia(kind: 'video' | 'cover') {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -81,23 +82,16 @@ function streamMedia(kind: 'video' | 'cover') {
       if (!verifyReelMediaToken(req.query['token'], reelId)) {
         throw new AppError(404, 'Reel not found', 'REEL_NOT_FOUND');
       }
-      const filePath = await reelsService.getMediaFile(reelId, kind);
-      // sendFile honours Range requests, which is what lets the player seek.
-      res.sendFile(
-        filePath,
-        {
-          acceptRanges: true,
-          dotfiles: 'deny',
-          headers: {
-            'Cache-Control': 'private, max-age=300',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
-        (err) => {
-          if (err && !res.headersSent) next(new AppError(404, 'Reel not found', 'REEL_NOT_FOUND'));
-        },
-      );
-    } catch (err) { next(err); }
+      const ref = await reelsService.getMediaFile(reelId, kind);
+      // Served from disk (honouring Range requests) or redirected to a signed bucket link.
+      await storage.send(res, ref, {
+        cacheControl: 'private, max-age=300',
+        headers: { 'X-Content-Type-Options': 'nosniff' },
+        expiresInSeconds: MEDIA_TOKEN_TTL_SECONDS,
+      });
+    } catch (err) {
+      next(err instanceof ObjectNotFoundError ? new AppError(404, 'Reel not found', 'REEL_NOT_FOUND') : err);
+    }
   };
 }
 

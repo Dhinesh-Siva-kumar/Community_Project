@@ -186,7 +186,7 @@
                     @if (log.actor) {
                       <div class="al-actor-cell">
                         @if (log.actor.avatar) {
-                          <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+                          <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
                         } @else {
                           <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
                         }
@@ -235,7 +235,7 @@
                   @if (log.actor) {
                     <div class="al-actor-cell">
                       @if (log.actor.avatar) {
-                        <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+                        <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
                       } @else {
                         <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
                       }
@@ -335,7 +335,7 @@
         @if (log.actor) {
           <div class="al-actor-cell">
             @if (log.actor.avatar) {
-              <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+              <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
             } @else {
               <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
             }

@@ -5,13 +5,11 @@ import { getOnlineUserIds, disconnectChatUser, isUserOnline } from '../chat/chat
 import { sendPushToUser } from '../../services/push.service';
 import { disconnectCommunityUser } from '../posts/community.realtime';
 import bcrypt from 'bcryptjs';
-import path from 'path';
-import fs from 'fs';
 import { AppError } from '../../middleware/errorHandler';
 import { isAdminRole } from '../../common/roles';
-import { env } from '../../config/env';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
-import { UPLOADS_BASE } from '../../services/upload-storage.service';
+import { deleteUploadedFile } from '../../services/upload-storage.service';
+import { storage, publicRefFromPath, ObjectRef } from '../../services/storage';
 import { validateAddressHierarchy, getDivisionChain } from '../geography/geography.service';
 import * as notificationsService from '../notifications/notifications.service';
 import { calculateProfileCompletion, getProfileCompletionBreakdown } from './profile-completion';
@@ -162,9 +160,9 @@ export async function updateProfile(userId: string, data: UpdateUserDtoType) {
 
   if (data.avatar) {
     const oldAvatar = currentUser?.avatar;
-    if (oldAvatar && oldAvatar.startsWith('/uploads/profiles/')) {
-      const filePath = path.join(path.resolve(env.UPLOADS_PATH), 'profiles', path.basename(oldAvatar));
-      try { fs.unlinkSync(filePath); } catch { /* ignore */ }
+    // Re-saving the current avatar must not delete it.
+    if (oldAvatar && oldAvatar !== data.avatar && oldAvatar.startsWith('/uploads/profiles/')) {
+      deleteUploadedFile(oldAvatar);
     }
   }
 
@@ -928,15 +926,10 @@ export async function setPrivateAccount(userId: string, isPrivate: boolean) {
 // ---------------------------------------------------------------------------
 // Permanent deletion — self-service (store requirement) + ops script
 // ---------------------------------------------------------------------------
-const VERIFICATION_DOCS_DIR = path.resolve(path.dirname(UPLOADS_BASE), 'private-uploads', 'student-verification');
-
-/** Maps a stored "/uploads/..." URL to a file under UPLOADS_BASE; null if it is not a local upload. */
-function toLocalUploadPath(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const match = /\/uploads\/(.+)$/.exec(url);
-  if (!match) return null;
-  const resolved = path.resolve(UPLOADS_BASE, match[1]);
-  return resolved.startsWith(UPLOADS_BASE + path.sep) ? resolved : null;
+/** Maps a stored "/uploads/..." path or URL to the object it names; null if it is not one of our uploads. */
+function toUploadRef(url: string | null | undefined): ObjectRef | null {
+  const match = url ? /\/uploads\/(.+)$/.exec(url) : null;
+  return match ? publicRefFromPath(`/uploads/${match[1]}`) : null;
 }
 
 /**
@@ -953,8 +946,8 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
-  const files = [toLocalUploadPath(user.avatar), toLocalUploadPath(student?.photo_url)]
-    .filter((p): p is string => !!p);
+  const files = [toUploadRef(user.avatar), toUploadRef(student?.photo_url)]
+    .filter((ref): ref is ObjectRef => !!ref);
 
   await db.transaction(async (trx) => {
     await trx('users').where({ id: userId }).delete();
@@ -966,8 +959,10 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   disconnectChatUser(userId);
   disconnectCommunityUser(userId);
 
-  for (const f of files) await fs.promises.rm(f, { force: true }).catch(() => undefined);
-  await fs.promises.rm(path.join(VERIFICATION_DOCS_DIR, userId), { recursive: true, force: true }).catch(() => undefined);
+  const logFailure = (err: unknown) =>
+    console.error(`[Storage] Could not remove files of deleted user ${userId}:`, err instanceof Error ? err.message : err);
+  for (const ref of files) await storage.delete(ref).catch(logFailure);
+  await storage.deletePrefix('private', `student-verification/${userId}/`).catch(logFailure);
 }
 
 /** DELETE /api/users/me — the signed-in user permanently deletes their own account. */

@@ -7,12 +7,13 @@ import { getAuditActionColor, getAuditActionIcon, auditActionKey, titleCaseCode 
 import { TranslatePipe } from '@ngx-translate/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../../../../shared/directives/scroll-lock.directive';
+import { ImageUrlPipe } from '../../../../../shared/pipes/image-url.pipe';
 import { SearchableSelectComponent, SelectOption } from '../../../../../shared/components/searchable-select/searchable-select.component';
 
 @Component({
   selector: 'app-activity-log-drawer',
   standalone: true,
-  imports: [CommonModule, DatePipe, FormsModule, SearchableSelectComponent, TranslatePipe, ScrollLockDirective],
+  imports: [CommonModule, DatePipe, FormsModule, SearchableSelectComponent, TranslatePipe, ScrollLockDirective, ImageUrlPipe],
   templateUrl: './activity-log-drawer.component.html',
   styleUrls: ['./activity-log-drawer.component.scss'],
 })

@@ -13,11 +13,12 @@ import {
   deleteReelMedia,
   deleteReelSource,
   isSafeReelFile,
-  mediaPath,
+  mediaRef,
   moveReelMedia,
   publicMediaUrl,
   signReelMediaToken,
 } from '../../services/reel-storage.service';
+import type { ObjectRef } from '../../services/storage';
 import {
   FOR_YOU_FEATURED_BOOST,
   FOR_YOU_FRESHNESS_HOURS,
@@ -355,13 +356,13 @@ export async function findOne(reelId: string, viewer: Viewer) {
   return formatted;
 }
 
-/** Resolves the file to stream for GET /:id/media|cover (token already verified). */
-export async function getMediaFile(reelId: string, kind: 'video' | 'cover'): Promise<string> {
+/** Resolves the file to serve for GET /:id/media|cover (token already verified). */
+export async function getMediaFile(reelId: string, kind: 'video' | 'cover'): Promise<ObjectRef> {
   if (!UUID.test(reelId)) throw NOT_FOUND();
   const row = (await db('reels').where({ id: reelId }).first()) as Row | undefined;
   const file = row?.[kind === 'video' ? 'video_file' : 'cover_file'];
   if (!row || !isSafeReelFile(file)) throw NOT_FOUND();
-  return mediaPath(file, !!row['is_public_media']);
+  return mediaRef(file, !!row['is_public_media']);
 }
 
 // ---------------------------------------------------------------------------

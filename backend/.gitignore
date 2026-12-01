@@ -47,3 +47,7 @@ test/
 
 # Private (non-public) uploads, e.g. student verification documents
 private-uploads/
+
+# Cloudflare R2: temporary upload work area and the migration report
+tmp-uploads/
+storage-migration-report.json

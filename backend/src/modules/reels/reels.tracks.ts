@@ -4,7 +4,8 @@ import db from '../../config/db';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { logAudit } from '../../services/audit.service';
-import { deleteTrackFile, trackPath, trackUrl } from '../../services/reel-storage.service';
+import { deleteTrackFile, trackRef, trackUrl } from '../../services/reel-storage.service';
+import { storage } from '../../services/storage';
 import { CreateReelTrackDto, UpdateReelTrackDto } from './reels.dto';
 import { REEL_TRACK_ARTIST_PLACEHOLDERS } from './reels.constants';
 
@@ -102,9 +103,11 @@ export async function getUsableTrack(trackId: string): Promise<Row> {
 export async function createTrack(adminId: string, file: Express.Multer.File, body: unknown) {
   try {
     const data = CreateReelTrackDto.parse(body ?? {});
-    const durationMs = await probeAudioMs(trackPath(file.filename));
+    // Probed where multer left it, then stored.
+    const durationMs = await probeAudioMs(storage.stagingPath(trackRef(file.filename)));
     if (durationMs < TRACK_MIN_MS) throw new AppError(400, 'A track must be at least 5 seconds long', 'REEL_TRACK_TOO_SHORT');
     if (durationMs > TRACK_MAX_MS) throw new AppError(400, 'A track can be at most 10 minutes long', 'REEL_TRACK_TOO_LONG');
+    await storage.commitFile(trackRef(file.filename));
     const [row] = await db('reel_tracks')
       .insert({
         title: data.title,

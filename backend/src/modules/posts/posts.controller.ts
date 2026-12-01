@@ -2,7 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { CreatePostDto, UpdatePostBodyDto, ListPostsQueryDto, AddCommentDto, PaginationQueryDto, ListPendingPostsQueryDto, ListMyPostsQueryDto, RejectPostDto, RequestMoreInfoPostDto } from './posts.dto';
 import * as postsService from './posts.service';
 import { FileValidationService } from '../../services/file-validation.service';
-import { saveBufferToFile, deleteUploadedFile, hasVideoSignature } from '../../services/upload-storage.service';
+import { saveBufferToFile, deleteUploadedFile, deleteUploadedFiles, hasVideoSignature } from '../../services/upload-storage.service';
+import { storage } from '../../services/storage';
 import { AppError } from '../../middleware/errorHandler';
 import { env } from '../../config/env';
 import { currentUserId } from '../../services/user-context';
@@ -56,9 +57,18 @@ async function savePostMedia(
     imageFiles.map((f) => saveBufferToFile(f.buffer, f.originalname, 'posts')),
   );
 
-  // Videos are written by multer rather than saveBufferToFile, so record ownership here.
-  const uploaderId = currentUserId();
-  if (videoPath && uploaderId) await recordUpload(videoPath, uploaderId);
+  // Videos are written by multer rather than saveBufferToFile: store the validated
+  // file and record ownership here.
+  if (videoFile && videoPath) {
+    try {
+      await storage.commitFile({ scope: 'public', key: `videos/${videoFile.filename}` });
+    } catch (err) {
+      deleteUploadedFile(videoPath);
+      throw err;
+    }
+    const uploaderId = currentUserId();
+    if (uploaderId) await recordUpload(videoPath, uploaderId);
+  }
 
   return { imagePaths: filenames.map((f) => `/uploads/${f}`), videoPath };
 }
