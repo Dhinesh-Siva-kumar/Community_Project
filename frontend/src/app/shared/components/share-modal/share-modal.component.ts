@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../directives/scroll-lock.directive';
 import { ImageUrlPipe } from '../../pipes/image-url.pipe';
+import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { ShareService } from '../../../core/services/share.service';
 import { SendInChatComponent } from '../send-in-chat/send-in-chat.component';
 
@@ -55,6 +56,7 @@ export class ShareModalComponent {
   readonly shared = output<'copy' | 'whatsapp' | 'other' | 'chat'>();
 
   private shareSvc = inject(ShareService);
+  protected flags = inject(FeatureFlagsService);
 
   protected canShareNative = this.shareSvc.canShareNative();
 

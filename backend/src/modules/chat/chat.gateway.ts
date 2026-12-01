@@ -1,5 +1,6 @@
 import { Server as SocketIOServer, Namespace } from 'socket.io';
 import { z, ZodError } from 'zod';
+import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { verifySocketToken } from '../../services/notifications.gateway';
 import { SendMessageDto, ConversationIdDto } from './chat.dto';
@@ -102,6 +103,8 @@ function socketRequestContext(handshake: { address: string; headers: Record<stri
 
 export function initChatGateway(io: SocketIOServer): void {
   chatNs = io.of('/chat');
+  // Feature flag: with chat off the namespace refuses every connection (the clients do not even try).
+  chatNs.use((_socket, next) => (env.CHAT_ENABLED ? next() : next(new Error('CHAT_DISABLED'))));
   chatNs.use(verifySocketToken);
 
   chatNs.on('connection', (socket) => {

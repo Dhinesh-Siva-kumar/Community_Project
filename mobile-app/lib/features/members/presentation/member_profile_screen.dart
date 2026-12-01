@@ -167,7 +167,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                       spacing: 10,
                       children: [
                         _followButton(m),
-                        if (m.chatAllowed)
+                        if (m.chatAllowed && (ref.watch(chatEnabledProvider).value ?? false))
                           FilledButton.icon(
                             onPressed: _starting ? null : () => _message(m),
                             icon: const Icon(Icons.chat_bubble_outline),

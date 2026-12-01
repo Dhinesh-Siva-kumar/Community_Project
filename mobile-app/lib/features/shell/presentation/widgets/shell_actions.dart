@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../../admin_tools/presentation/admin_reports_screen.dart' show adminPendingReportsProvider;
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../chat/data/chat_repository.dart' show chatEnabledProvider;
 import '../../../chat/presentation/chat_providers.dart';
 import '../../../notifications/presentation/notifications_providers.dart';
 import '../../../reels/presentation/admin/admin_reels_screen.dart' show adminPendingReelsProvider;
@@ -25,6 +26,7 @@ class MessagesButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!(ref.watch(chatEnabledProvider).value ?? false)) return const SizedBox.shrink();
     final count = ref.watch(chatUnreadProvider).value ?? 0;
     return IconButton(
       tooltip: count > 0 ? tr('Messages ($count unread)') : tr('Messages'),
@@ -468,8 +470,11 @@ class MoreSheet extends ConsumerWidget {
 
     // Sections in the order the items are listed in NavConfig.
     final sections = <String, List<MoreItem>>{};
+    final chatOn = ref.watch(chatEnabledProvider).value ?? false;
     for (final item in config.more) {
       if (item.superAdminOnly && !(user?.isSuperAdmin ?? false)) continue;
+      // Messages is listed only while chat is switched on (CHAT_ENABLED on the server).
+      if (!chatOn && (item.path == AppRoutes.messages || item.path == AppRoutes.adminMessages)) continue;
       (sections[item.section] ??= []).add(item);
     }
 

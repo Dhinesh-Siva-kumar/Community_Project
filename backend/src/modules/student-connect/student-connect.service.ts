@@ -37,7 +37,7 @@ export function isChatModel(): boolean {
 export function getConfig() {
   return {
     model: env.STUDENT_CONNECT_MODEL,
-    chatEnabled: isChatModel(),
+    chatEnabled: isChatModel() && env.CHAT_ENABLED,
     paidMentoringSelectable: isChatModel(),
     // Single source of truth for the guidance-area keys the UI renders.
     guidanceAreaGroups: GUIDANCE_AREA_GROUPS,

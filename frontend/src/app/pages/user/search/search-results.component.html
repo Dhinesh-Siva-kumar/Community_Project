@@ -324,7 +324,7 @@
                   </div>
                 }
                 <div class="srp-member-card__actions">
-                  <button type="button" class="srp-member-card__connect" (click)="messageMember(member)" [disabled]="member.id === authService.currentUser()?.id">{{ 'messages.message' | translate }}</button>
+                  @if (flags.chatEnabled()) {<button type="button" class="srp-member-card__connect" (click)="messageMember(member)" [disabled]="member.id === authService.currentUser()?.id">{{ 'messages.message' | translate }}</button>}
                   <button type="button" class="srp-member-card__profile" (click)="viewMemberProfile(member)">{{ 'nav.profile' | translate }}</button>
                   <button type="button" class="srp-member-card__profile" (click)="reportMember(member)" [title]="'shared.report.action' | translate" [attr.aria-label]="'shared.report.action' | translate">
                     <i class="bi bi-flag"></i>
