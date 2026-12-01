@@ -39,7 +39,13 @@
       <p class="jb-page-header__sub">{{ 'admin.userManagement.manageUserAccountsRolesAccess' | translate }}</p>
     </div>
     <div class="jb-page-header__actions">
-      <!-- Export -->
+      <!-- Roles & permissions -->
+      <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="showPermissions.set(true)">
+        <i class="bi bi-shield-lock"></i>
+        <span>{{ 'admin.permissions.button' | translate }}</span>
+      </button>
+      <!-- Export (Super Admin only) -->
+      @if (canExport()) {
       <div class="um-export-wrap" (click)="$event.stopPropagation()">
         <button class="jb-btn jb-btn--ghost jb-btn--sm" 
           (click)="toggleExportMenu($event)" [disabled]="exporting()" [attr.aria-label]="'admin.userManagement.exportUsers' | translate">
@@ -61,6 +67,7 @@
           </div>
         }
       </div>
+      }
       <!-- Add User -->
       <button class="jb-btn jb-btn--neon jb-btn--sm jb-btn--header-cta" (click)="showAddDrawer.set(true)" [attr.aria-label]="'admin.userManagement.addNewUser' | translate">
         <i class="bi bi-person-plus-fill"></i>
@@ -101,6 +108,17 @@
       <div class="admin-stat-card__content">
         <span class="admin-stat-card__value">{{ stats().blocked }}</span>
         <span class="admin-stat-card__label">{{ 'admin.userManagement.blocked' | translate }}</span>
+      </div>
+    </button>
+
+    <button class="admin-stat-card" [class.admin-stat-card--active]="filterStatus() === 'deactivated'"
+      (click)="setStatFilter('deactivated')" [attr.aria-label]="'admin.userStatus.deactivated' | translate">
+      <div class="admin-stat-card__icon" style="--ic:var(--um-stat-blocked);--bg:var(--um-stat-blocked-bg)">
+        <i class="bi bi-person-dash-fill"></i>
+      </div>
+      <div class="admin-stat-card__content">
+        <span class="admin-stat-card__value">{{ stats().deactivated }}</span>
+        <span class="admin-stat-card__label">{{ 'admin.userStatus.deactivated' | translate }}</span>
       </div>
     </button>
 
@@ -312,6 +330,7 @@
                 <!-- Role -->
                 <td class="um-td">
                   <span class="um-badge"
+                    [class.um-badge--super-admin]="user.role === 'SUPER_ADMIN'"
                     [class.um-badge--admin]="user.role === 'ADMIN'"
                     [class.um-badge--user]="user.role === 'USER'">
                     {{ user.role | enumLabel:'role' }}
@@ -320,15 +339,19 @@
 
                 <!-- Status -->
                 <td class="um-td">
-                  <span class="um-badge"
-                    [class.um-badge--blocked]="user.isBlocked"
-                    [class.um-badge--active]="!user.isBlocked && user.isActive"
-                    [class.um-badge--inactive]="!user.isBlocked && !user.isActive">
-                    {{ getStatusLabel(user) }}
+                  <span class="um-badges">
+                    <span class="um-badge"
+                      [class.um-badge--blocked]="user.isActive && user.isBlocked"
+                      [class.um-badge--active]="!user.isBlocked && user.isActive"
+                      [class.um-badge--inactive]="!user.isActive">
+                      {{ getStatusLabel(user) }}
+                    </span>
+                    @if (user.isTrusted && !user.isBlocked) {
+                      <span class="um-badge um-badge--trusted" [title]="'admin.userManagement.trustedHelp' | translate">
+                        <i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'admin.userManagement.trusted' | translate }}
+                      </span>
+                    }
                   </span>
-                  @if (user.isTrusted && !user.isBlocked) {
-                    <span class="um-badge um-badge--trusted ms-1">{{ 'admin.userManagement.trusted' | translate }}</span>
-                  }
                 </td>
 
                 <!-- Joined -->
@@ -354,7 +377,8 @@
                       <button class="um-iab"
                         [class.um-iab--block]="!user.isBlocked"
                         [class.um-iab--unblock]="user.isBlocked"
-                        [attr.data-tip]="user.isBlocked ? 'Unblock User' : 'Block User'"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi"
                           [class.bi-lock-fill]="!user.isBlocked"
@@ -362,7 +386,8 @@
                       </button>
 
                       <button class="um-iab um-iab--trust"
-                        [attr.data-tip]="user.isTrusted ? 'Remove Trust' : 'Mark Trusted'"
+                        [disabled]="!canTrust(user)"
+                        [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi"
                           [class.bi-star-fill]="user.isTrusted"
@@ -370,7 +395,8 @@
                       </button>
 
                       <button class="um-iab um-iab--delete"
-                        data-tip="Delete User"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
@@ -410,18 +436,19 @@
 
                 <div class="um-g-badges">
                   <span class="um-badge"
+                    [class.um-badge--super-admin]="user.role === 'SUPER_ADMIN'"
                     [class.um-badge--admin]="user.role === 'ADMIN'"
                     [class.um-badge--user]="user.role === 'USER'">
                     {{ user.role | enumLabel:'role' }}
                   </span>
                   <span class="um-badge"
-                    [class.um-badge--blocked]="user.isBlocked"
+                    [class.um-badge--blocked]="user.isActive && user.isBlocked"
                     [class.um-badge--active]="!user.isBlocked && user.isActive"
-                    [class.um-badge--inactive]="!user.isBlocked && !user.isActive">
+                    [class.um-badge--inactive]="!user.isActive">
                     {{ getStatusLabel(user) }}
                   </span>
                   @if (user.isTrusted && !user.isBlocked) {
-                    <span class="um-badge um-badge--trusted"><i class="bi bi-star-fill"></i>{{ 'admin.userManagement.trusted' | translate }}</span>
+                    <span class="um-badge um-badge--trusted" [title]="'admin.userManagement.trustedHelp' | translate"><i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'admin.userManagement.trusted' | translate }}</span>
                   }
                 </div>
 
@@ -453,16 +480,21 @@
                       <button class="um-iab"
                         [class.um-iab--block]="!user.isBlocked"
                         [class.um-iab--unblock]="user.isBlocked"
-                        [attr.data-tip]="user.isBlocked ? 'Unblock User' : 'Block User'"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi" [class.bi-lock-fill]="!user.isBlocked" [class.bi-unlock-fill]="user.isBlocked"></i>
                       </button>
                       <button class="um-iab um-iab--trust"
-                        [attr.data-tip]="user.isTrusted ? 'Remove Trust' : 'Mark Trusted'"
+                        [disabled]="!canTrust(user)"
+                        [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi" [class.bi-star-fill]="user.isTrusted" [class.bi-star]="!user.isTrusted"></i>
                       </button>
-                      <button class="um-iab um-iab--delete" data-tip="Delete User" (click)="requestDelete(user)">
+                      <button class="um-iab um-iab--delete"
+                        [disabled]="!canActOnUser(user)"
+                        [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
                     </div>
@@ -540,6 +572,10 @@
 <!-- ══════════════════════════════════════════════════════════════
      PANELS & MODALS
 ══════════════════════════════════════════════════════════════ -->
+@if (showPermissions()) {
+  <app-permissions-modal (close)="showPermissions.set(false)" />
+}
+
 @if (showAddDrawer()) {
   <app-add-user-drawer
     (close)="showAddDrawer.set(false)"

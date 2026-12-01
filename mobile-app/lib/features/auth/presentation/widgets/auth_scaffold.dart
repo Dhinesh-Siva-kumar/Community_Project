@@ -228,12 +228,7 @@ class _Photo extends StatelessWidget {
       ),
       const DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0, 0.25, 0.55, 1],
-            colors: [Color(0x80000000), Color(0x14000000), Color(0x8C000000), Color(0xE61C1917)],
-          ),
+          color: Color(0x80000000),
         ),
       ),
     ],
@@ -351,8 +346,7 @@ class _StepBar extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 height: 5,
                 decoration: BoxDecoration(
-                  gradient: i <= step ? AppColors.brandGradient : null,
-                  color: i <= step ? null : scheme.surfaceContainerHighest,
+                  color: i <= step ? AppColors.primary : scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),

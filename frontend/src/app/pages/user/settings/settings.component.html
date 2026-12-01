@@ -1,0 +1,123 @@
+<div class="settings-page">
+  <header class="settings-page__header">
+    <a [routerLink]="['/profile', auth.currentUser()?.id]" class="settings-page__back" [attr.aria-label]="'common.back' | translate">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <h1>{{ 'user.profile.tab.settings' | translate }}</h1>
+  </header>
+
+  <app-profile-info-card [title]="'shared.notifications.notificationPreferences' | translate" icon="bi-gear" [showEdit]="false">
+    @if (preferencesLoading()) {
+      <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary" role="status"></div></div>
+    } @else {
+      <div class="ntf-prefs-digest">
+        <app-toggle [ngModel]="emailDigestEnabled()" (ngModelChange)="toggleEmailDigest()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'shared.notifications.emailMeDailySummary' | translate"></app-toggle>
+        <div><span class="ntf-prefs-digest-title">{{ 'shared.notifications.emailMeDailySummary' | translate }}</span><span class="ntf-prefs-digest-sub">{{ 'shared.notifications.getOnceDayEmailAnything' | translate }}</span></div>
+      </div>
+      <div class="ntf-prefs-list">
+        @for (t of allNotificationTypes; track t) {
+          <div class="ntf-prefs-row">
+            <span>{{ notificationTypeLabelFor(t) }}</span>
+            <app-toggle size="sm" [ngModel]="isNotificationTypeEnabled(t)" (ngModelChange)="toggleNotificationType(t)" [ngModelOptions]="{ standalone: true }" [ariaLabel]="notificationTypeLabelFor(t)"></app-toggle>
+          </div>
+        }
+      </div>
+    }
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'user.profile.chatAllowed.title' | translate" icon="bi-chat-dots" [showEdit]="false">
+    <div class="ntf-prefs-digest">
+      <app-toggle [ngModel]="selfChatAllowed()" (ngModelChange)="toggleSelfChatAllowed()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.chatAllowed.label' | translate"></app-toggle>
+      <div><span class="ntf-prefs-digest-title">{{ 'user.profile.chatAllowed.label' | translate }}</span><span class="ntf-prefs-digest-sub">{{ (selfChatAllowed() ? 'user.profile.chatAllowed.onHint' : 'user.profile.chatAllowed.offHint') | translate }}</span></div>
+    </div>
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'user.profile.showPresence.title' | translate" icon="bi-circle-fill" [showEdit]="false">
+    <div class="ntf-prefs-digest">
+      <app-toggle [ngModel]="selfShowPresence()" (ngModelChange)="toggleSelfShowPresence()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.showPresence.label' | translate"></app-toggle>
+      <div><span class="ntf-prefs-digest-title">{{ 'user.profile.showPresence.label' | translate }}</span><span class="ntf-prefs-digest-sub">{{ (selfShowPresence() ? 'user.profile.showPresence.onHint' : 'user.profile.showPresence.offHint') | translate }}</span></div>
+    </div>
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'user.profile.privateAccount.title' | translate" icon="bi-shield-lock" [showEdit]="false">
+    <div class="ntf-prefs-digest">
+      <app-toggle [ngModel]="selfPrivateAccount()" (ngModelChange)="togglePrivateAccount()" [ngModelOptions]="{ standalone: true }" [ariaLabel]="'user.profile.privateAccount.label' | translate"></app-toggle>
+      <div><span class="ntf-prefs-digest-title">{{ 'user.profile.privateAccount.label' | translate }}</span><span class="ntf-prefs-digest-sub">{{ (selfPrivateAccount() ? 'user.profile.privateAccount.onHint' : 'user.profile.privateAccount.offHint') | translate }}</span></div>
+    </div>
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'user.profile.changePassword' | translate" icon="bi-key" [showEdit]="false">
+    <button type="button" class="prf-btn prf-btn--ghost" (click)="togglePasswordSection()"><i class="bi bi-key"></i>{{ 'user.profile.changePassword' | translate }}</button>
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'shared.block.blockedMembers' | translate" icon="bi-person-slash" [showEdit]="false">
+    @if (blockedMembers().length === 0) {
+      <p class="prf-muted mb-0">{{ 'shared.block.noBlockedMembers' | translate }}</p>
+    } @else {
+      <ul class="prf-blocked-list">
+        @for (m of blockedMembers(); track m.id) {
+          <li><span>{{ m.displayName || m.userName }}</span><button type="button" class="btn btn-sm btn-outline-secondary" (click)="unblockMember(m)">{{ 'shared.block.unblock' | translate }}</button></li>
+        }
+      </ul>
+    }
+  </app-profile-info-card>
+
+  <app-profile-info-card [title]="'user.profile.deleteAccount.title' | translate" icon="bi-exclamation-octagon" [showEdit]="false">
+    <div class="prf-danger">
+      <p>{{ 'user.profile.deleteAccount.warning' | translate }}</p>
+      <label class="cm-label" for="setDeleteConfirm">{{ 'user.profile.deleteAccount.typeDelete' | translate }}</label>
+      <input id="setDeleteConfirm" class="form-control mb-2" autocomplete="off"
+        [ngModel]="deleteConfirmText()" (ngModelChange)="deleteConfirmText.set($event)" [ngModelOptions]="{ standalone: true }" />
+      <button type="button" class="btn btn-danger" [disabled]="deleteConfirmText() !== 'DELETE' || deletingAccount()" (click)="deleteAccount()">
+        @if (deletingAccount()) { <span class="spinner-border spinner-border-sm"></span> }
+        {{ 'user.profile.deleteAccount.button' | translate }}
+      </button>
+    </div>
+  </app-profile-info-card>
+</div>
+
+<!-- ── CHANGE PASSWORD MODAL ────────────────────────────────── -->
+@if (showPasswordSection()) {
+  <div class="au-backdrop" (click)="togglePasswordSection()"></div>
+  <div class="au-modal cm-modal" appScrollLock role="dialog" aria-modal="true" aria-labelledby="pwdModalTitle">
+    <div class="au-header cm-modal-header">
+      <div class="au-header__cover-shapes" aria-hidden="true"><span class="shape shape--1"></span><span class="shape shape--2"></span></div>
+      <div class="au-header__icon cm-modal-icon"><i class="bi bi-key-fill"></i></div>
+      <div class="au-header__text cm-modal-header-inner">
+        <h5 class="au-header__title cm-modal-title" id="pwdModalTitle">{{ 'user.profile.changePassword' | translate }}</h5>
+        <p class="au-header__sub cm-modal-subtitle">{{ 'user.profile.updatePasswordUsedSign' | translate }}</p>
+      </div>
+      <button type="button" class="au-close cm-close-btn" (click)="togglePasswordSection()" [attr.aria-label]="'common.close' | translate"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="au-body cm-modal-body">
+      <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="au-form cm-form">
+        <div class="cm-section cm-section-last">
+          <div class="cm-field-group">
+            <label class="cm-label" for="setCurrentPwd">{{ 'user.profile.currentPassword' | translate }} <span class="cm-required">*</span></label>
+            <div class="cm-input-wrap"><i class="bi bi-lock cm-input-icon"></i><input id="setCurrentPwd" type="password" formControlName="currentPassword" class="cm-input" [placeholder]="'user.profile.enterCurrentPassword' | translate" /></div>
+          </div>
+          <div class="cm-field-group">
+            <label class="cm-label" for="setNewPwd">{{ 'user.profile.newPassword' | translate }} <span class="cm-required">*</span></label>
+            <div class="cm-input-wrap"><i class="bi bi-shield-lock cm-input-icon"></i><input id="setNewPwd" type="password" formControlName="newPassword" class="cm-input" [placeholder]="'user.profile.least6Characters' | translate" /></div>
+            @if (passwordForm.get('newPassword')?.hasError('minlength') && passwordForm.get('newPassword')?.dirty) {
+              <div class="cm-error-msg"><i class="bi bi-exclamation-circle me-1"></i>{{ 'user.profile.mustLeast6Characters' | translate }}</div>
+            }
+          </div>
+          <div class="cm-field-group">
+            <label class="cm-label" for="setConfirmPwd">{{ 'user.profile.confirmPassword' | translate }} <span class="cm-required">*</span></label>
+            <div class="cm-input-wrap"><i class="bi bi-shield-check cm-input-icon"></i><input id="setConfirmPwd" type="password" formControlName="confirmPassword" class="cm-input" [placeholder]="'user.profile.reEnterNewPassword' | translate" /></div>
+            @if (passwordForm.get('confirmPassword')?.dirty && passwordForm.get('newPassword')?.value !== passwordForm.get('confirmPassword')?.value) {
+              <div class="cm-error-msg"><i class="bi bi-exclamation-circle me-1"></i>{{ 'user.profile.passwordsDoNotMatch' | translate }}</div>
+            }
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="au-footer cm-modal-footer">
+      <button type="button" class="au-btn cm-btn-cancel au-btn--ghost" (click)="togglePasswordSection()" [disabled]="changingPassword()">{{ 'common.cancel' | translate }}</button>
+      <button type="button" class="au-btn cm-btn-submit au-btn--primary" [disabled]="passwordForm.invalid || changingPassword()" [attr.aria-busy]="changingPassword()" (click)="changePassword()">
+        @if (changingPassword()) { <span class="spinner-border spinner-border-sm"></span> Updating... } @else { <i class="bi bi-check-lg"></i> Update Password }
+      </button>
+    </div>
+  </div>
+}

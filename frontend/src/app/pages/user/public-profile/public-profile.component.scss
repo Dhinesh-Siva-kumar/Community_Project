@@ -1,0 +1,1188 @@
+@use '../../../../assets/styles/index' as *;
+
+// Public profile page. Colours come from the app's theme variables (with light fallbacks), so dark mode follows.
+:host { display: block; }
+
+.pp {
+  --pp-surface: var(--color-bg-card, #fff);
+  --pp-bg: var(--color-stone-50, #fafaf9);
+  --pp-border: var(--color-border, var(--color-stone-200, #e7e5e4));
+  --pp-text: var(--color-text-primary, var(--color-stone-900, #1c1917));
+  --pp-text-2: var(--color-stone-600, #57534e);
+  --pp-muted: var(--color-stone-500, #78716c);
+  --pp-accent: var(--color-primary, #fbbf24);
+  --pp-accent-soft: var(--color-primary-light, #fef3c7);
+  --pp-radius: 16px;
+  --pp-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.04);
+
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+  color: var(--pp-text);
+}
+
+.pp-shimmer {
+  background: linear-gradient(90deg, var(--pp-border) 25%, rgba(127, 127, 127, 0.12) 37%, var(--pp-border) 63%);
+  background-size: 400% 100%;
+  animation: pp-shimmer 1.4s ease infinite;
+  border-radius: 10px;
+}
+@keyframes pp-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .pp-shimmer { animation: none; } }
+
+// ── Skeleton ────────────────────────────────────────────────────────────
+.pp-skel {
+  &__cover { height: 72px; border-radius: var(--pp-radius) var(--pp-radius) 0 0; }
+  &__head { display: flex; gap: 16px; margin: -40px 24px 20px; align-items: flex-end; }
+  &__avatar { width: 96px; height: 96px; border-radius: 50%; flex: none; border: 4px solid var(--pp-surface); }
+  &__lines { display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+  &__tabs { height: 44px; margin-bottom: 20px; }
+  &__grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  &__card { height: 180px; border-radius: var(--pp-radius); }
+}
+
+// ── Empty / error states ────────────────────────────────────────────────
+.pp-state {
+  text-align: center;
+  padding: 72px 16px;
+  h1 { font-size: 1.4rem; margin: 16px 0 8px; }
+  p { color: var(--pp-muted); max-width: 420px; margin: 0 auto 20px; }
+  &__icon {
+    width: 84px; height: 84px; margin: 0 auto; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--pp-accent-soft); color: var(--color-stone-700, #44403c); font-size: 2.2rem;
+  }
+}
+
+.pp-empty {
+  text-align: center; padding: 48px 16px; color: var(--pp-muted);
+  background: var(--pp-surface); border: 1px dashed var(--pp-border); border-radius: var(--pp-radius);
+  i { font-size: 2rem; display: block; margin-bottom: 8px; opacity: 0.7; }
+  p { margin: 0; }
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────────
+.pp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font: 600 0.9rem/1 inherit; text-decoration: none;
+  border: 1px solid var(--pp-border); background: var(--pp-surface); color: var(--pp-text);
+  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  &:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--pp-shadow); }
+  &:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+  &:disabled { opacity: 0.6; cursor: default; }
+  &--primary { background: var(--pp-accent); border-color: var(--pp-accent); color: var(--color-on-primary, #1c1917); }
+  // Already-following / requested status pill — muted instead of the accent-filled Follow button.
+  &--following { background: var(--color-stone-100, #f5f5f4); border-color: var(--pp-border); color: var(--pp-text); }
+  &--icon { width: 40px; padding: 0; }
+}
+.pp-more { display: flex; margin: 8px auto 0; }
+.pp-link { background: none; border: 0; padding: 0; color: var(--pp-text-2); font-weight: 600; font-size: 0.85rem; cursor: pointer; &:hover { text-decoration: underline; } }
+.pp-requests-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; text-decoration: none; }
+
+// ── Header (Instagram-style identity card — no cover banner) ────────────
+.pp-header {
+  background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius);
+  box-shadow: var(--pp-shadow); overflow: hidden; margin-bottom: 16px;
+}
+.pp-header__top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+  flex-wrap: wrap; padding: 20px 24px 16px;
+}
+.pp-header__identity {
+  display: flex; align-items: center; gap: 16px; min-width: 0;
+}
+.pp-avatar {
+  position: relative;
+  width: 84px; height: 84px; border-radius: 50%; overflow: hidden; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--pp-accent-soft); color: var(--color-stone-700, #44403c);
+  font: 700 1.9rem/1 inherit; border: 3px solid var(--pp-border); box-shadow: var(--pp-shadow);
+  img { width: 100%; height: 100%; object-fit: cover; }
+  &--trusted { box-shadow: 0 0 0 2px var(--pp-accent), var(--pp-shadow); }
+  &--editable { img, span { pointer-events: none; } }
+
+  // Covers the whole circle — clicking anywhere on the photo opens the picker,
+  // not just a small badge. Always faintly visible so it reads as clickable;
+  // darkens further on hover/focus for feedback.
+  &__overlay {
+    position: absolute; inset: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    background: rgba(0, 0, 0, 0.14); color: #fff; font-size: 1rem;
+    opacity: 0.75; transition: opacity 0.15s ease, background 0.15s ease;
+
+    i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+    .spinner-border { width: 1.1rem; height: 1.1rem; }
+
+    &:hover, &:focus-visible { opacity: 1; background: rgba(0, 0, 0, 0.32); }
+  }
+}
+.pp-identity { min-width: 0; }
+.pp-name { font-family: $font-family-header; font-size: 1.3rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; line-height: 1.25; }
+.pp-trusted { color: #2563eb; font-size: 1rem; }
+.pp-username { color: var(--pp-muted); font-size: 0.88rem; }
+
+// ── Bio block: everyone's complete basic info, always visible under the
+// header (Instagram-style plain lines, not hidden behind a tab). ────────
+.pp-bioblock {
+  padding: 0 24px 16px;
+  &__bio { white-space: pre-line; line-height: 1.55; color: var(--pp-text-2); margin: 0 0 10px; overflow-wrap: anywhere; }
+  &__lines {
+    list-style: none; display: flex; flex-direction: column; gap: 5px; padding: 0; margin: 0;
+    color: var(--pp-text-2); font-size: 0.88rem;
+    li { display: flex; align-items: baseline; gap: 8px; }
+    i { color: var(--pp-muted); flex: none; width: 16px; text-align: center; }
+    a { color: var(--pp-accent); text-decoration: none; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
+  }
+  &__dim { color: var(--pp-muted); }
+  .pp-chips { margin-top: 10px; }
+}
+
+.pp-completion {
+  margin: 0 24px 16px; max-width: 320px;
+  &__row { display: flex; align-items: center; gap: 8px; }
+  &__bar { flex: 1; height: 6px; background: var(--pp-border); border-radius: 99px; overflow: hidden; span { display: block; height: 100%; background: var(--pp-accent); border-radius: 99px; transition: width 0.4s ease; } }
+  small { color: var(--pp-muted); flex: none; }
+
+  // Info icon — click reveals the "what's missing" tooltip instead of
+  // always showing the remaining-items list inline.
+  &__info { position: relative; flex: none; }
+  &__info-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0;
+    background: none; color: var(--pp-muted); font-size: 0.95rem; cursor: pointer;
+    &:hover, &[aria-expanded='true'] { color: var(--pp-accent); }
+  }
+  &__backdrop { position: fixed; inset: 0; z-index: 20; }
+  // Opens upward, not downward: this block sits at the very bottom of
+  // `.pp-header`, which clips overflow for its rounded-card look — a
+  // downward popover would render past that edge and get clipped away
+  // (invisible). Everything above (bio, stats, identity) is still inside
+  // the same header box, so opening up there stays visible.
+  &__tooltip {
+    // Right-anchored to the icon (not centered): the icon sits at the end of
+    // the row, so a centered tooltip would need room to its right that
+    // doesn't exist on narrow phones, pushing it off-screen.
+    position: absolute; right: 0; bottom: calc(100% + 8px);
+    z-index: 21; width: 220px; max-width: calc(100vw - 48px); padding: 10px 12px; border-radius: 10px;
+    background: var(--pp-surface); border: 1px solid var(--pp-border);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+
+    &-title { display: block; font-size: 0.78rem; font-weight: 700; color: var(--pp-text); margin-bottom: 6px; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    li { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--pp-text-2); }
+    i { color: var(--pp-accent); font-size: 0.78rem; flex: none; width: 14px; text-align: center; }
+  }
+}
+.pp-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+// ── Stats strip (LinkedIn's "500+ connections" placement) ───────────────
+.pp-stats-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  margin: 0 24px 16px; padding-top: 14px; border-top: 1px solid var(--pp-border);
+
+  button {
+    display: inline-flex; align-items: baseline; gap: 5px; border: 0; background: none; cursor: pointer;
+    padding: 4px 10px; border-radius: 8px; color: var(--pp-text-2); font-size: 0.86rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    strong { color: var(--pp-text); font-size: 0.98rem; font-weight: 700; }
+    &:hover { background: var(--pp-bg); color: var(--pp-text); }
+  }
+  button:not(:first-child) { border-left: 1px solid var(--pp-border); margin-left: 2px; }
+}
+.pp-requests-link { font-size: 0.86rem; font-weight: 600; color: var(--pp-accent); margin-left: auto; }
+
+.pp-menu {
+  position: relative;
+  &__backdrop { position: fixed; inset: 0; z-index: 20; }
+  &__panel {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 21; min-width: 200px; padding: 6px;
+    background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    button {
+      display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; border-radius: 8px;
+      color: var(--pp-text); font-size: 0.9rem; text-align: left; cursor: pointer;
+      &:hover:not(:disabled) { background: var(--color-stone-100, #f5f5f4); }
+      &.danger { color: #dc2626; }
+    }
+  }
+}
+
+// ── Tab row — every section a directly-clickable, labeled tab (no
+// overflow menu); scrolls horizontally instead of hiding anything. ──────
+.pp-tabrow {
+  display: flex; align-items: center; gap: 4px; overflow-x: auto;
+  background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius);
+  box-shadow: var(--pp-shadow); padding: 6px; margin-bottom: 16px;
+  position: sticky; top: $header-height; z-index: 2;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar { display: none; }
+}
+.pp-tabrow__item {
+  display: flex; align-items: center; gap: 7px; flex: none;
+  height: 40px; padding: 0 14px; background: none; border: 0; border-radius: 8px; cursor: pointer;
+  color: var(--pp-muted); font-weight: 600; font-size: 0.88rem; white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  i { font-size: 1rem; }
+  em { font-style: normal; margin-left: 2px; font-size: 0.72rem; padding: 2px 7px; border-radius: 99px; background: var(--color-stone-100, #f5f5f4); color: var(--pp-text-2); }
+  &:hover { background: var(--pp-bg); color: var(--pp-text); }
+  &:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: -2px; }
+  &.is-active { color: var(--pp-text); background: var(--pp-accent-soft); }
+}
+
+.pp-panel { animation: pp-fade 0.25s ease; }
+@keyframes pp-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-panel { animation: none; } }
+
+.pp-stack { display: flex; flex-direction: column; gap: 16px; max-width: 720px; margin: 0 auto; }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-chip { padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 500; background: var(--pp-accent-soft); color: var(--color-stone-800, #292524); }
+
+// ── Posts ───────────────────────────────────────────────────────────────
+.pp-post {
+  background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius); padding: 16px 18px; box-shadow: var(--pp-shadow);
+  header { margin-bottom: 8px; }
+  &__who { display: flex; flex-direction: column; small { color: var(--pp-muted); a { color: inherit; } } }
+  &__text { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; margin: 0 0 12px; }
+  &__images {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; border-radius: 12px; overflow: hidden; margin-bottom: 12px;
+    &.is-single { grid-template-columns: 1fr; }
+    button { position: relative; padding: 0; border: 0; background: var(--pp-border); cursor: zoom-in; aspect-ratio: 4 / 3; overflow: hidden;
+      img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s ease; }
+      &:hover img { transform: scale(1.03); }
+      .more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 1.4rem; font-weight: 700; } }
+    &.is-single button { aspect-ratio: 16 / 10; }
+  }
+  footer { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--pp-border); }
+}
+.pp-post-skel { height: 160px; border-radius: var(--pp-radius); }
+.pp-react {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 0; background: none; cursor: pointer;
+  color: var(--pp-text-2); font-size: 0.88rem; text-decoration: none; transition: background-color 0.15s ease, color 0.15s ease;
+  &:hover { background: var(--color-stone-100, #f5f5f4); }
+  &.is-on { color: #e11d48; i { animation: pp-pop 0.25s ease; } }
+}
+@keyframes pp-pop { 50% { transform: scale(1.3); } }
+
+// ── Activity ────────────────────────────────────────────────────────────
+.pp-feed {
+  list-style: none; margin: 0; padding: 0; position: relative;
+  li { display: flex; gap: 14px; padding-bottom: 18px; position: relative; }
+  &__dot { width: 36px; height: 36px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: var(--pp-accent-soft); color: var(--color-stone-800, #292524); z-index: 1; }
+  &__body { min-width: 0; padding-top: 4px; a { color: inherit; font-weight: 600; }
+    blockquote { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--pp-accent); background: var(--color-stone-100, #f5f5f4); border-radius: 0 8px 8px 0; color: var(--pp-text-2); overflow-wrap: anywhere; }
+    small { color: var(--pp-muted); } }
+  &:not(.pp-feed--compact) li:not(:last-child)::before { content: ''; position: absolute; left: 17px; top: 36px; bottom: 0; width: 2px; background: var(--pp-border); }
+  &--compact li { padding-bottom: 12px; gap: 10px; i { color: var(--pp-muted); margin-top: 3px; }
+    div { display: flex; flex-direction: column; min-width: 0; a { color: inherit; font-weight: 600; } small { color: var(--pp-muted); } } }
+}
+
+// ── Communities ─────────────────────────────────────────────────────────
+.pp-cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.pp-community {
+  display: flex; gap: 14px; padding: 16px; text-decoration: none; color: inherit;
+  background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius); box-shadow: var(--pp-shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  &:hover { transform: translateY(-2px); border-color: var(--pp-accent); }
+  &__img { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; background: var(--pp-accent-soft); font-weight: 700; img { width: 100%; height: 100%; object-fit: cover; } }
+  &__body { min-width: 0; strong { display: block; } p { margin: 2px 0 4px; color: var(--pp-text-2); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } small { color: var(--pp-muted); } }
+}
+
+// ── Media ───────────────────────────────────────────────────────────────
+.pp-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.pp-media__tile {
+  position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: zoom-in; background: var(--pp-border);
+  img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s ease; }
+  &:hover img { transform: scale(1.05); }
+  &:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+  &--video { cursor: default; }
+}
+
+// Reels grid — app-reel-tile keeps its own 9:16 aspect ratio (unlike the
+// square .pp-media tiles above), so this is a plain grid of its own rather
+// than reusing .pp-media__tile's square aspect-ratio override.
+.pp-reels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+
+// ── Responsive ──────────────────────────────────────────────────────────
+// Tablet: the Overview/About grids this page still uses elsewhere (Posts,
+// Activity, Communities panels) fold to one column earlier than phones.
+@include media-lg-max {
+  .pp-grid, .pp-grid--about, .pp-skel__grid { grid-template-columns: 1fr; }
+}
+
+// Phones — a distinct, centered "mobile card" treatment for the header
+// instead of just shrinking the desktop layout: avatar sits centered above
+// a centered identity block, actions become a full-width button row, and
+// the stats strip centers and wraps without the desktop divider lines.
+@include media-md-max {
+  .pp { padding: 8px 10px 40px; }
+
+  .pp-header__top { padding: 16px 16px 14px; flex-direction: column; align-items: center; gap: 12px; }
+  .pp-header__identity { flex-direction: column; text-align: center; gap: 10px; width: 100%; }
+  .pp-avatar { width: 84px; height: 84px; font-size: 1.9rem; border-width: 3px; }
+  .pp-identity { width: 100%; }
+  .pp-name { justify-content: center; }
+  .pp-username { text-align: center; }
+  .pp-bioblock { padding: 0 16px 14px; text-align: center; &__lines li { justify-content: center; } }
+
+  .pp-actions {
+    width: 100%; margin-top: 0; justify-content: center;
+    .pp-menu:not(.pp-menu--icon) { flex: 1 1 auto; }
+    .pp-btn:not(.pp-btn--icon) { flex: 1 1 auto; min-width: 0; }
+    .pp-menu--icon, .pp-btn--icon { flex: 0 0 auto; }
+  }
+
+  .pp-stats-strip {
+    justify-content: center; margin: 0 16px 14px; padding-top: 12px;
+    button { padding: 4px 8px; }
+    button:not(:first-child) { border-left: 0; margin-left: 0; }
+  }
+  .pp-requests-link { width: 100%; margin-left: 0; justify-content: center; margin-top: 8px; }
+
+  .pp-completion { margin: 0 16px 14px; max-width: none; }
+
+  .pp-card { padding: 16px 16px 16px 18px; }
+  .pp-media, .pp-reels-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+
+  .pp-skel__head { flex-direction: column; align-items: center; margin: -32px 16px 16px; text-align: center; }
+  .pp-skel__lines { align-items: center; }
+}
+
+// Small phones — one action per row (clearer tap targets than a cramped
+// wrapped row of icon+label pills) and a tighter media grid.
+@include media-sm-max {
+  .pp-actions { flex-direction: column; }
+  .pp-actions .pp-menu:not(.pp-menu--icon), .pp-actions .pp-btn:not(.pp-btn--icon) { width: 100%; }
+  .pp-actions .pp-menu--icon, .pp-actions .pp-btn--icon { align-self: center; }
+  .pp-actions .pp-menu:not(.pp-menu--icon) .pp-menu__panel { left: 0; right: 0; width: auto; }
+  .pp-menu--icon .pp-menu__panel { right: auto; left: 50%; transform: translateX(-50%); } // stays centered under the icon on narrow screens instead of risking a right-anchored overflow
+
+  .pp-media, .pp-reels-grid { grid-template-columns: repeat(2, 1fr); }
+  .pp-name { font-size: 1.15rem; }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// Below: ported from the old /user/profile page (now merged here) —
+// personal-info edit form, businesses/jobs/events/posts management,
+// saved items, and settings. Class names are prf-/cm-/ntf-/au- prefixed
+// so nothing collides with the pp- prefixed rules above.
+// ══════════════════════════════════════════════════════════════════
+
+// ── Tab-switch entrance animation — a fresh element is rendered by @if
+// each time the active tab changes, so a plain CSS animation replays
+// automatically without any TS state tracking. ──────────────────────
+.tab-enter { animation: prfTabFadeSlideIn 0.3s ease forwards; }
+
+@keyframes prfTabFadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-enter { animation: none; }
+}
+
+// ── Form labels — matches community-form-modal's .cm-label ─
+.prf-label {
+  display: block;
+  font-size: $font-sm;
+  font-weight: $font-semibold;
+  color: $color-text-body;
+  margin-bottom: 5px;
+}
+
+.prf-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .prf-label { margin-bottom: 5px; }
+}
+
+.cm-char-count {
+  font-size: $font-xs;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+// ── Inputs — matches community-form-modal's .cm-input ──────
+.form-control {
+  height: 48px;
+  border: 1.5px solid $color-border;
+  border-radius: 10px;
+  font-size: $font-sm;
+  color: $color-text-body;
+  background: $color-bg-page;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+
+  &::placeholder { color: $color-text-secondary; }
+
+  &:focus {
+    border-color: $color-primary;
+    background: $color-bg-card;
+    box-shadow: 0 0 0 3px rgba($color-primary, 0.1);
+  }
+
+  // Read-only fields render as clean, borderless text
+  &[readonly] {
+    background-color: $color-stone-50;
+    border-color: transparent;
+    color: $color-text-body;
+    cursor: default;
+
+    &:focus { box-shadow: none; border-color: transparent; }
+  }
+
+  &.is-invalid {
+    border-color: $color-danger;
+    &:focus { box-shadow: 0 0 0 3px rgba($color-danger, 0.1); }
+  }
+}
+
+textarea.form-control {
+  height: auto;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  resize: none;
+}
+
+// The small "add interest" / change-password inline inputs stay compact
+// rather than picking up the full 48px height meant for the main form.
+.input-group-sm .form-control {
+  height: 38px;
+  border-radius: $radius-sm;
+}
+
+textarea.form-control { border-radius: $radius-sm; }
+
+// ── Dropdowns (app-searchable-select) — matches Add Community's
+// .cm-input treatment so the Country/State/City/Professional Category
+// dropdowns read exactly like the plain text inputs above. ─────────
+::ng-deep app-searchable-select {
+  display: block;
+
+  .ss-host {
+    position: relative;
+    display: block;
+  }
+
+  .ss-trigger {
+    width: 100%;
+    height: 48px;
+    padding: 0 38px 0 14px;
+    border: 1.5px solid $color-border !important;
+    border-radius: 10px;
+    font-size: $font-sm;
+    color: $color-text-body;
+    background: $color-bg-page;
+    outline: none;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    box-shadow: none !important;
+
+    &:focus,
+    &:focus-visible {
+      border-color: $color-primary !important;
+      background: $color-bg-card;
+      box-shadow: 0 0 0 3px rgba($color-primary, 0.1) !important;
+      outline: none;
+    }
+
+    &.ss-placeholder .ss-trigger-text {
+      color: var(--th-placeholder-color);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  .ss-trigger-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    color: var(--color-text-primary);
+  }
+
+  .ss-caret {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: $muted;
+    pointer-events: none;
+    transition: transform 0.2s ease;
+  }
+
+  .ss-caret-open {
+    transform: translateY(-50%) rotate(180deg);
+  }
+
+  .ss-panel {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 1060;
+    background: $color-bg-card;
+    border: 1.5px solid $color-stone-200;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+  }
+
+  .ss-search-wrap {
+    position: relative;
+    padding: 10px 10px;
+    border-bottom: 1px solid $color-stone-200;
+    display: flex;
+    align-items: center;
+  }
+
+  .ss-search-icon {
+    position: absolute;
+    left: 22px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    color: $muted;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .ss-search {
+    width: 100%;
+    height: 36px;
+    padding: 0 32px 0 34px;
+    border: 1.5px solid $border;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--color-text-primary);
+    background: $bg-neutral;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+
+    &::placeholder { color: var(--th-placeholder-color); }
+
+    &:focus {
+      border-color: $primary;
+      box-shadow: 0 0 0 3px rgba($primary, 0.1);
+      background: $color-bg-card;
+    }
+  }
+
+  .ss-clear-search {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: $muted;
+    cursor: pointer;
+    padding: 2px;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    transition: color 0.15s;
+
+    &:hover { color: var(--color-text-primary); }
+  }
+
+  .ss-list {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+
+    &::-webkit-scrollbar { width: 4px; }
+    &::-webkit-scrollbar-track { background: transparent; }
+    &::-webkit-scrollbar-thumb { background: $color-stone-300; border-radius: 4px; }
+  }
+
+  .ss-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    list-style: none;
+
+    &:hover {
+      background: var(--th-option-hover);
+      color: $color-primary-darker;
+    }
+
+    &.ss-option-selected {
+      background: rgba($primary, 0.1);
+      color: $color-primary-darker;
+      font-weight: 600;
+    }
+  }
+
+  .ss-option-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ss-check {
+    color: $primary;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-left: 6px;
+  }
+
+  .ss-no-results {
+    padding: 12px 10px;
+    text-align: center;
+    font-size: 13px;
+    color: $muted;
+    list-style: none;
+  }
+}
+
+// ── Interest chips ────────────────────────────────────────
+.badge {
+  border-radius: $radius-full;
+  font-weight: $font-weight-medium;
+
+  &.bg-primary.bg-opacity-10 {
+    background: rgba($color-primary, 0.15) !important;
+    color: $color-amber-800 !important;
+    border: 1px solid rgba($color-primary-dark, 0.25);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Personal Info form sections — mirrors the Business/Community modals'
+// cm-section / cm-section-header / cm-section-badge sectioning, so the
+// form reads consistently with the rest of the app instead of a flat grid.
+// ═══════════════════════════════════════════════════════════════
+.prf-section {
+  padding: 20px 0;
+  border-bottom: 1px solid $color-border;
+
+  &:first-child { padding-top: 0; }
+  &.prf-section-last { border-bottom: none; padding-bottom: 4px; }
+}
+
+.prf-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.prf-section-badge {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: linear-gradient(135deg, rgba($color-primary, 0.22), rgba($color-saffron, 0.14));
+  border: 1px solid rgba($color-primary-dark, 0.22);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  i { font-size: 0.78rem; color: $color-amber-700; }
+}
+
+.prf-section-title {
+  font-family: $font-family-header;
+  font-size: 0.78rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: $color-stone-500;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// "My X" list rows — Businesses / Communities / Jobs / Posts.
+// A refined row (not a full grid card): bigger image, hover-lift shadow,
+// consistent badge language — matching the amber accent + shadow feel of
+// bl-card/uc-card without changing the underlying row-per-item layout.
+// ═══════════════════════════════════════════════════════════════
+.prf-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: 14px 16px;
+  border: 1.5px solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: $color-amber-200;
+    box-shadow: 0 8px 20px rgba(28, 25, 23, 0.08);
+  }
+
+  // Businesses / Communities / Jobs / Events rows navigate to that item's
+  // detail view on click — Posts rows stay non-interactive (no per-post
+  // detail page exists), so the pointer cursor + focus ring are opt-in
+  // via this modifier rather than on every `.prf-item`.
+  &--clickable {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba($color-primary, 0.35), 0 8px 20px rgba(28, 25, 23, 0.08);
+    }
+  }
+}
+
+.prf-item__lead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+.prf-item__thumb {
+  width: 58px; height: 58px; flex-shrink: 0;
+  border-radius: $radius-md;
+  object-fit: cover;
+  border: 1px solid $color-border;
+
+  &--placeholder {
+    display: flex; align-items: center; justify-content: center;
+    background: $color-bg-page;
+    color: $color-text-muted;
+    font-size: 1.25rem;
+  }
+}
+
+// Colored-initials fallback (e.g. My Jobs, when a job has neither a
+// company logo nor an image) — matches the main Jobs page's own avatar.
+.prf-item__thumb-initials {
+  color: #fff;
+  font-family: $font-family-header;
+  font-weight: $font-weight-bold;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.prf-item__body { min-width: 0; }
+
+.prf-item__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prf-item__name {
+  font-family: $font-family-header;
+  font-weight: $font-weight-bold;
+  font-size: $font-size-sm;
+  margin: 0;
+  color: $color-text-primary;
+}
+
+.prf-item__meta {
+  display: block;
+  color: $color-text-muted;
+  font-size: $font-size-xs;
+  margin-top: 2px;
+
+  &--company {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: $font-weight-medium;
+    color: $color-text-body;
+
+    i { font-size: 0.9em; color: $color-primary-dark; }
+  }
+}
+
+.prf-item__desc {
+  font-size: $font-size-xs;
+  color: $color-text-muted;
+  margin: 2px 0 0;
+  max-width: 480px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prf-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+
+  // Saved tab's save button (defaults to 32px — sized for the Jobs/Business/
+  // Events *list pages'* own icon buttons) sits in the exact same row as
+  // every other tab's 36px .prf-btn--icon Edit/Delete — match that size here
+  // so switching tabs on this page doesn't show a visibly smaller icon.
+  ::ng-deep app-save-button .save-btn { width: 36px; height: 36px; }
+}
+
+// ── Status badges — same pill treatment used across Business/Community lists ──
+.prf-badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: $radius-full;
+  font-size: 10px; font-weight: $font-weight-bold;
+  text-transform: uppercase; letter-spacing: 0.03em;
+
+  &--active   { background: rgba(22, 163, 74, 0.12); border: 1.5px solid rgba(22, 163, 74, 0.28); color: #15803D; }
+  &--inactive { background: rgba(120, 113, 108, 0.12); border: 1.5px solid rgba(120, 113, 108, 0.28); color: $color-stone-500; }
+  &--pending  { background: rgba(217, 119, 6, 0.12); border: 1.5px solid rgba(217, 119, 6, 0.28); color: #B45309; }
+  &--rejected { background: rgba(220, 38, 38, 0.10); border: 1.5px solid rgba(220, 38, 38, 0.25); color: $color-danger; }
+  &--needs-info { background: rgba(124, 58, 237, 0.10); border: 1.5px solid rgba(124, 58, 237, 0.25); color: #7c3aed; }
+  &--neutral  { background: rgba(14, 165, 233, 0.10); border: 1.5px solid rgba(14, 165, 233, 0.25); color: #0284C7; }
+}
+
+@include media-sm-max {
+  .prf-item { flex-wrap: wrap; padding: $spacing-sm $spacing-md; gap: $spacing-sm; }
+  .prf-item__desc { max-width: 100%; white-space: normal; }
+  .prf-section { padding: $spacing-md 0; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Add / Edit / Delete action buttons — used across the My Businesses /
+// Communities / Jobs / Posts / Events tabs and the Change Password panel,
+// replacing plain Bootstrap `btn-outline-*` so every action on this page
+// shares one pill-button language (the same gradient/shadow tokens the
+// rest of the app's "Add" CTAs already use, e.g. the Business/Events list
+// pages' header Add buttons).
+// ═══════════════════════════════════════════════════════════════
+// Saved tab's type filter chips.
+.prf-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 14px; border-radius: $radius-full;
+  border: 1.5px solid $color-stone-300;
+  background: $color-bg-light;
+  font-size: $font-size-xs; font-weight: $font-weight-bold; font-family: $font-family-body;
+  color: $color-stone-600;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+
+  &:hover { border-color: $color-primary; color: $color-primary-dark; }
+
+  &--active {
+    background: rgba($color-primary-dark, 0.1);
+    border-color: rgba($color-primary-dark, 0.4);
+    color: $color-primary-dark;
+  }
+}
+
+.prf-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 16px; border-radius: $radius-full; border: none;
+  font-size: $font-size-xs; font-weight: $font-weight-bold; font-family: $font-family-body;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  // Icon-only, circular — Edit/Delete affordances on list rows.
+  &--icon { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 0.85rem; }
+
+  // Primary — "Add X" CTAs.
+  &--primary {
+    background: linear-gradient(135deg, $color-primary 0%, $color-saffron 100%);
+    color: $color-on-primary;
+    box-shadow: $shadow-primary-sm;
+    &:hover:not(:disabled) { transform: translateY(-1px); box-shadow: $shadow-primary-md; }
+  }
+
+  // Ghost — Edit / secondary toggle actions.
+  &--ghost {
+    background: rgba($color-primary, 0.1);
+    border: 1.5px solid rgba($color-primary-dark, 0.28);
+    color: $color-amber-700;
+    &:hover:not(:disabled) {
+      background: rgba($color-primary, 0.18);
+      border-color: rgba($color-primary-dark, 0.5);
+      color: $color-amber-800;
+      box-shadow: 0 3px 10px rgba($color-primary-dark, 0.16);
+    }
+  }
+
+  // Edit — same blue used for the Businesses tab elsewhere on this page.
+  &--edit {
+    background: rgba(37, 99, 235, 0.08);
+    border: 1.5px solid rgba(37, 99, 235, 0.25);
+    color: #2563EB;
+    &:hover:not(:disabled) {
+      background: #2563EB;
+      border-color: #2563EB;
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+    }
+  }
+
+  // Danger — Delete actions.
+  &--danger {
+    background: rgba($color-danger, 0.08);
+    border: 1.5px solid rgba($color-danger, 0.25);
+    color: $color-danger;
+    &:hover:not(:disabled) {
+      background: $color-danger;
+      border-color: $color-danger;
+      color: #fff;
+      box-shadow: 0 3px 10px rgba($color-danger, 0.3);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Change Password modal — the same .au-*/.cm-* shell (backdrop, header
+// gradient + cover shapes, sectioned form, footer buttons) used by the
+// Add Event / Add Business / Add Community popups, so it reads as the
+// same design language instead of a one-off inline panel.
+// ═══════════════════════════════════════════════════════════════
+.au-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: $z-modal-backdrop;
+}
+
+.au-modal.cm-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(480px, calc(100vw - 32px));
+  max-height: 92dvh;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  z-index: $z-modal;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 32px 64px rgba(28, 25, 23, 0.22), 0 0 0 1px rgba(28, 25, 23, 0.06);
+}
+
+.au-header.cm-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #1c1917 0%, #292524 50%, #3d2400 80%, #fbbf24 160%);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: $radius-xl $radius-xl 0 0;
+}
+
+.au-header__cover-shapes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shape {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.08;
+
+  &--1 { width: 180px; height: 180px; background: $color-primary; top: -72px; right: 48px; }
+  &--2 { width: 88px; height: 88px; background: #fff; bottom: -34px; right: 130px; }
+}
+
+.au-header__icon.cm-modal-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: $radius-md;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1.5px solid rgba(251, 191, 36, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-primary;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+
+  i { color: $color-primary; font-size: 1.1rem; }
+}
+
+.au-header__text.cm-modal-header-inner {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.au-header__title.cm-modal-title {
+  font-family: $font-family-header;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: #fff;
+  margin: 0;
+}
+
+.au-header__sub.cm-modal-subtitle {
+  font-size: $font-size-sm;
+  color: rgba(255, 255, 255, 0.66);
+  margin: 0;
+}
+
+.au-close.cm-close-btn {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: $radius-sm;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.78);
+  transition: all 0.15s ease;
+
+  &:hover { background: rgba(220, 38, 38, 0.7); border-color: transparent; color: #fff; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
+
+.au-body.cm-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 24px;
+
+  &::-webkit-scrollbar { width: 4px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb { background: $color-border; border-radius: 4px; }
+}
+
+.cm-form { display: flex; flex-direction: column; }
+
+.cm-section {
+  padding: 20px 0 16px;
+  border-bottom: 1px solid $color-border;
+  &.cm-section-last { border-bottom: none; padding-bottom: 18px; }
+}
+
+.cm-field-group {
+  display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px;
+  &:last-child { margin-bottom: 0; }
+}
+
+.cm-label { font-size: $font-size-sm; font-weight: $font-weight-semibold; color: $color-text-body; }
+.cm-required { color: $color-danger; margin-left: 2px; }
+
+.cm-input-wrap { position: relative; display: flex; align-items: center; }
+
+.cm-input-icon {
+  position: absolute; left: 13px; font-size: 15px; color: $color-stone-400;
+  pointer-events: none; line-height: 1; z-index: 1;
+}
+
+.cm-input {
+  width: 100%; height: 48px; padding: 0 14px 0 40px;
+  border: 1.5px solid $color-border; border-radius: 10px;
+  font-size: $font-size-sm; color: $color-text-body;
+  background: $color-bg-page; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+
+  &::placeholder { color: $color-text-secondary; }
+  &:focus { border-color: $color-primary; background: $color-bg-card; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.1); }
+}
+
+.cm-error-msg {
+  font-size: $font-size-xs; color: $color-danger; font-weight: $font-weight-semibold;
+  display: flex; align-items: center;
+  i { font-size: 12px; }
+}
+
+.au-footer.cm-modal-footer {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 16px 24px; border-top: 1px solid $color-border;
+  background: $color-bg-page; flex-shrink: 0;
+  border-radius: 0 0 $radius-xl $radius-xl;
+}
+
+.au-btn.cm-btn-cancel {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; padding: 0 20px; border-radius: 10px; border: 1.5px solid transparent;
+  font-size: $font-size-sm; font-weight: $font-weight-semibold; cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  &.au-btn--ghost {
+    background: transparent; border-color: $color-border; color: $color-text-muted;
+    &:not(:disabled):hover { border-color: $color-primary; color: $color-primary-dark; background: rgba(251, 191, 36, 0.08); }
+  }
+}
+
+.au-btn.cm-btn-submit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; padding: 0 22px; border-radius: 10px; border: 1.5px solid transparent;
+  font-size: $font-size-sm; font-weight: $font-weight-semibold; cursor: pointer;
+  transition: all 0.15s ease;
+
+  &.au-btn--primary {
+    background: $color-primary; border-color: $color-primary; color: $color-on-primary;
+    box-shadow: 0 2px 8px rgba(251, 191, 36, 0.25);
+    &:not(:disabled):hover { background: $color-primary-dark; border-color: $color-primary-dark; box-shadow: 0 4px 14px rgba(251, 191, 36, 0.35); }
+  }
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+}
+
+@include media-sm-max {
+  .au-modal.cm-modal { width: calc(100vw - 24px); }
+  .au-body.cm-modal-body { padding: 0 16px; }
+}
+
+// ── Settings tab — notification preferences (moved from the
+// Notifications page's gear-icon panel; same markup/classes). ─────
+.ntf-prefs-digest {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding-bottom: 0.9rem; border-bottom: 1px solid $color-border;
+}
+
+.ntf-prefs-digest-title { display: block; font-size: 13.5px; font-weight: $font-weight-semibold; color: $color-text-primary; }
+.ntf-prefs-digest-sub { display: block; font-size: 12px; color: $color-text-muted; margin-top: 2px; }
+
+.ntf-prefs-list {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 320px; overflow-y: auto;
+  margin-top: 0.9rem;
+}
+
+.ntf-prefs-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 7px 2px;
+  font-size: 13px; color: $color-text-primary;
+}
+
+// ── Settings: blocked members & delete account ──
+.prf-muted { color: $color-stone-500; }
+
+.prf-blocked-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid $color-stone-200;
+    &:last-child { border-bottom: 0; }
+  }
+}
+
+.prf-danger p { color: $color-danger; }

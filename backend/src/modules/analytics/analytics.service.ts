@@ -47,6 +47,14 @@ function toSeries(rows: Bucket[]): Series {
   return { labels: rows.map((r) => r.bucket), data: rows.map((r) => r.count) };
 }
 
+/** Retention cohort: member accounts (not staff, not deactivated) registered at least a day ago. */
+function retentionCohort() {
+  return db('users')
+    .where('created_at', '<=', db.raw("NOW() - INTERVAL '1 day'"))
+    .where('role', 'USER')
+    .where('is_active', true);
+}
+
 export async function getOverview(params: AnalyticsOverviewQueryDtoType) {
   const { granularity } = params;
 
@@ -104,11 +112,11 @@ export async function getOverview(params: AnalyticsOverviewQueryDtoType) {
     db('businesses').count({ total: '*' }),
     // Retention cohort: users who registered at least a day ago (i.e. had a chance to come back).
     // A fixed "30 days old" cohort made the rate 0% for any platform younger than 30 days.
-    db('users').where('created_at', '<=', db.raw("NOW() - INTERVAL '1 day'")).count({ eligible: '*' }),
+    // Members only: staff accounts and deactivated accounts are not part of the cohort.
+    retentionCohort().count({ eligible: '*' }),
     // ...of that cohort, how many came back: active in the last 30 days and at least a day
     // after signing up (signup/login on day one doesn't count as a return).
-    db('users')
-      .where('created_at', '<=', db.raw("NOW() - INTERVAL '1 day'"))
+    retentionCohort()
       .andWhere('last_active_at', '>=', db.raw("NOW() - INTERVAL '30 days'"))
       .andWhereRaw("last_active_at >= created_at + INTERVAL '1 day'")
       .count({ returned: '*' }),

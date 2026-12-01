@@ -86,6 +86,32 @@
     </section>
   }
 
+  @case ('events') {
+    <section class="lp-section lp-events-section" id="events">
+      <div class="lp-wrap">
+        <div class="lp-sec-head rv">
+          <span class="lp-pill neon-pill-violet"><i class="bi bi-calendar-event-fill"></i> {{ 'landing.events_pill' | translate }}</span>
+          <h2 class="lp-sec-title">{{ 'landing.events_heading' | translate }}</h2>
+          <p class="lp-sec-sub">{{ 'landing.events_sub' | translate }}</p>
+        </div>
+        <div class="lp-events-grid rv">
+          @for (ev of ('landing.events' | translate); track $index; let i = $index) {
+            <a routerLink="/auth/register" class="lp-event-card glass-card"
+               [attr.data-color]="ev.color"
+               [style.transition-delay]="(i * 0.07) + 's'">
+              <div class="lp-event-icon" [attr.data-color]="ev.color">
+                <i class="bi" [ngClass]="ev.icon"></i>
+              </div>
+              <span class="lp-event-label">{{ ev.label }}</span>
+              <span class="lp-event-sublabel">{{ ev.sublabel }}</span>
+              <span class="lp-event-arrow"><i class="bi bi-arrow-right-circle-fill"></i></span>
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+  }
+
   @case ('ask') {
     <section class="lp-section lp-ask-section lp-section-mesh" id="ask">
       <div class="lp-wrap">

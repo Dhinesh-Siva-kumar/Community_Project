@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
@@ -17,8 +18,10 @@ import '../../../core/widgets/grid_card.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../../../core/widgets/view_mode.dart';
+import '../../chat/data/chat_repository.dart';
+import '../../chat/presentation/chat_providers.dart';
+import '../../chat/presentation/chat_screens.dart';
 import '../data/student_connect_repository.dart';
-import 'chat_screens.dart';
 import 'discover_filter_sheet.dart';
 import 'student_connect_controllers.dart';
 import 'student_forms.dart';
@@ -55,7 +58,15 @@ class StudentConnectScreen extends ConsumerWidget {
               ),
               Tab(text: tr('Connections')),
               Tab(text: tr('Saved')),
-              if (chat) Tab(text: tr('Chats')),
+              if (chat)
+                Tab(
+                  child: Badge(
+                    isLabelVisible: (ref.watch(chatUnreadProvider).value ?? 0) > 0,
+                    label: Text(tr('${ref.watch(chatUnreadProvider).value ?? 0}')),
+                    offset: const Offset(12, -4),
+                    child: Text(tr('Chats')),
+                  ),
+                ),
             ],
           ),
         ),
@@ -65,7 +76,7 @@ class StudentConnectScreen extends ConsumerWidget {
             const _Requests(),
             const _Connections(),
             const _Saved(),
-            if (chat) const ChatThreadsTab(),
+            if (chat) const ChatInboxList(),
           ]),
         ),
       ),
@@ -637,14 +648,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                     FilledButton.icon(
                       onPressed: () async {
                         try {
-                          final threads = await ref.read(studentConnectRepositoryProvider).threads();
-                          final t = threads.where((t) => t.otherUserId == p.userId).firstOrNull;
+                          final conv = await ref.read(chatRepositoryProvider).start(p.userId, contextType: 'student_connect');
                           if (!context.mounted) return;
-                          if (t == null) {
-                            context.showSnack(tr('Chat will appear once the connection is set up.'));
-                          } else {
-                            await context.push(ChatThreadsTab.chatPath(t.id), extra: p.firstName);
-                          }
+                          await context.push(AppRoutes.messageThread(conv.id), extra: p.firstName);
                         } on ApiException catch (e) {
                           if (context.mounted) context.showSnack(e.message, error: true);
                         }

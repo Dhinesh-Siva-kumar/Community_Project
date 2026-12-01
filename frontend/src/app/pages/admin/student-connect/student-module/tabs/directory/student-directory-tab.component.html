@@ -64,7 +64,7 @@
       <tbody>
         @for (row of rows(); track row.userId) {
           <tr [class.sm-row--inactive]="!row.isActive">
-            <td>
+            <td class="sm-td--title">
               <button type="button" class="sm-person" (click)="openDetail(row)">
                 @if (row.photoUrl || row.avatar) {
                   <img class="sm-avatar" [src]="(row.photoUrl || row.avatar) | imageUrl" alt="" appImageError />
@@ -77,12 +77,12 @@
                 </span>
               </button>
             </td>
-            <td>
+            <td [attr.data-label]="'admin.students.cols.education' | translate">
               <span class="sm-cell-main">{{ row.course }}</span>
               <span class="sm-cell-sub">{{ row.universityName ?? '—' }} · {{ row.studyLevel }}</span>
             </td>
-            <td>{{ row.countryName ?? '—' }}</td>
-            <td>
+            <td [attr.data-label]="'admin.students.cols.country' | translate">{{ row.countryName ?? '—' }}</td>
+            <td [attr.data-label]="'admin.students.cols.status' | translate">
               <span class="sm-badge {{ statusClass(row.status) }}">{{ 'admin.students.status.' + row.status | translate }}</span>
               @if (!row.isActive) {
                 <span class="sm-badge sm-badge--gray">{{ 'admin.students.status.inactive' | translate }}</span>
@@ -93,7 +93,7 @@
                 <span class="sm-badge sm-badge--amber" [title]="'admin.students.status.mentorPending' | translate"><i class="bi bi-hourglass-split"></i></span>
               }
             </td>
-            <td class="sm-cell-date">{{ row.createdAt | date: 'mediumDate' }}</td>
+            <td class="sm-cell-date" [attr.data-label]="'admin.students.cols.joined' | translate">{{ row.createdAt | date: 'mediumDate' }}</td>
             <td class="sm-td--actions">
               <button type="button" class="sm-iab" [title]="'admin.students.actions.view' | translate" (click)="openDetail(row)">
                 <i class="bi bi-eye"></i>

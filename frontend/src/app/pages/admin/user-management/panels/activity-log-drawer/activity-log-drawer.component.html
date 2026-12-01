@@ -17,13 +17,11 @@
 
   <!-- Filter bar -->
   <div class="al-filter-bar">
-    <select class="al-select" [ngModel]="actionFilter()"
-      (ngModelChange)="actionFilter.set($event); onFilterChange()">
-      <option value="">{{ 'admin.activityLog.allActions' | translate }}</option>
-      @for (a of actionOptions.slice(1); track a) {
-        <option [value]="a">{{ formatAction(a) }}</option>
-      }
-    </select>
+    <app-searchable-select class="al-select"
+      [ngModel]="actionFilter()" [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="actionFilter.set($any($event)); onFilterChange()"
+      [options]="actionSelectOptions()">
+    </app-searchable-select>
     <span class="al-count">{{ 'admin.activityLog.entriesCount' | translate: { count: total() } }}</span>
   </div>
 
@@ -60,7 +58,7 @@
               @if (log.actor) {
                 <div class="al-item__actor">
                   @if (log.actor.avatar) {
-                    <img [src]="log.actor.avatar" class="al-item__avatar" alt="" />
+                    <img [src]="log.actor.avatar | imageUrl" class="al-item__avatar" alt="" />
                   } @else {
                     <div class="al-item__avatar al-item__avatar--initials">{{ getInitials(log) }}</div>
                   }

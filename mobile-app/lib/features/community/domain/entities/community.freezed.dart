@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Community {
 
- String get id; String get name; String get description; String? get image; String? get location; String? get country; int? get countryId; List<int> get interestIds; String? get categoryName; int get memberCount; int get postCount; bool get isJoined; bool get isPrivate; bool get isGlobal; bool get isHub; bool get isDefault;/// Admins can see inactive communities (`is_active = false`).
+ String get id; String get name; String get description; String? get image; String? get location; String? get country; int? get countryId; List<int> get interestIds; String? get categoryName; int get memberCount; int get postCount; bool get isJoined; bool get isPrivate; bool get isGlobal; bool get isHub; bool get isDefault;/// The official community: nobody can leave it (the server refuses).
+ bool get isReadonly;/// Admins can see inactive communities (`is_active = false`).
  bool get isActive;/// Backend `community_modes`: `HELP`, `EMERGENCY`, `ENQUIRE`.
  List<String> get modes; List<String> get rules; String? get createdById; String? get createdByName; String? get createdByUserName; DateTime? get createdAt;/// `PENDING`, `APPROVED`, `REJECTED` or `NEEDS_INFO`.
  String get status; String? get rejectionReason;
@@ -30,20 +31,20 @@ $CommunityCopyWith<Community> get copyWith => _$CommunityCopyWithImpl<Community>
 @override
 bool operator ==(Object other) {
   final _this = this as Community;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Community&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.image, _this.image) || other.image == _this.image)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.country, _this.country) || other.country == _this.country)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&const DeepCollectionEquality().equals(other.interestIds, _this.interestIds)&&(identical(other.categoryName, _this.categoryName) || other.categoryName == _this.categoryName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.postCount, _this.postCount) || other.postCount == _this.postCount)&&(identical(other.isJoined, _this.isJoined) || other.isJoined == _this.isJoined)&&(identical(other.isPrivate, _this.isPrivate) || other.isPrivate == _this.isPrivate)&&(identical(other.isGlobal, _this.isGlobal) || other.isGlobal == _this.isGlobal)&&(identical(other.isHub, _this.isHub) || other.isHub == _this.isHub)&&(identical(other.isDefault, _this.isDefault) || other.isDefault == _this.isDefault)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&const DeepCollectionEquality().equals(other.modes, _this.modes)&&const DeepCollectionEquality().equals(other.rules, _this.rules)&&(identical(other.createdById, _this.createdById) || other.createdById == _this.createdById)&&(identical(other.createdByName, _this.createdByName) || other.createdByName == _this.createdByName)&&(identical(other.createdByUserName, _this.createdByUserName) || other.createdByUserName == _this.createdByUserName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.rejectionReason, _this.rejectionReason) || other.rejectionReason == _this.rejectionReason));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Community&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.image, _this.image) || other.image == _this.image)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.country, _this.country) || other.country == _this.country)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&const DeepCollectionEquality().equals(other.interestIds, _this.interestIds)&&(identical(other.categoryName, _this.categoryName) || other.categoryName == _this.categoryName)&&(identical(other.memberCount, _this.memberCount) || other.memberCount == _this.memberCount)&&(identical(other.postCount, _this.postCount) || other.postCount == _this.postCount)&&(identical(other.isJoined, _this.isJoined) || other.isJoined == _this.isJoined)&&(identical(other.isPrivate, _this.isPrivate) || other.isPrivate == _this.isPrivate)&&(identical(other.isGlobal, _this.isGlobal) || other.isGlobal == _this.isGlobal)&&(identical(other.isHub, _this.isHub) || other.isHub == _this.isHub)&&(identical(other.isDefault, _this.isDefault) || other.isDefault == _this.isDefault)&&(identical(other.isReadonly, _this.isReadonly) || other.isReadonly == _this.isReadonly)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&const DeepCollectionEquality().equals(other.modes, _this.modes)&&const DeepCollectionEquality().equals(other.rules, _this.rules)&&(identical(other.createdById, _this.createdById) || other.createdById == _this.createdById)&&(identical(other.createdByName, _this.createdByName) || other.createdByName == _this.createdByName)&&(identical(other.createdByUserName, _this.createdByUserName) || other.createdByUserName == _this.createdByUserName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.rejectionReason, _this.rejectionReason) || other.rejectionReason == _this.rejectionReason));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Community;
-  return Object.hashAll([runtimeType,_this.id,_this.name,_this.description,_this.image,_this.location,_this.country,_this.countryId,const DeepCollectionEquality().hash(_this.interestIds),_this.categoryName,_this.memberCount,_this.postCount,_this.isJoined,_this.isPrivate,_this.isGlobal,_this.isHub,_this.isDefault,_this.isActive,const DeepCollectionEquality().hash(_this.modes),const DeepCollectionEquality().hash(_this.rules),_this.createdById,_this.createdByName,_this.createdByUserName,_this.createdAt,_this.status,_this.rejectionReason]);
+  return Object.hashAll([runtimeType,_this.id,_this.name,_this.description,_this.image,_this.location,_this.country,_this.countryId,const DeepCollectionEquality().hash(_this.interestIds),_this.categoryName,_this.memberCount,_this.postCount,_this.isJoined,_this.isPrivate,_this.isGlobal,_this.isHub,_this.isDefault,_this.isReadonly,_this.isActive,const DeepCollectionEquality().hash(_this.modes),const DeepCollectionEquality().hash(_this.rules),_this.createdById,_this.createdByName,_this.createdByUserName,_this.createdAt,_this.status,_this.rejectionReason]);
 }
 
 @override
 String toString() {
   final _this = this as Community;
-  return 'Community(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, image: ${_this.image}, location: ${_this.location}, country: ${_this.country}, countryId: ${_this.countryId}, interestIds: ${_this.interestIds}, categoryName: ${_this.categoryName}, memberCount: ${_this.memberCount}, postCount: ${_this.postCount}, isJoined: ${_this.isJoined}, isPrivate: ${_this.isPrivate}, isGlobal: ${_this.isGlobal}, isHub: ${_this.isHub}, isDefault: ${_this.isDefault}, isActive: ${_this.isActive}, modes: ${_this.modes}, rules: ${_this.rules}, createdById: ${_this.createdById}, createdByName: ${_this.createdByName}, createdByUserName: ${_this.createdByUserName}, createdAt: ${_this.createdAt}, status: ${_this.status}, rejectionReason: ${_this.rejectionReason})';
+  return 'Community(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, image: ${_this.image}, location: ${_this.location}, country: ${_this.country}, countryId: ${_this.countryId}, interestIds: ${_this.interestIds}, categoryName: ${_this.categoryName}, memberCount: ${_this.memberCount}, postCount: ${_this.postCount}, isJoined: ${_this.isJoined}, isPrivate: ${_this.isPrivate}, isGlobal: ${_this.isGlobal}, isHub: ${_this.isHub}, isDefault: ${_this.isDefault}, isReadonly: ${_this.isReadonly}, isActive: ${_this.isActive}, modes: ${_this.modes}, rules: ${_this.rules}, createdById: ${_this.createdById}, createdByName: ${_this.createdByName}, createdByUserName: ${_this.createdByUserName}, createdAt: ${_this.createdAt}, status: ${_this.status}, rejectionReason: ${_this.rejectionReason})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $CommunityCopyWith<$Res>  {
   factory $CommunityCopyWith(Community value, $Res Function(Community) _then) = _$CommunityCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String description, String? image, String? location, String? country, int? countryId, List<int> interestIds, String? categoryName, int memberCount, int postCount, bool isJoined, bool isPrivate, bool isGlobal, bool isHub, bool isDefault, bool isActive, List<String> modes, List<String> rules, String? createdById, String? createdByName, String? createdByUserName, DateTime? createdAt, String status, String? rejectionReason
+ String id, String name, String description, String? image, String? location, String? country, int? countryId, List<int> interestIds, String? categoryName, int memberCount, int postCount, bool isJoined, bool isPrivate, bool isGlobal, bool isHub, bool isDefault, bool isReadonly, bool isActive, List<String> modes, List<String> rules, String? createdById, String? createdByName, String? createdByUserName, DateTime? createdAt, String status, String? rejectionReason
 });
 
 
@@ -71,7 +72,7 @@ class _$CommunityCopyWithImpl<$Res>
 
 /// Create a copy of Community
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? image = freezed,Object? location = freezed,Object? country = freezed,Object? countryId = freezed,Object? interestIds = null,Object? categoryName = freezed,Object? memberCount = null,Object? postCount = null,Object? isJoined = null,Object? isPrivate = null,Object? isGlobal = null,Object? isHub = null,Object? isDefault = null,Object? isActive = null,Object? modes = null,Object? rules = null,Object? createdById = freezed,Object? createdByName = freezed,Object? createdByUserName = freezed,Object? createdAt = freezed,Object? status = null,Object? rejectionReason = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? image = freezed,Object? location = freezed,Object? country = freezed,Object? countryId = freezed,Object? interestIds = null,Object? categoryName = freezed,Object? memberCount = null,Object? postCount = null,Object? isJoined = null,Object? isPrivate = null,Object? isGlobal = null,Object? isHub = null,Object? isDefault = null,Object? isReadonly = null,Object? isActive = null,Object? modes = null,Object? rules = null,Object? createdById = freezed,Object? createdByName = freezed,Object? createdByUserName = freezed,Object? createdAt = freezed,Object? status = null,Object? rejectionReason = freezed,}) {
   return _then(Community(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -89,6 +90,7 @@ as bool,isPrivate: null == isPrivate ? _self.isPrivate : isPrivate // ignore: ca
 as bool,isGlobal: null == isGlobal ? _self.isGlobal : isGlobal // ignore: cast_nullable_to_non_nullable
 as bool,isHub: null == isHub ? _self.isHub : isHub // ignore: cast_nullable_to_non_nullable
 as bool,isDefault: null == isDefault ? _self.isDefault : isDefault // ignore: cast_nullable_to_non_nullable
+as bool,isReadonly: null == isReadonly ? _self.isReadonly : isReadonly // ignore: cast_nullable_to_non_nullable
 as bool,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
 as bool,modes: null == modes ? _self.modes : modes // ignore: cast_nullable_to_non_nullable
 as List<String>,rules: null == rules ? _self.rules : rules // ignore: cast_nullable_to_non_nullable
@@ -183,10 +185,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isReadonly,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Community() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
+return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isReadonly,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
   return orElse();
 
 }
@@ -204,10 +206,10 @@ return $default(_that.id,_that.name,_that.description,_that.image,_that.location
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isReadonly,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)  $default,) {final _that = this;
 switch (_that) {
 case _Community():
-return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
+return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isReadonly,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -224,10 +226,10 @@ return $default(_that.id,_that.name,_that.description,_that.image,_that.location
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String description,  String? image,  String? location,  String? country,  int? countryId,  List<int> interestIds,  String? categoryName,  int memberCount,  int postCount,  bool isJoined,  bool isPrivate,  bool isGlobal,  bool isHub,  bool isDefault,  bool isReadonly,  bool isActive,  List<String> modes,  List<String> rules,  String? createdById,  String? createdByName,  String? createdByUserName,  DateTime? createdAt,  String status,  String? rejectionReason)?  $default,) {final _that = this;
 switch (_that) {
 case _Community() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
+return $default(_that.id,_that.name,_that.description,_that.image,_that.location,_that.country,_that.countryId,_that.interestIds,_that.categoryName,_that.memberCount,_that.postCount,_that.isJoined,_that.isPrivate,_that.isGlobal,_that.isHub,_that.isDefault,_that.isReadonly,_that.isActive,_that.modes,_that.rules,_that.createdById,_that.createdByName,_that.createdByUserName,_that.createdAt,_that.status,_that.rejectionReason);case _:
   return null;
 
 }
@@ -239,7 +241,7 @@ return $default(_that.id,_that.name,_that.description,_that.image,_that.location
 
 
 class _Community extends Community {
-  const _Community({required this.id, required this.name, this.description = '', this.image, this.location, this.country, this.countryId,  List<int> interestIds = const [], this.categoryName, this.memberCount = 0, this.postCount = 0, this.isJoined = false, this.isPrivate = false, this.isGlobal = false, this.isHub = false, this.isDefault = false, this.isActive = true,  List<String> modes = const [],  List<String> rules = const [], this.createdById, this.createdByName, this.createdByUserName, this.createdAt, this.status = 'APPROVED', this.rejectionReason}): _interestIds = interestIds,_modes = modes,_rules = rules,super._();
+  const _Community({required this.id, required this.name, this.description = '', this.image, this.location, this.country, this.countryId,  List<int> interestIds = const [], this.categoryName, this.memberCount = 0, this.postCount = 0, this.isJoined = false, this.isPrivate = false, this.isGlobal = false, this.isHub = false, this.isDefault = false, this.isReadonly = false, this.isActive = true,  List<String> modes = const [],  List<String> rules = const [], this.createdById, this.createdByName, this.createdByUserName, this.createdAt, this.status = 'APPROVED', this.rejectionReason}): _interestIds = interestIds,_modes = modes,_rules = rules,super._();
   
 
 @override final  String id;
@@ -264,6 +266,8 @@ class _Community extends Community {
 @override@JsonKey() final  bool isGlobal;
 @override@JsonKey() final  bool isHub;
 @override@JsonKey() final  bool isDefault;
+/// The official community: nobody can leave it (the server refuses).
+@override@JsonKey() final  bool isReadonly;
 /// Admins can see inactive communities (`is_active = false`).
 @override@JsonKey() final  bool isActive;
 /// Backend `community_modes`: `HELP`, `EMERGENCY`, `ENQUIRE`.
@@ -300,18 +304,18 @@ _$CommunityCopyWith<_Community> get copyWith => __$CommunityCopyWithImpl<_Commun
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Community&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.image, image) || other.image == image)&&(identical(other.location, location) || other.location == location)&&(identical(other.country, country) || other.country == country)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&const DeepCollectionEquality().equals(other.interestIds, _interestIds)&&(identical(other.categoryName, categoryName) || other.categoryName == categoryName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.postCount, postCount) || other.postCount == postCount)&&(identical(other.isJoined, isJoined) || other.isJoined == isJoined)&&(identical(other.isPrivate, isPrivate) || other.isPrivate == isPrivate)&&(identical(other.isGlobal, isGlobal) || other.isGlobal == isGlobal)&&(identical(other.isHub, isHub) || other.isHub == isHub)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&const DeepCollectionEquality().equals(other.modes, _modes)&&const DeepCollectionEquality().equals(other.rules, _rules)&&(identical(other.createdById, createdById) || other.createdById == createdById)&&(identical(other.createdByName, createdByName) || other.createdByName == createdByName)&&(identical(other.createdByUserName, createdByUserName) || other.createdByUserName == createdByUserName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.rejectionReason, rejectionReason) || other.rejectionReason == rejectionReason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Community&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.image, image) || other.image == image)&&(identical(other.location, location) || other.location == location)&&(identical(other.country, country) || other.country == country)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&const DeepCollectionEquality().equals(other.interestIds, _interestIds)&&(identical(other.categoryName, categoryName) || other.categoryName == categoryName)&&(identical(other.memberCount, memberCount) || other.memberCount == memberCount)&&(identical(other.postCount, postCount) || other.postCount == postCount)&&(identical(other.isJoined, isJoined) || other.isJoined == isJoined)&&(identical(other.isPrivate, isPrivate) || other.isPrivate == isPrivate)&&(identical(other.isGlobal, isGlobal) || other.isGlobal == isGlobal)&&(identical(other.isHub, isHub) || other.isHub == isHub)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.isReadonly, isReadonly) || other.isReadonly == isReadonly)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&const DeepCollectionEquality().equals(other.modes, _modes)&&const DeepCollectionEquality().equals(other.rules, _rules)&&(identical(other.createdById, createdById) || other.createdById == createdById)&&(identical(other.createdByName, createdByName) || other.createdByName == createdByName)&&(identical(other.createdByUserName, createdByUserName) || other.createdByUserName == createdByUserName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.rejectionReason, rejectionReason) || other.rejectionReason == rejectionReason));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,name,description,image,location,country,countryId,const DeepCollectionEquality().hash(_interestIds),categoryName,memberCount,postCount,isJoined,isPrivate,isGlobal,isHub,isDefault,isActive,const DeepCollectionEquality().hash(_modes),const DeepCollectionEquality().hash(_rules),createdById,createdByName,createdByUserName,createdAt,status,rejectionReason]);
+    return Object.hashAll([runtimeType,id,name,description,image,location,country,countryId,const DeepCollectionEquality().hash(_interestIds),categoryName,memberCount,postCount,isJoined,isPrivate,isGlobal,isHub,isDefault,isReadonly,isActive,const DeepCollectionEquality().hash(_modes),const DeepCollectionEquality().hash(_rules),createdById,createdByName,createdByUserName,createdAt,status,rejectionReason]);
 }
 
 @override
 String toString() {
-    return 'Community(id: $id, name: $name, description: $description, image: $image, location: $location, country: $country, countryId: $countryId, interestIds: $interestIds, categoryName: $categoryName, memberCount: $memberCount, postCount: $postCount, isJoined: $isJoined, isPrivate: $isPrivate, isGlobal: $isGlobal, isHub: $isHub, isDefault: $isDefault, isActive: $isActive, modes: $modes, rules: $rules, createdById: $createdById, createdByName: $createdByName, createdByUserName: $createdByUserName, createdAt: $createdAt, status: $status, rejectionReason: $rejectionReason)';
+    return 'Community(id: $id, name: $name, description: $description, image: $image, location: $location, country: $country, countryId: $countryId, interestIds: $interestIds, categoryName: $categoryName, memberCount: $memberCount, postCount: $postCount, isJoined: $isJoined, isPrivate: $isPrivate, isGlobal: $isGlobal, isHub: $isHub, isDefault: $isDefault, isReadonly: $isReadonly, isActive: $isActive, modes: $modes, rules: $rules, createdById: $createdById, createdByName: $createdByName, createdByUserName: $createdByUserName, createdAt: $createdAt, status: $status, rejectionReason: $rejectionReason)';
 }
 
 
@@ -322,7 +326,7 @@ abstract mixin class _$CommunityCopyWith<$Res> implements $CommunityCopyWith<$Re
   factory _$CommunityCopyWith(_Community value, $Res Function(_Community) _then) = __$CommunityCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String description, String? image, String? location, String? country, int? countryId, List<int> interestIds, String? categoryName, int memberCount, int postCount, bool isJoined, bool isPrivate, bool isGlobal, bool isHub, bool isDefault, bool isActive, List<String> modes, List<String> rules, String? createdById, String? createdByName, String? createdByUserName, DateTime? createdAt, String status, String? rejectionReason
+ String id, String name, String description, String? image, String? location, String? country, int? countryId, List<int> interestIds, String? categoryName, int memberCount, int postCount, bool isJoined, bool isPrivate, bool isGlobal, bool isHub, bool isDefault, bool isReadonly, bool isActive, List<String> modes, List<String> rules, String? createdById, String? createdByName, String? createdByUserName, DateTime? createdAt, String status, String? rejectionReason
 });
 
 
@@ -339,7 +343,7 @@ class __$CommunityCopyWithImpl<$Res>
 
 /// Create a copy of Community
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? image = freezed,Object? location = freezed,Object? country = freezed,Object? countryId = freezed,Object? interestIds = null,Object? categoryName = freezed,Object? memberCount = null,Object? postCount = null,Object? isJoined = null,Object? isPrivate = null,Object? isGlobal = null,Object? isHub = null,Object? isDefault = null,Object? isActive = null,Object? modes = null,Object? rules = null,Object? createdById = freezed,Object? createdByName = freezed,Object? createdByUserName = freezed,Object? createdAt = freezed,Object? status = null,Object? rejectionReason = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? image = freezed,Object? location = freezed,Object? country = freezed,Object? countryId = freezed,Object? interestIds = null,Object? categoryName = freezed,Object? memberCount = null,Object? postCount = null,Object? isJoined = null,Object? isPrivate = null,Object? isGlobal = null,Object? isHub = null,Object? isDefault = null,Object? isReadonly = null,Object? isActive = null,Object? modes = null,Object? rules = null,Object? createdById = freezed,Object? createdByName = freezed,Object? createdByUserName = freezed,Object? createdAt = freezed,Object? status = null,Object? rejectionReason = freezed,}) {
   return _then(_Community(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -357,6 +361,7 @@ as bool,isPrivate: null == isPrivate ? _self.isPrivate : isPrivate // ignore: ca
 as bool,isGlobal: null == isGlobal ? _self.isGlobal : isGlobal // ignore: cast_nullable_to_non_nullable
 as bool,isHub: null == isHub ? _self.isHub : isHub // ignore: cast_nullable_to_non_nullable
 as bool,isDefault: null == isDefault ? _self.isDefault : isDefault // ignore: cast_nullable_to_non_nullable
+as bool,isReadonly: null == isReadonly ? _self.isReadonly : isReadonly // ignore: cast_nullable_to_non_nullable
 as bool,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
 as bool,modes: null == modes ? _self._modes : modes // ignore: cast_nullable_to_non_nullable
 as List<String>,rules: null == rules ? _self._rules : rules // ignore: cast_nullable_to_non_nullable

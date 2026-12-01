@@ -6,6 +6,10 @@ import { filter } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 import { AuthPromptService } from '../../core/services/auth-prompt.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ChatService } from '../../core/services/chat.service';
+import { ReelService } from '../../core/services/reel.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { ImageUrlPipe } from '../../shared/pipes/image-url.pipe';
 import { NotificationPanelComponent } from '../../shared/components/notification-panel/notification-panel.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
@@ -22,6 +26,8 @@ interface NavItem {
    * recently-launched module. No existing precedent to copy; added for
    * Student Connect (STUDENT_CONNECT_SPEC.md §3). */
   badge?: string;
+  /** Live unread count shown as a pill (Messages). */
+  count?: number;
 }
 
 // Catalog keys, not display text — the template pipes them through
@@ -33,6 +39,8 @@ const ROUTE_TITLES: Record<string, string> = {
   business:  'nav.business',
   events:    'nav.events',
   jobs:      'nav.jobs',
+  messages:  'nav.messages',
+  reels:     'nav.reels',
   profile:   'nav.profile',
   notifications: 'nav.notifications',
   'student-connect': 'nav.studentConnect',
@@ -51,6 +59,19 @@ export class UserLayoutComponent {
   private authPromptService = inject(AuthPromptService);
   private layoutService = inject(LayoutService);
   private router = inject(Router);
+  chat = inject(ChatService);
+  private reelService = inject(ReelService);
+  /** Full-bleed mode requested by the current page (see LayoutService.immersive). */
+  immersive = this.layoutService.immersive;
+  /** An open chat thread wants the whole phone screen (see LayoutService.hideMobileNav). */
+  hideMobileNav = this.layoutService.hideMobileNav;
+  // Read directly here (same services the standalone app-theme-toggle /
+  // app-notification-panel header widgets use) so the mobile-only profile
+  // dropdown copies below (see the template) can show the same live theme
+  // state / unread count without duplicating those widgets' own open/close
+  // panel state inside this already-open menu.
+  themeService = inject(ThemeService);
+  notificationService = inject(NotificationService);
 
   /** The user's own manual collapse/expand choice via the toggle button. */
   private manualSidebarCollapsed = signal(false);
@@ -81,7 +102,16 @@ export class UserLayoutComponent {
   // since /user/profile is a guarded route a guest can't reach anyway.
   navItems = computed<NavItem[]>(() => [
     { label: 'nav.home',      icon: 'bi-house-door',     route: '/home',           sectionLabel: 'nav.section.main'    },
+    ...(this.authService.isAuthenticated()
+      ? [{ label: 'nav.messages', icon: 'bi-chat-dots', route: '/user/messages', count: this.chat.unreadCount() } as NavItem]
+      : []),
     { label: 'nav.community', icon: 'bi-people',         route: '/user/community', sectionLabel: 'nav.section.explore' },
+    // Reels sits right after Community so it lands in the mobile bottom tab
+    // bar (first four items). Hidden entirely unless the server has the
+    // feature switched on (GET /api/reels/config).
+    ...(this.reelService.config()?.enabled
+      ? [{ label: 'nav.reels', icon: 'bi-camera-reels', route: '/user/reels' } as NavItem]
+      : []),
     { label: 'nav.business',  icon: 'bi-shop',           route: '/user/business'                                       },
     { label: 'nav.jobs',      icon: 'bi-briefcase',      route: '/user/jobs'                                           },
     { label: 'nav.studentConnect', icon: 'bi-mortarboard', route: '/user/student-connect'                              },
@@ -108,6 +138,7 @@ export class UserLayoutComponent {
         this.mobileSidebarOpen.set(false);
       }
     });
+    this.reelService.loadConfig().pipe(takeUntilDestroyed()).subscribe();
     this.updatePageTitle(this.router.url);
     this.router.events
       .pipe(
@@ -120,7 +151,11 @@ export class UserLayoutComponent {
   private updatePageTitle(url: string): void {
     const path = url.split('?')[0].split('#')[0];
     const segments = path.split('/').filter((s) => s && !/^\d+$/.test(s));
-    const segment = segments[segments.length - 1] ?? '';
+    // `/user/messages/<conversationId>`: the last segment is an id, the page is still Messages.
+    // Same for `/user/reels/<id>`, `/user/reels/create` and `/user/reels/explore`.
+    const segment = segments[1] === 'messages' || segments[1] === 'reels'
+      ? segments[1]
+      : (segments[segments.length - 1] ?? '');
     this.isHomeRoute.set(segment === 'home' || segment === 'dashboard');
     if (segment === 'home' && !this.authService.isAuthenticated()) {
       this.pageTitle.set('nav.guestPortal');
@@ -147,6 +182,13 @@ export class UserLayoutComponent {
 
   closeMobileSidebar(): void { this.mobileSidebarOpen.set(false); }
   toggleUserDropdown(): void { this.userDropdownOpen.update((v) => !v); }
+
+  /** Mobile-only profile-menu "Notifications" item — same destination as the
+   * notification bell's own "View All" (see notification-panel.component.ts). */
+  goToNotifications(): void {
+    this.userDropdownOpen.set(false);
+    this.router.navigate(['/user/notifications']);
+  }
 
   getUserInitials(): string {
     const user = this.authService.currentUser();

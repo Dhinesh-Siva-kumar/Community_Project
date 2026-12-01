@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import * as shareService from './share.service';
 import type { ShareData } from './share.service';
 import { env } from '../../config/env';
+import { AppError } from '../../middleware/errorHandler';
+import { storage, publicRefFromPath } from '../../services/storage';
 
 function escapeHtml(value: string): string {
   return value
@@ -17,7 +19,10 @@ function resolveAssetUrl(pathOrUrl: string | null, assetBaseOrigin: string): str
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
   if (pathOrUrl.startsWith('//')) return `https:${pathOrUrl}`;
   const clean = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-  return `${assetBaseOrigin}${clean}`;
+  // With object storage, point crawlers straight at the file instead of the redirect.
+  const ref = publicRefFromPath(clean);
+  const direct = ref ? storage.publicUrl(ref.key) : null;
+  return direct ?? `${assetBaseOrigin}${clean}`;
 }
 
 function safeOrigin(urlLike: string, fallbackOrigin: string): string {
@@ -68,6 +73,7 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
 
   const imageUrl = resolveAssetUrl(shared.image, assetBaseOrigin);
   const secureImageUrl = imageUrl && imageUrl.startsWith('https://') ? imageUrl : null;
+  const videoUrl = resolveAssetUrl(shared.video?.path ?? null, assetBaseOrigin);
   const redirectMetaTag = crawlerRequest ? '' : `<meta http-equiv="refresh" content="0;url=${escapeHtml(redirectUrl)}" />`;
   const redirectScript = crawlerRequest
     ? ''
@@ -91,6 +97,11 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
   ${imageUrl ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />` : ''}
   ${secureImageUrl ? `<meta property="og:image:secure_url" content="${escapeHtml(secureImageUrl)}" />` : ''}
   ${imageUrl ? `<meta property="og:image:alt" content="${escapeHtml(shared.title)}" />` : ''}
+  ${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}" />` : ''}
+  ${videoUrl && videoUrl.startsWith('https://') ? `<meta property="og:video:secure_url" content="${escapeHtml(videoUrl)}" />` : ''}
+  ${videoUrl ? '<meta property="og:video:type" content="video/mp4" />' : ''}
+  ${videoUrl && shared.video?.width ? `<meta property="og:video:width" content="${Number(shared.video.width)}" />` : ''}
+  ${videoUrl && shared.video?.height ? `<meta property="og:video:height" content="${Number(shared.video.height)}" />` : ''}
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(shared.title)}" />
@@ -145,4 +156,41 @@ export async function eventSharePage(req: Request, res: Response, next: NextFunc
     const shared = await shareService.getEventShareData(req.params['id'] as string);
     renderSharePage(req, res, '/share/event', shared);
   } catch (err) { next(err); }
+}
+
+/**
+ * A reel share link is shared far more widely (chat, "Send in a message")
+ * and goes stale far more often (hidden/removed/privated) than a post/job/etc
+ * share link, so a human opening a dead one gets a small readable page
+ * instead of a raw JSON 404 from the error handler.
+ */
+function renderReelUnavailablePage(req: Request, res: Response): void {
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>This reel isn't available</title>
+  <meta name="robots" content="noindex, nofollow" />
+</head>
+<body style="font-family: sans-serif; text-align: center; padding: 48px 16px;">
+  <p>This reel isn't available anymore.</p>
+  <p><a href="${requestOrigin}">Open Tamilya</a></p>
+</body>
+</html>`;
+  res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+}
+
+export async function reelSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const shared = await shareService.getReelShareData(req.params['id'] as string);
+    renderSharePage(req, res, '/share/reel', shared);
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'REEL_NOT_FOUND') {
+      renderReelUnavailablePage(req, res);
+      return;
+    }
+    next(err);
+  }
 }

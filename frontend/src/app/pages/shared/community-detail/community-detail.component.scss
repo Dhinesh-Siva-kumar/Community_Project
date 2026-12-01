@@ -53,7 +53,7 @@
   border: 4px solid $color-bg-card;
 }
 
-.skel-hero-text    { flex: 1; padding-top: 40px; }
+.skel-hero-text    { flex: 1; min-width: 0; padding-top: 40px; }
 
 .skel-tabs {
   display: flex;
@@ -1625,9 +1625,61 @@
 }
 
 .cd-input-meta-row {
+  position: relative;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 6px;
+}
+
+.cd-emoji-btn {
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: $color-stone-400;
+  cursor: pointer;
+
+  &:hover { color: $color-stone-800; }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+
+    &:hover { color: $color-stone-400; }
+  }
+}
+
+.cd-grammar-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: cd-grammar-spin 0.7s linear infinite;
+}
+
+@keyframes cd-grammar-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cd-grammar-undo {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: $color-primary-dark;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cd-emoji-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
 }
 
 .cd-input-counter {
@@ -3655,6 +3707,21 @@
   .cd-hero-identity:not(.cd-hero-identity--flat) .cd-community-avatar--lg {
     margin-top: -34px;
   }
+
+  // Loading skeleton mirrors the same stack-and-center fix as .cd-hero-identity
+  // above, so the page doesn't flash from a side-by-side skeleton into a
+  // stacked hero once the real content loads.
+  .skel-hero-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-top: 0;
+    gap: 8px;
+  }
+  .skel-hero-body .skel-avatar { margin-top: -34px; }
+  .skel-hero-text { padding-top: 0; width: 100%; }
+  .skel-hero-text .skel-line { margin-left: auto; margin-right: auto; }
+  .skel-hero-text .d-flex { justify-content: center; }
   .cd-hero-info { padding-top: 0; width: 100%; }
   .cd-hero-title-row { justify-content: center; }
   .cd-community-desc { max-width: 100%; }
@@ -3886,6 +3953,19 @@
     padding: 0 12px;
     flex-shrink: 0;
   }
+
+  // Stat cards are info display, not tap targets — compact further than
+  // the md-max 1rem step now that they're full-width on a phone.
+  .cd-stat-card { padding: 0.75rem; gap: 10px; }
+  .cd-stat-icon-box { width: 36px; height: 36px; border-radius: 10px; i { font-size: 1rem; } }
+  .cd-stat-value { font-size: 1.3rem; }
+  .cd-stat-label { font-size: 10.5px; }
+
+  // Post feed cards carry Bootstrap's default .card-body padding, sized
+  // for desktop — tighten it for the phone-width feed, scoped to this
+  // component only (not a global .card-body override).
+  .post-card .card-body { padding: 0.85rem; }
+  .post-head-row { margin-bottom: 0.65rem !important; gap: 10px !important; }
 }
 
 // ── Reduced Motion ────────────────────────────────────────────
@@ -4041,4 +4121,18 @@
 
   &:hover { color: $color-primary-dark; text-decoration: underline; }
   &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; border-radius: 4px; }
+}
+
+// ── Community group chat tab ──
+.cd-chat-host {
+  height: clamp(420px, calc(100vh - 260px), 760px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cd-chat-off {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 40px 20px;
+  i { font-size: 2.2rem; color: $color-text-muted; }
+  h3 { margin: 0; font-size: 1.05rem; }
+  p { margin: 0 0 8px; color: $color-text-muted; font-size: 0.9rem; }
 }

@@ -45,8 +45,13 @@ function toJobPreview(j: Record<string, unknown>) {
     salaryMin: j['salaryMin'],
     salaryMax: j['salaryMax'],
     salaryType: j['salaryType'],
+    salaryCurrency: j['salaryCurrency'] ?? null,
     salaryHidden: j['salaryHidden'],
     isRemote: j['isRemote'],
+    expMin: j['expMin'] ?? null,
+    expMax: j['expMax'] ?? null,
+    openings: j['openings'] ?? null,
+    isClosingSoon: j['isClosingSoon'] ?? false,
     createdAt: j['createdAt'],
     user: user ? { displayName: user['displayName'], avatar: user['avatar'] } : null,
   };
@@ -64,21 +69,27 @@ function toBusinessPreview(b: Record<string, unknown>) {
     country: b['country'],
     logo: b['logo'],
     description,
+    cityName: b['cityName'] ?? null,
+    countryName: b['countryName'] ?? null,
     createdAt: b['createdAt'],
   };
 }
 
 function toEventPreview(e: Record<string, unknown>) {
   const images = e['images'];
+  const user = e['user'] as Record<string, unknown> | undefined;
   return {
     id: e['id'],
     title: e['title'],
     eventDate: e['eventDate'],
+    eventTime: e['eventTime'] ?? null,
     eventMode: e['eventMode'],
     eventCategory: e['eventCategory'],
+    location: e['location'] ?? null,
     country: e['country'],
     coverImage: Array.isArray(images) && images.length > 0 ? images[0] : null,
     createdAt: e['createdAt'],
+    organizer: user ? { displayName: user['displayName'] ?? null, avatar: user['avatar'] ?? null } : null,
   };
 }
 
@@ -113,6 +124,9 @@ export async function getBusinessesPreview(countryId: number | undefined, limit:
     sortBy: 'joined',
     sortDir: 'desc',
     countryIds: countryId ? String(countryId) : undefined,
+    // Same landing-teaser reasoning as getEventsPreview: most businesses are
+    // COUNTRY-scoped, which the guest gate would otherwise hide entirely.
+    guestTeaser: true,
   });
   return result.data.map((b) => toBusinessPreview(b as unknown as Record<string, unknown>));
 }
@@ -126,6 +140,11 @@ export async function getEventsPreview(countryId: number | undefined, limit: num
     sortDir: 'asc',
     status: 'upcoming',
     country,
+    // Landing-page teaser: list every approved, active upcoming event (title,
+    // date, venue) regardless of COUNTRY/WORLDWIDE scope. The guest-scope gate
+    // would otherwise hide COUNTRY-scoped events, which are most of them.
+    // Opening an event still goes through the normal, scope-checked routes.
+    guestTeaser: true,
   });
   return result.data.map((e) => toEventPreview(e as unknown as Record<string, unknown>));
 }
@@ -217,8 +236,13 @@ export interface PlatformStats {
   businesses: number;
   events: number;
   members: number;
-  /** First letters of the most recently joined members' names (newest first). */
+  /** First letters of the most recently joined members' names (newest first).
+   * Kept alongside `recentMembers` for the auth pages' branding panel, which
+   * only ever renders the initial, never a photo. */
   recentMemberInitials: string[];
+  /** Same members as `recentMemberInitials`, newest first, with their real
+   * avatar (relative `/uploads/...` path) when they have one uploaded. */
+  recentMembers: { initial: string; avatar: string | null }[];
 }
 
 /** Same `is_active = true AND status = 'APPROVED'` gate every findAll() above
@@ -265,10 +289,17 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     db('users')
       .where({ role: 'USER', is_active: true, is_blocked: false })
       .orderBy('created_at', 'desc')
-      .limit(4)
-      .select('display_name', 'user_name'),
+      .limit(5)
+      .select('display_name', 'user_name', 'avatar'),
     db.from(countryUnion.as('combined')).whereNotNull('country_key').countDistinct({ total: 'country_key' }).first(),
   ]);
+
+  const recentMembers = (recentRows as { display_name: string | null; user_name: string | null; avatar: string | null }[])
+    .map((r) => ({
+      initial: (r.display_name || r.user_name || '').trim().charAt(0).toUpperCase(),
+      avatar: r.avatar || null,
+    }))
+    .filter((r) => r.initial);
 
   return {
     countries: Number((countryRow as { total: string | number } | undefined)?.total ?? 0),
@@ -277,9 +308,8 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     businesses: Number(businesses),
     events: Number(events),
     members: Number(members),
-    recentMemberInitials: (recentRows as { display_name: string | null; user_name: string | null }[])
-      .map((r) => (r.display_name || r.user_name || '').trim().charAt(0).toUpperCase())
-      .filter(Boolean),
+    recentMemberInitials: recentMembers.map((r) => r.initial),
+    recentMembers,
   };
 }
 

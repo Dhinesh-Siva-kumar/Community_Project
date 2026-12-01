@@ -1,4 +1,7 @@
-import { Component, OnInit, HostListener, inject, signal, computed, effect } from '@angular/core';
+import { Component, DestroyRef, OnInit, HostListener, inject, signal, computed, effect } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
+import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -78,6 +81,9 @@ export class ApprovalComponent implements OnInit {
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
   private layoutService      = inject(LayoutService);
+  private realtime           = inject(CommunityRealtimeService);
+  private destroyRef         = inject(DestroyRef);
+  private liveRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly entityTabs = ENTITY_TABS;
   activeEntity = signal<EntityKey>('posts');
@@ -314,6 +320,7 @@ export class ApprovalComponent implements OnInit {
     this.loadCountries();
     this.loadPending();
     this.loadAllPendingCounts();
+    this.listenForLivePosts();
 
     // Handles a `?tab=` navigation to this SAME route while this component
     // is already mounted — Angular Router reuses the existing instance for
@@ -331,6 +338,23 @@ export class ApprovalComponent implements OnInit {
         this.switchEntity(tab);
       }
     });
+  }
+
+  /** New pending posts / status changes by other admins arrive live (Socket.IO /community, admins room). */
+  private listenForLivePosts(): void {
+    merge(this.realtime.postPending$, this.realtime.postStatus$)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.liveRefreshTimer) clearTimeout(this.liveRefreshTimer);
+        // Debounced: a burst of events (bulk approve) causes a single refresh.
+        this.liveRefreshTimer = setTimeout(() => {
+          this.liveRefreshTimer = null;
+          this.loadAllPendingCounts();
+          // Don't yank the list away while the admin has rows selected for a bulk action.
+          if (this.activeEntity() === 'posts' && this.selectedIds().size === 0 && !this.loading()) this.loadPending();
+        }, 800);
+      });
+    this.destroyRef.onDestroy(() => { if (this.liveRefreshTimer) clearTimeout(this.liveRefreshTimer); });
   }
 
   loadCountries(): void {

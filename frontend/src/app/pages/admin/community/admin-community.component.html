@@ -78,11 +78,14 @@
         <i class="bi bi-table"></i>
       </button>
     </div>
-    <!-- Advanced filters -->
+    <!-- Desktop/tablet DOM order is unchanged (search, view toggle,
+         Advanced Filters); on mobile only, CSS `order` (see media-sm-max
+         in the .scss) visually moves this group to sit right after
+         search, with the view toggle wrapping to its own line below. -->
     <div class="jb-filter-row">
       <button class="jb-advanced-toggle" [class.jb-advanced-toggle--open]="showAdvancedFilters()" (click)="toggleAdvancedFilters()">
         <i class="bi bi-sliders2"></i>
-        Advanced Filters
+        <span class="jb-advanced-toggle__label">Advanced Filters</span>
         @if (activeFilterCount() > 0) { <span class="jb-advanced-count">{{ activeFilterCount() }}</span> }      </button>
       @if (activeFilterCount() > 0) {
         <button class="jb-clear-all-btn" (click)="clearFilters()"><i class="bi bi-x-circle"></i> {{ 'admin.community.clearAll' | translate }}</button>

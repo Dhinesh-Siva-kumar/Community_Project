@@ -41,7 +41,7 @@
       <tbody>
         @for (r of rows(); track r.id) {
           <tr>
-            <td>
+            <td class="sm-td--title">
               <div class="sm-person">
                 @if (r.target.avatar) {
                   <img class="sm-avatar" [src]="r.target.avatar | imageUrl" alt="" appImageError />
@@ -57,14 +57,14 @@
                 </span>
               </div>
             </td>
-            <td>
+            <td [attr.data-label]="'admin.students.reports.cols.reason' | translate">
               <span class="sm-cell-main">{{ reasonLabelKey(r.reason) | translate }}</span>
               @if (r.messagePreview) {
                 <span class="sm-cell-sub sm-quote" [title]="r.messagePreview">“{{ r.messagePreview }}”</span>
               }
             </td>
-            <td>{{ r.reporter.displayName ?? r.reporter.userName ?? '—' }}</td>
-            <td>
+            <td [attr.data-label]="'admin.students.reports.cols.reporter' | translate">{{ r.reporter.displayName ?? r.reporter.userName ?? '—' }}</td>
+            <td [attr.data-label]="'admin.students.cols.status' | translate">
               <span class="sm-badge {{ statusClass(r.status) }}">{{ 'admin.students.reports.status.' + r.status | translate }}</span>
               @if (r.status !== 'open') {
                 <span class="sm-cell-sub">
@@ -73,7 +73,7 @@
                 @if (r.adminNote) { <span class="sm-cell-sub sm-quote" [title]="r.adminNote">{{ r.adminNote }}</span> }
               }
             </td>
-            <td class="sm-cell-date">{{ r.createdAt | date: 'medium' }}</td>
+            <td class="sm-cell-date" [attr.data-label]="'admin.students.reports.cols.filed' | translate">{{ r.createdAt | date: 'medium' }}</td>
             <td class="sm-td--actions">
               @if (chatEnabled() && r.messageThreadId) {
                 <button type="button" class="sm-iab" [title]="'admin.students.reports.viewThread' | translate" (click)="viewThread(r)">

@@ -12,7 +12,6 @@ import {
   StudentConnection,
   StudentReport,
   StudentReportReason,
-  StudentChatThread,
   StudentChatMessage,
   PaginatedResponse,
   StudyLevel,
@@ -233,23 +232,6 @@ export class StudentConnectService {
 
   blockUser(userId: string): Observable<{ message: string }> {
     return this.api.post<{ message: string }>(`/student-connect/block/${userId}`);
-  }
-
-  // ── Chat (Model B only — 404s under Contact Sharing) ──
-  listChatThreads(): Observable<StudentChatThread[]> {
-    return this.api.get<StudentChatThread[]>('/student-connect/chat/threads');
-  }
-
-  listChatMessages(threadId: string, before?: string, limit = 30): Observable<StudentChatMessage[]> {
-    return this.api.get<StudentChatMessage[]>(`/student-connect/chat/threads/${threadId}/messages`, { before, limit });
-  }
-
-  sendChatMessage(threadId: string, text: string): Observable<StudentChatMessage> {
-    return this.api.post<StudentChatMessage>(`/student-connect/chat/threads/${threadId}/messages`, { text });
-  }
-
-  markThreadRead(threadId: string): Observable<{ message: string }> {
-    return this.api.post<{ message: string }>(`/student-connect/chat/threads/${threadId}/read`);
   }
 
   // ── Admin — verification queue (Approval page ▸ Student Verification tab) ──

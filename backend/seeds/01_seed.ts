@@ -425,9 +425,11 @@ const eventCategories: Array<{ name: string; icon: string; display_order: number
 
 // Starter set for the Student Connect module's University/Course pickers —
 // a handful of well-known universities per supported country, not an
-// exhaustive list. Admin can add more via master_universities/master_courses
-// directly (no dedicated admin CRUD UI yet — see STUDENT_CONNECT_SPEC.md
-// §10). Country coverage matches the registration wizard's country list.
+// exhaustive list. Seeded with a country only: region/city and the
+// university <-> course links (master_university_courses) are filled in by an
+// admin in Student Connect > Universities & Courses, so a fresh seed shows
+// "—" for region and 0 linked courses/students until then.
+// Country coverage matches the registration wizard's country list.
 const studentUniversities: Array<{ name: string; iso2: string }> = [
   { name: 'Technical University of Munich', iso2: 'DE' },
   { name: 'Ludwig Maximilian University of Munich', iso2: 'DE' },
@@ -527,6 +529,39 @@ export async function seed(knex: Knex): Promise<void> {
       .ignore();
 
     console.log('Admin user seeded (username=admin).');
+  }
+
+  // ------------------------------------------------------------------
+  // Super admin user — seed-only, no API can create/promote/demote this role.
+  // ------------------------------------------------------------------
+  console.log('Seeding super admin user...');
+  const seedSuperAdminPassword = process.env['SEED_SUPER_ADMIN_PASSWORD'] ?? (isProd ? '' : 'SuperAdmin@123');
+  if (isProd && seedSuperAdminPassword.length < 12) {
+    console.warn('Skipping super admin seed: set SEED_SUPER_ADMIN_PASSWORD (min 12 chars) to create the initial super admin in production.');
+  }
+
+  if (!isProd || seedSuperAdminPassword.length >= 12) {
+    const superAdminPassword = await bcrypt.hash(seedSuperAdminPassword, 12);
+    const indiaRowForSuperAdmin = await knex('master_countries')
+      .where({ name: 'India' })
+      .first();
+    const indiaIdForSuperAdmin: number | null = indiaRowForSuperAdmin ? (indiaRowForSuperAdmin as { id: number }).id : null;
+
+    await knex('users')
+      .insert({
+        user_name: 'superadmin',
+        display_name: 'Super Administrator',
+        email: 'superadmin@tamilconnect.com',
+        password: superAdminPassword,
+        role: 'SUPER_ADMIN',
+        role_level: 200,
+        country_id: indiaIdForSuperAdmin,
+        is_active: true,
+      })
+      .onConflict('user_name')
+      .ignore();
+
+    console.log('Super admin user seeded (username=superadmin).');
   }
 
   // ------------------------------------------------------------------

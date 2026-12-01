@@ -9,7 +9,8 @@ import { apiLimiter } from './middleware/rateLimiter';
 import { errorHandler } from './middleware/errorHandler';
 import { imageServeWithCache } from './middleware/cacheHeaders';
 import { requestContext } from './middleware/requestContext';
-import { UPLOADS_BASE } from './services/upload-storage.service';
+import { storage, UPLOADS_BASE } from './services/storage';
+import { redirectToMedia } from './middleware/mediaRedirect';
 
 // Routers
 import authRouter from './modules/auth/auth.router';
@@ -24,6 +25,7 @@ import auditRouter from './modules/audit/audit.router';
 import masterDataRouter from './modules/master-data/master-data.router';
 import geographyRouter from './modules/geography/geography.router';
 import discoveryRouter from './modules/discovery/discovery.router';
+import contactRouter from './modules/contact/contact.router';
 import uploadRouter from './modules/upload/upload.router';
 import otpRouter from './modules/otp/otp.router';
 import shareRouter from './modules/share/share.router';
@@ -31,6 +33,10 @@ import reportsRouter from './modules/reports/reports.router';
 import analyticsRouter from './modules/analytics/analytics.router';
 import studentConnectRouter from './modules/student-connect/student-connect.router';
 import translationRouter from './modules/translation/translation.router';
+import writingRouter from './modules/writing/writing.router';
+import chatRouter from './modules/chat/chat.router';
+import communityChatRouter from './modules/community-chat/community-chat.router';
+import reelsRouter from './modules/reels/reels.router';
 
 const app = express();
 
@@ -45,6 +51,13 @@ app.use(helmet({
       // frame-src falls back to default-src 'self' and would silently
       // block it.
       'frame-src': ["'self'", 'https://www.google.com', 'https://maps.google.com'],
+      // The video pickers (reels create flow, post video upload) preview the
+      // chosen file through an object URL (blob:) and read its duration from
+      // it; without this the default `default-src 'self'` blocks the preview.
+      // With R2 storage, images and videos redirect to the bucket's hosts, which
+      // the policy has to allow as well.
+      'media-src': ["'self'", 'blob:', ...storage.mediaOrigins()],
+      'img-src': ["'self'", 'data:', ...storage.mediaOrigins()],
     },
   },
 }));
@@ -78,16 +91,21 @@ app.use('/api', apiLimiter);
 //     without every service function threading `req` through.
 app.use(requestContext);
 
-// 7. Serve static uploads with cache headers
-app.use(
-  '/uploads',
-  imageServeWithCache,
-  express.static(UPLOADS_BASE, {
-    maxAge: '30d',
-    index: false,
-    dotfiles: 'deny',
-  }),
-);
+// 7. Public uploads: served from disk with cache headers, or (R2 storage)
+//    redirected to the bucket's own domain so stored `/uploads/...` links keep working.
+if (storage.name === 'r2') {
+  app.use('/uploads', redirectToMedia(storage));
+} else {
+  app.use(
+    '/uploads',
+    imageServeWithCache,
+    express.static(UPLOADS_BASE, {
+      maxAge: '30d',
+      index: false,
+      dotfiles: 'deny',
+    }),
+  );
+}
 
 // 8. Health check
 app.get('/health', (_req, res) => {
@@ -115,11 +133,16 @@ app.use('/api/audit-logs', auditRouter);
 app.use('/api/master-data', masterDataRouter);
 app.use('/api/geography', geographyRouter);
 app.use('/api/discovery', discoveryRouter);
+app.use('/api/contact', contactRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/student-connect', studentConnectRouter);
 app.use('/api/translation', translationRouter);
+app.use('/api/writing', writingRouter);
+app.use('/api/chat', chatRouter);
+app.use('/api/community-chat', communityChatRouter);
+app.use('/api/reels', reelsRouter);
 // OTP standalone endpoints were at /api/send-otp and /api/verify-otp in NestJS
 app.use('/api', otpRouter);
 app.use('/share', shareRouter);

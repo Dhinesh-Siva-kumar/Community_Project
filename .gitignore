@@ -13,6 +13,8 @@
 # Runtime data (user uploads, private verification documents) and logs
 backend/uploads/
 backend/private-uploads/
+backend/tmp-uploads/
+backend/storage-migration-report.json
 *.log
 node_modules/
 
@@ -27,3 +29,6 @@ mobile-app/android/**/*.keystore
 mobile-app/ios/Pods/
 mobile-app/ios/Flutter/ephemeral/
 mobile-app/env/dev.json
+
+# Local dev notes with test-account passwords (never commit)
+dev-local/

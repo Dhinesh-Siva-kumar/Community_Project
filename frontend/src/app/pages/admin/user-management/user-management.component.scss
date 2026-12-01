@@ -311,6 +311,8 @@ $_t:  0.2s ease;
   &::placeholder { color: $color-stone-400; }
   &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
   &::-webkit-search-cancel-button { display: none; }
+
+  @include media-sm-max { height: 36px; padding: 0 32px; }
 }
 
 // Sizing wrapper for <app-searchable-select> — the component itself is
@@ -828,6 +830,15 @@ $_t:  0.2s ease;
 // Status / Role badges — rich colored chips (own bg/text/border per meaning),
 // the same vocabulary as .uc-chip-* on the Communities page. ADMIN gets its
 // own violet identity so it no longer reads as "danger" alongside Blocked.
+// Status + Trusted sit side by side; a real gap keeps them reading as two
+// labels ("Active" "Trusted"), never one run-together word.
+.um-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .um-badge {
   display: inline-flex;
   align-items: center;
@@ -838,6 +849,7 @@ $_t:  0.2s ease;
   font-weight: $font-semibold;
   white-space: nowrap;
 
+  &--super-admin { background: #fff7ed; color: #c2410c; }
   &--admin    { background: var(--cd-f5f3ff, #f5f3ff); color: var(--cd-5b21b6, #5b21b6); }
   &--user     { background: $color-primary-light; color: $color-primary-dark; }
   &--active   { background: var(--cd-ecfdf3, #ecfdf3); color: var(--cd-166534, #166534); }
@@ -919,6 +931,12 @@ $_t:  0.2s ease;
   &:hover[data-tip]::after {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
   }
 
   // ── View ─────────────────────────────────────────────────
@@ -1368,8 +1386,11 @@ $_t:  0.2s ease;
   .jb-search-wrap  { min-width: 100%; }
   .jb-select-wrap  { width: auto; flex: 1 1 120px; }
 
-  .um-grid { grid-template-columns: 1fr; }
+  .um-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
   .um-grid-scroll { padding: $spacing-md; }
+  .um-g-body { padding: $spacing-sm $spacing-md $spacing-md; }
+  .um-g-header { margin-bottom: $spacing-sm; }
+  .um-g-badges { margin-bottom: $spacing-sm; }
 }
 
 // ─────────────────────────────────────────────────────────────

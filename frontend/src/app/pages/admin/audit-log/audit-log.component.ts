@@ -15,6 +15,17 @@ import { DateInputComponent } from '../../../shared/components/date-input/date-i
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LanguageService } from '../../../core/services/language.service';
 import { LayoutService } from '../../../core/services/layout.service';
+import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
+import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
+import { enumLabelKey } from '../../../shared/constants/enum-labels';
+import { parseCsv, downloadText } from '../../../shared/utils/csv';
+
+/** ISO instant for the start/end of a YYYY-MM-DD day in the viewer's own timezone. */
+function localDayBound(day: string, edge: 'start' | 'end'): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const date = edge === 'start' ? new Date(y, m - 1, d, 0, 0, 0, 0) : new Date(y, m - 1, d, 23, 59, 59, 999);
+  return date.toISOString();
+}
 
 // Remembers the last selected view mode (table/grid) across navigations.
 const VIEW_STORAGE_KEY = 'admin-audit-log:viewMode';
@@ -23,7 +34,7 @@ const VIEW_STORAGE_KEY = 'admin-audit-log:viewMode';
   selector: 'app-audit-log',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DateInputComponent, CommonModule, DatePipe, FormsModule, SearchableSelectComponent, ScrollLockDirective, TranslatePipe],
+  imports: [DateInputComponent, CommonModule, DatePipe, FormsModule, SearchableSelectComponent, ScrollLockDirective, TranslatePipe, EnumLabelPipe, ImageUrlPipe],
   templateUrl: './audit-log.component.html',
   styleUrls: ['./audit-log.component.scss'],
 })
@@ -49,20 +60,47 @@ export class AuditLogComponent implements OnInit {
   filterActorId  = signal('');
   filterDateFrom = signal('');
   filterDateTo   = signal('');
+  filterQuery    = signal('');
+  /** 'all' = full trail; 'admin' = Admin actions view (staff actors, no sign-in/out). */
+  scope          = signal<'all' | 'admin'>('all');
+  /** Skeleton only on the first load, so typing in search never loses focus. */
+  loadedOnce     = signal(false);
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   activeFilterCount = computed(() =>
-    [this.filterAction(), this.filterResource(), this.filterActorId(), this.filterDateFrom(), this.filterDateTo()]
+    [this.filterAction(), this.filterResource(), this.filterActorId(), this.filterDateFrom(), this.filterDateTo(), this.filterQuery()]
       .filter(Boolean).length,
   );
 
-  readonly actionFilterOptions: SelectOption[] = [
-    { value: '', label: 'admin.auditLog.label.allActions' },
-    ...AUDIT_ACTION_OPTIONS.map((a) => ({ value: a, label: auditActionKey(a) })),
-  ];
-  readonly resourceFilterOptions: SelectOption[] = [
-    { value: '', label: 'admin.auditLog.label.allResources' },
-    ...AUDIT_RESOURCE_OPTIONS.map((r) => ({ value: r, label: auditResourceKey(r) })),
-  ];
+  /** Times are shown in the viewer's timezone; this names it, e.g. "Asia/Kolkata (UTC+05:30)". */
+  readonly timezoneLabel = (() => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const off = -new Date().getTimezoneOffset();
+    const sign = off >= 0 ? '+' : '-';
+    const abs = Math.abs(off);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = String(abs % 60).padStart(2, '0');
+    return `${tz} (UTC${sign}${hh}:${mm})`;
+  })();
+
+  // Actions/resources come from what is actually in the log (GET /facets), so
+  // every recorded action can be filtered on; the static list is the fallback.
+  private facetActions   = signal<string[]>(AUDIT_ACTION_OPTIONS);
+  private facetResources = signal<string[]>(AUDIT_RESOURCE_OPTIONS);
+  actionFilterOptions = computed<SelectOption[]>(() => {
+    this.language.currentLang();
+    return [
+      { value: '', label: 'admin.auditLog.label.allActions' },
+      ...this.facetActions().map((a) => ({ value: a, label: this.formatAction(a) })),
+    ];
+  });
+  resourceFilterOptions = computed<SelectOption[]>(() => {
+    this.language.currentLang();
+    return [
+      { value: '', label: 'admin.auditLog.label.allResources' },
+      ...this.facetResources().map((r) => ({ value: r, label: this.formatResource(r) })),
+    ];
+  });
   readonly pageSizeOptions: SelectOption[] = [
     { value: 20,  label: '20' },
     { value: 50,  label: '50' },
@@ -89,6 +127,7 @@ export class AuditLogComponent implements OnInit {
     }
     if (this.filterDateFrom()) chips.push({ key: 'dateFrom', label: this.translate.instant('filters.dateFrom', { date: this.filterDateFrom() }) });
     if (this.filterDateTo())   chips.push({ key: 'dateTo',   label: this.translate.instant('filters.dateTo', { date: this.filterDateTo() }) });
+    if (this.filterQuery())    chips.push({ key: 'q',        label: this.translate.instant('filters.search', { value: this.filterQuery() }) });
     return chips;
   });
 
@@ -122,16 +161,34 @@ export class AuditLogComponent implements OnInit {
   }
 
   // ── API ───────────────────────────────────────────────────────────────────
-  private buildParams(): AuditLogFilterParams {
+  private buildFilters(): Omit<AuditLogFilterParams, 'page' | 'limit'> {
     return {
-      page:     this.currentPage(),
-      limit:    this.pageSize(),
       action:   this.filterAction()   || undefined,
       resource: this.filterResource() || undefined,
-      userId:   this.filterActorId()  || undefined,
-      dateFrom: this.filterDateFrom() || undefined,
-      dateTo:   this.filterDateTo()   || undefined,
+      actorId:  this.filterActorId()  || undefined,
+      // The pickers give calendar days in the admin's own timezone; send the
+      // exact local-day bounds so the filter matches the times shown.
+      dateFrom: this.filterDateFrom() ? localDayBound(this.filterDateFrom(), 'start') : undefined,
+      dateTo:   this.filterDateTo()   ? localDayBound(this.filterDateTo(), 'end')     : undefined,
+      q:        this.filterQuery().trim() || undefined,
+      scope:    this.scope(),
     };
+  }
+
+  private buildParams(): AuditLogFilterParams {
+    return { page: this.currentPage(), limit: this.pageSize(), ...this.buildFilters() };
+  }
+
+  setScope(scope: 'all' | 'admin'): void {
+    if (this.scope() === scope) return;
+    this.scope.set(scope);
+    this.onFilterChange();
+  }
+
+  onSearchInput(value: string): void {
+    this.filterQuery.set(value);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.onFilterChange(), 350);
   }
 
   loadLogs(): void {
@@ -142,17 +199,23 @@ export class AuditLogComponent implements OnInit {
         this.total.set(res.total);
         this.totalPages.set(res.totalPages);
         this.loading.set(false);
+        this.loadedOnce.set(true);
       },
       error: () => {
         this.toast.error('admin.auditLog.toast.failedLoadAuditLogs');
         this.loading.set(false);
+        this.loadedOnce.set(true);
       },
     });
   }
 
   loadFacets(): void {
     this.auditService.getFacets().subscribe({
-      next: (res) => this.actors.set(res.actors),
+      next: (res) => {
+        this.actors.set(res.actors);
+        if (res.actions?.length) this.facetActions.set(res.actions);
+        if (res.resources?.length) this.facetResources.set(res.resources);
+      },
       error: () => { /* facet dropdowns are a nice-to-have; fail silently */ },
     });
   }
@@ -184,6 +247,7 @@ export class AuditLogComponent implements OnInit {
     this.filterActorId.set('');
     this.filterDateFrom.set('');
     this.filterDateTo.set('');
+    this.filterQuery.set('');
     this.currentPage.set(1);
     this.loadLogs();
   }
@@ -195,6 +259,7 @@ export class AuditLogComponent implements OnInit {
       case 'actorId':  this.filterActorId.set('');  break;
       case 'dateFrom': this.filterDateFrom.set(''); break;
       case 'dateTo':   this.filterDateTo.set('');   break;
+      case 'q':        this.filterQuery.set('');    break;
     }
     this.currentPage.set(1);
     this.loadLogs();
@@ -245,6 +310,11 @@ export class AuditLogComponent implements OnInit {
   getMetaDesc(log: AuditLog): string {
     if (!log.metadata) return '';
     const m = log.metadata as Record<string, unknown>;
+    if (m['createdUser'] && m['role']) {
+      return this.translate.instant('audit.meta.createdUserWithRole', {
+        name: m['createdUser'], role: this.translate.instant(enumLabelKey('role', String(m['role']))),
+      });
+    }
     if (m['createdUser'])  return this.translate.instant('audit.meta.createdUser', { name: m['createdUser'] });
     if (m['deletedUser'])  return this.translate.instant('audit.meta.deletedUser', { name: m['deletedUser'] });
     if (m['targetUser'])   return this.translate.instant('audit.meta.targetUser', { name: m['targetUser'] });
@@ -319,37 +389,18 @@ export class AuditLogComponent implements OnInit {
   }
 
   // ── Export ────────────────────────────────────────────────────────────────
-  private readonly exportHeaders = ['Time', 'Action', 'Actor', 'Resource', 'Resource ID', 'Details', 'IP Address'];
-
-  private buildExportRows(logs: AuditLog[]): (string | number)[][] {
-    return logs.map((l) => [
-      l.createdAt, this.formatAction(l.action),
-      l.actor?.displayName ?? l.actor?.userName ?? 'System',
-      l.resource ?? '', l.resourceId ?? '', this.getMetaDesc(l), l.ipAddress ?? '',
-    ]);
-  }
-
+  // Built by the server with the same filters as the table (times in UTC, ISO
+  // format) and recorded in the audit log as AUDIT_EXPORTED.
   exportCSV(): void {
     this.exporting.set(true);
-    this.auditService.exportAllLogs(this.buildParams()).subscribe({
-      next: (logs) => {
-        const rows = this.buildExportRows(logs);
-        const csv = [this.exportHeaders, ...rows]
-          .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-          .join('\n');
-        this.downloadFile(csv, 'audit-log.csv', 'text/csv');
-        this.toast.success(`Exported ${logs.length} log${logs.length === 1 ? '' : 's'} to CSV`);
+    this.auditService.exportCsv(this.buildFilters()).subscribe({
+      next: (csv) => {
+        downloadText(csv, 'audit-log.csv', 'text/csv;charset=utf-8');
+        const count = Math.max(0, parseCsv(csv).length - 1);
+        this.toast.success(this.translate.instant('admin.auditLog.toast.exported', { count }));
         this.exporting.set(false);
       },
       error: () => { this.toast.error('admin.auditLog.toast.exportFailed'); this.exporting.set(false); },
     });
-  }
-
-  private downloadFile(content: string, filename: string, type: string): void {
-    const blob = new Blob([content], { type });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
   }
 }

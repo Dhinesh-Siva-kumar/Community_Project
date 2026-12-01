@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -17,6 +17,18 @@ export class ApiService {
       }
     });
     return this.http.get<T>(`${this.baseUrl}${path}`, { params: httpParams });
+  }
+
+  /** GET a text body (e.g. a CSV export). */
+  getText(path: string, params: Record<string, any> = {}): Observable<string> {
+    let httpParams = new HttpParams();
+    Object.keys(params).forEach((key) => {
+      const value = params[key];
+      if (value !== null && value !== undefined && value !== '') {
+        httpParams = httpParams.set(key, value.toString());
+      }
+    });
+    return this.http.get(`${this.baseUrl}${path}`, { params: httpParams, responseType: 'text' });
   }
 
   post<T>(path: string, body: object = {}): Observable<T> {
@@ -54,6 +66,13 @@ export class ApiService {
     });
 
     return this.http.post<T>(`${this.baseUrl}${path}`, formData);
+  }
+
+  /** Multipart upload that reports progress (`UploadProgress` events) before the final `Response`. */
+  postFileWithProgress<T>(path: string, files: { field: string; file: File }[]): Observable<HttpEvent<T>> {
+    const formData = new FormData();
+    files.forEach(({ field, file }) => formData.append(field, file, file.name));
+    return this.http.post<T>(`${this.baseUrl}${path}`, formData, { reportProgress: true, observe: 'events' });
   }
 
   putWithFile<T>(path: string, data: Record<string, any>, files: { field: string; file: File }[] = []): Observable<T> {

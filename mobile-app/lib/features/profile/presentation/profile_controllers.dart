@@ -28,6 +28,32 @@ class ProfileController extends AsyncNotifier<UserProfile> {
           );
     }
   }
+
+  /// Optimistic; throws `ApiException` after rolling back.
+  Future<void> setChatAllowed(bool value) async {
+    final before = state.value;
+    if (before == null) return;
+    state = AsyncData(before.copyWithChatAllowed(value));
+    try {
+      await ref.read(profileRepositoryProvider).setChatAllowed(value);
+    } catch (_) {
+      if (ref.mounted) state = AsyncData(before);
+      rethrow;
+    }
+  }
+
+  /// Optimistic; throws `ApiException` after rolling back.
+  Future<void> setShowPresence(bool value) async {
+    final before = state.value;
+    if (before == null) return;
+    state = AsyncData(before.copyWithShowPresence(value));
+    try {
+      await ref.read(profileRepositoryProvider).setShowPresence(value);
+    } catch (_) {
+      if (ref.mounted) state = AsyncData(before);
+      rethrow;
+    }
+  }
 }
 
 final profileProvider =

@@ -1,10 +1,25 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { Router, Routes, UrlMatcher } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { roleGuard } from './core/guards/role.guard';
 import { userGuard } from './core/guards/user.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { noAdminGuard } from './core/guards/no-admin.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+
+/**
+ * Matches both `messages` and `messages/:conversationId` in one route, so
+ * switching conversation reuses the page (two separate routes would destroy and
+ * rebuild it, reloading the inbox each time). Shared by the member shell
+ * (`/user/messages`) and the admin console (`/admin/messages`) — it only ever
+ * sees the segments below its parent, so the same matcher serves both.
+ */
+const messagesMatcher: UrlMatcher = (segments) => {
+  if (segments[0]?.path !== 'messages' || segments.length > 2) return null;
+  return segments[1]
+    ? { consumed: segments, posParams: { conversationId: segments[1] } }
+    : { consumed: segments };
+};
 
 export const routes: Routes = [
   {
@@ -105,6 +120,19 @@ export const routes: Routes = [
             (m) => m.AdminDashboardComponent
           ),
       },
+      // Admins chat from inside the console, reusing the member Messages page.
+      // `base` tells it which prefix to navigate with (see MessagesComponent).
+      // Member discovery still goes through /users/members, which only ever
+      // returns role USER — so an admin can reach any member, but never the
+      // other way round from a search.
+      {
+        matcher: messagesMatcher,
+        data: { base: '/admin/messages' },
+        loadComponent: () =>
+          import('./pages/user/messages/messages.component').then(
+            (m) => m.MessagesComponent
+          ),
+      },
       {
         path: 'community',
         loadComponent: () =>
@@ -124,6 +152,50 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin/approval/approval.component').then(
             (m) => m.ApprovalComponent
+          ),
+      },
+      {
+        path: 'reels',
+        loadComponent: () =>
+          import('./pages/admin/reels/admin-reels.component').then(
+            (m) => m.AdminReelsComponent
+          ),
+      },
+      // The console's own copy of the member Reels feed/create/explore pages
+      // — same components as /user/reels, told to navigate under this prefix
+      // via `data.base` (see ReelsFeedComponent etc.). adminGuard (above)
+      // already admits only admins; no extra guard needed. Fixed paths
+      // first — ':id' would otherwise swallow 'create'/'explore'.
+      {
+        path: 'reels/watch',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
+        path: 'reels/watch/create',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reel-create/reel-create.component').then(
+            (m) => m.ReelCreateComponent
+          ),
+      },
+      {
+        path: 'reels/watch/explore',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-explore/reels-explore.component').then(
+            (m) => m.ReelsExploreComponent
+          ),
+      },
+      {
+        path: 'reels/watch/:id',
+        data: { base: '/admin/reels/watch' },
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
           ),
       },
       {
@@ -193,6 +265,9 @@ export const routes: Routes = [
       },
       {
         path: 'audit-log',
+        // Full audit trail is Super Admin only (backend: audit.router.ts).
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN'] },
         loadComponent: () =>
           import('./pages/admin/audit-log/audit-log.component').then(
             (m) => m.AuditLogComponent
@@ -325,6 +400,47 @@ export const routes: Routes = [
           ),
       },
       {
+        matcher: messagesMatcher,
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/messages/messages.component').then(
+            (m) => m.MessagesComponent
+          ),
+      },
+      // The old member card now lives on the full profile page.
+      { path: 'members/:id', redirectTo: '/profile/:id' },
+      // Reels. Fixed paths first — ':id' would otherwise swallow them.
+      {
+        path: 'reels',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
+        path: 'reels/create',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/reels/reel-create/reel-create.component').then(
+            (m) => m.ReelCreateComponent
+          ),
+      },
+      {
+        path: 'reels/explore',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-explore/reels-explore.component').then(
+            (m) => m.ReelsExploreComponent
+          ),
+      },
+      // A single reel (share links land here) opens in the feed, pinned first.
+      {
+        path: 'reels/:id',
+        loadComponent: () =>
+          import('./pages/user/reels/reels-feed/reels-feed.component').then(
+            (m) => m.ReelsFeedComponent
+          ),
+      },
+      {
         path: 'student-connect',
         loadComponent: () =>
           import('./pages/user/student-connect/student-connect.component').then(
@@ -345,6 +461,78 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/shared/notifications/notifications.component').then(
             (m) => m.NotificationsComponent
+          ),
+      },
+    ],
+  },
+
+  // Short alias for the messaging hub.
+  { path: 'messages', redirectTo: '/user/messages', pathMatch: 'full' },
+  { path: 'messages/:conversationId', redirectTo: '/user/messages/:conversationId' },
+
+  // Public profile of any member (and your own): /profile/:userId — same shell as the user pages.
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./layouts/user-layout/user-layout.component').then(
+        (m) => m.UserLayoutComponent
+      ),
+    canActivate: [noAdminGuard],
+    children: [
+      {
+        path: ':userId',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/public-profile/public-profile.component').then(
+            (m) => m.PublicProfileComponent
+          ),
+      },
+      {
+        path: ':userId/followers',
+        canActivate: [userGuard],
+        data: { followMode: 'followers' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
+      {
+        path: ':userId/following',
+        canActivate: [userGuard],
+        data: { followMode: 'following' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
+      {
+        path: ':userId/requests',
+        canActivate: [userGuard],
+        data: { followMode: 'requests' },
+        loadComponent: () =>
+          import('./pages/user/follow-list/follow-list.component').then(
+            (m) => m.FollowListComponent
+          ),
+      },
+    ],
+  },
+
+  // Your own account settings: /settings — same shell as /profile/:userId, but
+  // never nested under :userId since Settings only ever concerns your own account.
+  {
+    path: 'settings',
+    loadComponent: () =>
+      import('./layouts/user-layout/user-layout.component').then(
+        (m) => m.UserLayoutComponent
+      ),
+    canActivate: [noAdminGuard],
+    children: [
+      {
+        path: '',
+        canActivate: [userGuard],
+        loadComponent: () =>
+          import('./pages/user/settings/settings.component').then(
+            (m) => m.SettingsComponent
           ),
       },
     ],

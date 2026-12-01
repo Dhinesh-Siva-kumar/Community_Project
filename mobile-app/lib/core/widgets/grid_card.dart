@@ -3,22 +3,21 @@ import 'package:flutter/material.dart';
 import 'network_image_box.dart';
 import 'premium_card.dart';
 
-/// Cover gradients for items without an image — picked from a seed (usually
-/// the name) so an item always gets the same one (like the web's
-/// getCoverGradient).
-const _coverGradients = [
-  [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-  [Color(0xFF0EA5E9), Color(0xFF2563EB)],
-  [Color(0xFF14B8A6), Color(0xFF0D9488)],
-  [Color(0xFFF59E0B), Color(0xFFEA580C)],
-  [Color(0xFFEC4899), Color(0xFFDB2777)],
-  [Color(0xFF22C55E), Color(0xFF15803D)],
-  [Color(0xFFF43F5E), Color(0xFF9333EA)],
+/// Flat cover colors for items without an image — picked from a seed (usually
+/// the name) so an item always gets the same one.
+const _coverColors = [
+  Color(0xFF6366F1),
+  Color(0xFF0EA5E9),
+  Color(0xFF0D9488),
+  Color(0xFFD97706),
+  Color(0xFFDB2777),
+  Color(0xFF16A34A),
+  Color(0xFF9333EA),
 ];
 
-LinearGradient coverGradient(String seed) {
-  final i = seed.codeUnits.fold<int>(0, (a, c) => a + c) % _coverGradients.length;
-  return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: _coverGradients[i]);
+Color coverColor(String seed) {
+  final i = seed.codeUnits.fold<int>(0, (a, c) => a + c) % _coverColors.length;
+  return _coverColors[i];
 }
 
 /// Grid columns for a content [width]: 2 on phones, 3 on tablets, 1 on very
@@ -111,7 +110,7 @@ class CoverArt extends StatelessWidget {
     return Stack(fit: StackFit.expand, children: [
       if (path == null || path!.isEmpty)
         DecoratedBox(
-          decoration: BoxDecoration(gradient: coverGradient(seed)),
+          decoration: BoxDecoration(color: coverColor(seed)),
           child: Align(
             alignment: const Alignment(0.85, 0.2),
             child: Icon(icon, size: 56, color: Colors.white.withValues(alpha: 0.22)),
@@ -121,12 +120,7 @@ class CoverArt extends StatelessWidget {
         NetworkImageBox(path: path, fallbackIcon: icon),
       const DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x40000000), Color(0x00000000), Color(0x59000000)],
-            stops: [0, 0.45, 1],
-          ),
+          color: Color(0x4D000000),
         ),
       ),
       if (badges.isNotEmpty)
@@ -332,7 +326,7 @@ class LogoTile extends StatelessWidget {
     final inner = BorderRadius.circular(size * 0.26);
     final Widget content = path == null || path!.isEmpty
         ? DecoratedBox(
-            decoration: BoxDecoration(gradient: coverGradient(seed), borderRadius: inner),
+            decoration: BoxDecoration(color: coverColor(seed), borderRadius: inner),
             child: Center(
               child: Text(
                 initialsOf(seed),

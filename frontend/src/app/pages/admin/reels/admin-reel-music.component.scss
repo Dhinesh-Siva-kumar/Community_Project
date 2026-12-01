@@ -1,0 +1,708 @@
+@use '../../../../assets/styles/index' as *;
+@use './admin-reels-kit' as kit;
+
+$_border: kit.$adr-border;
+$_card: kit.$adr-card;
+$_soft: kit.$adr-soft;
+$_t: kit.$adr-t;
+
+:host {
+  container: mus / inline-size;
+  display: block;
+}
+
+.mus {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+// List beside a 340px side column on wide screens; stacked (add form first,
+// folded) on narrow ones.
+.mus__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-md;
+  align-items: start;
+
+  @container mus (min-width: 980px) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.mus__side {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  min-width: 0;
+
+  @container mus (min-width: 980px) {
+    position: sticky;
+    top: 80px;
+  }
+
+  // Narrow: the add card goes above the list, the checklist below it.
+  @container mus (max-width: 979px) {
+    display: contents;
+
+    .mus-add {
+      order: -1;
+    }
+
+    .mus-tips {
+      order: 1;
+    }
+  }
+}
+
+.mus__main {
+  min-width: 0;
+}
+
+.mus__head {
+  justify-content: space-between;
+}
+
+// ── Toolbar ────────────────────────────────────────────────────────────────
+.mus__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mus__search {
+  flex: 1 1 220px;
+}
+
+.mus__sort {
+  flex: 0 1 170px;
+}
+
+.mus__moods {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.mus__mood {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid $_border;
+  border-radius: 999px;
+  background: $_card;
+  color: $color-text-secondary;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background $_t, border-color $_t, color $_t;
+
+  small {
+    color: $color-text-muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, $color-primary-dark 45%, transparent);
+  }
+
+  &.is-active {
+    border-color: $color-primary-dark;
+    background: rgba($color-primary, 0.2);
+    color: $color-text-primary;
+
+    small {
+      color: inherit;
+    }
+  }
+
+  @include kit.focus-ring;
+}
+
+.mus__shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  color: $color-text-muted;
+  font-size: 0.78rem;
+}
+
+.mus__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $color-primary-darker;
+  font-size: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  @include kit.focus-ring;
+}
+
+// ── Track rows ─────────────────────────────────────────────────────────────
+.mus__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid $_border;
+  border-radius: 12px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.mus-row {
+  padding: 10px 12px;
+  border-top: 1px solid $_border;
+  transition: background $_t;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, $_soft 60%, transparent);
+  }
+
+  &.is-playing {
+    background: color-mix(in srgb, $color-primary 9%, $_card);
+    box-shadow: inset 3px 0 0 $color-primary-dark;
+  }
+
+  &.is-off .mus-row__meta,
+  &.is-off .mus-play,
+  &.is-off .mus-row__mood {
+    opacity: 0.5;
+  }
+
+  &--sk {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .adr__sk--line {
+      margin: 0;
+    }
+  }
+}
+
+.mus-sk-disc {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.mus-row__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mus-play {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, $color-primary, $color-primary-dark);
+  color: #1c1917;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: transform $_t, box-shadow $_t;
+
+  > .bi {
+    margin-left: 2px;
+  }
+
+  &.is-on > .bi {
+    margin-left: 0;
+  }
+
+  &:hover {
+    transform: scale(1.06);
+    box-shadow: 0 4px 12px rgba($color-primary, 0.45);
+  }
+
+  @include kit.focus-ring;
+}
+
+// Tiny equaliser on the button while a track plays.
+.mus-play__eq {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 14px;
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: $color-text-primary;
+
+  i {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: $color-primary;
+    animation: mus-eq 0.9s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: -0.3s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: -0.6s;
+    }
+  }
+}
+
+@keyframes mus-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.mus-row__meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    overflow: hidden;
+    color: $color-text-muted;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.mus-row__mood {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: $_soft;
+  color: $color-text-secondary;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.mus-row__licence {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: $_soft;
+  color: $color-text-secondary;
+  font-size: 0.72rem;
+  font-weight: 700;
+
+  &--warn {
+    background: $color-error-bg;
+    color: $color-danger-text;
+  }
+}
+
+.mus-row__meta2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 4px 0 0 52px;
+  color: $color-text-muted;
+  font-size: 0.72rem;
+}
+
+.mus-row__time {
+  flex: none;
+  min-width: 34px;
+  color: $color-text-muted;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mus-row__actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.mus-row__credit {
+  margin: 6px 0 0 52px;
+  overflow: hidden;
+  color: $color-text-muted;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mus-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0 52px;
+  color: $color-text-muted;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+
+  input[type='range'] {
+    flex: 1;
+    min-width: 0;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, $color-primary-dark var(--p, 0%), $_border var(--p, 0%));
+    appearance: none;
+    cursor: pointer;
+
+    &::-webkit-slider-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: $color-primary-darker;
+      appearance: none;
+    }
+
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: 0;
+      border-radius: 50%;
+      background: $color-primary-darker;
+    }
+
+    @include kit.focus-ring;
+  }
+}
+
+.mus-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0 52px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: $color-error-bg;
+  color: $color-danger-text;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.mus-confirm__btns {
+  display: flex;
+  gap: 6px;
+}
+
+.mus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  > span {
+    color: $color-text-muted;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.mus-field__area {
+  height: auto;
+  padding: 8px 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.mus-field__hint {
+  color: $color-danger-text;
+  font-size: 0.72rem;
+}
+
+.mus-edit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+
+  @container mus (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mus-edit__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+// Narrow rows: switch above edit/delete so the title keeps its width.
+@container mus (max-width: 520px) {
+  .mus-row__main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'play meta switch'
+      'play meta actions';
+    gap: 6px 12px;
+  }
+
+  .mus-play {
+    grid-area: play;
+  }
+
+  .mus-row__meta {
+    grid-area: meta;
+
+    strong {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      white-space: normal;
+    }
+  }
+
+  .mus-row__main > .adr__switch {
+    grid-area: switch;
+    justify-self: end;
+  }
+
+  .mus-row__actions {
+    grid-area: actions;
+  }
+
+  .mus-row__time,
+  .mus-row__mood {
+    display: none;
+  }
+
+  .mus-row__credit,
+  .mus-progress,
+  .mus-confirm {
+    margin-left: 0;
+  }
+
+  .mus__sort {
+    flex: 1 1 140px;
+  }
+}
+
+// ── Side: add form ─────────────────────────────────────────────────────────
+.mus-add {
+  padding: 0;
+  overflow: hidden;
+
+  &.is-open {
+    border-color: color-mix(in srgb, $color-primary-dark 40%, transparent);
+  }
+}
+
+.mus-add__toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: color-mix(in srgb, $color-primary 8%, $_card);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, $color-primary 14%, $_card);
+  }
+
+  @include kit.focus-ring;
+}
+
+.mus-add__toggle-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, $color-primary, $color-primary-dark);
+  color: #1c1917;
+}
+
+.mus-add__toggle-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    font-size: 0.92rem;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: 0.74rem;
+  }
+}
+
+.mus-add__chev {
+  color: $color-text-muted;
+  transition: transform $_t;
+
+  .is-open & {
+    transform: rotate(180deg);
+  }
+}
+
+.mus-add__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid $_border;
+}
+
+.mus-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 120px;
+  padding: 14px;
+  border: 2px dashed color-mix(in srgb, $color-primary-dark 45%, transparent);
+  border-radius: 12px;
+  background: $_card;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color $_t, background $_t;
+
+  > i {
+    color: $color-primary-darker;
+    font-size: 1.8rem;
+  }
+
+  &:hover,
+  &.has-file {
+    border-color: $color-primary-dark;
+    background: rgba($color-primary, 0.1);
+  }
+
+  &:focus-within {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+}
+
+.mus-drop__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+
+  strong {
+    overflow: hidden;
+    font-size: 0.86rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: 0.74rem;
+  }
+}
+
+.mus-add__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mus-add__submit {
+  flex: 1;
+}
+
+// ── Side: checklist ────────────────────────────────────────────────────────
+.mus-tips {
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+
+    i {
+      color: $color-success;
+    }
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: 10px;
+    color: $color-text-secondary;
+    font-size: 0.8rem;
+    line-height: 1.45;
+
+    i {
+      flex: none;
+      margin-top: 1px;
+      color: $color-text-muted;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mus-play__eq i {
+    animation: none;
+  }
+}

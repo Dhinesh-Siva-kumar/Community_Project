@@ -1,0 +1,181 @@
+@use '../../../../assets/styles/index' as *;
+
+:host { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
+
+.ct { display: flex; flex-direction: column; flex: 1; min-height: 0; background: $color-bg-card; }
+
+// ── Header ──
+.ct__head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid $color-border; flex-shrink: 0; }
+.ct__avatar-wrap { position: relative; flex-shrink: 0; text-decoration: none; }
+.ct__avatar {
+  width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  font-family: $font-family-header; font-weight: 700; font-size: 15px; color: $color-on-primary; background: $gradient-primary;
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+.ct__dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: $color-success; border: 2px solid $color-bg-card; }
+.ct__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ct__name { font-size: 14px; font-weight: 700; color: $color-text-primary; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover { text-decoration: underline; } }
+.ct__status { font-size: 11.5px; color: $color-text-muted; &--on { color: $color-success; } }
+
+.ct__icon-btn {
+  flex-shrink: 0; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: $radius-full;
+  background: transparent; color: $color-text-muted; cursor: pointer; font-size: 1.05rem; text-decoration: none; transition: background .15s, color .15s;
+  &:hover, &--on { background: $color-bg-hover; color: $color-text-primary; }
+}
+.ct__info-btn { @media (max-width: 760px) { display: none; } }
+.ct__back { margin-left: -6px; @media (min-width: 761px) { display: none; } }
+
+// ── Messages ──
+.ct__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; background: $color-bg-page; }
+.ct__earlier { align-self: center; border: 1px solid $color-border; background: $color-bg-card; color: $color-text-muted; border-radius: $radius-full; font-size: 12px; padding: 4px 14px; cursor: pointer; margin-bottom: 8px; &:hover { color: $color-text-primary; } }
+.ct__date { display: flex; justify-content: center; margin: 14px 0 8px; span { font-size: 11px; color: $color-text-muted; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-full; padding: 2px 12px; } }
+
+.ct__row { display: flex; align-items: flex-end; gap: 4px; align-self: flex-start; max-width: min(78%, 560px); margin-top: 6px;
+  &--me { align-self: flex-end; flex-direction: row-reverse; }
+}
+.ct__col { display: flex; flex-direction: column; min-width: 0; }
+.ct__bubble {
+  padding: 8px 12px; border-radius: 16px 16px 16px 4px; font-size: 13.5px; line-height: 1.45; background: $color-bg-card; color: $color-text-body;
+  border: 1px solid $color-border; overflow-wrap: anywhere; white-space: pre-wrap; box-shadow: $shadow-1;
+  // A soft tint of the brand colour rather than the saturated CTA gradient —
+  // the own-side bubble should sit quietly behind the text (WhatsApp/Teams).
+  // $color-primary-light is theme-aware (amber-100 light, dark amber in dark
+  // mode), so the text colour has to be theme-aware too: a fixed dark ink
+  // would end up black-on-dark-brown once the theme flips.
+  &--me { padding-right: 26px; border-radius: 16px 16px 4px 16px; background: $color-primary-light; color: $color-text-primary; border-color: transparent; }
+  &--deleted { font-style: italic; opacity: .7; background: transparent; box-shadow: none; border: 1px dashed currentColor; color: $color-text-muted; }
+  // A photo should be the message, not a picture in a frame: the bubble gives up
+  // its padding, border and shadow so the image reaches the edges. Declared after
+  // --me so it also overrides that modifier's padding. A caption, if there is
+  // one, still sits on the bubble fill underneath the photo.
+  &--media { padding: 3px; border-color: transparent; box-shadow: none; }
+}
+.ct__reel {
+  display: flex; flex-direction: column; width: 200px; max-width: 100%; margin: -2px -4px 4px;
+  border-radius: 12px; overflow: hidden; background: rgba(28, 25, 23, .06); color: inherit; text-decoration: none;
+  &:hover .ct__reel-play { transform: translate(-50%, -50%) scale(1.08); }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  &--gone { flex-direction: row; align-items: center; gap: 6px; padding: 10px 12px; font-size: 12.5px; font-style: italic; opacity: .8; }
+}
+.ct__reel-cover {
+  // Default 9:16; overridden inline per-reel from its real aspect ratio so a
+  // landscape/square share isn't forced into a tall portrait card.
+  position: relative; display: block; aspect-ratio: 9 / 16; max-height: 300px; background: #1C1917;
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+}
+.ct__reel-play {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 26px; transition: transform .15s ease;
+}
+.ct__reel-time {
+  position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: 6px;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 11px; font-weight: 600;
+}
+.ct__reel-meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 9px; }
+.ct__reel-by { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct__reel-caption {
+  font-size: 12.5px; line-height: 1.35; opacity: .85;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+// A bare button (it opens the full-screen viewer) with no chrome of its own.
+.ct__img {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 13px;
+  &:focus-visible { outline: 2px solid $color-primary-dark; outline-offset: 2px; }
+  img { display: block; max-width: 100%; max-height: 260px; border-radius: 13px; object-fit: cover; }
+}
+// Only a photo with a caption needs breathing room before the text.
+.ct__bubble--media .ct__img:not(:only-child) { margin-bottom: 3px; }
+.ct__video { display: block; max-width: 100%; width: 280px; max-height: 300px; border-radius: 13px; background: #000; }
+.ct__bubble--media .ct__video:not(:only-child), .ct__bubble--media .ct__file:not(:only-child) { margin-bottom: 3px; }
+.ct__file { display: flex; align-items: center; gap: 10px; min-width: 200px; max-width: 280px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .06); color: inherit; text-decoration: none;
+  &:hover { background: rgba(0, 0, 0, .1); }
+  .bi-download { margin-left: auto; opacity: .7; }
+}
+.ct__file-icon { font-size: 1.8rem; flex-shrink: 0; }
+.ct__file-meta { display: flex; flex-direction: column; min-width: 0; }
+.ct__file-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct__file-size { font-size: 11px; opacity: .7; }
+.ct__preview--file { align-items: center; padding: 8px 30px 8px 10px; border: 1px solid $color-border; border-radius: 10px; background: $color-bg-card; max-width: 280px;
+  > .bi { font-size: 1.6rem; flex-shrink: 0; }
+}
+.ct__attach { position: relative; flex-shrink: 0; }
+.ct__attach-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; min-width: 170px; padding: 6px; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-lg; box-shadow: $shadow-4;
+  label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: $color-text-primary; cursor: pointer; &:hover { background: $color-bg-hover; } }
+}
+.ct__meta { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: $color-text-muted; margin: 2px 4px 0; &--me { justify-content: flex-end; } }
+.ct__tick { font-size: 14px; &--read { color: #34b7f1; } }
+
+.ct__bwrap { position: relative; }
+.ct__more {
+  position: absolute; top: 3px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  // An amber pill with dark ink reads on every bubble fill in both themes.
+  // (It used to go translucent-white over the own-bubble's saturated gradient,
+  // which would now all but vanish against the soft tint behind it.)
+  font-size: 11px; color: $color-on-primary; background: rgba(251, 191, 36, .9); cursor: pointer; opacity: 0; transition: opacity .12s;
+  &:hover { background: $color-primary-dark; }
+}
+.ct__bwrap:hover .ct__more, .ct__more:focus-visible, .ct__more--open { opacity: 1; }
+@media (hover: none) { .ct__more { opacity: .85; } }
+.ct__menu {
+  position: absolute; z-index: 6; top: 28px; right: 0; min-width: 140px; padding: 4px; background: $color-bg-card; border: 1px solid $color-border; border-radius: $radius-md; box-shadow: $shadow-4;
+  button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: $color-text-body; cursor: pointer; text-align: left;
+    &:hover { background: $color-bg-hover; } i { font-size: 14px; color: $color-text-muted; } }
+}
+.ct__menu-danger { color: $color-danger !important; i { color: $color-danger !important; } }
+.ct__fwd { display: flex; align-items: center; gap: 4px; font-size: 11px; color: $color-text-muted; opacity: .8; margin-bottom: 2px; }
+
+.ct__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; input { flex: 1; min-width: 140px; border: 1px solid $color-border; border-radius: $radius-md; padding: 6px 10px; background: $color-bg-card; color: $color-text-primary; } }
+.ct__q { font-size: 12px; color: $color-text-body; }
+.ct__btn { border: 1px solid $color-border; background: $color-bg-card; color: $color-text-body; border-radius: $radius-full; padding: 5px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
+  &--primary { background: $gradient-primary; color: $color-on-primary; border-color: transparent; }
+  &--danger { background: $color-danger; color: #fff; border-color: transparent; }
+  &:disabled { opacity: .5; cursor: default; }
+}
+
+.ct__empty { margin: auto; text-align: center; color: $color-text-muted; font-size: 13px; i { font-size: 30px; color: $color-primary-dark; display: block; margin-bottom: 6px; } }
+.ct__loading { display: flex; justify-content: center; padding: 8px; }
+.ct__typing { align-self: flex-start; display: flex; gap: 4px; padding: 10px 14px; margin-top: 6px; background: $color-bg-card; border: 1px solid $color-border; border-radius: 16px 16px 16px 4px;
+  span { width: 6px; height: 6px; border-radius: 50%; background: $color-text-muted; animation: ct-bounce 1.2s infinite ease-in-out; &:nth-child(2) { animation-delay: .15s; } &:nth-child(3) { animation-delay: .3s; } }
+}
+@keyframes ct-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+.ct__skeleton { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.sk { height: 38px; width: 55%; border-radius: 16px; background: $gradient-shimmer; background-size: 200% 100%; animation: ct-shimmer 1.4s infinite linear; align-self: flex-start; &--out { align-self: flex-end; } &--short { width: 32%; } }
+@keyframes ct-shimmer { to { background-position: -200% 0; } }
+
+// ── Composer ──
+.ct__composer { position: relative; flex-shrink: 0; border-top: 1px solid $color-border; padding: 10px 12px; background: $color-bg-card; }
+.ct__bar { display: flex; align-items: flex-end; gap: 4px; }
+.ct__disabled-note { margin: 0; padding: 10px 12px; text-align: center; font-size: 0.85rem; color: #6b7280; background: rgba(0,0,0,0.04); border-radius: 8px; }
+.ct__input {
+  flex: 1; min-width: 0; resize: none; border: 1px solid $color-border; border-radius: 20px; padding: 9px 14px; font-size: 13.5px; line-height: 1.4; max-height: 140px;
+  background: $color-bg-page; color: $color-text-primary; outline: none; font-family: inherit;
+  &:focus { border-color: $color-primary-dark; box-shadow: 0 0 0 3px rgba(251, 191, 36, .18); }
+}
+.ct__send { flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%; background: $gradient-primary; color: $color-on-primary; cursor: pointer; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; &:disabled { opacity: .45; cursor: default; } }
+.ct__emoji { position: absolute; bottom: calc(100% + 6px); left: 12px; z-index: 5; }
+.ct__preview { position: relative; display: inline-block; margin-bottom: 8px; img { height: 72px; border-radius: 10px; display: block; border: 1px solid $color-border; }
+  button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: $color-text-primary; color: $color-bg-card; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+}
+
+.ct__upload { position: relative; height: 22px; margin-bottom: 8px; border-radius: 11px; overflow: hidden; background: $color-bg-hover; font-size: 11.5px; color: $color-text-primary; display: flex; align-items: center; justify-content: center;
+  span { position: relative; }
+}
+.ct__upload-fill { position: absolute; inset: 0 auto 0 0; background: $gradient-primary; opacity: .35; transition: width .15s linear; }
+.ct__prep { font-size: 12px; color: $color-text-muted; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.ct__preview { display: inline-flex; align-items: flex-end; gap: 8px; }
+.ct__saved { font-size: 11px; color: $color-text-muted; align-self: flex-end; }
+
+.ct__headmenu-wrap { position: relative; margin-left: auto; }
+.ct__menu--head { right: 0; left: auto; top: 100%; min-width: 190px; z-index: 30; }
+
+.ct__request {
+  padding: 12px 16px;
+  border-top: 1px solid var(--bs-border-color, #e5e7eb);
+  background: rgba(99, 102, 241, 0.08);
+
+  &-text { margin: 0 0 8px; font-size: 0.9rem; }
+  &-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}

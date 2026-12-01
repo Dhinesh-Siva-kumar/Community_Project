@@ -1,4 +1,4 @@
-@if (loading()) {
+@if (loading() && !loadedOnce()) {
   <div class="al-skeleton">
     <div class="sk-header">
       <div class="sk-block sk-block--title"></div>
@@ -24,6 +24,7 @@
     <div class="jb-page-header__left">
       <h2 class="jb-page-header__title">{{ 'admin.auditLog.auditLog' | translate }}</h2>
       <p class="jb-page-header__sub">{{ 'admin.auditLog.completeRecordAdminUserActions' | translate }}</p>
+      <p class="al-tz"><i class="bi bi-globe2" aria-hidden="true"></i> {{ 'admin.auditLog.timesShownIn' | translate: { tz: timezoneLabel } }}</p>
     </div>
     <div class="jb-page-header__actions">
       <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="exportCSV()" [disabled]="exporting()" [attr.aria-label]="'admin.auditLog.exportAuditLog' | translate">
@@ -37,17 +38,35 @@
     </div>
   </div>
 
+  <!-- ── View: everything vs. Admin actions ─────────────── -->
+  <div class="al-scope" role="tablist" [attr.aria-label]="'admin.auditLog.view' | translate">
+    <button type="button" role="tab" class="al-scope__tab" [class.al-scope__tab--active]="scope() === 'all'"
+      [attr.aria-selected]="scope() === 'all'" (click)="setScope('all')">
+      <i class="bi bi-list-ul" aria-hidden="true"></i> {{ 'admin.auditLog.scopeAll' | translate }}
+    </button>
+    <button type="button" role="tab" class="al-scope__tab" [class.al-scope__tab--active]="scope() === 'admin'"
+      [attr.aria-selected]="scope() === 'admin'" (click)="setScope('admin')">
+      <i class="bi bi-shield-check" aria-hidden="true"></i> {{ 'admin.auditLog.scopeAdmin' | translate }}
+    </button>
+  </div>
+
   <!-- ── Filter Panel ─────────────────────────────────────── -->
   <div class="jb-filter-panel">
+    <div class="al-search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="al-search__input" [value]="filterQuery()" (input)="onSearchInput($any($event.target).value)"
+        [placeholder]="'admin.auditLog.searchPlaceholder' | translate" [attr.aria-label]="'admin.auditLog.searchPlaceholder' | translate" />
+    </div>
+
     <div class="jb-select-wrap">
-      <app-searchable-select [options]="actionFilterOptions" [ngModel]="filterAction()"
+      <app-searchable-select [options]="actionFilterOptions()" [ngModel]="filterAction()"
         (ngModelChange)="setActionFilter($event)" [placeholder]="'admin.auditLog.allActions' | translate"
         [attr.aria-label]="'admin.auditLog.filterByAction' | translate">
       </app-searchable-select>
     </div>
 
     <div class="jb-select-wrap">
-      <app-searchable-select [options]="resourceFilterOptions" [ngModel]="filterResource()"
+      <app-searchable-select [options]="resourceFilterOptions()" [ngModel]="filterResource()"
         (ngModelChange)="setResourceFilter($event)" [placeholder]="'admin.auditLog.allResources' | translate"
         [attr.aria-label]="'admin.auditLog.filterByResource' | translate">
       </app-searchable-select>
@@ -167,11 +186,14 @@
                     @if (log.actor) {
                       <div class="al-actor-cell">
                         @if (log.actor.avatar) {
-                          <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+                          <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
                         } @else {
                           <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
                         }
                         <span class="al-actor-name">{{ log.actor.displayName || log.actor.userName }}</span>
+                        @if (log.actor.role && log.actor.role !== 'USER') {
+                          <span class="al-role">{{ log.actor.role | enumLabel:'role' }}</span>
+                        }
                       </div>
                     } @else {
                       <span class="al-actor-system">{{ 'admin.auditLog.system' | translate }}</span>
@@ -183,7 +205,7 @@
                     }
                   </td>
                   <td class="al-td al-td--meta d-none d-lg-table-cell">{{ getMetaDesc(log) }}</td>
-                  <td class="al-td al-td--time">{{ log.createdAt | date:'d MMM, h:mm a' }}</td>
+                  <td class="al-td al-td--time" [title]="log.createdAt">{{ log.createdAt | date:'d MMM y, h:mm a' }}</td>
                   <td class="al-td al-td--chevron"><i class="bi bi-chevron-right"></i></td>
                 </tr>
               }
@@ -206,14 +228,14 @@
                   <span class="al-action-label al-g-action-label" [style.color]="getColor(log.action)">
                     {{ formatAction(log.action) }}
                   </span>
-                  <span class="al-g-time">{{ log.createdAt | date:'d MMM, h:mm a' }}</span>
+                  <span class="al-g-time" [title]="log.createdAt">{{ log.createdAt | date:'d MMM y, h:mm a' }}</span>
                 </div>
 
                 <div class="al-g-body">
                   @if (log.actor) {
                     <div class="al-actor-cell">
                       @if (log.actor.avatar) {
-                        <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+                        <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
                       } @else {
                         <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
                       }
@@ -299,7 +321,7 @@
       </div>
       <div>
         <h5 class="al-drawer__title">{{ formatAction(log.action) }}</h5>
-        <p class="al-drawer__sub">{{ log.createdAt | date:'medium' }}</p>
+        <p class="al-drawer__sub">{{ log.createdAt | date:'d MMM y, h:mm:ss a' }} · {{ timezoneLabel }}</p>
       </div>
       <button class="al-drawer__close" (click)="closeDetail()" [attr.aria-label]="'common.close' | translate">
         <i class="bi bi-x-lg"></i>
@@ -313,12 +335,15 @@
         @if (log.actor) {
           <div class="al-actor-cell">
             @if (log.actor.avatar) {
-              <img [src]="log.actor.avatar" class="al-actor-avatar" alt="" />
+              <img [src]="log.actor.avatar | imageUrl" class="al-actor-avatar" alt="" />
             } @else {
               <div class="al-actor-avatar al-actor-avatar--initials">{{ getInitials(log) }}</div>
             }
             <span class="al-actor-name">{{ log.actor.displayName || log.actor.userName }}</span>
             <span class="al-actor-handle">&#64;{{ log.actor.userName }}</span>
+            @if (log.actor.role) {
+              <span class="al-role">{{ log.actor.role | enumLabel:'role' }}</span>
+            }
           </div>
         } @else {
           <span class="al-actor-system">{{ 'admin.auditLog.system' | translate }}</span>

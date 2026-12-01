@@ -56,6 +56,16 @@
     transition: width $duration-base $easing-standard, background-color $duration-short $easing-standard, border-color $duration-short $easing-standard;
 
     &:hover, &:focus-visible { width: 92px; }
+
+    // Matches .bl-card__action-btn's mobile size exactly, so the save
+    // button lines up with Call/WhatsApp/Location/Share instead of
+    // sitting smaller next to them. Hover-expand is desktop-only (touch
+    // has no hover), so width stays fixed here.
+    @include media-sm-max {
+      width: 32px;
+      height: 32px;
+      &:hover, &:focus-visible { width: 32px; }
+    }
   }
 }
 

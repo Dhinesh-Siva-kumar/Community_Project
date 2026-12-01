@@ -48,7 +48,7 @@ void main() {
       // Unread notifications badge.
       expect(find.text('3'), findsWidgets);
       // User tabs, no admin tabs.
-      for (final label in ['Home', 'Community', 'Business', 'Jobs', 'More']) {
+      for (final label in ['Home', 'Community', 'Reels', 'Business', 'More']) {
         expect(find.widgetWithText(NavigationDestination, label), findsOneWidget);
       }
       expect(find.text('Approval'), findsNothing);
@@ -128,7 +128,9 @@ void main() {
     testWidgets('lands on the dashboard with admin tabs and approval badge', (tester) async {
       await pumpApp(tester, testAdmin);
 
-      expect(find.text('Administrator'), findsOneWidget);
+      // The hero badge shows the account's real role.
+      expect(find.text('Admin'), findsWidgets);
+      expect(find.text('Administrator'), findsNothing);
       expect(find.text('17 active today'), findsOneWidget);
       expect(find.text('6 awaiting review'), findsWidgets);
       expect(find.text('Platform Overview'), findsOneWidget);
@@ -141,7 +143,8 @@ void main() {
 
     testWidgets('chart range, activity filter and audit rows', (tester) async {
       final admin = FakeAdminDashboardRepository();
-      await pumpApp(tester, testAdmin, admin: admin);
+      // Recent Admin Actions is shown to Super Admins only.
+      await pumpApp(tester, testSuperAdmin, admin: admin);
 
       await scrollTo(tester, find.byType(LineChart));
       expect(admin.growthRequests.last.$2.difference(admin.growthRequests.last.$1).inDays,
@@ -176,8 +179,15 @@ void main() {
       await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
       await tester.pumpAndSettle();
       expect(find.text('Analytics'), findsOneWidget);
-      expect(find.text('Audit Log'), findsOneWidget);
+      // The full audit log is Super Admin only.
+      expect(find.text('Audit Log'), findsNothing);
+      await tester.ensureVisible(find.text('Logout'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Logout'));
+      await tester.pumpAndSettle();
+      // The More menu asks first.
+      expect(find.text('Log out?'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Log out')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(OutlinedButton, 'Create account'), findsOneWidget);
     });

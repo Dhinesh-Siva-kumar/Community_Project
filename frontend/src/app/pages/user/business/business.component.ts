@@ -13,6 +13,7 @@ import { SearchableSelectComponent, SelectOption } from '../../../shared/compone
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { InfiniteScrollDirective } from '../../../shared/directives/infinite-scroll.directive';
 import { ScrollLockDirective } from '../../../shared/directives/scroll-lock.directive';
+import { ImageErrorHandlerDirective } from '../../../shared/directives/image-error-handler.directive';
 import { BusinessFormModalComponent } from '../../../shared/components/business-form-modal/business-form-modal.component';
 import { BusinessHeroComponent } from '../../../shared/components/business-hero/business-hero.component';
 import { BusinessDetailViewComponent } from '../../../shared/components/business-detail-view/business-detail-view.component';
@@ -39,7 +40,7 @@ import { ShareService } from '../../../core/services/share.service';
 import { finalize } from 'rxjs/operators';
 import { mailtoHref } from '../../../shared/utils/contact-links';
 
-type ViewState = 'categories' | 'list' | 'detail';
+type ViewState = 'list' | 'detail';
 
 /**
  * Shape pushed to `history.pushState` when opening a business's Detail view,
@@ -57,7 +58,7 @@ const BUSINESS_PAGE_SIZE = 20;
 @Component({
   selector: 'app-user-business',
   standalone: true,
-  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent],
+  imports: [DateInputComponent, CommonModule, FormsModule, SearchableSelectComponent, ImageUrlPipe, InfiniteScrollDirective, ScrollLockDirective, ImageErrorHandlerDirective, BusinessFormModalComponent, BusinessHeroComponent, BusinessDetailViewComponent, BusinessDeleteModalComponent, OpeningHoursSummaryComponent, ChipMultiSelectComponent, RadioGroupComponent, TranslatePipe, InlineSpinnerComponent, SaveButtonComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent],
   templateUrl: './business.component.html',
   styleUrls: ['./business.component.scss'],
   // Pushes the page's own content left (see :host in the scss) while the
@@ -87,27 +88,19 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
 
   // ── View state ──────────────────────────────────────────────
   currentView      = signal<ViewState>('list');
-  /** 'list' = Business List view, 'categories' = Category browse view */
-  businessView     = signal<'list' | 'categories'>('list');
-  /** 'all' = public browse (List/Categories toggle above), 'pending' = the caller's own submissions across every status */
+  /** 'all' = public browse, 'pending' = the caller's own submissions across every status */
   pageTab          = signal<'all' | 'pending'>('all');
   myPendingBusinessCount = signal(0);
 
-  // ── Sliding active-pill indicators (JS-measured, same approach as the
-  // User Community page's .uc-tab-indicator) for both tab rows below — the
-  // All/Pending row and the List/Category row. A fixed 50%/translateX(100%)
-  // ignores the row's flex gap and bleeds the pill's border onto the
-  // neighbouring tab, so position/width are read from the real button box
-  // instead. ──
+  // ── Sliding active-pill indicator (JS-measured, same approach as the
+  // User Community page's .uc-tab-indicator) for the All/Pending tab row
+  // below. A fixed 50%/translateX(100%) ignores the row's flex gap and
+  // bleeds the pill's border onto the neighbouring tab, so position/width
+  // are read from the real button box instead. ──
   private tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabBtn');
   tabIndicatorLeft  = signal(0);
   tabIndicatorWidth = signal(0);
   tabIndicatorReady = signal(false);
-
-  private viewTabButtons = viewChildren<ElementRef<HTMLButtonElement>>('viewTabBtn');
-  viewTabIndicatorLeft  = signal(0);
-  viewTabIndicatorWidth = signal(0);
-  viewTabIndicatorReady = signal(false);
 
   // ── Master data ─────────────────────────────────────────────
   categories       = signal<BusinessCategory[]>([]);
@@ -124,7 +117,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   private translatedDescriptions = signal<Map<string, string>>(new Map());
   /** Set by loadMoreBusinesses so the next fetch appends instead of replacing. */
   private appendNextLoad = false;
-  selectedCategory = signal<BusinessCategory | null>(null);
   selectedBusiness = signal<Business | null>(null);
   shareModalOpen = signal(false);
   shareTargetBusiness = signal<Business | null>(null);
@@ -252,47 +244,7 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   totalBusinesses  = computed(() => this.categories().reduce((s,c) => s + (c._count?.businesses ?? 0), 0));
   totalCategoriesCount = computed(() => this.categories().length);
 
-  // ── Category view (legacy) controls ─────────────────────────
-  catSearch   = signal('');
-  // 'order' mirrors the admin-configured Display Order (the backend already
-  // returns categories sorted that way) — the default, so a category an
-  // admin has deliberately promoted or deprioritised shows accordingly here
-  // too, not just in Admin's own category management page.
-  catSortBy   = signal<'order'|'name'|'count'|'newest'>('order');
-  catViewMode = signal<'grid'|'list'>('grid');
   bizViewMode = signal<'grid'|'list'>('grid');
-
-  /** Sort options for the Category view's sort dropdown — same app-searchable-select used everywhere else on this page. */
-  readonly catSortOptions: SelectOption[] = [
-    { value: 'order',  label: 'user.business.sortOption.recommended' },
-    { value: 'name',   label: 'user.business.sortOption.name' },
-    { value: 'count',  label: 'user.business.sortOption.count' },
-    { value: 'newest', label: 'user.business.sortOption.newest' },
-  ];
-
-  filteredCategories = computed(() => {
-    const q = this.catSearch().toLowerCase();
-    let list = q ? this.categories().filter(c => c.name.toLowerCase().includes(q)) : this.categories();
-    switch (this.catSortBy()) {
-      case 'count':  list = [...list].sort((a,b) => (b._count?.businesses??0) - (a._count?.businesses??0)); break;
-      case 'newest': list = [...list].sort((a,b) => new Date((b as any).created_at ?? b.createdAt ?? 0).getTime() - new Date((a as any).created_at ?? a.createdAt ?? 0).getTime()); break;
-      case 'name':   list = [...list].sort((a,b) => a.name.localeCompare(b.name)); break;
-      // 'order' — already sorted by display_order (then name) from the API.
-    }
-    return list;
-  });
-
-  // ── Lazy-render categories in batches of 10 as the user scrolls, instead
-  // of rendering the full (already-fetched) list at once — see
-  // loadMoreCategories() / InfiniteScrollDirective on the sentinel below. ──
-  readonly CATEGORY_BATCH_SIZE = 10;
-  visibleCategoryCount = signal(this.CATEGORY_BATCH_SIZE);
-  visibleCategories = computed(() => this.filteredCategories().slice(0, this.visibleCategoryCount()));
-
-  loadMoreCategories(): void {
-    this.visibleCategoryCount.update(n =>
-      Math.min(n + this.CATEGORY_BATCH_SIZE, this.filteredCategories().length));
-  }
 
   // ── Add/Edit Business modal — the form itself lives in the shared
   // app-business-form-modal component; this page only tracks whether it's
@@ -300,22 +252,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   showBusinessModal = signal(false);
   editBusinessId    = signal<string | null>(null);
 
-  private readonly ACCENT_MAP: Record<string, string> = {
-    'bi-fork-knife':'orange','bi-cup-hot':'brown','bi-building':'purple',
-    'bi-capsule':'red','bi-stethoscope':'red','bi-hospital':'red','bi-hospital-fill':'red','bi-activity':'red',
-    'bi-cart':'indigo','bi-bag':'indigo','bi-handbag':'indigo',
-    'bi-bank':'blue','bi-credit-card':'blue','bi-coin':'blue','bi-cash-stack':'blue',
-    'bi-mortarboard':'cyan','bi-journal':'cyan','bi-book':'cyan',
-    'bi-scissors':'pink','bi-flower1':'pink','bi-gem':'pink',
-    'bi-house-door':'green','bi-house':'green','bi-house-add':'green',
-    'bi-car-front':'slate','bi-truck':'slate','bi-fuel-pump':'slate','bi-tools':'slate',
-    'bi-film':'violet','bi-ticket':'violet','bi-calendar-event':'violet',
-    'bi-beer':'amber','bi-cup-straw':'amber','bi-cup':'amber','bi-cake':'amber','bi-ice-cream':'amber',
-    'bi-shop':'teal','bi-shop-window':'teal','bi-basket':'teal',
-    'bi-airplane':'navy','bi-globe':'navy','bi-shield-check':'navy','bi-laptop':'purple',
-  };
-
-  getCategoryAccent(icon?: string): string { return this.ACCENT_MAP[icon ?? ''] ?? 'orange'; }
   getCategoryIcon(icon?: string): string   { return icon || 'bi-shop'; }
 
   constructor() {
@@ -370,28 +306,13 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
       this.translateVisibleDescriptions(list, version);
     });
 
-    // Restart the lazy-loaded category batch whenever the search/sort
-    // criteria change, so pagination doesn't skip past newly-matching
-    // categories that would otherwise sort ahead of the current cutoff.
-    effect(() => {
-      this.catSearch();
-      this.catSortBy();
-      this.visibleCategoryCount.set(this.CATEGORY_BATCH_SIZE);
-    });
-
-    // Slide each pill under whichever tab is active in its row — recomputed
-    // whenever the active tab changes or the buttons first mount.
+    // Slide the pill under whichever tab is active — recomputed whenever
+    // the active tab changes or the buttons first mount.
     effect(() => {
       this.tabButtons();
       this.pageTab();
       this.updateIndicator(this.tabButtons(), this.pageTab() === 'all' ? 0 : 1,
         this.tabIndicatorLeft, this.tabIndicatorWidth, this.tabIndicatorReady);
-    });
-    effect(() => {
-      this.viewTabButtons();
-      this.businessView();
-      this.updateIndicator(this.viewTabButtons(), this.businessView() === 'list' ? 0 : 1,
-        this.viewTabIndicatorLeft, this.viewTabIndicatorWidth, this.viewTabIndicatorReady);
     });
   }
 
@@ -399,8 +320,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
   onTabRowResize(): void {
     this.updateIndicator(this.tabButtons(), this.pageTab() === 'all' ? 0 : 1,
       this.tabIndicatorLeft, this.tabIndicatorWidth, this.tabIndicatorReady);
-    this.updateIndicator(this.viewTabButtons(), this.businessView() === 'list' ? 0 : 1,
-      this.viewTabIndicatorLeft, this.viewTabIndicatorWidth, this.viewTabIndicatorReady);
   }
 
   private updateIndicator(
@@ -567,7 +486,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
     this.appendNextLoad = false;
 
     this.currentView.set('list');
-    this.businessView.set('list');
     if (append) this.loadingMore.set(true); else this.loading.set(true);
 
     this.svc.getBusinesses(this.buildQueryParams()).subscribe({
@@ -589,21 +507,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
         this.loadingMore.set(false);
       },
     });
-  }
-
-  /** Load businesses for a specific category (from category view click) */
-  loadBusinessesByCategory(category: BusinessCategory): void {
-    this.selectedCategory.set(category);
-    this.filterCategoryId.set(category.id);
-    this.currentView.set('list');
-    this.businessView.set('list');
-    this.currentPage.set(1);
-    // The effect() will trigger loadNearbyBusinesses automatically
-  }
-
-  // Legacy method kept for backward compat — delegates to new system
-  loadBusinesses(category: BusinessCategory, resetPage = false): void {
-    this.loadBusinessesByCategory(category);
   }
 
   /** Handle category filter dropdown change */
@@ -685,7 +588,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
     this.currentPage.set(1);
   }
 
-  /** Switch view between Business List and Category View */
   setPageTab(tab: 'all' | 'pending'): void {
     if (this.pageTab() === tab) return;
     this.pageTab.set(tab);
@@ -693,7 +595,8 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
     if (tab === 'pending') {
       this.loadMyBusinesses();
     } else {
-      this.switchView(this.businessView());
+      this.currentView.set('list');
+      this.loadNearbyBusinesses();
     }
   }
 
@@ -701,7 +604,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
    * action: freshly submitted (PENDING) or kicked back for more info (NEEDS_INFO). */
   loadMyBusinesses(): void {
     this.currentView.set('list');
-    this.businessView.set('list');
     this.loading.set(true);
     this.svc.getMyBusinesses({ page: 1, limit: 100, approvalStatus: ['PENDING', 'NEEDS_INFO'] }).subscribe({
       next: (res: PaginatedResponse<Business>) => {
@@ -723,29 +625,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
       next: (res: PaginatedResponse<Business>) => this.myPendingBusinessCount.set(res.total),
       error: () => {},
     });
-  }
-
-  switchView(view: 'list' | 'categories'): void {
-    // Business List / Category View are the public "All" browse's own
-    // sub-tabs — the List/Category switcher and the grid/list toggle stay
-    // visible on the "Pending Approval" tab too now (rather than being
-    // hidden there), so picking either here means leaving "my submissions"
-    // and going back to the public browse.
-    if (this.pageTab() === 'pending') this.pageTab.set('all');
-    this.businessView.set(view);
-    this.currentView.set(view === 'categories' ? 'categories' : 'list');
-    if (view === 'list') {
-      // Explicitly choosing the flat "Business List" tab (as opposed to
-      // drilling into it via a category) — clear any category drilled into
-      // earlier so the Detail page's breadcrumb correctly shows "Business
-      // List" as the entry point, not a stale "Categories" context.
-      this.selectedCategory.set(null);
-      this.currentPage.set(1);
-      this.loadNearbyBusinesses();
-    } else {
-      // Fresh browse each time the Categories tab is (re-)entered.
-      this.visibleCategoryCount.set(this.CATEGORY_BATCH_SIZE);
-    }
   }
 
   applyFilters(): void {
@@ -891,21 +770,6 @@ export class UserBusinessComponent implements OnInit, OnDestroy, CanComponentDea
 
   private scrollToTop(): void {
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }
-
-  // "Categories" always jumps straight to the Categories tab regardless of
-  // how the current business was reached (the flat Business List or a
-  // category drill-down), so — unlike goToList() below — it's a direct
-  // jump rather than a history pop.
-  goToCategories(): void {
-    this.currentView.set('categories');
-    this.businessView.set('categories');
-    this.selectedCategory.set(null);
-    this.businesses.set([]);
-    this.currentPage.set(1);
-    this.filterCategoryId.set(null);
-    this.filterSearch.set('');
-    this.filterCountry.set(this.getDefaultCountry());
   }
 
   // Steps back through browser history rather than jumping straight to the

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { CreateCommunityDto, UpdateCommunityDto, ListCommunitiesQueryDto, PaginationQueryDto, ListPendingCommunitiesQueryDto, RejectCommunityDto, RequestMoreInfoCommunityDto, SuggestedCommunitiesQueryDto } from './communities.dto';
 import * as communitiesService from './communities.service';
+import { isAdminRole } from '../../common/roles';
 
 export async function create(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -23,7 +24,7 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 export async function findAll(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const query = ListCommunitiesQueryDto.parse(req.query);
-    const isAdmin = req.user?.role === 'ADMIN';
+    const isAdmin = isAdminRole(req.user?.role);
     const result = await communitiesService.findAll({
       ...query,
       skipActiveFilter: isAdmin,
@@ -36,7 +37,7 @@ export async function findAll(req: Request, res: Response, next: NextFunction): 
 
 export async function getAnalytics(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const skipActiveFilter = req.user?.role === 'ADMIN';
+    const skipActiveFilter = isAdminRole(req.user?.role);
     const result = await communitiesService.getAnalytics({ skipActiveFilter, userId: req.user?.sub });
     res.json(result);
   } catch (err) { next(err); }
@@ -52,7 +53,7 @@ export async function getSuggested(req: Request, res: Response, next: NextFuncti
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.findOne(req.params['id'] as string, req.user?.role === 'ADMIN', req.user?.sub);
+    const result = await communitiesService.findOne(req.params['id'] as string, isAdminRole(req.user?.role), req.user?.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -60,7 +61,7 @@ export async function findOne(req: Request, res: Response, next: NextFunction): 
 export async function update(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = UpdateCommunityDto.parse(req.body);
-    const result = await communitiesService.update(req.params['id'] as string, body, req.user!.sub, req.user!.role === 'ADMIN');
+    const result = await communitiesService.update(req.params['id'] as string, body, req.user!.sub, isAdminRole(req.user!.role));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -89,7 +90,7 @@ export async function leave(req: Request, res: Response, next: NextFunction): Pr
 export async function getMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await communitiesService.getMembers(req.params['id'] as string, page, limit, { id: req.user!.sub, isAdmin: req.user!.role === 'ADMIN' });
+    const result = await communitiesService.getMembers(req.params['id'] as string, page, limit, { id: req.user!.sub, isAdmin: isAdminRole(req.user!.role) });
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -64,7 +64,10 @@ class FeedRemoteDataSource {
         await _dio.post<Object?>('/reports', data: {
           'targetType': 'POST',
           'targetId': postId,
-          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+          // `reason` is an enum on the server; the post sheet collects free text,
+          // so it is sent as OTHER with that text as the (required) details.
+          'reason': 'OTHER',
+          if (reason != null && reason.trim().isNotEmpty) 'details': reason.trim(),
         });
       });
 

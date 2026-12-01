@@ -6,6 +6,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../features/admin_dashboard/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/admin_tools/presentation/admin_communities_screen.dart';
+import '../../features/admin_tools/presentation/admin_reports_screen.dart';
 import '../../features/admin_tools/presentation/admin_tools_screens.dart';
 import '../../features/admin_tools/presentation/admin_user_screens.dart';
 import '../../features/admin_tools/presentation/analytics_screen.dart';
@@ -15,14 +16,17 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/chat/presentation/chat_screens.dart';
 import '../../features/community/domain/entities/community.dart';
 import '../../features/community/presentation/screens/community_detail_screen.dart';
 import '../../features/community/presentation/screens/community_form_screen.dart';
 import '../../features/community/presentation/screens/community_list_screen.dart';
 import '../../features/community/presentation/screens/create_post_screen.dart';
 import '../../features/community/presentation/screens/my_posts_screen.dart';
+import '../../features/community_chat/presentation/community_chat_screen.dart';
 import '../../features/feed/domain/entities/post.dart';
 import '../../features/feed/presentation/screens/post_detail_screen.dart';
+import '../../features/follows/presentation/follow_list_screen.dart';
 import '../../features/greeting/presentation/greeting_screen.dart';
 import '../../features/greeting/presentation/splash_screen.dart';
 import '../../features/home/presentation/screens/user_home_screen.dart';
@@ -33,9 +37,13 @@ import '../../features/listings/presentation/forms/event_form_screen.dart';
 import '../../features/listings/presentation/forms/job_form_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listings_screen.dart';
+import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
 import '../../features/profile/presentation/profile_screens.dart';
+import '../../features/reels/presentation/admin/admin_reels_screen.dart';
+import '../../features/reels/presentation/reel_create_screen.dart';
+import '../../features/reels/presentation/reels_screens.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/nav_config.dart';
@@ -46,7 +54,6 @@ import '../../features/student_connect/data/student_connect_repository.dart';
 import '../../features/student_connect/presentation/admin_student_detail.dart';
 import '../../features/student_connect/presentation/admin_students_screen.dart';
 import '../../features/student_connect/presentation/catalogue_screens.dart';
-import '../../features/student_connect/presentation/chat_screens.dart';
 import '../../features/student_connect/presentation/student_connect_screens.dart';
 import '../../features/student_connect/presentation/student_forms.dart';
 import '../widgets/coming_soon_screen.dart';
@@ -63,6 +70,7 @@ abstract final class AppRoutes {
   static const community = '/community';
   static const business = '/business';
   static const jobs = '/jobs';
+  static const reels = '/reels';
   static const events = '/events';
   static const studentConnect = '/student-connect';
   static const profile = '/profile';
@@ -78,6 +86,8 @@ abstract final class AppRoutes {
   static const adminStudents = '/admin/students';
   static const adminAnalytics = '/admin/analytics';
   static const adminAuditLog = '/admin/audit-log';
+  static const adminReels = '/admin/reels';
+  static const adminReports = '/admin/reports';
   static const adminProfile = '/admin/profile';
 
   // Both roles.
@@ -86,11 +96,19 @@ abstract final class AppRoutes {
 
   static String communityDetail(String id) => '/community/${Uri.encodeComponent(id)}';
   static const newCommunity = '/community/new';
+  static String communityChat(String id) => '${communityDetail(id)}/chat';
+  static String adminCommunityChat(String id) => '${adminCommunityDetail(id)}/chat';
   static String adminCommunityDetail(String id) => '/admin/community/${Uri.encodeComponent(id)}';
   static const adminNewCommunity = '/admin/community/new';
   static String adminUserDetail(String id) => '/admin/users/${Uri.encodeComponent(id)}';
   static const adminNewUser = '/admin/users/new';
   static const myPosts = '/my-posts';
+  static const messages = '/messages';
+
+  /// Admins chat from inside the console. A separate `/admin/**` path (rather
+  /// than sharing `/messages`) means the global admin/member redirect below
+  /// already lets admins in and keeps members out, with no special cases.
+  static const adminMessages = '/admin/messages';
   static String adminStudentDetail(String userId) => '/admin/students/${Uri.encodeComponent(userId)}';
   static String adminModerationChat(String threadId) => '/admin/students/chat/${Uri.encodeComponent(threadId)}';
   static String adminUniversity(int id) => '/admin/students/university/$id';
@@ -100,6 +118,39 @@ abstract final class AppRoutes {
       '${communityDetail(communityId)}/posts/${Uri.encodeComponent(postId)}/edit';
   static String newPost(String communityId) => '${communityDetail(communityId)}/new-post';
   static String postDetail(String id) => '/posts/${Uri.encodeComponent(id)}';
+  static String messageThread(String conversationId) => '/messages/${Uri.encodeComponent(conversationId)}';
+  static String adminMessageThread(String conversationId) =>
+      '$adminMessages/${Uri.encodeComponent(conversationId)}';
+  static String memberProfile(String userId) => '/members/${Uri.encodeComponent(userId)}';
+  static String memberFollowers(String userId) => '${memberProfile(userId)}/followers';
+  static String memberFollowing(String userId) => '${memberProfile(userId)}/following';
+  static String memberFollowRequests(String userId) => '${memberProfile(userId)}/requests';
+  static const myReels = '/profile/reels';
+
+  /// Reels, parameterised by a `base` prefix so the admin console can reuse
+  /// the same screens under its own path (see [adminReelsWatch] below) — the
+  /// same idea as [adminMessages]/[adminMessageThread] above. The zero-arg
+  /// members keep working unchanged for every existing member call site.
+  static String reelDetailFrom(String base, String id) => '$base/${Uri.encodeComponent(id)}';
+  static String reelEditFrom(String base, String id) => '${reelDetailFrom(base, id)}/edit';
+  static String reelCreateFrom(String base) => '$base/create';
+  static String reelsExploreFrom(String base, {String? hashtag}) =>
+      hashtag == null ? '$base/explore' : '$base/explore?tag=${Uri.encodeQueryComponent(hashtag)}';
+
+  static String reelDetail(String id) => reelDetailFrom(reels, id);
+  static String reelEdit(String id) => reelEditFrom(reels, id);
+  static String get reelCreate => reelCreateFrom(reels);
+  static String reelsExplore({String? hashtag}) => reelsExploreFrom(reels, hashtag: hashtag);
+
+  /// The console's own copy of the Reels feed/create/explore/viewer. A
+  /// separate `/admin/**` path (rather than sharing `/reels`) means the
+  /// global admin/member redirect above already lets admins in and keeps
+  /// members out, with no special cases.
+  static const adminReelsWatch = '/admin/reels/watch';
+  static String get adminReelCreate => reelCreateFrom(adminReelsWatch);
+  static String adminReelsExplore({String? hashtag}) => reelsExploreFrom(adminReelsWatch, hashtag: hashtag);
+  static String adminReelDetail(String id) => reelDetailFrom(adminReelsWatch, id);
+  static String adminReelEdit(String id) => reelEditFrom(adminReelsWatch, id);
 
   /// `/jobs/:id`, `/business/:id` or `/events/:id`.
   static String newListing(ListingKind kind) => '/${kind.api}/new';
@@ -133,6 +184,16 @@ abstract final class AppRoutes {
         final landing = landingFor(user);
         if (location == splash || _guestOnly.contains(location)) return landing;
         if (_sharedSignedIn.contains(location) || location.startsWith('/posts/')) return null;
+        // A shared reel or profile link an admin followed goes to its admin equivalent
+        // instead of a dead-end dashboard bounce (mirrors web's noAdminGuard).
+        if (user.isAdmin && !isAdminPath(location)) {
+          // 'create'/'explore' aren't reel ids — a shared link is always a real id.
+          final reelMatch = RegExp(r'^/reels/([^/?]+)').firstMatch(location);
+          final reelId = reelMatch?.group(1);
+          if (reelId != null && reelId != 'create' && reelId != 'explore') return adminReelDetail(reelId);
+          final memberMatch = RegExp(r'^/members/([^/?]+)').firstMatch(location);
+          if (memberMatch != null) return adminUserDetail(memberMatch.group(1)!);
+        }
         // Admins stay in the console; users never see it (web admin/noAdmin guards).
         return user.isAdmin == isAdminPath(location) ? null : landing;
     }
@@ -166,8 +227,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       _shell(NavConfig.user, {
         AppRoutes.home: (_) => const UserHomeScreen(),
         AppRoutes.community: (_) => const CommunityListScreen(),
+        AppRoutes.reels: (_) => const ReelsScreen(),
         AppRoutes.business: (_) => const ListingsScreen(kind: ListingKind.business),
-        AppRoutes.jobs: (_) => const ListingsScreen(kind: ListingKind.jobs),
       }),
       _shell(NavConfig.admin, {
         AppRoutes.adminDashboard: (_) => const AdminDashboardScreen(),
@@ -192,6 +253,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!, admin: true),
         routes: [
           GoRoute(
+            path: 'chat',
+            builder: (_, state) =>
+                CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
+          ),
+          GoRoute(
             path: 'edit',
             builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?, admin: true),
           ),
@@ -201,6 +267,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/community/:id',
         builder: (_, state) => CommunityDetailScreen(communityId: state.pathParameters['id']!),
         routes: [
+          GoRoute(
+            path: 'chat',
+            builder: (_, state) =>
+                CommunityChatScreen(communityId: state.pathParameters['id']!, title: state.extra as String?),
+          ),
           GoRoute(
             path: 'edit',
             builder: (_, state) => CommunityFormScreen(existing: state.extra as Community?),
@@ -221,7 +292,115 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PostDetailScreen(postId: state.pathParameters['id']!),
       ),
       GoRoute(path: AppRoutes.events, builder: (_, _) => _more(NavConfig.user, const EventsScreen())),
+      GoRoute(
+        path: AppRoutes.jobs,
+        builder: (_, _) => _more(NavConfig.user, const ListingsScreen(kind: ListingKind.jobs)),
+      ),
+      // Reels: explore/search and the full-screen viewer (`extra` = the list
+      // opened from a grid; without it the reel is loaded by id).
+      GoRoute(
+        path: '/reels/explore',
+        builder: (_, state) => ReelsExploreScreen(initialHashtag: state.uri.queryParameters['tag']),
+      ),
+      GoRoute(path: AppRoutes.reelCreate, builder: (_, _) => const ReelCreateScreen()),
+      GoRoute(
+        path: '/reels/:id',
+        builder: (_, state) =>
+            ReelViewerScreen(reelId: state.pathParameters['id']!, args: state.extra as ReelViewerArgs?),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => ReelCreateScreen(editReelId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
+      // The inbox keeps the bottom navigation (it is a More destination like
+      // Events/Jobs); the thread itself is deliberately left bare so an open
+      // conversation runs the full height of the screen, with only its own
+      // header — the same split the web shell now makes on phones.
+      GoRoute(
+        path: AppRoutes.messages,
+        builder: (_, _) => _more(NavConfig.user, const MessagesScreen()),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      // The console's own copy of the same pair. Because this is an `/admin/**`
+      // path, the global redirect already admits admins and turns members away.
+      GoRoute(
+        path: AppRoutes.adminMessages,
+        builder: (_, _) => _more(NavConfig.admin, const MessagesScreen(basePath: AppRoutes.adminMessages)),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (_, state) =>
+                ChatScreen(threadId: state.pathParameters['conversationId']!, title: state.extra as String?),
+          ),
+        ],
+      ),
+      // The console's own copy of the Reels feed/create/explore/viewer — same
+      // screens as the member `/reels*` routes above, told to navigate under
+      // this prefix via `basePath` (see ReelsScreen etc. in reels_screens.dart).
+      // Wrapped in `_more()` (bottom tab bar) only for the feed itself,
+      // matching the member Reels tab; create/explore/viewer/edit are plain
+      // full-screen pushes with no bottom nav, matching their member routes.
+      GoRoute(
+        path: AppRoutes.adminReelsWatch,
+        builder: (_, _) => _more(NavConfig.admin, const ReelsScreen(basePath: AppRoutes.adminReelsWatch)),
+        routes: [
+          GoRoute(
+            path: 'explore',
+            builder: (_, state) => ReelsExploreScreen(
+              initialHashtag: state.uri.queryParameters['tag'],
+              basePath: AppRoutes.adminReelsWatch,
+            ),
+          ),
+          GoRoute(
+            path: 'create',
+            builder: (_, _) => const ReelCreateScreen(basePath: AppRoutes.adminReelsWatch),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => ReelViewerScreen(
+              reelId: state.pathParameters['id']!,
+              args: state.extra as ReelViewerArgs?,
+              basePath: AppRoutes.adminReelsWatch,
+            ),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, state) => ReelCreateScreen(
+                  editReelId: state.pathParameters['id']!,
+                  basePath: AppRoutes.adminReelsWatch,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/members/:userId',
+        builder: (_, state) => MemberProfileScreen(userId: state.pathParameters['userId']!),
+        routes: [
+          GoRoute(
+            path: 'followers',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'followers'),
+          ),
+          GoRoute(
+            path: 'following',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'following'),
+          ),
+          GoRoute(
+            path: 'requests',
+            builder: (_, state) => FollowListScreen(userId: state.pathParameters['userId']!, mode: 'requests'),
+          ),
+        ],
+      ),
       GoRoute(path: AppRoutes.myPosts, builder: (_, _) => _more(NavConfig.user, const AllMyPostsScreen())),
       GoRoute(
         path: AppRoutes.studentConnect,
@@ -234,11 +413,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'mentor',
             builder: (_, state) => MentorFormScreen(profile: state.extra! as StudentProfile),
-          ),
-          GoRoute(
-            path: 'chat/:threadId',
-            builder: (_, state) =>
-                ChatScreen(threadId: state.pathParameters['threadId']!, title: state.extra as String?),
           ),
           GoRoute(
             path: ':userId',
@@ -254,6 +428,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           routes: [
             GoRoute(path: 'edit', builder: (_, _) => const EditProfileScreen()),
             GoRoute(path: 'saved', builder: (_, _) => const SavedPostsScreen()),
+            GoRoute(path: 'reels', builder: (_, _) => const MyReelsScreen()),
             GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
             GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
           ],
@@ -283,6 +458,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ],
       GoRoute(path: AppRoutes.adminAuditLog, builder: (_, _) => _more(NavConfig.admin, const AuditLogScreen())),
+      GoRoute(path: AppRoutes.adminReels, builder: (_, _) => _more(NavConfig.admin, const AdminReelsScreen())),
+      GoRoute(path: AppRoutes.adminReports, builder: (_, _) => _more(NavConfig.admin, const AdminReportsScreen())),
       GoRoute(
         path: AppRoutes.adminStudents,
         builder: (_, _) => _more(NavConfig.admin, const AdminStudentsScreen()),
@@ -330,7 +507,11 @@ Widget listingForm(ListingKind kind, Listing? existing) => switch (kind) {
 
 /// "More" destinations that have real screens (registered above).
 const _built = {
+  AppRoutes.messages,
+  AppRoutes.adminReels,
+  AppRoutes.adminReports,
   AppRoutes.events,
+  AppRoutes.jobs,
   AppRoutes.myPosts,
   AppRoutes.studentConnect,
   AppRoutes.profile,

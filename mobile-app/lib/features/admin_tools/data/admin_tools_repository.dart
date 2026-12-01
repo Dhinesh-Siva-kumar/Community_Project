@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/json_utils.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/roles.dart';
 import '../../admin_dashboard/data/models/admin_dtos.dart';
 import '../../admin_dashboard/domain/entities/admin_entities.dart';
 import '../../community/data/models/community_dtos.dart';
 import '../../community/domain/entities/community.dart';
+import 'user_export.dart' as export_csv;
 
 /// A user row in the admin Users list (`GET /users`).
 class AdminUser {
@@ -33,7 +35,8 @@ class AdminUser {
   final DateTime? createdAt;
 
   String get name => displayName.isNotEmpty ? displayName : userName;
-  bool get isAdmin => role == 'ADMIN';
+  bool get isAdmin => isAdminRole(role);
+  bool get isSuperAdmin => role == 'SUPER_ADMIN';
 
   AdminUser copyWith({bool? isTrusted, bool? isBlocked}) => AdminUser(
         id: id,
@@ -85,11 +88,15 @@ class NewUserInput {
     this.email,
     this.phoneNo,
     this.countryId,
+    this.role = 'USER',
   });
 
   final String userName, displayName, password;
   final String? email, phoneNo;
   final int? countryId;
+
+  /// `USER` or `ADMIN`; only a Super Admin may create admins (the server checks).
+  final String role;
 
   Map<String, Object> toJson() => {
         'userName': userName.trim(),
@@ -98,6 +105,7 @@ class NewUserInput {
         if (email != null && email!.trim().isNotEmpty) 'email': email!.trim(),
         if (phoneNo != null && phoneNo!.trim().isNotEmpty) 'phoneNo': phoneNo!.trim(),
         'countryId': ?countryId,
+        if (role != 'USER') 'role': role,
       };
 }
 
@@ -220,6 +228,17 @@ abstract interface class AdminToolsRepository {
   Future<void> setBlocked(String userId, bool blocked);
   Future<void> setTrusted(String userId, bool trusted);
 
+  /// Promote/demote between USER and ADMIN. Super admin caller only — the
+  /// backend rejects this for anyone else, and a super admin target.
+  Future<void> setRole(String userId, String role);
+
+  /// Sends an in-app notification to everyone, everyone with [role], or one
+  /// user ([userId]). Returns how many people got it.
+  Future<int> broadcast({required String type, required String message, String? role, String? userId});
+
+  /// Every user as a UTF-8 CSV file (same columns as the web export).
+  Future<({List<int> bytes, int count})> exportUsersCsv();
+
   /// Every community (admins see all statuses), filtered by [query].
   Future<Paged<Community>> communities({int page = 1, AdminCommunityQuery query = const AdminCommunityQuery()});
 
@@ -307,8 +326,29 @@ class AdminToolsRepositoryImpl implements AdminToolsRepository {
       });
 
   @override
+  Future<({List<int> bytes, int count})> exportUsersCsv() => export_csv.exportUsersCsv(_dio);
+
+  @override
+  Future<int> broadcast({required String type, required String message, String? role, String? userId}) =>
+      guardApi(() async {
+        final res = await _dio.post<Object?>('/users/broadcast', data: {
+          'type': type,
+          'message': message.trim(),
+          'recipient': userId != null ? 'user' : (role != null ? 'role' : 'all'),
+          'role': ?role,
+          'userId': ?userId,
+        });
+        return (jsonObject(res.data)['sent'] as num?)?.toInt() ?? 0;
+      });
+
+  @override
   Future<void> setTrusted(String userId, bool trusted) => guardApi(() async {
         await _dio.put<Object?>('/users/${Uri.encodeComponent(userId)}/${trusted ? 'trust' : 'untrust'}');
+      });
+
+  @override
+  Future<void> setRole(String userId, String role) => guardApi(() async {
+        await _dio.put<Object?>('${_id(userId)}/role', data: {'role': role});
       });
 
   @override

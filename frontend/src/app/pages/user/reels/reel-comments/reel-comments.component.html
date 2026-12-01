@@ -1,0 +1,112 @@
+@if (reel(); as current) {
+  <div class="rc-backdrop" (click)="close()"></div>
+  <aside class="rc-sheet" appScrollLock role="dialog" aria-modal="true" aria-labelledby="reelCommentsTitle">
+    <header class="rc-header">
+      <h2 class="rc-title" id="reelCommentsTitle">
+        {{ 'user.reels.comments.title' | translate }}
+        @if (total()) { <span class="rc-count">{{ total() }}</span> }
+      </h2>
+      <button type="button" class="rc-close" (click)="close()" [attr.aria-label]="'common.close' | translate">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <div class="rc-list">
+      @if (loading()) {
+        <div class="rc-state" role="status">
+          <span class="rc-spinner" aria-hidden="true"></span>
+          <span class="visually-hidden">{{ 'common.loading' | translate }}</span>
+        </div>
+      } @else if (loadFailed()) {
+        <div class="rc-state">
+          <p>{{ 'user.reels.comments.loadFailed' | translate }}</p>
+          <button type="button" class="rc-link" (click)="retry()">{{ 'user.reels.state.retry' | translate }}</button>
+        </div>
+      } @else if (!comments().length) {
+        <div class="rc-state">
+          <i class="bi bi-chat-dots rc-state-icon" aria-hidden="true"></i>
+          <p>{{ 'user.reels.comments.empty' | translate }}</p>
+        </div>
+      } @else {
+        <ul class="rc-items">
+          @for (comment of comments(); track comment.id) {
+            <li class="rc-item">
+              <a class="rc-avatar-link" [routerLink]="['/profile', comment.user.id]" (click)="close()" [attr.aria-label]="name(comment)">
+                @if (comment.user.avatar) {
+                  <img class="rc-avatar" [src]="comment.user.avatar | imageUrl" alt="" />
+                } @else {
+                  <span class="rc-avatar rc-avatar--initial" aria-hidden="true">{{ name(comment).charAt(0).toUpperCase() }}</span>
+                }
+              </a>
+              <div class="rc-body">
+                <div class="rc-meta">
+                  <span class="rc-name">{{ name(comment) }}</span>
+                  <span class="rc-time">{{ when(comment) }}</span>
+                </div>
+                <p class="rc-text">{{ comment.content }}</p>
+                <div class="rc-actions">
+                  @if (comment.canDelete) {
+                    <button type="button" class="rc-link rc-link--danger" (click)="requestDelete(comment)" [disabled]="deleting() === comment.id">
+                      {{ (confirmingDelete() === comment.id ? 'user.reels.comments.confirmDelete' : 'common.delete') | translate }}
+                    </button>
+                  }
+                  @if (!isOwn(comment)) {
+                    <button type="button" class="rc-link" (click)="report(comment)">{{ 'user.reels.action.reportShort' | translate }}</button>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (nextCursor()) {
+          <button type="button" class="rc-more" (click)="loadMore()" [disabled]="loadingMore()">
+            {{ (loadingMore() ? 'common.loading' : 'user.reels.comments.loadMore') | translate }}
+          </button>
+        }
+      }
+    </div>
+
+    <form class="rc-form" (ngSubmit)="submit()">
+      @if (current.status === 'APPROVED' || current.isOwner) {
+        <label class="visually-hidden" for="reelCommentInput">{{ 'user.reels.comments.placeholder' | translate }}</label>
+        @if (emojiOpen()) {
+          <div class="rc-emoji">
+            <app-emoji-picker (pick)="addEmoji($event)" (closed)="emojiOpen.set(false)" />
+          </div>
+        }
+        <button type="button" class="rc-emoji-btn" (click)="$event.stopPropagation(); emojiOpen.set(!emojiOpen())"
+          [attr.aria-label]="'messages.emoji' | translate" [attr.aria-expanded]="emojiOpen()">
+          <i class="bi bi-emoji-smile" aria-hidden="true"></i>
+        </button>
+        <input
+          #commentInput
+          id="reelCommentInput"
+          class="rc-input"
+          type="text"
+          name="comment"
+          autocomplete="off"
+          spellcheck="true"
+          [maxLength]="maxLength()"
+          [placeholder]="'user.reels.comments.placeholder' | translate"
+          [ngModel]="draft()"
+          (ngModelChange)="onDraft($event)"
+          (focus)="resetDeleteConfirm()"
+        />
+        <button type="button" class="rc-grammar-btn" (click)="fixGrammar()" [disabled]="!draft().trim() || fixingGrammar()"
+          [attr.aria-label]="'shared.writing.fixGrammar' | translate" [attr.title]="'shared.writing.fixGrammar' | translate">
+          @if (fixingGrammar()) { <span class="rc-grammar-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-magic" aria-hidden="true"></i> }
+        </button>
+        <button type="submit" class="rc-send" [disabled]="!draft().trim() || sending()" [attr.aria-label]="'user.reels.comments.send' | translate">
+          <i class="bi bi-send-fill" aria-hidden="true"></i>
+        </button>
+      }
+    </form>
+    @if (grammarUndo()) {
+      <p class="rc-grammar-note">{{ 'shared.writing.corrected' | translate }} <button type="button" class="rc-grammar-undo" (click)="undoGrammar()">{{ 'shared.writing.undo' | translate }}</button></p>
+    } @else if (grammarNoChange()) {
+      <p class="rc-grammar-note">{{ 'shared.writing.noChanges' | translate }}</p>
+    } @else if (grammarError()) {
+      <p class="rc-grammar-note rc-grammar-note--error">{{ grammarError()! | translate }}</p>
+    }
+  </aside>
+}

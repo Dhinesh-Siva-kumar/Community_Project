@@ -21,5 +21,6 @@ Object.assign(process.env, {
   JWT_REFRESH_SECRET: 'b'.repeat(40),
   OTP_TOKEN_SECRET: 'c'.repeat(40),
   UPLOADS_PATH: uploads,
+  STORAGE_DRIVER: 'local', // whatever .env says: these tests must never reach a real bucket
 });
 delete process.env['DB_SSL_REJECT_UNAUTHORIZED'];

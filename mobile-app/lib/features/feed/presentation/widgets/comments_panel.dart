@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tamilya/core/i18n/i18n.dart';
+import 'package:tamilya/features/chat/presentation/emoji_panel.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/date_utils.dart';
@@ -78,6 +79,11 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            IconButton(
+              tooltip: tr('Emoji'),
+              onPressed: _sending ? null : () => showEmojiSheet(context, _controller, maxLength: CommentsController.maxLength),
+              icon: const Icon(Icons.emoji_emotions_outlined),
+            ),
             Expanded(
               child: TextField(
                 controller: _controller,

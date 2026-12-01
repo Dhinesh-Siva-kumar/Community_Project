@@ -9,6 +9,8 @@ Future<String?> showReasonDialog(
   required String confirmLabel,
   String? message,
   bool required = false,
+  /// Shortest trimmed length accepted when [required] is true (e.g. 3, to match the server).
+  int minLength = 1,
   bool destructive = false,
   int maxLength = 500,
 }) {
@@ -19,6 +21,7 @@ Future<String?> showReasonDialog(
       confirmLabel: confirmLabel,
       message: message,
       required: required,
+      minLength: minLength,
       destructive: destructive,
       maxLength: maxLength,
     ),
@@ -31,6 +34,7 @@ class _ReasonDialog extends StatefulWidget {
     required this.confirmLabel,
     required this.message,
     required this.required,
+    required this.minLength,
     required this.destructive,
     required this.maxLength,
   });
@@ -39,6 +43,7 @@ class _ReasonDialog extends StatefulWidget {
   final String confirmLabel;
   final String? message;
   final bool required;
+  final int minLength;
   final bool destructive;
   final int maxLength;
 
@@ -55,7 +60,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
     super.dispose();
   }
 
-  bool get _canSubmit => !widget.required || _controller.text.trim().isNotEmpty;
+  bool get _canSubmit => !widget.required || _controller.text.trim().length >= widget.minLength;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +81,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
               maxLength: widget.maxLength,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: widget.required ? 'Reason' : 'Reason (optional)',
+                labelText: widget.required ? tr('Reason') : tr('Reason (optional)'),
                 alignLabelWithHint: true,
               ),
             ),

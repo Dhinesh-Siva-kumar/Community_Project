@@ -8,6 +8,7 @@ import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/async_section.dart';
 import '../../../../core/widgets/section_card.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/admin_entities.dart';
 import '../audit_format.dart';
 import '../controllers/admin_dashboard_providers.dart';
@@ -113,6 +114,8 @@ class AdminActionsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The audit trail is Super Admin only, on the server too.
+    if (!(ref.watch(currentUserProvider)?.isSuperAdmin ?? false)) return const SizedBox.shrink();
     final logs = ref.watch(recentAuditLogsProvider);
     if (logs.hasValue && logs.requireValue.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);

@@ -1,0 +1,90 @@
+<div class="drawer-backdrop" appScrollLock (click)="close.emit()"></div>
+
+<div class="drawer" role="dialog">
+  <div class="drawer-header">
+    <div class="drawer-header__icon"><i class="bi bi-flag-fill"></i></div>
+    <div>
+      <h5 class="drawer-header__title">{{ 'admin.reels.reportsPanel.title' | translate }}</h5>
+      <p class="drawer-header__sub">{{ 'admin.reels.reportsPanel.openCount' | translate: { count: pendingCount() } }}</p>
+    </div>
+    <button type="button" class="drawer-close" (click)="close.emit()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="drawer-body">
+    <!-- Reel-level actions -->
+    <div class="rrp-reel-actions">
+      @if (reasonAction()) {
+        <div class="rrp-reason-box">
+          <label for="rrp-reason">{{ ('admin.reels.reasonFor.' + reasonAction()) | translate }}</label>
+          <textarea id="rrp-reason" rows="2" maxlength="500" [ngModel]="reasonText()" (ngModelChange)="reasonText.set($event)" [placeholder]="'admin.reels.reasonPlaceholder' | translate"></textarea>
+          @if (reasonText().trim().length > 0 && reasonText().trim().length < 3) {
+            <p class="rrp-reason-hint">{{ 'admin.reels.reasonTooShort' | translate }}</p>
+          }
+          <div class="rrp-reason-actions">
+            <button type="button" class="rrp-btn rrp-btn--danger" [disabled]="reasonText().trim().length < 3 || working() === 'reel'" (click)="confirmReelAction()">
+              {{ ('admin.reels.action.' + reasonAction()) | translate }}
+            </button>
+            <button type="button" class="rrp-btn rrp-btn--ghost" (click)="cancelReelAction()">{{ 'common.cancel' | translate }}</button>
+          </div>
+        </div>
+      } @else {
+        <div class="rrp-reel-actions__row">
+          @if (reel.status === 'APPROVED') {
+            <button type="button" class="rrp-btn rrp-btn--ghost" (click)="askReelAction('hide')">
+              <i class="bi bi-eye-slash" aria-hidden="true"></i> {{ 'admin.reels.action.hide' | translate }}
+            </button>
+          }
+          @if (!reel.deletedAt) {
+            <button type="button" class="rrp-btn rrp-btn--danger-ghost" (click)="askReelAction('remove')">
+              <i class="bi bi-trash" aria-hidden="true"></i> {{ 'admin.reels.action.remove' | translate }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    @if (loading()) {
+      @for (_ of [1,2,3]; track _) {
+        <div class="rrp-skeleton-row"></div>
+      }
+    } @else if (!reports().length) {
+      <div class="rrp-empty">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <p>{{ 'admin.reels.reportsPanel.empty' | translate }}</p>
+      </div>
+    } @else {
+      <div class="rrp-list">
+        @for (report of reports(); track report.id) {
+          <div class="rrp-item">
+            <div class="rrp-item__header">
+              <span class="rrp-status" [class]="statusClass(report.status)">{{ ('admin.reports.status.' + report.status.toLowerCase()) | translate }}</span>
+              <span class="rrp-item__time">{{ report.createdAt | localizedDate: 'medium' }} {{ tzLabel }}</span>
+            </div>
+            <p class="rrp-item__reason"><strong>{{ reasonLabelKey(report.reason) | translate }}</strong></p>
+            @if (report.details) { <p class="rrp-item__details">{{ report.details }}</p> }
+            <p class="rrp-item__reporter">
+              <i class="bi bi-person" aria-hidden="true"></i>
+              {{ 'admin.reels.reportsPanel.filedBy' | translate: { name: report.reporter.displayName || report.reporter.userName || '—' } }}
+            </p>
+            @if (report.status !== 'PENDING') {
+              <p class="rrp-item__resolved">
+                {{ 'admin.reels.reportsPanel.resolvedBy' | translate: { name: report.resolvedByName || '—' } }}
+                @if (report.adminNote) { · {{ report.adminNote }} }
+              </p>
+            }
+            @if (report.status === 'PENDING') {
+              <div class="rrp-item__actions">
+                <button type="button" class="rrp-btn rrp-btn--sm" [disabled]="working() === report.id" (click)="resolveReport(report, 'REVIEWED')">
+                  {{ 'admin.reports.markReviewed' | translate }}
+                </button>
+                <button type="button" class="rrp-btn rrp-btn--sm rrp-btn--ghost" [disabled]="working() === report.id" (click)="resolveReport(report, 'DISMISSED')">
+                  {{ 'admin.reports.dismiss' | translate }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

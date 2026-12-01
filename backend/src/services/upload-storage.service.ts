@@ -6,17 +6,10 @@ import { env } from '../config/env';
 import { AppError } from '../middleware/errorHandler';
 import { currentUserId } from './user-context';
 import { recordUpload } from './upload-ownership.service';
+import { storage, publicRefFromPath, UPLOADS_BASE } from './storage';
 
-/**
- * Single source of truth for the upload storage location.
- *
- * `path.resolve()` returns an absolute input unchanged, so pointing
- * UPLOADS_PATH at an absolute, persistent path (e.g. a mounted volume on a
- * host) "just works" — this constant is computed once so every consumer
- * (multer's diskStorage, the manual buffer-write helper below, and the
- * `/uploads` static file server) always agrees on the same directory.
- */
-export const UPLOADS_BASE = path.resolve(env.UPLOADS_PATH);
+/** The public upload folder on disk (used directly only by the local storage driver). */
+export { UPLOADS_BASE };
 
 export const UPLOAD_SUBDIRS = [
   'profiles',
@@ -33,7 +26,7 @@ export const UPLOAD_SUBDIRS = [
 // Folder names a client may request via the generic /api/upload endpoint's
 // `folder` field. Anything else is rejected — prevents path traversal /
 // writing outside the uploads root via an arbitrary folder value.
-export const ALLOWED_UPLOAD_FOLDERS = ['communities', 'student-connect'] as const;
+export const ALLOWED_UPLOAD_FOLDERS = ['communities', 'student-connect', 'chat'] as const;
 export type AllowedUploadFolder = (typeof ALLOWED_UPLOAD_FOLDERS)[number];
 
 export function isAllowedUploadFolder(value: unknown): value is AllowedUploadFolder {
@@ -92,7 +85,14 @@ const jpegAttempt = (quality: number): EncodeAttempt => ({
  * file); one with an alpha channel has to stay PNG, and degrades through
  * palette quantisation instead.
  */
-function encodeAttempts(format: string, hasAlpha: boolean): EncodeAttempt[] {
+function encodeAttempts(format: string, hasAlpha: boolean, preferWebp = false): EncodeAttempt[] {
+  // Opaque photos (JPEG, or PNG without transparency) go to WebP; animated/alpha images keep their own path.
+  if (preferWebp && (format === 'jpeg' || (format === 'png' && !hasAlpha))) {
+    return [80, 72, 64, 56].map((quality) => ({
+      format: 'webp',
+      apply: (p: Sharp) => p.webp({ quality, effort: 5 }),
+    }));
+  }
   switch (format) {
     case 'png':
       return [
@@ -114,6 +114,28 @@ function encodeAttempts(format: string, hasAlpha: boolean): EncodeAttempt[] {
   }
 }
 
+/** How hard an upload folder's images are squeezed. */
+interface ImageProfile {
+  maxDimension: number;
+  targetBytes: number;
+  /** Re-encode opaque JPEG/PNG photos as WebP (about a third smaller at the same visual quality). */
+  preferWebp: boolean;
+  /** Re-encode even when already small enough, to strip EXIF/GPS from the stored copy. */
+  alwaysReencode: boolean;
+}
+
+const DEFAULT_PROFILE = (): ImageProfile => ({
+  maxDimension: env.IMAGE_MAX_DIMENSION,
+  targetBytes: env.IMAGE_TARGET_BYTES,
+  preferWebp: false,
+  alwaysReencode: false,
+});
+
+/** Chat photos: sized for a phone screen, like WhatsApp / Messenger (1600px long edge, WebP, ~350KB). */
+const CHAT_PROFILE: ImageProfile = { maxDimension: 1600, targetBytes: 350 * 1024, preferWebp: true, alwaysReencode: true };
+
+const profileForFolder = (folder?: string): ImageProfile => (folder === 'chat' ? CHAT_PROFILE : DEFAULT_PROFILE());
+
 interface CompressedImage {
   buffer: Buffer;
   /** Set only when the re-encode changed format, e.g. an opaque PNG to JPEG. */
@@ -133,20 +155,20 @@ interface CompressedImage {
  * Never throws: callers have already validated the image, so a compression
  * failure must degrade to storing the original rather than losing an upload.
  */
-async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
+async function compressImageBuffer(buffer: Buffer, profile: ImageProfile = DEFAULT_PROFILE()): Promise<CompressedImage> {
   try {
     const metadata = await sharp(buffer, { failOn: 'none' }).metadata();
     const format = metadata.format;
     if (!format || !COMPRESSIBLE_FORMATS.has(format)) return { buffer };
 
     const longEdge = Math.max(metadata.width ?? 0, metadata.height ?? 0);
-    const overWeight = buffer.byteLength > env.IMAGE_TARGET_BYTES;
-    const overSized = longEdge > env.IMAGE_MAX_DIMENSION;
-    if (!overWeight && !overSized) return { buffer };
+    const overWeight = buffer.byteLength > profile.targetBytes;
+    const overSized = longEdge > profile.maxDimension;
+    if (!overWeight && !overSized && !profile.alwaysReencode) return { buffer };
 
     let best: CompressedImage | null = null;
 
-    for (const attempt of encodeAttempts(format, Boolean(metadata.hasAlpha))) {
+    for (const attempt of encodeAttempts(format, Boolean(metadata.hasAlpha), profile.preferWebp)) {
       // A fresh pipeline per attempt — output options accumulate on a Sharp
       // instance, so reusing one across attempts would blend them.
       const pipeline = sharp(buffer, { failOn: 'none' })
@@ -154,8 +176,8 @@ async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
         // land sideways otherwise) and drops EXIF/XMP/IPTC with it.
         .rotate()
         .resize({
-          width: env.IMAGE_MAX_DIMENSION,
-          height: env.IMAGE_MAX_DIMENSION,
+          width: profile.maxDimension,
+          height: profile.maxDimension,
           fit: 'inside',
           withoutEnlargement: true,
         });
@@ -167,11 +189,14 @@ async function compressImageBuffer(buffer: Buffer): Promise<CompressedImage> {
           ...(attempt.format === format ? {} : { extension: EXTENSION_FOR_FORMAT[attempt.format] }),
         };
       }
-      if (candidate.byteLength <= env.IMAGE_TARGET_BYTES) break;
+      if (candidate.byteLength <= profile.targetBytes) break;
     }
 
-    // Re-encoding can enlarge an already well-optimised file; keep the smaller.
-    return best && best.buffer.byteLength < buffer.byteLength ? best : { buffer };
+    // Re-encoding can enlarge an already well-optimised file; keep the smaller, unless the original still
+    // carries metadata (EXIF/GPS) that the re-encoded copy has stripped.
+    if (!best) return { buffer };
+    const keepOriginal = best.buffer.byteLength >= buffer.byteLength && !(profile.alwaysReencode && metadata.exif);
+    return keepOriginal ? { buffer } : best;
   } catch {
     return { buffer };
   }
@@ -215,35 +240,28 @@ export async function hasVideoSignature(filePath: string): Promise<boolean> {
 }
 
 /**
- * Writes a buffer (e.g. from multer's memoryStorage, after Sharp-based
- * validation) to disk under a generated uuid filename, optionally inside a
- * named subfolder. Returns the filename (prefixed with `folder/` when one is
- * given) — callers build the `/uploads/...` path prefix themselves since it
- * varies slightly per call site (images array, logo, companyLogo, etc.).
+ * Stores a buffer (e.g. from multer's memoryStorage, after Sharp-based
+ * validation) under a generated uuid filename, optionally inside a named
+ * subfolder. Returns the filename (prefixed with `folder/` when one is given) —
+ * callers build the `/uploads/...` path prefix themselves since it varies
+ * slightly per call site (images array, logo, companyLogo, etc.).
  *
  * This is the single choke point every image upload passes through, so the
  * size normalisation lives here: multer accepts up to IMAGE_MAX_UPLOAD_BYTES
  * and compressImageBuffer() brings whatever arrives down to
- * IMAGE_TARGET_BYTES before it ever reaches disk. Non-image uploads
- * (resumes, certificates, videos) use multer's diskStorage and never reach
- * this function, so they are unaffected.
+ * IMAGE_TARGET_BYTES before it is ever stored. Videos use multer's
+ * diskStorage and never reach this function, so they are unaffected.
  */
 export async function saveBufferToFile(buffer: Buffer, originalName: string, folder?: string): Promise<string> {
-  const targetDir = folder ? path.join(UPLOADS_BASE, folder) : UPLOADS_BASE;
-
-  if (!fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true });
-  }
-
-  const compressed = await compressImageBuffer(buffer);
+  const compressed = await compressImageBuffer(buffer, profileForFolder(folder));
   // The extension comes from the bytes, never the client's filename: a
   // `.html`/`.svg` name on a valid image would otherwise be served back as a
   // script-capable document from our origin.
   const ext = compressed.extension ?? (await detectSafeExtension(buffer));
   const filename = uuidv4() + ext;
-
-  await fs.promises.writeFile(path.join(targetDir, filename), compressed.buffer);
   const stored = folder ? `${folder}/${filename}` : filename;
+
+  await storage.putBuffer({ scope: 'public', key: stored }, compressed.buffer);
 
   // Remember who uploaded it so later references can be ownership-checked.
   const uploaderId = currentUserId();
@@ -255,26 +273,16 @@ export async function saveBufferToFile(buffer: Buffer, originalName: string, fol
  * Best-effort delete of a previously-saved upload, given its stored
  * `/uploads/...` path (as returned to and persisted from the client, e.g.
  * `/uploads/posts/<uuid>.jpg` or a legacy flat `/uploads/<uuid>.jpg`).
- * Resolves the path against UPLOADS_BASE and refuses to touch anything
- * outside it, so a malformed or malicious stored value can't ever delete
- * files elsewhere on disk. Missing files and FS errors are swallowed since
- * this always runs after the DB row has already been updated/deleted.
+ * Anything that is not a safe key inside the uploads area is ignored, so a
+ * malformed or malicious stored value can't ever delete other files. Failures
+ * are only logged since this always runs after the DB row was updated/deleted.
  */
 export function deleteUploadedFile(storedPath: unknown): void {
-  if (typeof storedPath !== 'string' || !storedPath.startsWith('/uploads/')) return;
-
-  const relative = storedPath.slice('/uploads/'.length);
-  const normalized = path.normalize(relative);
-  if (normalized.startsWith('..') || path.isAbsolute(normalized)) return;
-
-  const filePath = path.join(UPLOADS_BASE, normalized);
-  if (!filePath.startsWith(UPLOADS_BASE)) return;
-
-  try {
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  } catch {
-    // best-effort cleanup — ignore and move on
-  }
+  const ref = publicRefFromPath(storedPath);
+  if (!ref) return;
+  storage.delete(ref).catch((err) => {
+    console.error(`[Storage] Could not delete ${ref.key}:`, err instanceof Error ? err.message : err);
+  });
 }
 
 export function deleteUploadedFiles(storedPaths: unknown): void {

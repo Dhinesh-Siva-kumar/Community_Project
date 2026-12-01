@@ -237,6 +237,10 @@ $_sb-active-text:    $color-primary-dark;
     flex: 1;
   }
 
+  .nav-item { position: relative; }
+  .nav-badge--count { margin-left: auto; min-width: 20px; text-align: center; font-size: 11px; }
+  .nav-dot { position: absolute; top: 8px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: $color-danger; border: 2px solid $color-bg-card; }
+
   .nav-badge {
     flex-shrink: 0;
     font-size: 9.5px;
@@ -644,6 +648,14 @@ $_sb-active-text:    $color-primary-dark;
   // the header's fixed height.
   @include media-sm-max {
     app-language-toggle { display: none; }
+
+    // Search, theme toggle and notification bell all move into the
+    // profile dropdown menu instead (see .dropdown-item--mobile-only
+    // below) — fewer icons competing for room in an already-tight header
+    // row on phones.
+    .header-search-icon-btn { display: none; }
+    app-theme-toggle { display: none; }
+    app-notification-panel { display: none; }
   }
 }
 
@@ -732,6 +744,13 @@ $_sb-active-text:    $color-primary-dark;
   background: $color-border;
   margin: 0 4px;
   flex-shrink: 0;
+
+  // Search/theme/notification (and, for a guest, the theme toggle) all
+  // move out of this row on mobile — see their own media-sm-max display:
+  // none rules above — leaving this divider with nothing to its left,
+  // just a stray "|" floating right before the avatar (or, for a guest,
+  // the Login/Join buttons). Hide it there too.
+  @include media-sm-max { display: none; }
 }
 
 // ============================================================
@@ -743,21 +762,49 @@ $_sb-active-text:    $color-primary-dark;
 }
 
 .user-profile-btn {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   background: none;
   border: 1px solid transparent;
+  // Asymmetric — the extra 6px on the right balances .user-profile-name +
+  // .user-profile-caret sitting after the avatar. Both are hidden on
+  // mobile (see their own media-sm-max rules below), so this box shrinks
+  // down to just the avatar — nothing left to balance, and the leftover
+  // lopsided padding shifted the avatar visibly off-center there.
   padding: 4px 10px 4px 4px;
   border-radius: $radius-full;
   cursor: pointer;
   transition: background $transition-fast $transition-easing,
               border-color $transition-fast $transition-easing;
 
+  @include media-sm-max { padding: 4px; }
+
   &:hover,
   &[aria-expanded="true"] {
     background: $color-bg-hover;
     border-color: $color-border;
+  }
+
+  // Red dot on the avatar's top-right corner, standing in for the
+  // notification bell's own badge on mobile — that bell is hidden there
+  // (moved into the dropdown menu instead, see .dropdown-item--mobile-only),
+  // so this is the only on-screen cue left that something's unread.
+  &--has-unread {
+    @include media-sm-max {
+      &::after {
+        content: '';
+        position: absolute;
+        top: 1px;
+        right: 1px;
+        width: 9px;
+        height: 9px;
+        background: $color-danger;
+        border-radius: $radius-full;
+        border: 1.5px solid $color-bg-card;
+      }
+    }
   }
 }
 
@@ -918,6 +965,34 @@ $_sb-active-text:    $color-primary-dark;
     font-size: 0.9375rem;
     opacity: 0.75;
   }
+}
+
+// Theme + Notifications copies of the header's own toggle/bell — hidden
+// here by default (desktop keeps them in the header row, see
+// app-theme-toggle/app-notification-panel above); shown only on phones,
+// where those two move into this already-open menu instead.
+.dropdown-item--mobile-only {
+  display: none;
+  @include media-sm-max { display: flex; }
+}
+
+// Same red unread-count treatment as the header bell's own
+// .notification-badge, just inline (margin-left: auto) in this flex row
+// instead of absolutely positioned over an icon.
+.dropdown-item-badge {
+  margin-left: auto;
+  background: $color-danger;
+  color: $color-white;
+  font-size: 10px;
+  font-weight: $font-weight-extrabold;
+  min-width: 18px;
+  height: 18px;
+  border-radius: $radius-full;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  line-height: 1;
 }
 
 // ============================================================
@@ -1097,5 +1172,85 @@ $_sb-active-text:    $color-primary-dark;
   .sidebar-overlay,
   .user-dropdown-menu {
     animation: none;
+  }
+}
+
+.header-chat-btn {
+  position: relative;
+}
+
+.header-chat-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc3545;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 600;
+}
+
+// ============================================================
+// IMMERSIVE MODE — full-bleed pages (Reels feed)
+// The page owns the whole content area: no padding, and on phones the top
+// header steps aside so the video can run from the top of the screen down to
+// the bottom tab bar. Toggled by LayoutService.immersive.
+// ============================================================
+
+.main-wrapper--immersive {
+  .main-content {
+    padding: 0;
+    background: #000;
+  }
+
+  @include media-lg-max {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      min-height: 100dvh;
+      padding-bottom: 0;
+    }
+  }
+}
+
+// ============================================================
+// CHAT THREAD MODE — an open conversation owns the phone screen
+// Unlike immersive mode above, this also hides the bottom tab bar, so the
+// thread runs the full height of the display (WhatsApp/Telegram behaviour).
+// Toggled by LayoutService.hideMobileNav.
+//
+// The 760px breakpoint deliberately matches the one the chat surfaces use
+// (messages/chat-panel/chat-thread .scss): the overlay that takes over the
+// screen and the chrome that steps aside have to switch at the same width,
+// otherwise the nav would vanish while the chat is still a two-pane grid.
+// ============================================================
+
+.main-wrapper--no-mobile-nav {
+  @media (max-width: 760px) {
+    .top-header {
+      display: none;
+    }
+
+    .main-content {
+      padding: 0;
+      min-height: 100dvh;
+    }
+  }
+}
+
+// The tab bar is a sibling of .main-wrapper, not a child, so it cannot be
+// reached from the rule above — it carries its own flag instead. `!important`
+// matches the specificity of the media query that reveals it on phones.
+.bottom-tab-bar--hidden {
+  @media (max-width: 760px) {
+    transform: translateY(100%) !important;
+    visibility: hidden !important;
   }
 }

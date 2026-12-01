@@ -17,6 +17,9 @@
 
   <div class="pm-body">
     <div class="pm-legend">
+      <div class="pm-legend__role pm-legend__role--super-admin">
+        <i class="bi bi-shield-fill"></i> {{ 'admin.permissions.superAdmin' | translate }}
+      </div>
       <div class="pm-legend__role pm-legend__role--admin">
         <i class="bi bi-shield-fill-check"></i> {{ 'admin.permissions.admin' | translate }}
       </div>
@@ -28,6 +31,7 @@
     <div class="pm-table">
       <div class="pm-table__head">
         <span>{{ 'admin.permissions.permission' | translate }}</span>
+        <span class="pm-col-super-admin">{{ 'admin.permissions.superAdmin' | translate }}</span>
         <span class="pm-col-admin">{{ 'admin.permissions.admin' | translate }}</span>
         <span class="pm-col-user">{{ 'admin.permissions.user' | translate }}</span>
       </div>
@@ -36,6 +40,13 @@
           <div class="pm-table__perm">
             <span class="pm-perm-label">{{ p.label | translate }}</span>
             <span class="pm-perm-desc">{{ p.desc | translate }}</span>
+          </div>
+          <div class="pm-col-super-admin">
+            @if (p.superAdmin) {
+              <span class="pm-check pm-check--yes"><i class="bi bi-check-lg"></i></span>
+            } @else {
+              <span class="pm-check pm-check--no"><i class="bi bi-x-lg"></i></span>
+            }
           </div>
           <div class="pm-col-admin">
             @if (p.admin) {
@@ -58,6 +69,10 @@
     <p class="pm-note">
       <i class="bi bi-info-circle me-1"></i>
       {{ 'admin.permissions.rolePermissionsDefinedByPlatform' | translate }}
+    </p>
+    <p class="pm-note">
+      <i class="bi bi-shield-lock me-1"></i>
+      {{ 'admin.permissions.superAdminProtected' | translate }}
     </p>
   </div>
 </div>

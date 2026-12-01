@@ -1,3 +1,5 @@
+import 'package:tamilya/core/utils/roles.dart';
+
 import '../../../core/network/json_utils.dart';
 import '../../community/domain/entities/community.dart';
 import '../../feed/domain/entities/post.dart';
@@ -24,6 +26,8 @@ class UserProfile {
     this.website,
     this.linkedinUrl,
     this.isTrusted = false,
+    this.chatAllowed = true,
+    this.showPresence = true,
     this.profileCompletion = 0,
     this.communityCount = 0,
     this.createdAt,
@@ -36,12 +40,36 @@ class UserProfile {
   final String? bio, occupation, company, website, linkedinUrl;
   final bool isTrusted;
 
+  /// false = hidden from member search and nobody can message the user.
+  final bool chatAllowed;
+
+  /// false = hides this user's online/last-seen from others, and — reciprocally — hides everyone else's from them.
+  final bool showPresence;
+
   /// 0–100, computed by the server.
   final int profileCompletion;
   final int communityCount;
   final DateTime? createdAt;
 
-  bool get isAdmin => role == 'ADMIN';
+  bool get isAdmin => isAdminRole(role);
+
+  UserProfile copyWithChatAllowed(bool value) => UserProfile(
+        id: id, userName: userName, displayName: displayName, role: role,
+        email: email, phoneNo: phoneNo, whatsappNo: whatsappNo, avatar: avatar,
+        countryId: countryId, country: country, state: state, location: location, pincode: pincode,
+        bio: bio, occupation: occupation, company: company, website: website, linkedinUrl: linkedinUrl,
+        isTrusted: isTrusted, chatAllowed: value, showPresence: showPresence, profileCompletion: profileCompletion,
+        communityCount: communityCount, createdAt: createdAt,
+      );
+
+  UserProfile copyWithShowPresence(bool value) => UserProfile(
+        id: id, userName: userName, displayName: displayName, role: role,
+        email: email, phoneNo: phoneNo, whatsappNo: whatsappNo, avatar: avatar,
+        countryId: countryId, country: country, state: state, location: location, pincode: pincode,
+        bio: bio, occupation: occupation, company: company, website: website, linkedinUrl: linkedinUrl,
+        isTrusted: isTrusted, chatAllowed: chatAllowed, showPresence: value, profileCompletion: profileCompletion,
+        communityCount: communityCount, createdAt: createdAt,
+      );
 }
 
 /// Editable profile fields. Null = leave unchanged; '' = clear.
@@ -91,6 +119,8 @@ abstract interface class ProfileRepository {
 
   /// Updates text fields and, when [avatar] is given, the profile photo.
   Future<UserProfile> updateProfile(ProfileUpdate update, {PickedImage? avatar});
+  Future<void> setChatAllowed(bool value);
+  Future<void> setShowPresence(bool value);
 
   Future<Paged<Post>> savedPosts({int page = 1});
 

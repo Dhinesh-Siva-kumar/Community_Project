@@ -1,0 +1,1387 @@
+@use '../../../../../assets/styles/index' as *;
+
+// The create flow is ordinary app chrome (light/dark via the shared variables),
+// not the dark immersive feed.
+
+$_border: var(--color-border, #e7e5e4);
+$_card: var(--color-bg-card, #fff);
+
+:host {
+  display: block;
+}
+
+.rcr {
+  max-width: 980px;
+  margin: 0 auto;
+  color: $color-text-primary;
+}
+
+.rcr__header {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.rcr__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: $_card;
+  border: 1px solid $_border;
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rcr__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.rcr__sub {
+  margin: 2px 0 0;
+  color: $color-text-muted;
+  font-size: 0.9rem;
+}
+
+// ── Step indicator ─────────────────────────────────────────────────────────
+.rcr__steps {
+  display: flex;
+  gap: $spacing-sm;
+  margin: 0 0 $spacing-lg;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  li {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: $radius-md;
+    background: $_card;
+    border: 1px solid $_border;
+    color: $color-text-muted;
+    font-size: 0.85rem;
+    font-weight: 600;
+    counter-increment: step;
+
+    &::before {
+      content: counter(step);
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--color-bg-hover, #f5f5f4);
+      font-size: 0.75rem;
+    }
+
+    &.is-active {
+      border-color: $color-primary;
+      color: $color-text-primary;
+
+      &::before {
+        background: $color-primary;
+        color: #1c1917;
+      }
+    }
+
+    &.is-done::before {
+      content: '✓';
+      background: #16a34a;
+      color: #fff;
+    }
+  }
+}
+
+// ── Shared pieces ──────────────────────────────────────────────────────────
+.rcr__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &--primary {
+    background: $color-primary;
+    color: #1c1917;
+
+    &:hover:not(:disabled) {
+      background: $color-primary-dark;
+    }
+  }
+
+  &--ghost {
+    background: $_card;
+    border-color: $_border;
+    color: $color-text-primary;
+
+    &:hover:not(:disabled) {
+      border-color: var(--color-border-strong, #a8a29e);
+    }
+  }
+
+  &--small {
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 0.85rem;
+  }
+
+  &:disabled,
+  &.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible,
+  &:focus-within {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rcr__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+
+  &--left {
+    justify-content: flex-start;
+    margin-top: $spacing-sm;
+  }
+}
+
+.rcr__hint {
+  margin: $spacing-sm 0 0;
+  color: $color-text-muted;
+  font-size: 0.82rem;
+}
+
+.rcr__error {
+  display: block;
+  margin: $spacing-sm 0 0;
+  color: $color-danger;
+  font-size: 0.85rem;
+}
+
+.rcr__warn {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 $spacing-md;
+  padding: 10px 14px;
+  border-radius: $radius-md;
+  background: rgba($color-primary, 0.16);
+  font-size: 0.88rem;
+}
+
+.rcr__loading,
+.rcr__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-3xl $spacing-lg;
+  text-align: center;
+  color: $color-text-muted;
+
+  i {
+    font-size: 2rem;
+  }
+
+  p {
+    margin: 0;
+    max-width: 380px;
+  }
+}
+
+.rcr__spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid $_border;
+  border-top-color: $color-primary;
+  border-radius: 50%;
+  animation: rcr-spin 0.8s linear infinite;
+
+  &--small {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+  }
+}
+
+// ── Step 1 ─────────────────────────────────────────────────────────────────
+.rcr__pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: $spacing-2xl $spacing-lg;
+  border: 2px dashed $_border;
+  border-radius: $radius-xl;
+  background: $_card;
+  text-align: center;
+
+  h2 {
+    margin: $spacing-sm 0 4px;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    max-width: 440px;
+    color: $color-text-muted;
+  }
+}
+
+.rcr__pick-icon {
+  font-size: 2.6rem;
+  color: $color-primary-dark;
+}
+
+.rcr__pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-sm;
+  margin: $spacing-lg 0 0;
+}
+
+// ── Step 2 ─────────────────────────────────────────────────────────────────
+.rcr__edit {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: $spacing-lg;
+  align-items: start;
+
+  @include media-md-max {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rcr__player,
+.rcr__thumb {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: $radius-lg;
+  background: #0c0a09;
+  overflow: hidden;
+
+  @include media-md-max {
+    max-width: 260px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+
+// Blurred cover behind a letterboxed (contain) video, matching the feed
+// player. Only used in the details-step thumb, which has a processed cover;
+// the live edit-step preview has no cover yet, so it falls back to the flat
+// background above instead.
+.rcr__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(25px) brightness(0.6);
+  transform: scale(1.1);
+}
+
+.rcr__video {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  // Instagram-style: fills the 9:16 box edge-to-edge, cropping a video that
+  // isn't exactly 9:16 rather than letterboxing it — matches how the
+  // published reel is displayed everywhere else (display-only; the stored
+  // file itself keeps its full, uncropped frame).
+  object-fit: cover;
+  display: block;
+
+  // Landscape/square sources: show the whole frame instead of cropping it.
+  &--contain {
+    object-fit: contain;
+  }
+}
+
+.rcr__thumb-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 2rem;
+}
+
+.rcr__tools {
+  min-width: 0;
+  padding: $spacing-md;
+  border: 1px solid $_border;
+  border-radius: $radius-lg;
+  background: $_card;
+}
+
+
+.rcr__pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-hover, #f5f5f4);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &--bad {
+    background: $color-error-bg;
+    color: $color-danger-text;
+  }
+}
+
+
+
+// ── Step 3 ─────────────────────────────────────────────────────────────────
+.rcr__status {
+  margin-bottom: $spacing-md;
+  padding: 12px 16px;
+  border: 1px solid $_border;
+  border-radius: $radius-md;
+  background: $_card;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.rcr__status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+
+  &--bad {
+    color: $color-danger;
+  }
+
+  &--good i {
+    color: #16a34a;
+  }
+}
+
+.rcr__bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--color-bg-hover, #f5f5f4);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: $color-primary-dark;
+    transition: width 0.2s ease;
+  }
+}
+
+.rcr__reason {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+}
+
+.rcr__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: $spacing-lg;
+  align-items: start;
+
+  @include media-md-max {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rcr__form {
+  padding: $spacing-md;
+  border: 1px solid $_border;
+  border-radius: $radius-lg;
+  background: $_card;
+}
+
+.rcr__field {
+  margin: 0 0 $spacing-md;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+
+  > label,
+  > legend {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  textarea,
+  > input[type='text'] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid $_border;
+    border-radius: $radius-md;
+    background: var(--color-bg-page, #fafaf9);
+    color: inherit;
+    // 16px keeps iOS Safari from zooming on focus.
+    font-size: 16px;
+
+    &:focus {
+      outline: 2px solid $color-primary;
+      outline-offset: 1px;
+    }
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 96px;
+  }
+
+  > input[type='text'] {
+    height: 44px;
+  }
+
+  // Sizes the shared app-searchable-select component (its own styling
+  // supplies the visible border, matching every other dropdown in the app).
+  > app-searchable-select {
+    display: block;
+    width: 100%;
+  }
+}
+
+.rcr__optional {
+  margin-left: 4px;
+  color: $color-text-muted;
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+
+.rcr__counter {
+  display: block;
+  margin-top: 4px;
+  color: $color-text-muted;
+  font-size: 0.76rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcr__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-md;
+
+  @include media-sm-max {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.rcr__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid $_border;
+  border-radius: $radius-md;
+  background: var(--color-bg-page, #fafaf9);
+
+  &:focus-within {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
+
+  &--bad {
+    border-color: $color-danger;
+  }
+
+  input {
+    flex: 1;
+    min-width: 120px;
+    height: 30px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    outline: none;
+  }
+}
+
+.rcr__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: rgba($color-primary, 0.22);
+  font-size: 0.82rem;
+  font-weight: 600;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.1);
+    }
+  }
+}
+
+.rcr__visibility {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+
+  legend {
+    grid-column: 1 / -1;
+  }
+
+  @include media-sm-max {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rcr__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid $_border;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  i {
+    font-size: 1.25rem;
+  }
+
+  strong,
+  small {
+    display: block;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: 0.76rem;
+  }
+
+  &.is-selected {
+    border-color: $color-primary;
+    background: rgba($color-primary, 0.1);
+  }
+
+  &:focus-within {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rcr__rights {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid $_border;
+  border-radius: $radius-md;
+  font-size: 0.86rem;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    accent-color: $color-primary-dark;
+  }
+
+  &--bad {
+    border-color: $color-danger;
+  }
+}
+
+.rcr__terms {
+  margin: -4px 0 0;
+  font-size: 0.78rem;
+  color: $color-text-muted;
+
+  a {
+    color: $color-primary-dark;
+    text-decoration: underline;
+  }
+}
+
+@keyframes rcr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rcr__spinner {
+    animation: none;
+  }
+}
+
+// ── Step 2: preview overlays ───────────────────────────────────────────────
+.rcr__player {
+  position: relative;
+
+  // Phones: keep the preview short enough that the timeline sits right under
+  // it without scrolling (the controls are the point of this step).
+  @include media-md-max {
+    max-width: min(260px, calc(34dvh * 9 / 16));
+  }
+
+  .rcr__video {
+    cursor: pointer;
+  }
+}
+
+.rcr__playbtn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 2rem;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rcr__sound {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  // 44px minimum touch target.
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 1.2rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: $color-danger;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rcr__clock {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+// ── Step 2: Trim / Cover switch ────────────────────────────────────────────
+.rcr__seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: $spacing-md;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-bg-hover, #f5f5f4);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: $color-text-muted;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &.is-active {
+      background: $_card;
+      color: $color-text-primary;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-primary;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.rcr__readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: $spacing-sm;
+  color: $color-text-muted;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+
+  &--center {
+    justify-content: center;
+    margin: $spacing-sm 0 0;
+  }
+}
+
+.rcr__hint--top {
+  margin: 0 0 $spacing-sm;
+}
+
+// ── Step 2: filmstrip timeline (trim) and cover strip ──────────────────────
+$_tl-height: 64px;
+$_tl-radius: 8px;
+
+.tl {
+  position: relative;
+  height: $_tl-height;
+  margin: 12px 0 8px;
+  user-select: none;
+  -webkit-user-select: none;
+
+  &--cover {
+    cursor: pointer;
+    // Dragging the marker must not scroll the page.
+    touch-action: none;
+  }
+}
+
+.tl__frames {
+  display: flex;
+  height: 100%;
+  border-radius: $_tl-radius;
+  background: #1c1917;
+  overflow: hidden;
+}
+
+.tl__frame {
+  flex: 1;
+  min-width: 0;
+  background: #292524;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  // Not cut yet.
+  &:empty {
+    background: linear-gradient(110deg, #292524 30%, #3f3a37 50%, #292524 70%);
+    background-size: 200% 100%;
+    animation: tl-shimmer 1.4s linear infinite;
+  }
+}
+
+// Everything outside the selection is dimmed.
+.tl__dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+
+  &--before {
+    left: 0;
+    border-radius: $_tl-radius 0 0 $_tl-radius;
+  }
+
+  &--after {
+    right: 0;
+    border-radius: 0 $_tl-radius $_tl-radius 0;
+  }
+}
+
+// The kept part: an amber frame whose ends are the two trim handles.
+.tl__window {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-top: 3px solid $color-primary;
+  border-bottom: 3px solid $color-primary;
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+}
+
+.tl__handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  background: $color-primary;
+  color: #1c1917;
+  cursor: ew-resize;
+  touch-action: none;
+
+  i {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+
+  // Generous invisible hit area; the visible handle stays slim.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px -12px;
+  }
+
+  &--start {
+    left: 0;
+    border-radius: $_tl-radius 0 0 $_tl-radius;
+  }
+
+  &--end {
+    right: 0;
+    border-radius: 0 $_tl-radius $_tl-radius 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    z-index: 1;
+  }
+}
+
+.tl__playhead {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+// The cover marker: a white frame one thumbnail wide that slides along the clip.
+.tl__cover {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border: 3px solid #fff;
+  border-radius: $_tl-radius;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.45);
+  // The strip itself takes the pointer (tap-to-jump + drag).
+  pointer-events: none;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes tl-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl__frame:empty {
+    animation: none;
+  }
+}
+
+// ── Step 2: summary chip + typed time fields ───────────────────────────────
+.rcr__summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: $spacing-sm;
+  padding: 8px 14px;
+  border-radius: $radius-md;
+  background: rgba($color-primary, 0.16);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    font-size: 1.05rem;
+  }
+
+  &--bad {
+    background: $color-error-bg;
+    color: $color-danger-text;
+  }
+}
+
+.rcr__times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+
+  &--single {
+    grid-template-columns: minmax(0, 220px);
+    justify-content: center;
+  }
+}
+
+.rcr__time {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rcr__time-label {
+  color: $color-text-muted;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rcr__time-box {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid $_border;
+  border-radius: $radius-md;
+  background: $_card;
+  overflow: hidden;
+
+  &:focus-within {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 3px rgba($color-primary, 0.25);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: $color-text-primary;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    border: 0;
+    background: var(--color-bg-hover, #f5f5f4);
+    color: $color-text-primary;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba($color-primary, 0.2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-primary;
+      outline-offset: -2px;
+    }
+  }
+}
+
+.tl {
+  height: 72px;
+}
+
+.rcr__reedit {
+  align-self: flex-start;
+  margin-bottom: $spacing-md;
+}
+
+// ── Step 2: music tab ──────────────────────────────────────────────────────
+.rcr__mix {
+  display: none;
+}
+
+.mus__selected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: $radius-md;
+  background: rgba($color-primary, 0.16);
+}
+
+.mus__disc {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: $color-primary;
+  color: #1c1917;
+  font-size: 1.15rem;
+}
+
+.mus__meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: $color-text-muted;
+  }
+}
+
+.mus__x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: $color-text-primary;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+  }
+}
+
+.mus__range {
+  width: 100%;
+  margin-top: $spacing-sm;
+  accent-color: $color-primary;
+}
+
+.rcr__reposition {
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 1px solid $_border;
+}
+
+.rcr__reposition-range {
+  width: 100%;
+  margin-top: $spacing-sm;
+  accent-color: $color-primary;
+}
+
+.mus__mix {
+  display: grid;
+  gap: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.mus__vol {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  b {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input {
+    width: 100%;
+    accent-color: $color-primary;
+  }
+}
+
+.mus__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: $spacing-md;
+  padding: 0 12px;
+  border: 1px solid $_border;
+  border-radius: 999px;
+  background: $_card;
+
+  &:focus-within {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 3px rgba($color-primary, 0.25);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border: 0;
+    background: transparent;
+    color: $color-text-primary;
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.mus__list {
+  max-height: 280px;
+  margin: $spacing-sm 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mus__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: $radius-md;
+
+  &.is-selected {
+    background: rgba($color-primary, 0.14);
+  }
+}
+
+.mus__play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-bg-hover, #f5f5f4);
+  color: $color-text-primary;
+  font-size: 1.3rem;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba($color-primary, 0.3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+  }
+}
+
+.mus__pick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: $color-text-primary;
+  text-align: left;
+  cursor: pointer;
+
+  strong,
+  small {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: $color-text-muted;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    border-radius: $radius-md;
+  }
+}
+
+.mus__check {
+  flex: none;
+  margin-right: 8px;
+  color: $color-primary-dark;
+}
+
+// ── Very narrow phones (≤ 420px) ───────────────────────────────────────────
+@media (max-width: 420px) {
+  // The details-step preview is a thumbnail, not the main event.
+  .rcr__thumb {
+    max-width: 170px;
+  }
+
+  .rcr__clock {
+    bottom: 6px;
+    left: 6px;
+    padding: 2px 8px;
+    font-size: 0.68rem;
+  }
+
+  .rcr__playbtn {
+    width: 52px;
+    height: 52px;
+    font-size: 1.6rem;
+  }
+
+  // Steps: only the current one keeps its label; the others shrink to a number.
+  .rcr__steps {
+    gap: 6px;
+
+    li {
+      gap: 6px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      white-space: nowrap;
+
+      &:not(.is-active) {
+        flex: 0 0 auto;
+        font-size: 0;
+
+        &::before {
+          font-size: 0.75rem;
+        }
+      }
+    }
+  }
+
+  .rcr__tools {
+    padding: $spacing-sm;
+  }
+
+  .rcr__seg button {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 0.85rem;
+  }
+
+  .rcr__times {
+    gap: 6px;
+  }
+
+  .rcr__time-box button {
+    width: 34px;
+  }
+
+  .rcr__actions .rcr__btn {
+    flex: 1 1 auto;
+    padding: 0 14px;
+  }
+}
+
+// ── Phones held sideways: preview on the left, editor on the right ────────
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  .rcr__edit {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .rcr__player {
+    width: calc((100dvh - 150px) * 9 / 16);
+    max-width: 220px;
+    margin: 0;
+  }
+
+  .rcr__tools {
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

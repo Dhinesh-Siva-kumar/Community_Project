@@ -24,11 +24,19 @@ abstract final class NotificationDisplay {
         'BUSINESS_PENDING' => AppRoutes.adminApprovalTab('business'),
         'JOB_PENDING' => AppRoutes.adminApprovalTab('jobs'),
         'EVENT_PENDING' => AppRoutes.adminApprovalTab('events'),
+        'REEL_PENDING' => AppRoutes.adminReels,
         _ => AppRoutes.adminApproval,
       };
     }
     if (relatedId == null || relatedId.isEmpty) return null;
     if (_postTypes.contains(type)) return AppRoutes.postDetail(relatedId);
+    // Reels: a published reel opens in the player; a processed draft, a
+    // failure or a rejection opens the editor to publish / retry / fix it.
+    if (!isAdmin && type == 'REEL_APPROVED') return AppRoutes.reelDetail(relatedId);
+    if (!isAdmin && const {'REEL_READY', 'REEL_FAILED', 'REEL_REJECTED'}.contains(type)) return AppRoutes.reelEdit(relatedId);
+    if (type == 'COMMUNITY_CHAT_MENTION') {
+      return isAdmin ? AppRoutes.adminCommunityChat(relatedId) : AppRoutes.communityChat(relatedId);
+    }
     // A rejected community is gone from the user's view; nothing to open.
     if (type.startsWith('COMMUNITY_') && type != 'COMMUNITY_REJECTED' && type != 'COMMUNITY_REMOVED') {
       return isAdmin ? AppRoutes.adminCommunityDetail(relatedId) : AppRoutes.communityDetail(relatedId);
@@ -37,9 +45,11 @@ abstract final class NotificationDisplay {
   }
 
   static IconData icon(String type) {
+    if (type == 'REEL_READY' || type == 'REEL_FAILED') return Icons.slow_motion_video;
     if (type == 'NEW_LIKE' || type == 'JOB_INTEREST') return Icons.favorite;
     if (type == 'NEW_COMMENT') return Icons.chat_bubble;
     if (type == 'COMMUNITY_MEMBER_JOINED') return Icons.group_add;
+    if (type == 'COMMUNITY_CHAT_MENTION') return Icons.alternate_email;
     if (type == 'WELCOME') return Icons.waving_hand;
     if (type.endsWith('_PENDING')) return Icons.hourglass_top;
     if (type.endsWith('_APPROVED') || type == 'USER_UNBLOCKED' || type == 'TRUST_GRANTED') {

@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs/operators';
 import { UserService } from '../../../../../core/services/user.service';
+import { AuthService } from '../../../../../core/services/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { UserDetail, User, AuditLog, AuditLogResponse } from '../../../../../core/models';
 import { toProfileCompletionView, ProfileCompletionView } from '../../../../../shared/utils/profile-completion';
@@ -13,10 +14,11 @@ import { ScrollLockDirective } from '../../../../../shared/directives/scroll-loc
 import { LanguageService } from '../../../../../core/services/language.service';
 import { TranslationService } from '../../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../../shared/components/inline-spinner/inline-spinner.component';
+import { isAdminRole } from '../../../../../shared/utils/roles';
 
 type DrawerTab = 'overview' | 'activity' | 'actions';
 /** Actions that change access get an inline "are you sure?" step first. */
-type ConfirmAction = 'block' | 'deactivate';
+type ConfirmAction = 'block' | 'deactivate' | 'role';
 
 const DRAWER_TABS: DrawerTab[] = ['overview', 'activity', 'actions'];
 
@@ -50,6 +52,7 @@ export class UserDetailDrawerComponent implements OnInit {
   @Output() userDeleted = new EventEmitter<void>();
 
   private userService = inject(UserService);
+  private authService = inject(AuthService);
   private toast       = inject(ToastService);
   language = inject(LanguageService);
   private translationService = inject(TranslationService);
@@ -88,8 +91,39 @@ export class UserDetailDrawerComponent implements OnInit {
   activeTab = signal<DrawerTab>('overview');
   working   = signal<string | null>(null);
 
-  /** Admin accounts can't be blocked or deactivated (the API rejects it too). */
-  isAdminAccount = computed(() => this.user()?.role === 'ADMIN');
+  /**
+   * Mirrors the backend's role-tier rules in users.service.ts: nobody acts on
+   * a super admin via this UI; an admin target can only be acted on by a
+   * super admin; a plain user target is always fair game.
+   */
+  canActOnTarget = computed(() => {
+    const targetRole = this.user()?.role;
+    if (targetRole === 'SUPER_ADMIN') return false;
+    if (targetRole === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
+    return true;
+  });
+
+  /** Staff (Admin / Super Admin) accounts: shown with their permissions, not the member checklist. */
+  isStaff = computed(() => isAdminRole(this.user()?.role));
+
+  /** What this staff account can do — same rules as the Roles & permissions table. */
+  staffPermissionKeys = computed(() => {
+    const base = [
+      'admin.permissions.label.accessAdminPanel',
+      'admin.permissions.label.manageUsers',
+      'admin.permissions.label.moderateContent',
+      'admin.permissions.label.viewReports',
+      'admin.permissions.label.viewAnalytics',
+    ];
+    return this.user()?.role === 'SUPER_ADMIN'
+      ? [...base, 'admin.permissions.label.manageAdmins', 'admin.permissions.label.viewAuditLog', 'admin.permissions.label.exportUserData']
+      : base;
+  });
+
+  /** Only a super admin may promote/demote, and a super admin is never a valid target. */
+  canChangeRole = computed(() =>
+    this.authService.currentUser()?.role === 'SUPER_ADMIN' && this.user()?.role !== 'SUPER_ADMIN',
+  );
 
   /** Posts / comments / communities — returned by the API, shown as a stat strip. */
   stats = computed(() => {
@@ -254,9 +288,10 @@ export class UserDetailDrawerComponent implements OnInit {
     return (u.displayName ?? u.userName ?? '?').charAt(0).toUpperCase();
   }
 
+  /** Deactivated wins over Blocked: deactivation sets both flags. */
   getStatusLabel(u: UserDetail): string {
+    if (!u.isActive) return this.translate.instant('admin.userStatus.deactivated');
     if (u.isBlocked) return this.translate.instant('admin.userStatus.blocked');
-    if (!u.isActive) return this.translate.instant('admin.userStatus.inactive');
     return this.translate.instant('admin.userStatus.active');
   }
 
@@ -272,6 +307,29 @@ export class UserDetailDrawerComponent implements OnInit {
         this.user.set(updated as UserDetail);
         this.userUpdated.emit(updated as User);
         this.toast.success(u.isTrusted ? 'admin.userDetail.toast.trustRemoved' : 'admin.userDetail.toast.userTrusted');
+        this.working.set(null);
+      },
+      error: () => { this.toast.error('admin.userDetail.toast.actionFailed'); this.working.set(null); },
+    });
+  }
+
+  requestRoleChange(): void {
+    if (!this.canChangeRole()) return;
+    this.confirming.set('role');
+  }
+
+  changeRole(): void {
+    const u = this.user();
+    if (!u || !this.canChangeRole()) return;
+    this.confirming.set(null);
+    const nextRole: 'USER' | 'ADMIN' = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
+    this.working.set('role');
+    this.userService.changeUserRole(u.id, nextRole).subscribe({
+      next: () => {
+        const updated = { ...u, role: nextRole, roleLevel: nextRole === 'ADMIN' ? 100 : 1 };
+        this.user.set(updated as UserDetail);
+        this.userUpdated.emit(updated as User);
+        this.toast.success(nextRole === 'ADMIN' ? 'admin.userDetail.toast.userPromoted' : 'admin.userDetail.toast.userDemoted');
         this.working.set(null);
       },
       error: () => { this.toast.error('admin.userDetail.toast.actionFailed'); this.working.set(null); },

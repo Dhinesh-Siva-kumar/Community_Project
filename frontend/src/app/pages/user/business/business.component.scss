@@ -100,44 +100,123 @@
   &__right { display: flex; align-items: center; gap: $spacing-sm; flex-shrink: 0; }
 }
 
-// Sizing wrapper for the Category view's sort <app-searchable-select> —
-// same wrapper pattern as the Admin Business page's rows-per-page control.
-.jb-select-wrap {
-  width: 150px;
-  flex-shrink: 0;
-  &--sort { width: 170px; }
-}
-
-// Groups the List/Categories tabs with the grid/list card-layout toggle as
-// one flex item, so on wider phones (~400px+) they share a single row
-// instead of each wrapping onto its own line the way .biz-head-controls'
-// plain flex-wrap used to split them — that read as three stacked,
-// near-identical pill rows before even reaching the search box. Below
-// ~400px there isn't room for both tabs' full labels plus the toggle on
-// one line (measured ~355px needed vs as little as ~272px available on a
-// 320px phone); rather than compress the tabs to icon-only — which made
-// "Business List" (list icon) sit right next to the layout toggle's own
-// list-icon button, i.e. the same glyph meaning two different things side
-// by side — this just lets the toggle wrap onto its own line there, same
-// as before, so labels stay legible everywhere.
+// Holds the desktop/tablet copy of the grid/list card-layout toggle —
+// just a flex item in .biz-head-controls now that the List/Categories tab
+// switcher that used to share this row is gone.
 .biz-view-row { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; min-width: 0; }
-
-// Mobile-only search companion (see the template) — hidden by default,
-// shown at media-md-max so it shares .biz-view-row with the tabs/toggle
-// instead of the filter panel's copy sitting alone lower down the page.
-// flex-wrap on .biz-view-row above already lets it drop to its own line
-// gracefully on the narrowest phones if the row can't fit everything.
-.biz-view-search-row__search { display: none; }
 
 // Lighter single-pill wrapper (matches the User Community page's
 // .uc-view-toggle) instead of a bordered box with each button carrying its
 // own solid background — that boxed look gave this secondary layout
-// control the same visual weight as the List/Categories tabs right next
-// to it, reading as a third competing tab row rather than a small utility.
+// control the same visual weight as the All/Pending tabs, reading as a
+// competing tab row rather than a small utility.
 .biz-view-toggle {
   display: flex; flex-shrink: 0; gap: 2px; padding: 3px;
   background: $color-bg-light; border: 1px solid $color-border; border-radius: $radius-md;
 }
+
+// Wraps the desktop/tablet copy of the view-toggle template (see the
+// template file) — hidden on mobile at media-md-max below, where
+// .biz-mhead renders its own copy of the same template instead.
+.biz-view-toggle--desktop-slot { display: contents; }
+
+// ─── Mobile-only compact header (business-header.md design) — title +
+// view toggle, then search + filter, then All/Pending tabs, replacing the
+// desktop .biz-head title/tabs/filter-panel pieces above on small screens
+// only (their own hide rules live at media-md-max below). Hidden here by
+// default; shown only at that breakpoint. Colors/radii reuse the same
+// design tokens as the rest of this page instead of one-off hex values,
+// so this stays correct in dark mode too. ────────────────────────────
+.biz-mhead {
+  display: none;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+}
+
+.biz-mhead__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.biz-mhead__title-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  h1 {
+    margin: 0;
+    font-family: $font-family-header;
+    font-weight: $font-weight-bold;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: -0.01em;
+    color: $color-stone-900;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: $color-text-muted;
+  }
+}
+
+// Just a flex row — the search box and filter button themselves reuse
+// the same .jb-search-wrap / .jb-advanced-toggle controls as the desktop
+// filter panel (see the template), restyled to icon-only at media-md-max
+// below exactly like the Jobs/Events pages' mobile Advanced Filters.
+.biz-mhead__search-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+// Same floating-pill treatment, same sizing, as the desktop
+// .biz-tabs-wrap/.biz-tab above — and the identical All/Pending tabs on
+// the Jobs/Events pages (same class names there, same 32px height, by
+// design: see the comment on .biz-tabs-wrap in jobs.component.scss). The
+// business-header.md mock's underline-tab look, and a taller 40px tab,
+// both read as a different control from every other tab row in the app.
+// No JS-measured sliding indicator here (that's keyed to the single
+// desktop #tabBtn set) — with only ever two tabs, the active pill's own
+// background/shadow does the same job without needing one.
+.biz-mhead__tabs {
+  display: flex; gap: 3px; position: relative;
+  background: $color-bg-card;
+  border: 1px solid $jbf-tabs-border; border-radius: $radius-md;
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
+  padding: 4px;
+}
+
+.biz-mhead__tab {
+  flex: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 14px; border-radius: $radius-sm; border: 1px solid transparent;
+  background: transparent; color: $color-stone-500; font-size: 12px; font-weight: $font-weight-semibold;
+  cursor: pointer; white-space: nowrap; @include transition-quick(color);
+
+  i { font-size: 12px; }
+
+  &:hover:not(.active) { color: $color-stone-800; }
+
+  &.active {
+    color: $jbf-soft-text; font-weight: $font-weight-bold;
+    background: $color-bg-card;
+    border-color: $jbf-soft-border;
+    box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), 0 1px 0 $jbf-tabs-inset inset;
+  }
+}
+
+.biz-mhead__tab-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: $radius-full;
+  background: $color-primary; color: $color-on-primary;
+  font-size: 10px; font-weight: $font-weight-extrabold;
+}
+
 .biz-add-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px;
   border-radius: $radius-md; border: none; cursor: pointer; white-space: nowrap;
@@ -149,93 +228,33 @@
 }
 
 .biz-view-btn {
-  width: 30px; height: 30px; border: none; border-radius: $radius-sm; background: none; color: $color-stone-500;
-  font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  // 34px to match the same pill control on the User Community page
+  // (.uc-view-btn) — this used to be 30px (38px on mobile), which made the
+  // toggle visibly smaller/larger than its counterpart on other pages
+  // instead of a consistent control across Business/Community.
+  width: 34px; height: 34px; border: none; border-radius: $radius-sm; background: none; color: $color-stone-500;
+  font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center;
   @include transition-quick(all);
-  &:hover { background: rgba(251,191,36,0.10); color: $jbf-soft-text; }
+  // :not(&--active) — plain :hover is two selector classes deep (class +
+  // pseudo-class) and would otherwise outrank the single-class --active
+  // rule below, so hovering the already-active button (as happens right
+  // when you click it) flashed it back to the amber hover tint instead of
+  // staying on its solid dark "pressed" color. Same guard as the User
+  // Community page's .uc-view-btn (&:hover:not(.active)).
+  &:hover:not(.biz-view-btn--active) { background: rgba(251,191,36,0.10); color: $jbf-soft-text; }
   // Reactive pair (not $color-dark/#fff): $color-dark is a fixed hex that's
   // nearly identical to $color-bg-card's dark-mode value, so a fixed-dark
   // "active" fill would all but disappear against a dark-mode card. Using
   // the text/bg token pair instead keeps both modes' contrast inverted
   // correctly (dark-on-light in light mode, light-on-dark in dark mode).
   &--active { background: $color-text-primary; color: $color-bg-page; }
-
-  // 30px keeps the pill visually light next to the tabs, but that's well
-  // under a comfortable tap size — grow it back up on phones/small tablets.
-  @include media-sm-max { width: 38px; height: 38px; }
-}
-
-// ─── Grid / List ──────────────────────────────────────────────
-.biz-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: $spacing-lg; margin-bottom: $spacing-lg;
-}
-
-.biz-list-view {
-  display: flex; flex-direction: column; gap: 10px; margin-bottom: $spacing-lg;
-  .biz-cat-card {
-    flex-direction: row; align-items: center; padding: $spacing-md $spacing-lg; text-align: left; gap: $spacing-md;
-    &__icon-wrap { width: 48px; height: 48px; min-width: 48px; font-size: 1.3rem; }
-    &__name { font-size: $font-size-md; margin: 0; }
-    &__desc { display: none; }
-    &__count, &__status { margin: 0; }
-  }
-}
-
-// ─── Category Card ────────────────────────────────────────────
-.biz-cat-card {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: $spacing-lg $spacing-md $spacing-md;
-  background: $color-bg-card; border: 1.5px solid $color-border; border-radius: $radius-lg;
-  cursor: pointer; position: relative; overflow: hidden;
-  transition: transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease;
-  box-shadow: 0 1px 3px rgba(28,25,23,0.06);
-
-  &:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(28,25,23,0.12); border-color: var(--cat-accent); .biz-cat-card__icon-wrap { transform: scale(1.08); } }
-  &:focus-visible { outline: 2px solid $color-primary; outline-offset: 2px; }
-  &::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--cat-accent); opacity: 0; transition: opacity 250ms ease; }
-  &:hover::before { opacity: 1; }
-
-  &__icon-wrap { width: 64px; height: 64px; border-radius: $radius-full; background: var(--cat-accent-bg); border: 2px solid var(--cat-accent-border); display: flex; align-items: center; justify-content: center; margin-bottom: $spacing-sm; font-size: 1.7rem; color: var(--cat-accent); transition: transform 250ms ease; }
-  &__name { font-family: $font-family-header; font-size: 1rem; font-weight: $font-weight-bold; color: $color-stone-900; margin: 0 0 5px; line-height: 1.3; }
-  &__desc { font-size: $font-size-xs; color: $color-text-muted; line-height: 1.5; margin: 0 0 $spacing-sm; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  &__count { display: inline-flex; align-items: center; gap: 5px; font-size: $font-size-xs; font-weight: $font-weight-semibold; color: $color-stone-600; margin-bottom: 6px; .bi { color: var(--cat-accent); } &--empty { color: $color-stone-400; font-style: italic; font-weight: normal; } }
-  &__status { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: $font-weight-bold; text-transform: uppercase; letter-spacing: 0.05em; color: $color-success-text; background: rgba(22,163,74,0.10); border: 1px solid rgba(22,163,74,0.25); padding: 2px 8px; border-radius: $radius-full; margin-bottom: $spacing-sm; .bi { font-size: 7px; } }
-}
-
-$accents: (
-  'orange': (#F97316, rgba(249,115,22,0.12), rgba(249,115,22,0.25)),
-  'brown':  (#92400E, rgba(146,64,14,0.10),  rgba(146,64,14,0.20)),
-  'purple': (#7C3AED, rgba(124,58,237,0.10), rgba(124,58,237,0.22)),
-  'red':    (#DC2626, rgba(220,38,38,0.10),  rgba(220,38,38,0.22)),
-  'blue':   (#0284C7, rgba(2,132,199,0.10),  rgba(2,132,199,0.22)),
-  'indigo': (#4338CA, rgba(67,56,202,0.10),  rgba(67,56,202,0.22)),
-  'cyan':   (#0891B2, rgba(8,145,178,0.10),  rgba(8,145,178,0.22)),
-  'green':  (#15803D, rgba(21,128,61,0.10),  rgba(21,128,61,0.22)),
-  'teal':   (#0D9488, rgba(13,148,136,0.10), rgba(13,148,136,0.22)),
-  'amber':  (#D97706, rgba(217,119,6,0.12),  rgba(217,119,6,0.25)),
-  'slate':  (#475569, rgba(71,85,105,0.10),  rgba(71,85,105,0.20)),
-  'violet': (#7C3AED, rgba(124,58,237,0.10), rgba(124,58,237,0.22)),
-  'navy':   (#1E40AF, rgba(30,64,175,0.10),  rgba(30,64,175,0.22)),
-  'pink':   (#DB2777, rgba(219,39,119,0.10), rgba(219,39,119,0.22)),
-);
-@each $name, $vals in $accents {
-  .biz-cat-card--#{$name} { --cat-accent: #{nth($vals,1)}; --cat-accent-bg: #{nth($vals,2)}; --cat-accent-border: #{nth($vals,3)}; }
 }
 
 // Skeleton
 @keyframes skelPulseU { 0%,100% { background: $color-stone-100; } 50% { background: $color-stone-200; } }
 .skel-pulse { animation: skelPulseU 1.6s ease-in-out infinite; }
-.biz-cat-skeleton {
-  display: flex; flex-direction: column; align-items: center; padding: $spacing-lg $spacing-md $spacing-md;
-  background: $color-bg-card; border: 1.5px solid $color-border; border-radius: $radius-lg; gap: 10px;
-  &__icon  { width: 64px; height: 64px; border-radius: $radius-full; }
-  &__line  { height: 14px; width: 70%; border-radius: $radius-sm; }
-  &__line--short { width: 45%; }
-  &__badge { height: 22px; width: 80px; border-radius: $radius-full; }
-}
 
-// Sentinel that reveals the next batch of lazily-rendered categories.
+// Sentinel that reveals the next server page as the list view scrolls.
 .biz-load-more-sentinel {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: $spacing-lg; margin-top: $spacing-sm;
@@ -467,6 +486,11 @@ $accents: (
     .bi { color: $color-danger; }
     &:hover { background: $color-error-bg; }
   }
+
+  // Location/Share duplicate the inline action buttons — only shown once
+  // those are hidden on mobile (media-sm-max below), so desktop still
+  // sees them inline and isn't shown the same action twice.
+  &--mobile-only { display: none; }
 }
 
 .bl-card__action-label {
@@ -677,6 +701,8 @@ $accents: (
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
     &::-webkit-search-cancel-button { display: none; }
+
+    @include media-sm-max { height: 36px; padding: 0 32px; }
   }
 
   &__clear {
@@ -1170,30 +1196,48 @@ $accents: (
   .biz-head { flex-direction: column; align-items: stretch; }
   .biz-head-controls { justify-content: space-between; }
 
-  // No card chrome on mobile — the filter controls sit directly on the
-  // page instead of inside a bordered/shadowed panel (matches the same
-  // treatment on the Jobs page); padding drops too since there's no
-  // card edge left to inset from.
-  .jb-filter-panel {
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
+  // The desktop head's title, All/Pending tabs and view toggle are all
+  // superseded by .biz-mhead below on mobile (business-header.md design) —
+  // the Add Business button is the only piece of the old head that stays
+  // (it's its own floating FAB on mobile already, see .biz-add-btn--primary).
+  .biz-head__title-text { display: none; }
+  .biz-tabs-wrap { display: none; }
+  .biz-view-toggle--desktop-slot { display: none; }
+
+  // With the title hidden and the tabs/toggle above collapsed to nothing,
+  // .biz-head-controls' only remaining child is the Add Business FAB
+  // (position: fixed, so it no longer contributes to layout height) —
+  // .biz-head itself collapses to ~0 height too, but its own
+  // margin-bottom still added a phantom gap above .biz-mhead's title
+  // (extra empty space at the very top of the page that no other User
+  // page has). .biz-mhead carries its own margin-bottom instead.
+  .biz-head { margin-bottom: 0; }
+
+  // Likewise superseded by .biz-mhead's own search+filter row.
+  .jb-filter-panel { display: none; }
+
+  .biz-mhead { display: flex; }
+
+  // .biz-mhead__search-row's own Advanced Filters trigger collapses to
+  // icon-only (keeping the active-count badge) exactly like the Jobs/
+  // Events pages' mobile Advanced Filters toggle, so [search][filter]
+  // reliably fits one row down to 320px — the full "Advanced Filters"
+  // label only has room on desktop. The search box drops its 220px floor
+  // for the same reason — it no longer needs that much room once it's
+  // not sharing a row with the tabs/view-toggle controls above.
+  .biz-mhead__search-row {
+    > .jb-search-wrap { min-width: 140px; flex: 1 1 140px; }
+    .jb-advanced-toggle {
+      position: relative;
+      padding: 0 $spacing-sm;
+      width: 40px;
+      height: 40px;
+      justify-content: center;
+      &__label { display: none; }
+    }
+    .jb-advanced-count { position: absolute; top: -4px; right: -4px; }
   }
 
-  // Pair search with the view row instead of leaving it to sit alone
-  // lower down the page — hide the filter panel's copy since it's
-  // duplicated up here.
-  .biz-view-search-row__search {
-    display: block;
-    flex: 1 1 160px;
-    min-width: 140px;
-
-    .jb-search-wrap { min-width: 0; }
-  }
-  .jb-filter-row--top > .jb-search-wrap { display: none; }
-  .biz-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: $spacing-md; }
   .bl-header { flex-direction: column; align-items: flex-start; }
   .bl-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: $spacing-md; }
   .bl-list-view { grid-template-columns: repeat(2, 1fr); gap: $spacing-md; }
@@ -1205,12 +1249,46 @@ $accents: (
 @include media-sm-max {
   .biz-header { padding: 1.25rem 1rem; }
   .biz-toolbar, .bl-toolbar { flex-direction: column; align-items: stretch; }
-  .biz-grid { grid-template-columns: 1fr 1fr; gap: $spacing-sm; }
-  // 2 columns here (unlike .biz-grid's compact category tiles) left each
-  // .bl-card only ~160px wide — too narrow for the cover image's
+  // 2 columns left each .bl-card only ~160px wide — too narrow for the cover image's
   // absolutely-positioned category-name and status badges, which
   // collided/overlapped since neither is width-limited. One column keeps
   // each card at a comfortable width.
   .bl-grid { grid-template-columns: 1fr; gap: $spacing-sm; }
   .bl-list-view { grid-template-columns: 1fr; gap: $spacing-sm; }
+
+  // Call/WhatsApp buttons normally stay icon-only at rest and expand to
+  // show a text label on `:hover` — touch has no hover, so that label
+  // never appears no matter how long someone taps; disable the
+  // hover-expand on mobile and use a compact fixed resting size instead.
+  .bl-card__action-btn {
+    width: 32px; height: 32px;
+    &:hover, &:focus-visible { width: 32px; }
+  }
+
+  // Location and Share move into the "⋯" menu on mobile (their mobile-only
+  // duplicates there are shown below) — fewer icons in the footer row
+  // means it reliably fits one line instead of wrapping/overlapping on
+  // narrow phones, especially in List view's fixed-width footer column.
+  .bl-card__action-btn--location,
+  .bl-card__action-btn--share { display: none; }
+  .bl-card__menu-item--mobile-only { display: flex; }
+
+  // Menu (kebab) trigger matches the same compact row height as the
+  // other action buttons above.
+  .bl-card__menu-trigger { width: 32px; height: 32px; }
+
+  // List view's card is a FIXED-height grid (120px image column, image
+  // spans both rows) — a touch above the original 150px so the footer's
+  // "auto" row (now 32px buttons, up from the original 28px) still has
+  // comfortable room without squeezing the body row.
+  .bl-list-view .bl-card { height: 154px; }
+
+  // Compact the card body/footer insets and image band — the 24px side
+  // padding and 180px image band were sized for a multi-column desktop
+  // grid; at full card width on mobile they read as excess whitespace.
+  .bl-card__img-wrap,
+  .bl-card-skeleton__img { height: 140px; }
+  .bl-card__body { padding: $spacing-sm $spacing-md 0; gap: 4px; }
+  .bl-card__footer { padding: $spacing-xs $spacing-md $spacing-sm; margin-top: $spacing-xs; }
+  .bl-card-skeleton__body { padding: $spacing-sm $spacing-md; gap: 8px; }
 }

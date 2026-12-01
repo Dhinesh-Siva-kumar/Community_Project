@@ -28,11 +28,12 @@ class ApiHarness {
       final queue = routes[key];
       if (queue == null) throw StateError('Unexpected request $key');
       final (status, body) = queue.length > 1 ? queue.removeAt(0) : queue.first;
+      // A String body is sent as-is (e.g. a CSV export); anything else as JSON.
       return ResponseBody.fromString(
-        jsonEncode(body),
+        body is String ? body : jsonEncode(body),
         status,
         headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
+          Headers.contentTypeHeader: [body is String ? 'text/csv; charset=utf-8' : Headers.jsonContentType],
         },
       );
     });

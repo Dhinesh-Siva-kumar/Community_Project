@@ -1,8 +1,9 @@
 import multer, { StorageEngine } from 'multer';
-import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { Request } from 'express';
-import { UPLOADS_BASE, ensureUploadDirs } from '../services/upload-storage.service';
+import { ensureUploadDirs } from '../services/upload-storage.service';
+import { storage, StorageScope } from '../services/storage';
+import { CHAT_ALLOWED_MIMES, CHAT_MIME_RULES } from '../services/chat-storage.service';
 import { env } from './env';
 import { AppError } from '../middleware/errorHandler';
 
@@ -21,11 +22,19 @@ const EXTENSION_FOR_MIME: Record<string, string> = {
   'image/png': '.png',
 };
 
+/**
+ * Files streamed to disk land in the storage driver's staging folder; the controller
+ * (or the reel worker) validates them there and then calls storage.commitFile().
+ */
+function stagedIn(scope: StorageScope, dir: string) {
+  return (_req: Request, _file: Express.Multer.File, cb: (error: Error | null, destination: string) => void) => {
+    cb(null, storage.stagingDir(scope, dir));
+  };
+}
+
 function makeStorage(folder: string): StorageEngine {
   return multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      cb(null, path.join(UPLOADS_BASE, folder));
-    },
+    destination: stagedIn('public', folder),
     filename: (_req, file, cb) => {
       const ext = EXTENSION_FOR_MIME[file.mimetype];
       if (!ext) {
@@ -131,22 +140,6 @@ export const uploadProfile = multer({
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 1 },
 });
 
-export const uploadResume = multer({
-  storage: makeStorage('resumes'),
-  fileFilter: mimeFilter([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ]),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
-});
-
-export const uploadCertificate = multer({
-  storage: makeStorage('certificates'),
-  fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png']),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB },
-});
-
 // Student Connect proof of student status (ID card / enrolment letter).
 // Memory storage: the service checks the bytes and writes it to a PRIVATE
 // directory itself — it must never land under the public /uploads root.
@@ -154,12 +147,6 @@ export const uploadVerificationDocument = multer({
   storage: multer.memoryStorage(),
   fileFilter: mimeFilter(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: 10 * MB, files: 1 },
-});
-
-export const uploadVideo = multer({
-  storage: makeStorage('videos'),
-  fileFilter: mimeFilter(['video/mp4', 'video/webm', 'video/quicktime']),
-  limits: { fields: 100, fieldSize: 1 * MB, fileSize: 200 * MB },
 });
 
 // Businesses carry three separate galleries (gallery photos, menu cards,
@@ -193,6 +180,85 @@ export const uploadImages = multer({
     'application/pdf',
   ]),
   limits: { fields: 100, fieldSize: 1 * MB, fileSize: env.IMAGE_MAX_UPLOAD_BYTES, files: 11 },
+});
+
+/**
+ * Reel source video. Streams straight to the PRIVATE reels source directory —
+ * never under /uploads — where the processing worker picks it up, transcodes
+ * it with ffmpeg and deletes it. QuickTime (.mov) is accepted here, unlike on
+ * posts, precisely because everything is re-encoded to H.264/AAC MP4. The
+ * MIME type below is only the first gate; ffprobe inspects the real content.
+ */
+export const REEL_SOURCE_MIMETYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+/** Admin-uploaded background music. Extension comes from the MIME type, never the filename. */
+const TRACK_EXTENSIONS: Record<string, string> = {
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/aac': '.aac',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/ogg': '.ogg',
+};
+
+export const uploadReelTrack = multer({
+  storage: multer.diskStorage({
+    destination: stagedIn('public', 'reel-tracks'),
+    filename: (_req, file, cb) => {
+      const ext = TRACK_EXTENSIONS[file.mimetype];
+      if (!ext) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + ext);
+    },
+  }),
+  fileFilter: mimeFilter(Object.keys(TRACK_EXTENSIONS)),
+  limits: { fields: 10, fieldSize: 64 * 1024, fileSize: 25 * MB, files: 1 },
+});
+
+/**
+ * Chat video / document. Streams to the PRIVATE chat directory (never under /uploads).
+ * fileSize is the larger of the two per-kind caps; the chat controller re-checks the
+ * tighter document cap and verifies the real bytes (magic numbers) after the write.
+ */
+export const uploadChatAttachment = multer({
+  storage: multer.diskStorage({
+    destination: stagedIn('private', 'chat'),
+    filename: (_req, file, cb) => {
+      const rule = CHAT_MIME_RULES[file.mimetype];
+      if (!rule) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + rule.ext);
+    },
+  }),
+  fileFilter: mimeFilter(CHAT_ALLOWED_MIMES),
+  limits: {
+    fields: 10,
+    fieldSize: 64 * 1024,
+    fileSize: Math.max(env.CHAT_VIDEO_MAX_BYTES, env.CHAT_FILE_MAX_BYTES),
+    files: 1,
+  },
+});
+
+export const uploadReelSource = multer({
+  storage: multer.diskStorage({
+    destination: stagedIn('private', 'reels/source'),
+    filename: (_req, file, cb) => {
+      const ext = EXTENSION_FOR_MIME[file.mimetype];
+      if (!ext) {
+        cb(new AppError(400, 'File type not allowed', 'UPLOAD_INVALID_TYPE'), '');
+        return;
+      }
+      cb(null, uuidv4() + ext);
+    },
+  }),
+  fileFilter: mimeFilter(REEL_SOURCE_MIMETYPES),
+  limits: { fields: 20, fieldSize: 1 * MB, fileSize: env.REEL_MAX_UPLOAD_BYTES, files: 1 },
 });
 
 /**

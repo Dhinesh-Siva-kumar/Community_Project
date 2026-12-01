@@ -8,6 +8,8 @@ import '../../../core/reference/reference_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
+import '../../../core/utils/roles.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/form_fields.dart';
@@ -15,7 +17,9 @@ import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../../admin_dashboard/presentation/audit_format.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../data/admin_tools_repository.dart';
+import 'admin_broadcast_screen.dart';
 import 'admin_tools_controllers.dart';
 
 /// Block / unblock, trust / untrust, reset password and delete — shared by
@@ -31,8 +35,20 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
     final (title, message, label, destructive) = switch (action) {
       'block' => ('Block ${u.name}?', "They won't be able to sign in or post until unblocked.", 'Block', true),
       'unblock' => ('Unblock ${u.name}?', 'They can sign in and post again.', 'Unblock', false),
-      'trust' => ('Mark ${u.name} as trusted?', 'Trusted members get a verified badge.', 'Trust', false),
+      'trust' => ('Mark ${u.name} as trusted?', 'Trusted members get a verified badge. It gives no extra rights: their posts still need approval.', 'Trust', false),
       'untrust' => ('Remove trusted status?', '${u.name} loses the verified badge.', 'Remove', true),
+      'promote' => (
+          'Make ${u.name} an admin?',
+          "They'll gain full moderation access immediately.",
+          'Promote',
+          true,
+        ),
+      'demote' => (
+          "Remove ${u.name}'s admin access?",
+          "They'll immediately lose all admin permissions.",
+          'Demote',
+          true,
+        ),
       _ => (
           'Delete ${u.name}?',
           'The account is deactivated and blocked. Their content stays. This can only be undone from the database.',
@@ -48,6 +64,8 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
       'unblock' => () => repo.setBlocked(u.id, false),
       'trust' => () => repo.setTrusted(u.id, true),
       'untrust' => () => repo.setTrusted(u.id, false),
+      'promote' => () => repo.setRole(u.id, 'ADMIN'),
+      'demote' => () => repo.setRole(u.id, 'USER'),
       _ => () => repo.deleteUser(u.id),
     };
   }
@@ -57,6 +75,8 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
       context.showSnack(tr(switch (action) {
         'reset' => 'Password reset. Share the new password with the member securely.',
         'delete' => 'User deleted',
+        'promote' => 'User promoted to admin',
+        'demote' => 'Admin access removed',
         _ => 'Done',
       }));
     }
@@ -68,12 +88,27 @@ Future<bool> runUserAction(BuildContext context, WidgetRef ref, AdminUser u, Str
 }
 
 /// The ⋮ items for a (non-admin) user.
-List<PopupMenuEntry<String>> userActionItems(AdminUser u) => [
-      PopupMenuItem(value: u.isBlocked ? 'unblock' : 'block', child: Text(tr(u.isBlocked ? 'Unblock' : 'Block'))),
-      PopupMenuItem(value: u.isTrusted ? 'untrust' : 'trust', child: Text(tr(u.isTrusted ? 'Remove trusted' : 'Mark trusted'))),
-      PopupMenuItem(value: 'reset', child: Text(tr('Reset password'))),
-      PopupMenuItem(value: 'delete', child: Text(tr('Delete user'))),
-    ];
+/// The actions the signed-in admin ([callerRole]) may take on [u]: none on a
+/// Super Admin, and on an admin only when the caller is a Super Admin.
+List<PopupMenuEntry<String>> userActionItems(AdminUser u, {required String? callerRole}) =>
+    !canManageAccount(callerRole: callerRole, targetRole: u.role)
+        ? const []
+        : [
+            PopupMenuItem(value: u.isBlocked ? 'unblock' : 'block', child: Text(tr(u.isBlocked ? 'Unblock' : 'Block'))),
+            if (!u.isAdmin)
+              PopupMenuItem(
+                value: u.isTrusted ? 'untrust' : 'trust',
+                child: Text(tr(u.isTrusted ? 'Remove trusted' : 'Mark trusted')),
+              ),
+            // Promote/demote is super-admin only, regardless of the target's role.
+            if (callerRole == 'SUPER_ADMIN' && !u.isSuperAdmin)
+              PopupMenuItem(
+                value: u.isAdmin ? 'demote' : 'promote',
+                child: Text(tr(u.isAdmin ? 'Demote to user' : 'Promote to admin')),
+              ),
+            PopupMenuItem(value: 'reset', child: Text(tr('Reset password'))),
+            PopupMenuItem(value: 'delete', child: Text(tr('Delete user'))),
+          ];
 
 class _ResetPasswordDialog extends StatefulWidget {
   const _ResetPasswordDialog({required this.name});
@@ -108,7 +143,11 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
               controller: _pw,
               label: tr('New password'),
               autofillHints: const [AutofillHints.newPassword],
-              validator: (v) => (v ?? '').length < 8 ? tr('At least 8 characters') : null,
+              // Same policy as registration (backend common/password.ts).
+              validator: (v) {
+                final e = Validators.strongPassword(v);
+                return e == null ? null : tr(e);
+              },
             ),
             const SizedBox(height: 12),
             PasswordField(
@@ -164,7 +203,7 @@ class UserFilterSheet extends ConsumerWidget {
             Expanded(child: Text(tr('Filters'), style: Theme.of(context).textTheme.titleLarge)),
             TextButton(onPressed: q.clear, child: Text(tr('Clear filters'))),
           ]),
-          section('Role', 'role', const [('USER', 'Members'), ('ADMIN', 'Admins')]),
+          section('Role', 'role', const [('USER', 'Members'), ('ADMIN', 'Admins'), ('SUPER_ADMIN', 'Super admins')]),
           section('Joined', 'joined', const [('today', 'Today'), ('7d', 'Last 7 days'), ('30d', 'Last 30 days'), ('90d', 'Last 90 days')]),
           section('Sort by', 'sortBy', const [('joined', 'Newest'), ('name', 'Name'), ('email', 'Email'), ('role', 'Role')], fallback: 'joined'),
           FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Show results'))),
@@ -185,14 +224,23 @@ class AdminUserDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(adminUserDetailProvider(userId));
     final d = detail.value;
+    final actions = d == null ? const <PopupMenuEntry<String>>[] : userActionItems(d.user, callerRole: ref.watch(currentUserProvider)?.role);
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('User details')),
         actions: [
-          if (d != null && !d.user.isAdmin)
+          if (d != null)
+            IconButton(
+              tooltip: tr('Send notification'),
+              icon: const Icon(Icons.campaign_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => AdminBroadcastScreen(user: d.user)),
+              ),
+            ),
+          if (d != null && actions.isNotEmpty)
             PopupMenuButton<String>(
               tooltip: tr('Actions'),
-              itemBuilder: (_) => userActionItems(d.user),
+              itemBuilder: (_) => actions,
               onSelected: (a) async {
                 final done = await runUserAction(context, ref, d.user, a);
                 if (!done) return;
@@ -257,7 +305,11 @@ class _DetailBody extends ConsumerWidget {
         Text('@${u.userName}', textAlign: TextAlign.center, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 10),
         Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-          Chip(label: Text(tr(u.isAdmin ? 'Admin' : 'Member')), visualDensity: VisualDensity.compact),
+          Chip(
+            avatar: u.isAdmin ? Icon(u.isSuperAdmin ? Icons.shield : Icons.admin_panel_settings_outlined, size: 16) : null,
+            label: Text(roleLabel(u.role)),
+            visualDensity: VisualDensity.compact,
+          ),
           if (u.isTrusted)
             Chip(
               avatar: const Icon(Icons.verified, size: 16, color: AppColors.primaryDarker),
@@ -356,6 +408,7 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   RefItem? _country;
+  String _role = 'USER';
   bool _saving = false;
   String? _error;
 
@@ -381,6 +434,7 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
             email: _email.text,
             phoneNo: _phone.text,
             countryId: int.tryParse(_country?.id ?? ''),
+            role: _role,
           ));
       ref.invalidate(adminUsersProvider);
       if (!mounted) return;
@@ -395,7 +449,8 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userNameRe = RegExp(r'^[A-Za-z0-9_.]+$');
+    // Same rule as the server (backend common/user-lookup.ts usernameSchema).
+    final userNameRe = RegExp(r'^[A-Za-z0-9_\u0B80-\u0BFF]+$');
     final emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
     return Scaffold(
       appBar: AppBar(title: Text(tr('Add user'))),
@@ -411,8 +466,8 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                 textInputAction: TextInputAction.next,
                 validator: (v) {
                   final t = (v ?? '').trim();
-                  if (t.length < 3 || t.length > 30) return tr('3–30 characters');
-                  return userNameRe.hasMatch(t) ? null : tr('Letters, numbers, _ and . only');
+                  if (t.length < 3 || t.length > 20) return tr('3–20 characters');
+                  return userNameRe.hasMatch(t) ? null : tr('Letters, numbers and _ only');
                 },
               ),
               const SizedBox(height: 12),
@@ -425,15 +480,22 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _email,
-                decoration: InputDecoration(labelText: tr('Email (optional)')),
+                decoration: InputDecoration(labelText: _role == 'ADMIN' ? tr('Email') : tr('Email or phone')),
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
-                validator: (v) => (v ?? '').trim().isEmpty || emailRe.hasMatch(v!.trim()) ? null : tr('Enter a valid email'),
+                // Same rules as the server: admins need an email, anyone needs email or phone.
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isNotEmpty && !emailRe.hasMatch(t)) return tr('Enter a valid email');
+                  if (t.isEmpty && _role == 'ADMIN') return tr('Email is required for admin accounts');
+                  if (t.isEmpty && _phone.text.trim().isEmpty) return tr('Enter an email or a phone number');
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phone,
-                decoration: InputDecoration(labelText: tr('Phone (optional)'), hintText: '+44…'),
+                decoration: InputDecoration(labelText: tr('Phone'), hintText: '+44…'),
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
               ),
@@ -442,7 +504,10 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                 controller: _password,
                 label: tr('Password'),
                 autofillHints: const [AutofillHints.newPassword],
-                validator: (v) => (v ?? '').length < 8 ? tr('At least 8 characters') : null,
+                validator: (v) {
+                  final e = Validators.strongPassword(v);
+                  return e == null ? null : tr(e);
+                },
               ),
               const SizedBox(height: 12),
               LocationFields(
@@ -453,6 +518,27 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                 showDivisions: false,
                 onChanged: (c, _, _) => setState(() => _country = c),
               ),
+              // Only a Super Admin may create admin accounts (the server checks too).
+              if (ref.watch(currentUserProvider)?.isSuperAdmin ?? false) ...[
+                const SizedBox(height: 16),
+                Text(tr('Role'), style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'USER', label: Text(tr('Member')), icon: const Icon(Icons.person_outline)),
+                    ButtonSegment(value: 'ADMIN', label: Text(tr('Admin')), icon: const Icon(Icons.admin_panel_settings_outlined)),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                ),
+                if (_role == 'ADMIN') ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('Admins can approve content and manage members.'),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

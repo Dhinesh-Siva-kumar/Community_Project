@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { AuditLog, AuditLogResponse } from '../models';
+import { AuditLogResponse } from '../models';
 
 export interface AuditLogFilterParams {
   page?:     number;
@@ -10,9 +9,14 @@ export interface AuditLogFilterParams {
   action?:   string;
   resource?: string;
   /** Actor id — who performed the action. */
-  userId?:   string;
+  actorId?:  string;
+  /** ISO instants (the admin's local-day bounds) or YYYY-MM-DD. */
   dateFrom?: string;
   dateTo?:   string;
+  /** Free-text search (action, resource, target id, details, IP, actor). */
+  q?:        string;
+  /** 'admin' = actions by Admin/Super Admin accounts, sign-in/out excluded. */
+  scope?:    'all' | 'admin';
 }
 
 export interface AuditLogActor {
@@ -20,6 +24,7 @@ export interface AuditLogActor {
   displayName: string;
   userName:    string;
   avatar:      string | null;
+  role?:       string | null;
 }
 
 export interface AuditLogFacets {
@@ -28,10 +33,9 @@ export interface AuditLogFacets {
   actors:    AuditLogActor[];
 }
 
+// The whole /audit-logs API is Super Admin only (backend audit.router.ts).
 @Injectable({ providedIn: 'root' })
 export class AuditService {
-  private static readonly EXPORT_PAGE_SIZE = 100;
-
   private api = inject(ApiService);
 
   getAuditLogs(params: AuditLogFilterParams = {}): Observable<AuditLogResponse> {
@@ -42,19 +46,8 @@ export class AuditService {
     return this.api.get<AuditLogFacets>('/audit-logs/facets');
   }
 
-  /** Fetches every page matching the given filters — used for CSV/Excel export. */
-  exportAllLogs(filters: AuditLogFilterParams = {}): Observable<AuditLog[]> {
-    const base = { ...filters, page: 1, limit: AuditService.EXPORT_PAGE_SIZE };
-    return this.getAuditLogs(base).pipe(
-      switchMap((first) => {
-        if (first.totalPages <= 1) return of(first.data);
-        const remainingPages = Array.from({ length: first.totalPages - 1 }, (_, i) =>
-          this.getAuditLogs({ ...base, page: i + 2 }),
-        );
-        return forkJoin(remainingPages).pipe(
-          map((pages) => [...first.data, ...pages.flatMap((p) => p.data)]),
-        );
-      }),
-    );
+  /** Server-built CSV of every row matching the filters; the export is itself audited. */
+  exportCsv(filters: Omit<AuditLogFilterParams, 'page' | 'limit'> = {}): Observable<string> {
+    return this.api.getText('/audit-logs/export', filters as Record<string, unknown>);
   }
 }

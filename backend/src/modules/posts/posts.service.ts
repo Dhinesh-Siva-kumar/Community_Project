@@ -9,6 +9,8 @@ import type { CreatePostDtoType, ListPostsQueryDtoType, UpdatePostBodyDtoType } 
 import { escapeLike } from '../../common/like';
 import { contentChanged } from '../../common/moderation';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
+import { isAdminRole } from '../../common/roles';
+import { emitToCommunity, emitToPost, emitToAdmins, emitToCommunityUser } from './community.realtime';
 
 const POST_USER_SELECT = [
   'u.id as user_id', 'u.user_name', 'u.display_name', 'u.avatar', 'u.is_trusted', 'u.is_blocked',
@@ -47,8 +49,41 @@ function formatPost(row: Record<string, unknown>, commentCount: number, likeCoun
   };
 }
 
+async function countComments(postId: string): Promise<number> {
+  const [{ total }] = await db('comments').where({ post_id: postId }).count({ total: '*' });
+  return Number(total);
+}
+
+async function countLikes(postId: string): Promise<number> {
+  const [{ total }] = await db('likes').where({ post_id: postId }).count({ total: '*' });
+  return Number(total);
+}
+
+// Viewer-neutral post card for realtime broadcasts (isLiked/isSaved are always false;
+// each client keeps its own per-viewer state).
+async function loadPostPayload(postId: string) {
+  const row = await db('posts as p')
+    .join('users as u', 'p.user_id', 'u.id')
+    .join('communities as c', 'p.community_id', 'c.id')
+    .where('p.id', postId)
+    .select('p.*', ...POST_USER_SELECT, ...POST_COMMUNITY_SELECT)
+    .first() as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return formatPost(row, await countComments(postId), await countLikes(postId));
+}
+
+// Realtime fan-out never fails the request that already committed its write.
+function realtime(fn: () => void | Promise<void>): void {
+  Promise.resolve().then(fn).catch((err) => console.error('[Community] realtime failed:', err));
+}
+
+function broadcastStatus(postId: string, authorId: string, status: string): void {
+  emitToCommunityUser(authorId, 'post:status', { id: postId, status });
+  emitToAdmins('post:status', { id: postId, status });
+}
+
 async function notifyAdminsOfPendingPost(postId: string, communityId: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
 
   const community = await db('communities').where({ id: communityId }).select('name').first() as Record<string, unknown> | undefined;
@@ -97,7 +132,7 @@ export async function countPending() {
 // ---------------------------------------------------------------------------
 async function assertCommunityMember(communityId: string, userId: string, action: string): Promise<void> {
   const user = await db('users').where({ id: userId }).select('role').first() as { role?: string } | undefined;
-  if (user?.['role'] === 'ADMIN') return;
+  if (isAdminRole(user?.['role'] as string | undefined)) return;
 
   // Read-only (official) communities, e.g. Tamilya: members can view only —
   // posting, liking and commenting are admin-only.
@@ -122,7 +157,7 @@ export async function create(data: CreatePostDtoType, userId: string) {
 
   await assertCommunityMember(data.communityId, userId, 'post in it');
 
-  const isAutoApproved = user['role'] === 'ADMIN';
+  const isAutoApproved = isAdminRole(user['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   const [post] = await db('posts')
@@ -153,7 +188,10 @@ export async function create(data: CreatePostDtoType, userId: string) {
 
   await logAudit(userId, 'POST_CREATED', { communityId: data.communityId, type: data.type ?? 'GENERAL', status }, 'posts', newPostId);
 
-  return formatPost(row, 0, 0);
+  const created = formatPost(row, 0, 0);
+  if (status === 'PENDING') emitToAdmins('post:pending', { post: created });
+  else emitToCommunity(data.communityId, 'post:created', { post: created });
+  return created;
 }
 
 /** Hides content authored by members the viewer has blocked (user_blocks). */
@@ -163,7 +201,7 @@ function excludeBlockedAuthors(qb: Knex.QueryBuilder, authorColumn: string, view
 }
 
 export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolean; currentUserId?: string }) {
-  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId } = params;
+  const { communityId, type, joined, search, countryId, stateId, cityId, page, limit, isAdmin, currentUserId, userId, hasMedia } = params;
   const offset = (page - 1) * limit;
 
   const query = db('posts as p')
@@ -182,6 +220,23 @@ export async function findAll(params: ListPostsQueryDtoType & { isAdmin?: boolea
   }
   if (communityId) { query.andWhere('p.community_id', communityId); countQuery.andWhere('p.community_id', communityId); }
   if (type) { query.andWhere('p.type', type); countQuery.andWhere('p.type', type); }
+
+  // Author filter (public profile). Visibility/moderation rules below still apply, and a member
+  // who has blocked the viewer shows no posts to them (mirrors the profile's own block check).
+  if (userId) {
+    query.andWhere('p.user_id', userId);
+    countQuery.andWhere('p.user_id', userId);
+    if (!isAdmin && currentUserId && currentUserId !== userId) {
+      const blockedMe = db('user_blocks').select('blocker_id').where('blocked_id', currentUserId);
+      query.whereNotIn('p.user_id', blockedMe);
+      countQuery.whereNotIn('p.user_id', blockedMe);
+    }
+  }
+  if (hasMedia === 'true') {
+    const media = 'COALESCE(cardinality(p.images), 0) > 0 OR p.video IS NOT NULL';
+    query.andWhereRaw(`(${media})`);
+    countQuery.andWhereRaw(`(${media})`);
+  }
 
   if (search) {
     query.andWhere(function () {
@@ -420,6 +475,11 @@ export async function approve(postId: string, adminId: string) {
   await notificationsService.create(updatedRow['user_id'] as string, 'POST_APPROVED', 'Your post has been approved.', postId, undefined, {});
   await notifyCommunityMembersOfNewPost(postId, updatedRow['community_id'] as string, updatedRow['user_id'] as string);
   await logAudit(adminId, 'POST_APPROVED', { previousStatus: post['status'], author: (user as Record<string, unknown> | undefined)?.['user_name'] }, 'posts', postId);
+  realtime(async () => {
+    const payload = await loadPostPayload(postId);
+    if (payload) emitToCommunity(updatedRow['community_id'] as string, 'post:created', { post: payload });
+    broadcastStatus(postId, updatedRow['user_id'] as string, 'APPROVED');
+  });
   return { ...updatedRow, user };
 }
 
@@ -452,6 +512,8 @@ export async function reject(postId: string, adminId: string, reason?: string) {
   const message = `Your post has been rejected.${reason ? ` Reason: ${reason}` : ''}`;
   await notificationsService.create(updatedRow['user_id'] as string, 'POST_REJECTED', message, postId);
   await logAudit(adminId, 'POST_REJECTED', { previousStatus: post['status'], reason: reason ?? null, author: (user as Record<string, unknown> | undefined)?.['user_name'] }, 'posts', postId);
+  if (post['status'] === 'APPROVED') emitToCommunity(post['community_id'] as string, 'post:removed', { id: postId, communityId: post['community_id'] });
+  broadcastStatus(postId, updatedRow['user_id'] as string, 'REJECTED');
 
   return { ...updatedRow, user };
 }
@@ -468,6 +530,8 @@ export async function requestMoreInfo(postId: string, adminId: string, reason: s
   const message = `More information is needed for your post: ${reason}`;
   await notificationsService.create(updatedRow['user_id'] as string, 'POST_NEEDS_INFO', message, postId);
   await logAudit(adminId, 'POST_NEEDS_INFO', { previousStatus: post['status'], reason, author: (user as Record<string, unknown> | undefined)?.['user_name'] }, 'posts', postId);
+  if (post['status'] === 'APPROVED') emitToCommunity(post['community_id'] as string, 'post:removed', { id: postId, communityId: post['community_id'] });
+  broadcastStatus(postId, updatedRow['user_id'] as string, 'NEEDS_INFO');
   return { ...updatedRow, user };
 }
 
@@ -517,13 +581,18 @@ export async function deletePost(postId: string, userId: string) {
 
   if (post['user_id'] !== userId) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own posts', 'ONLY_DELETE_OWN_POSTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own posts', 'ONLY_DELETE_OWN_POSTS');
   }
 
   await db('posts').where({ id: postId }).delete();
   deleteUploadedFiles(post['images']);
   deleteUploadedFile(post['video']);
 
+  if (post['status'] === 'APPROVED') {
+    emitToCommunity(post['community_id'] as string, 'post:removed', { id: postId, communityId: post['community_id'] });
+  } else {
+    broadcastStatus(postId, post['user_id'] as string, 'DELETED');
+  }
   const byAdmin = post['user_id'] !== userId;
   await logAudit(userId, 'POST_DELETED', { byAdmin, communityId: post['community_id'] }, 'posts', postId);
   if (byAdmin) {
@@ -539,7 +608,7 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
 
   const isOwner = post['user_id'] === userId;
   const editor = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-  if (!isOwner && (!editor || editor['role'] !== 'ADMIN')) {
+  if (!isOwner && (!editor || !isAdminRole(editor['role'] as string | undefined))) {
     throw new AppError(403, 'You can only edit your own posts', 'ONLY_EDIT_OWN_POSTS');
   }
 
@@ -555,11 +624,11 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
   // post re-enters the approval gate exactly like a brand-new post, instead
   // of silently staying REJECTED/NEEDS_INFO after the edit.
   if (isOwner && editor && (post['status'] === 'REJECTED' || post['status'] === 'NEEDS_INFO')) {
-    const isAutoApproved = editor['role'] === 'ADMIN';
+    const isAutoApproved = isAdminRole(editor['role'] as string | undefined);
     updateFields['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateFields['rejection_reason'] = null;
   } else if (
-    isOwner && editor && editor['role'] !== 'ADMIN' && post['status'] === 'APPROVED'
+    isOwner && editor && !isAdminRole(editor['role'] as string | undefined) && post['status'] === 'APPROVED'
     && contentChanged(data as Record<string, unknown>, post, { content: 'content', type: 'type', images: 'images', video: 'video' })
   ) {
     // Editing live content sends it back through moderation, otherwise approval is a one-time bypass.
@@ -599,7 +668,18 @@ export async function updatePost(postId: string, userId: string, data: UpdatePos
   const [{ total: commentCount }] = await db('comments').where({ post_id: postId }).count({ total: '*' });
   const [{ total: likeCount }]    = await db('likes').where({ post_id: postId }).count({ total: '*' });
 
-  return formatPost(row, Number(commentCount), Number(likeCount));
+  const updated = formatPost(row, Number(commentCount), Number(likeCount));
+  const finalStatus = (updateFields['status'] as string | undefined) ?? (post['status'] as string);
+  const communityId = post['community_id'] as string;
+  if (finalStatus === 'APPROVED') {
+    emitToCommunity(communityId, 'post:updated', { post: updated });
+  } else if (post['status'] === 'APPROVED') {
+    emitToCommunity(communityId, 'post:removed', { id: postId, communityId });
+  }
+  if (finalStatus === 'PENDING') emitToAdmins('post:pending', { post: updated });
+  if (finalStatus !== post['status']) broadcastStatus(postId, post['user_id'] as string, finalStatus);
+
+  return updated;
 }
 
 export async function like(postId: string, userId: string) {
@@ -623,6 +703,9 @@ export async function like(postId: string, userId: string) {
     throw err;
   }
   const [{ total: likeCount }] = await db('likes').where({ post_id: postId }).count({ total: '*' });
+  if (post['status'] === 'APPROVED') {
+    emitToCommunity(post['community_id'] as string, 'post:likes', { postId, likeCount: Number(likeCount), actorId: userId });
+  }
 
   const ownerId = post['user_id'] as string;
   if (ownerId !== userId) {
@@ -644,6 +727,13 @@ export async function unlike(postId: string, userId: string) {
 
   await db('likes').where({ id: likeRow['id'] }).delete();
   const [{ total: likeCount }] = await db('likes').where({ post_id: postId }).count({ total: '*' });
+  realtime(async () => {
+    const post = await db('posts').where({ id: postId }).select('status', 'community_id').first() as
+      { status: string; community_id: string } | undefined;
+    if (post?.status === 'APPROVED') {
+      emitToCommunity(post.community_id, 'post:likes', { postId, likeCount: Number(likeCount), actorId: userId });
+    }
+  });
   return { message: 'Post unliked successfully', likeCount: Number(likeCount) };
 }
 
@@ -766,7 +856,7 @@ export async function addComment(postId: string, userId: string, content: string
     );
   }
 
-  return {
+  const result = {
     id: commentRow['id'],
     content: commentRow['content'],
     postId: commentRow['post_id'],
@@ -782,6 +872,15 @@ export async function addComment(postId: string, userId: string, content: string
         }
       : undefined,
   };
+
+  realtime(async () => {
+    const commentCount = await countComments(postId);
+    emitToPost(postId, 'comment:created', { comment: result, commentCount, actorId: userId });
+    if (post['status'] === 'APPROVED') {
+      emitToCommunity(post['community_id'] as string, 'post:comments', { postId, commentCount, actorId: userId });
+    }
+  });
+  return result;
 }
 
 export async function deleteComment(commentId: string, userId: string) {
@@ -790,9 +889,18 @@ export async function deleteComment(commentId: string, userId: string) {
 
   if (comment['user_id'] !== userId) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own comments', 'ONLY_DELETE_OWN_COMMENTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own comments', 'ONLY_DELETE_OWN_COMMENTS');
   }
 
   await db('comments').where({ id: commentId }).delete();
+
+  const postId = comment['post_id'] as string;
+  realtime(async () => {
+    const post = await db('posts').where({ id: postId }).select('status', 'community_id').first() as
+      { status: string; community_id: string } | undefined;
+    const commentCount = await countComments(postId);
+    emitToPost(postId, 'comment:deleted', { commentId, postId, commentCount });
+    if (post?.status === 'APPROVED') emitToCommunity(post.community_id, 'post:comments', { postId, commentCount });
+  });
   return { message: 'Comment deleted successfully' };
 }

@@ -113,12 +113,7 @@ class EventPosterCard extends StatelessWidget {
           // Stronger scrim so the white title stays readable on any photo.
           const DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00000000), Color(0xB3000000)],
-                stops: [0.45, 1],
-              ),
+              color: Color(0x4D000000),
             ),
           ),
           Positioned(
@@ -208,12 +203,8 @@ class _DateStub extends StatelessWidget {
     return Container(
       width: 72,
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
-        ),
+      decoration: BoxDecoration(
+        color: PageAccent.events.light,
       ),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         if (d == null)

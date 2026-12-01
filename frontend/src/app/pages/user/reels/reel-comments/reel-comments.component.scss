@@ -1,0 +1,375 @@
+@use '../../../../../assets/styles/index' as *;
+
+// Unlike the feed (always dark), the comments sheet is ordinary app chrome and
+// follows the light/dark theme through the shared colour variables.
+
+.rc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $z-modal-backdrop;
+  background: rgba(0, 0, 0, 0.5);
+  animation: rc-fade 0.18s ease;
+}
+
+.rc-sheet {
+  position: fixed;
+  z-index: $z-modal;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-card, #fff);
+  color: $color-text-primary;
+  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25);
+
+  // Phones: bottom sheet, 70% of the screen.
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(70dvh, 620px);
+  border-radius: $radius-xl $radius-xl 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: rc-up 0.22s ease;
+
+  // Desktop: a panel down the right-hand side.
+  @media (min-width: 992px) {
+    top: 0;
+    left: auto;
+    width: 400px;
+    height: 100vh;
+    border-radius: 0;
+    animation: rc-in 0.22s ease;
+  }
+}
+
+.rc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-md;
+  border-bottom: 1px solid var(--color-border, #e7e5e4);
+}
+
+.rc-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.rc-count {
+  margin-left: 6px;
+  color: $color-text-muted;
+  font-weight: 500;
+}
+
+.rc-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-bg-hover, #f5f5f4);
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+.rc-list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: $spacing-sm $spacing-md;
+}
+
+.rc-state {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  color: $color-text-muted;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.rc-state-icon {
+  font-size: 2rem;
+  opacity: 0.6;
+}
+
+.rc-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rc-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.rc-avatar-link {
+  flex: none;
+  text-decoration: none;
+}
+
+.rc-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+
+  &--initial {
+    display: grid;
+    place-items: center;
+    background: $color-primary;
+    color: #1c1917;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+}
+
+.rc-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.rc-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rc-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.rc-time {
+  color: $color-text-muted;
+  font-size: 0.74rem;
+}
+
+.rc-text {
+  margin: 2px 0 4px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.rc-actions {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.rc-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $color-text-muted;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &--danger {
+    color: $color-danger;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.rc-more {
+  display: block;
+  width: 100%;
+  margin: $spacing-sm 0;
+  padding: 8px;
+  border: 1px solid var(--color-border, #e7e5e4);
+  border-radius: $radius-md;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rc-form {
+  position: relative;
+  align-items: center;
+  display: flex;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-top: 1px solid var(--color-border, #e7e5e4);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.rc-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border, #e7e5e4);
+  border-radius: 999px;
+  background: var(--color-bg-page, #fafaf9);
+  color: inherit;
+  // 16px stops iOS Safari zooming the page when the field is focused.
+  font-size: 16px;
+
+  &:focus {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
+}
+
+.rc-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: $color-primary;
+  color: #1c1917;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.rc-spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--color-border, #e7e5e4);
+  border-top-color: $color-primary;
+  border-radius: 50%;
+  animation: rc-spin 0.8s linear infinite;
+}
+
+@keyframes rc-fade {
+  from { opacity: 0; }
+}
+
+@keyframes rc-up {
+  from { transform: translateY(100%); }
+}
+
+@keyframes rc-in {
+  from { transform: translateX(100%); }
+}
+
+@keyframes rc-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-backdrop,
+  .rc-sheet,
+  .rc-spinner {
+    animation: none;
+  }
+}
+
+.rc-emoji {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: $spacing-sm;
+  z-index: 5;
+}
+
+.rc-emoji-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+  opacity: 0.75;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.rc-grammar-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+  opacity: 0.75;
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.rc-grammar-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: rc-grammar-spin 0.7s linear infinite;
+}
+
+@keyframes rc-grammar-spin {
+  to { transform: rotate(360deg); }
+}
+
+.rc-grammar-note {
+  margin: 0;
+  padding: 0 $spacing-md $spacing-sm;
+  font-size: 0.78rem;
+  color: var(--color-text-muted, #78716c);
+
+  &--error {
+    color: $color-danger-text;
+  }
+}
+
+.rc-grammar-undo {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: $color-primary-dark;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter, OnInit, inject, signal, Input } from '@angular/core';
+import { Component, Output, EventEmitter, OnInit, inject, signal, computed, Input } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UserService } from '../../../../../core/services/user.service';
@@ -7,11 +7,13 @@ import { getAuditActionColor, getAuditActionIcon, auditActionKey, titleCaseCode 
 import { TranslatePipe } from '@ngx-translate/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ScrollLockDirective } from '../../../../../shared/directives/scroll-lock.directive';
+import { ImageUrlPipe } from '../../../../../shared/pipes/image-url.pipe';
+import { SearchableSelectComponent, SelectOption } from '../../../../../shared/components/searchable-select/searchable-select.component';
 
 @Component({
   selector: 'app-activity-log-drawer',
   standalone: true,
-  imports: [CommonModule, DatePipe, FormsModule, TranslatePipe, ScrollLockDirective],
+  imports: [CommonModule, DatePipe, FormsModule, SearchableSelectComponent, TranslatePipe, ScrollLockDirective, ImageUrlPipe],
   templateUrl: './activity-log-drawer.component.html',
   styleUrls: ['./activity-log-drawer.component.scss'],
 })
@@ -34,6 +36,11 @@ export class ActivityLogDrawerComponent implements OnInit {
     'ROLE_CHANGED', 'PASSWORD_RESET', 'PROFILE_UPDATE', 'USER_LOGIN',
     'USER_REGISTER', 'NOTIFICATION_SENT',
   ];
+
+  actionSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.translate.instant('admin.activityLog.allActions') },
+    ...this.actionOptions.slice(1).map((a) => ({ value: a, label: this.formatAction(a) })),
+  ]);
 
   ngOnInit(): void { this.load(); }
 

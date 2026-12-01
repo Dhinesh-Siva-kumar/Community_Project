@@ -126,9 +126,112 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 // ── View toggle + search wrapper — a transparent grouping on desktop
 // (display: contents keeps .uc-view-toggle/.uc-search as ordinary direct
 // flex children of .uc-head-controls, same as before this wrapper
-// existed) that becomes a real flex row on mobile, see media-md-max
-// below, so the two don't each claim their own full-width stacked row.
+// existed) — hidden wholesale on mobile at media-md-max below, where
+// .biz-mhead renders its own copy of each template instead.
 .uc-view-search-row { display: contents; }
+
+// ─── Mobile-only compact header (business-header.md design, same as the
+// User Business/Jobs/Events pages) — title + view toggle, then search +
+// filter, then tabs, replacing the desktop .uc-head title/tabs/toggle/
+// search above on small screens only (their own hide rules live at
+// media-md-max below). Hidden here by default; shown only at that
+// breakpoint. Colors/radii reuse the same design tokens as the rest of
+// this page instead of one-off hex values, so this stays correct in dark
+// mode too. ────────────────────────────────────────────────────────────
+.biz-mhead {
+  display: none;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+}
+
+.biz-mhead__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.biz-mhead__title-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  h1 {
+    margin: 0;
+    font-family: $font-family-header;
+    font-weight: $font-weight-bold;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: -0.01em;
+    color: $color-stone-900;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: $color-text-muted;
+  }
+}
+
+.biz-mhead__search-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+// Same floating-pill treatment as .uc-tabs-wrap/.uc-tab above — no JS-
+// measured sliding indicator here (that's keyed to the single desktop
+// #tabBtn set): with a variable tab count, each active tab's own
+// background/shadow does the same job without needing one.
+.biz-mhead__tabs {
+  display: flex; gap: 3px; position: relative;
+  background: linear-gradient(180deg, $color-bg-card 0%, $color-bg-light 100%);
+  border: 1px solid $jbf-tabs-border; border-radius: $radius-md;
+  box-shadow: $jbf-tabs-shadow, inset 0 1px 0 $jbf-tabs-inset;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.biz-mhead__tab {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 14px; border-radius: $radius-sm; border: 1px solid transparent;
+  background: transparent; color: $color-stone-500; font-size: 12px; font-weight: $font-weight-semibold;
+  cursor: pointer; white-space: nowrap; transition: color $_transition;
+
+  i { font-size: 12px; transition: transform $_transition; }
+
+  &:hover:not(.active) { color: $color-stone-800; }
+
+  &.active {
+    color: $color-text-primary; font-weight: $font-weight-bold;
+    background: $color-bg-card;
+    border-color: $jbf-soft-border;
+    box-shadow: 0 2px 8px rgba(251, 191, 36, 0.18), 0 1px 0 $jbf-tabs-inset inset;
+  }
+
+  // Same per-tab accent colors as the desktop .uc-tab (All = blue, Joined
+  // = teal, Trending = orange) — Pending has no dedicated color there
+  // either, so it keeps the generic active style above.
+  &--all.active      { color: $_tab-all-text;    box-shadow: 0 2px 8px $_tab-all-shadow,    0 1px 0 $jbf-tabs-inset inset; }
+  &--joined.active   { color: $_tab-joined-text; box-shadow: 0 2px 8px $_tab-joined-shadow, 0 1px 0 $jbf-tabs-inset inset; }
+  &--trending.active { color: $_tab-trend-text;  box-shadow: 0 2px 8px $_tab-trend-shadow,  0 1px 0 $jbf-tabs-inset inset; i { transform: scale(1.1); } }
+
+  &--all.active .biz-mhead__tab-count      { background: $_tab-all-badge;    color: $_tab-all-text; }
+  &--joined.active .biz-mhead__tab-count   { background: $_tab-joined-badge; color: $_tab-joined-text; }
+  &--trending.active .biz-mhead__tab-count { background: $_tab-trend-badge;  color: $_tab-trend-text; }
+}
+
+.biz-mhead__tab-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 16px; padding: 0 4px; border-radius: $radius-full;
+  background: $color-stone-200; color: $color-stone-600;
+  font-size: 10px; font-weight: $font-weight-bold;
+}
 
 // ── View toggle (grid/list) ────────────────────────────────
 .uc-view-toggle {
@@ -869,7 +972,7 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  @include media-sm-max { grid-template-columns: minmax(0, 1fr); }
+  @include media-sm-max { grid-template-columns: minmax(0, 1fr); gap: $spacing-sm; }
 }
 
 .uc-g-card {
@@ -1435,47 +1538,31 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
 // RESPONSIVE
 // ============================================================
 @include media-md-max {
-  // min-width: 0 on every flex item in this stacked column is required —
-  // without it a flex item's automatic minimum size keeps it at its
-  // content's natural width (the 4-tab row's full unwrapped width),
-  // which silently re-widens .uc-head/.uc-head-controls past the
-  // viewport even though .uc-head clips with overflow-x: hidden and
-  // .uc-tabs-wrap has its own overflow-x: auto — that combination was
-  // clipping the last tab (e.g. "Pending Approval") off-screen with no
-  // way to reach it. min-width: 0 lets stretch actually cap each item
-  // at the container's real width, so .uc-tabs-wrap's own scrollbar is
-  // what handles the overflow instead.
   .uc-head { flex-direction: column; align-items: stretch; min-width: 0; }
-  // align-items: stretch above doesn't reliably cross-size these two text
-  // items in every engine — cap them explicitly so long/translated title
-  // text can't force the flex item wider than its stretched container.
-  .uc-title, .uc-subtitle { max-width: 100%; }
-  // column + stretch instead of the row's flex-wrap: a wrapped flex line
-  // still lets an individual item (.uc-tabs-wrap, flex-shrink: 0) overflow
-  // the container on its own line; stacking as blocks constrains each
-  // child to the true container width instead.
-  .uc-head-controls { flex-direction: column; align-items: stretch; min-width: 0; width: 100%; }
-  // Grouped into one row instead of each stacking as its own full-width
-  // block — the toggle keeps its compact intrinsic width, search fills
-  // whatever's left.
-  .uc-view-search-row {
-    display: flex;
-    align-items: center;
-    gap: $spacing-sm;
-    min-width: 0;
-    width: 100%;
-  }
+
+  // The desktop head's title, tabs, view toggle and search are all
+  // superseded by .biz-mhead below on mobile (business-header.md design) —
+  // the Add Community button is the only piece of the old head that stays
+  // (it's its own floating FAB on mobile already, see .uc-add-btn).
+  .uc-head__title-text { display: none; }
+  .uc-tabs-wrap { display: none; }
+  .uc-view-search-row { display: none; }
+
+  // With the title hidden and the tabs/toggle/search above collapsed to
+  // nothing, .uc-head-controls' only remaining child is the Add Community
+  // FAB (position: fixed, so it no longer contributes to layout height) —
+  // .uc-head itself collapses to ~0 height too, but its own margin-bottom
+  // still added a phantom gap above .biz-mhead's title. .biz-mhead
+  // carries its own margin-bottom instead.
+  .uc-head { margin-bottom: 0; }
+
+  .biz-mhead { display: flex; }
+
+  // .uc-search has a fixed 240px width by default (fine alongside the
+  // view toggle on desktop) — needs to flex and fill .biz-mhead__search-row
+  // instead, same as every other page's mobile search box.
   .uc-search { flex: 1; width: auto; min-width: 0; }
-  // .uc-tabs-wrap has flex-shrink: 0 so its tab buttons never wrap — once
-  // .uc-search claims a full row above it, the tab group needs its own
-  // horizontal scroll instead of overflowing the page.
-  .uc-tabs-wrap {
-    max-width: 100%;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; }
-  }
+
   .uc-spot-card { width: 320px; height: 270px; }
 }
 
@@ -1608,6 +1695,112 @@ $_chip-location-bg:    var(--cd-f0fdfa, #f0fdfa); $_chip-location-text:    var(-
     width: 220px;
     max-width: 100%;
   }
+
+  // Moves behind the Advanced Filters toggle + drawer below on small
+  // screens instead of wrapping its three selects across multiple lines
+  // and eating a big chunk of the page above the fold.
+  @include media-md-max { display: none; }
+}
+
+// ── Mobile-only Advanced Filters — icon-only toggle + drawer, sitting in
+// .biz-mhead's search row (see the template) instead of its own
+// standalone row below .uc-guest-country. Same 40px icon-button sizing as
+// the equivalent control on the Business/Events/Jobs pages'
+// .jb-advanced-toggle (mobile/collapsed state) / .jb-adv-drawer. Only
+// ever rendered inside .biz-mhead, which is itself mobile-only, so no
+// display:none/media-query toggle of its own is needed here. ──────────
+.uc-advanced-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: $radius-full;
+  border: 1.5px solid $color-border;
+  background: $color-bg-light;
+  color: $color-stone-700;
+  cursor: pointer;
+  transition: all $_transition;
+  &:hover, &--open { border-color: $color-primary; background: rgba(251,191,36,0.12); color: $color-primary-darker; }
+}
+
+.uc-advanced-count {
+  position: absolute; top: -4px; right: -4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: $radius-full;
+  background: $color-primary; color: $color-on-primary;
+  font-size: 10px; font-weight: $font-weight-bold; line-height: 1;
+}
+
+@keyframes ucAdvDrawerIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+// No backdrop — same docked-panel (not blocking-modal) treatment as the
+// Business/Events/Jobs pages' .jb-adv-drawer.
+.uc-adv-drawer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: 340px;
+  max-width: 100vw;
+  background: $color-bg-card;
+  z-index: $z-modal;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 40px rgba(28, 25, 23, 0.16);
+  animation: ucAdvDrawerIn 280ms cubic-bezier(.22, 1, .36, 1);
+
+  @include media-sm-max { width: 100vw; }
+
+  &__header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: $spacing-sm; padding: $spacing-md $spacing-lg;
+    border-bottom: 1px solid $color-border; flex-shrink: 0;
+  }
+
+  &__title {
+    display: flex; align-items: center; gap: 8px; margin: 0;
+    font-family: $font-family-header; font-size: $font-size-md; font-weight: $font-weight-bold;
+    color: $color-stone-900;
+    .bi { color: $color-primary-dark; }
+  }
+
+  &__close {
+    display: flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border: none; border-radius: $radius-sm;
+    background: $color-bg-light; color: $color-stone-600; font-size: 0.85rem;
+    cursor: pointer; flex-shrink: 0; transition: all $_transition;
+    &:hover { background: $color-error-bg; color: $color-danger; }
+  }
+
+  &__body {
+    flex: 1; min-height: 0; overflow-y: auto; padding: $spacing-lg;
+    display: flex; flex-direction: column; gap: $spacing-md;
+  }
+
+  &__footer {
+    padding: $spacing-md $spacing-lg; border-top: 1px solid $color-border; flex-shrink: 0;
+  }
+
+  &__done {
+    width: 100%; height: 40px; border: none; border-radius: $radius-md; cursor: pointer;
+    background: linear-gradient(135deg, $color-primary 0%, $color-saffron 100%);
+    color: $color-on-primary; font-size: $font-size-sm; font-weight: $font-weight-bold;
+  }
+}
+
+.uc-adv-field {
+  display: flex; flex-direction: column; gap: 6px;
+}
+
+.uc-adv-label {
+  font-size: $font-size-xs; font-weight: $font-weight-semibold;
+  text-transform: uppercase; letter-spacing: 0.07em; color: $color-stone-500;
 }
 
 .uc-add-btn {

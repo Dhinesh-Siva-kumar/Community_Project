@@ -1,0 +1,545 @@
+// Shared controls for the admin Reels views (moderation, music library,
+// categories). Each view's stylesheet @uses this file, so the rules below are
+// emitted once per component and stay scoped by Angular's emulated encapsulation.
+@use '../../../../assets/styles/index' as *;
+
+$adr-border: var(--color-border, #e7e5e4);
+$adr-card: var(--color-bg-card, #fff);
+$adr-soft: var(--color-bg-hover, #f5f5f4);
+$adr-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+$adr-shadow-hover: 0 8px 22px rgba(15, 23, 42, 0.08);
+$adr-t: 180ms ease;
+
+$_border: $adr-border;
+$_card: $adr-card;
+$_soft: $adr-soft;
+$_shadow: $adr-shadow;
+$_t: $adr-t;
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid $color-primary-dark;
+    outline-offset: 2px;
+  }
+}
+
+// A white card used by every view.
+.adr-card {
+  padding: $spacing-md;
+  border: 1px solid $_border;
+  border-radius: 16px;
+  background: $_card;
+  box-shadow: $_shadow;
+}
+
+.adr-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+
+    i {
+      color: $color-primary-darker;
+    }
+  }
+}
+
+// Small summary tiles at the top of the music / categories views.
+.adr-minis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+
+.adr-mini {
+  --tone: #{$color-primary-dark};
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid $_border;
+  border-radius: 14px;
+  background: $_card;
+  box-shadow: $_shadow;
+
+  &--green { --tone: #{$color-success}; }
+  &--blue { --tone: #2563eb; }
+  &--violet { --tone: #7c3aed; }
+  &--amber { --tone: #{$color-warning}; }
+}
+
+.adr-mini__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: var(--tone);
+}
+
+.adr-mini__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+}
+
+.adr__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// ── Buttons / inputs ───────────────────────────────────────────────────────
+.adr__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background $_t, border-color $_t, color $_t;
+
+  &--primary {
+    background: $color-primary;
+    color: #1c1917;
+
+    &:hover:not(:disabled) {
+      background: $color-primary-dark;
+    }
+  }
+
+  &--approve {
+    background: $color-success;
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: #15803d;
+    }
+  }
+
+  &--ghost {
+    background: $_card;
+    border-color: $_border;
+    color: inherit;
+
+    &:hover:not(:disabled) {
+      background: $_soft;
+    }
+
+    &.is-on {
+      border-color: $color-primary-dark;
+      background: rgba($color-primary, 0.16);
+    }
+  }
+
+  &--danger {
+    background: $color-danger;
+    color: #fff;
+  }
+
+  &--danger-ghost {
+    width: 38px;
+    padding: 0;
+    margin-left: auto;
+    background: $_card;
+    border-color: $_border;
+    color: $color-danger;
+
+    &:hover:not(:disabled) {
+      border-color: $color-danger;
+      background: $color-error-bg;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @include focus-ring;
+}
+
+.adr__icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+
+  &:hover {
+    background: $_soft;
+    color: $color-text-primary;
+  }
+
+  @include focus-ring;
+}
+
+.adr__input,
+.adr__search {
+  height: 40px;
+  border: 1px solid $_border;
+  border-radius: 10px;
+  background: $_card;
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.adr__input {
+  min-width: 0;
+  padding: 0 12px;
+
+  &:focus {
+    border-color: $color-primary-dark;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba($color-primary, 0.25);
+  }
+}
+
+.adr__mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid $_border;
+  border-radius: 8px;
+  background: $_card;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $_soft;
+  }
+
+  &--icon {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  &--primary {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: #1c1917;
+  }
+
+  &--danger {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+    color: $color-danger;
+
+    &:hover:not(:disabled) {
+      border-color: $color-danger;
+      background: $color-error-bg;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  @include focus-ring;
+}
+
+.adr__tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: $_soft;
+  color: $color-text-muted;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.6;
+  vertical-align: 1px;
+
+  &--off {
+    background: $color-error-bg;
+    color: $color-danger-text;
+  }
+}
+
+.adr__count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: $_soft;
+  color: $color-text-muted;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adr__hint {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: 0.85rem;
+
+  &--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: $spacing-lg;
+    border: 1px dashed $_border;
+    border-radius: 12px;
+  }
+}
+
+.adr__btn--sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.adr__spinner--sm {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+// On/off switch (role="switch")
+.adr__switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-border-strong, #d6d3d1);
+  cursor: pointer;
+  transition: background $_t;
+
+  &[aria-checked='true'] {
+    background: $color-success;
+
+    .adr__switch-knob {
+      transform: translateX(18px);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  @include focus-ring;
+}
+
+.adr__switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform $_t;
+}
+
+// Segmented filter
+.adr__seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: $_soft;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: $color-text-muted;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    small {
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
+    }
+
+    &.is-active {
+      background: $_card;
+      color: $color-text-primary;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    @include focus-ring;
+  }
+}
+
+.adr__search {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px;
+
+  i {
+    color: $color-text-muted;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+    outline: none;
+  }
+
+  &:focus-within {
+    border-color: $color-primary-dark;
+    box-shadow: 0 0 0 3px rgba($color-primary, 0.25);
+  }
+}
+
+// Sizes the shared app-searchable-select component (its own styling supplies
+// the visible border/background, matching every other dropdown in the app).
+.adr__select-wrap {
+  flex: 0 1 220px;
+  min-width: 0;
+
+  @media (max-width: 560px) {
+    flex: 1 1 140px;
+  }
+}
+
+// Skeleton
+.adr__sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, $_soft 25%, $_card 50%, $_soft 75%);
+  background-size: 600px 100%;
+  animation: adr-shimmer 1.4s infinite linear;
+
+  &--line {
+    height: 12px;
+    margin-bottom: 10px;
+  }
+}
+
+.adr__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-3xl $spacing-md;
+  border: 1px dashed $_border;
+  border-radius: 16px;
+  color: $color-text-muted;
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.adr__state-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba($color-primary, 0.16);
+  color: $color-primary-darker;
+  font-size: 1.6rem;
+
+  &--error {
+    background: $color-error-bg;
+    color: $color-danger;
+  }
+}
+
+.adr__spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid $_border;
+  border-top-color: $color-primary;
+  border-radius: 50%;
+  animation: adr-spin 0.8s linear infinite;
+}
+
+@keyframes adr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes adr-shimmer {
+  from {
+    background-position: -300px 0;
+  }
+
+  to {
+    background-position: 300px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adr__spinner,
+  .adr__sk {
+    animation: none;
+  }
+}

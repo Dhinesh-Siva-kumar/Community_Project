@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "nodemon --watch src --ext ts --exec \"ts-node --project tsconfig.json -r dotenv/config\" src/server.ts",
     "build": "tsc",
-    "test": "node --require ts-node/register --test tests/security.test.ts",
+    "test": "node --require ts-node/register --test tests/security.test.ts tests/text.test.ts tests/storage.test.ts",
+    "storage:migrate": "ts-node --project tsconfig.json -r dotenv/config scripts/migrate-storage-to-r2.ts",
     "test:integration": "node --require ts-node/register --test --test-concurrency=1 tests/integration.test.ts",
+    "test:reels": "node --require ts-node/register --test --test-concurrency=1 tests/reels.integration.test.ts",
     "start": "node dist/src/server.js",
     "migrate": "knex --knexfile knexfile.ts migrate:latest",
     "migrate:rollback": "knex --knexfile knexfile.ts migrate:rollback",
@@ -17,15 +19,20 @@
     "backfill:business-latlng": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-business-latlng.ts",
     "backfill:business-hours": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-business-opening-hours.ts",
     "delete:user": "ts-node --project tsconfig.json -r dotenv/config scripts/delete-user-permanently.ts",
-    "create:tamilya-community": "ts-node --project tsconfig.json -r dotenv/config scripts/create-tamilya-community.ts"
+    "create:tamilya-community": "ts-node --project tsconfig.json -r dotenv/config scripts/create-tamilya-community.ts",
+    "backfill:reel-dimensions": "ts-node --project tsconfig.json -r dotenv/config scripts/backfill-reel-dimensions.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/lib-storage": "^3.1183.0",
+    "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.0.1",
     "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^14.5.1",
     "geoip-lite": "^2.0.3",
     "google-auth-library": "^10.7.0",
     "helmet": "^8.0.0",
@@ -55,6 +62,7 @@
     "@types/sharp": "^0.31.1",
     "@types/uuid": "^10.0.0",
     "nodemon": "^3.1.9",
+    "socket.io-client": "^4.8.4",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3"
   }

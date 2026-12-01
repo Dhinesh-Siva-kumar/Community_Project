@@ -1,0 +1,40 @@
+@if (upload(); as u) {
+  <div class="rub" role="status" aria-live="polite">
+    @switch (u.status) {
+      @case ('uploading') {
+        <i class="bi bi-cloud-arrow-up rub__icon" aria-hidden="true"></i>
+        <div class="rub__body">
+          <span class="rub__text">{{ 'user.reels.create.status.uploading' | translate: { percent: u.percent } }}</span>
+          <div class="rub__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="u.percent">
+            <span [style.width.%]="u.percent"></span>
+          </div>
+        </div>
+      }
+      @case ('processing') {
+        <span class="rub__spinner" aria-hidden="true"></span>
+        <div class="rub__body">
+          <span class="rub__text">{{ 'user.reels.create.status.processing' | translate }}</span>
+        </div>
+      }
+      @case ('done') {
+        <i class="bi bi-check-circle-fill rub__icon rub__icon--good" aria-hidden="true"></i>
+        <div class="rub__body">
+          <span class="rub__text">{{ message() | translate }}</span>
+        </div>
+        <button type="button" class="rub__close" (click)="dismiss()" [attr.aria-label]="'common.close' | translate">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      }
+      @case ('error') {
+        <i class="bi bi-exclamation-triangle rub__icon rub__icon--bad" aria-hidden="true"></i>
+        <div class="rub__body">
+          <span class="rub__text">{{ (u.errorKey ?? 'user.reels.create.error.upload') | translate }}</span>
+        </div>
+        <button type="button" class="rub__retry" (click)="retry()">{{ 'user.reels.state.retry' | translate }}</button>
+        <button type="button" class="rub__close" (click)="dismiss()" [attr.aria-label]="'common.close' | translate">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      }
+    }
+  </div>
+}

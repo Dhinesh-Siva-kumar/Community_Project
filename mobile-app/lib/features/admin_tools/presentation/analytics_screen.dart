@@ -17,6 +17,7 @@ import '../../../core/widgets/stat_tile.dart';
 import '../../../core/widgets/two_column_grid.dart';
 import '../../admin_dashboard/domain/entities/admin_entities.dart';
 import '../../admin_dashboard/presentation/audit_format.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../data/admin_tools_repository.dart';
 import 'admin_tools_controllers.dart';
 
@@ -294,6 +295,18 @@ class AuditLogScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    // The full audit trail is Super Admin only (the server refuses Admins too).
+    if (!(ref.watch(currentUserProvider)?.isSuperAdmin ?? false)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Audit log'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(tr('Only a Super Admin can view the full audit log.'), textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
     final filters = ref.watch(auditFiltersProvider);
     return Scaffold(
       appBar: AppBar(

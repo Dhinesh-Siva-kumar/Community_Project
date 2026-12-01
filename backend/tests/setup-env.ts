@@ -16,4 +16,5 @@ Object.assign(process.env, {
   OTP_MAX_ATTEMPTS: '3',
   OTP_RESEND_COOLDOWN_SECONDS: '0',
   UPLOADS_PATH: uploads,
+  STORAGE_DRIVER: 'local', // never a real bucket from a test run
 });

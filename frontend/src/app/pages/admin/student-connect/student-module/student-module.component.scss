@@ -317,12 +317,23 @@
   }
 
   .sm-th--sortable { cursor: pointer; user-select: none; &:hover { color: $color-primary-darker; } }
-  .sm-th--actions, .sm-td--actions { text-align: right; white-space: nowrap; }
+  // A fixed width keeps the Actions column (and everything to its left) from
+  // shifting row-to-row regardless of how long a name/region cell gets.
+  .sm-th--actions, .sm-td--actions { width: 140px; text-align: right; white-space: nowrap; }
   .sm-td--actions { > * + * { margin-left: 6px; } }
   .sm-th--num, .sm-td--num { text-align: right; font-variant-numeric: tabular-nums; }
   .sm-row--inactive td { opacity: 0.6; }
 
-  .sm-cell-main { display: block; font-weight: $font-weight-semibold; color: $color-text-primary; }
+  // Long university/course names or "Region · City" strings no longer force
+  // their column wide and squeeze every other column out of alignment.
+  .sm-cell-main, .sm-td--region {
+    display: block;
+    max-width: 260px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sm-cell-main { font-weight: $font-weight-semibold; color: $color-text-primary; }
   .sm-cell-sub { display: block; font-size: $font-size-xs; color: $color-text-muted; margin-top: 2px; }
   .sm-cell-date { white-space: nowrap; color: $color-text-muted; }
   .sm-quote { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
@@ -505,6 +516,16 @@
     &--rose   .sm-stat__icon { background: $color-badge-pink-bg;   color: $color-badge-pink-text; }
     &--sky    .sm-stat__icon { background: $color-info-light;      color: $color-info-text; }
     &--gray   .sm-stat__icon { background: $color-badge-gray-bg;   color: $color-badge-gray-text; }
+
+    @include media-sm-max {
+      padding: $spacing-sm $spacing-md;
+      &__icon { width: 28px; height: 28px; margin-bottom: 4px; }
+      &__value { font-size: 1.3rem; }
+    }
+  }
+
+  @include media-sm-max {
+    .sm-stats { gap: $spacing-sm; }
   }
 
   .sm-panels {
@@ -717,6 +738,71 @@
     .sm-toolbar__end { margin-left: 0; width: 100%; }
     .sm-field-row { flex-direction: column; gap: 0; }
     .sm-pager { justify-content: center; }
+
+    // Dense admin tables read as "shrunk desktop" when they just scroll
+    // horizontally — turn each row into a stacked card instead, with
+    // data-label attributes supplying the field name per cell.
+    .sm-table-wrap { overflow-x: visible; border: none; background: none; }
+
+    .sm-table {
+      min-width: 0;
+      display: block;
+
+      thead { display: none; }
+
+      tbody {
+        display: block;
+
+        tr {
+          display: block;
+          background: $color-bg-card;
+          border: 1px solid $color-border;
+          border-radius: $radius-lg;
+          margin-bottom: $spacing-sm;
+          padding: 4px 14px;
+
+          &:last-child { margin-bottom: 0; }
+          &:hover td { background: none; }
+        }
+      }
+
+      td {
+        display: block;
+        padding: 9px 0;
+        border-bottom: 1px solid $color-border;
+        text-align: left;
+
+        &:last-child { border-bottom: none; }
+      }
+
+      // Label renders as its own line above the cell's existing content —
+      // avoids fighting flex layout against multi-line cell content
+      // (badges + sub-text + quotes) that was built for a table row.
+      td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 11px;
+        font-weight: $font-weight-bold;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: $color-text-muted;
+      }
+
+      // Cards are full-width, so the desktop column-width cap/ellipsis would
+      // only clip text unnecessarily here — let it wrap naturally instead.
+      .sm-cell-main, .sm-td--region { max-width: none; overflow: visible; white-space: normal; text-overflow: clip; }
+      .sm-td--title { padding: 10px 0; }
+      .sm-td--num { text-align: left; }
+
+      .sm-th--actions, .sm-td--actions { width: auto; }
+      .sm-td--actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-top: 10px;
+      }
+    }
   }
 }
 

@@ -1,0 +1,815 @@
+@use '../../../../../assets/styles/index' as *;
+
+// Reels is the one dark, full-bleed surface in the app: the video is the page.
+// Everything that floats over it is white-on-scrim; the brand amber is kept for
+// the single primary action (create) and for active states.
+
+$_bar-height: 52px;
+$_rail-width: 64px;
+$_scrim: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.28) 38%, rgba(0, 0, 0, 0) 62%);
+
+:host {
+  display: block;
+}
+
+.reels {
+  position: relative;
+  // Desktop: the shell's sticky header stays, so fill what is below it.
+  height: calc(100vh - #{$header-height});
+  // Theme-reactive: this only shows through on screens with no video (loading/
+  // error/empty — see .reels__state below). Once a reel is playing, .reel__stage
+  // and its children paint over this completely and stay hardcoded dark —
+  // standard video-player convention, unrelated to the app's light/dark theme.
+  background: $color-bg-page;
+  color: $color-text-primary;
+  overflow: hidden;
+
+  // Phones: the header is hidden in immersive mode; stop above the tab bar.
+  @include media-lg-max {
+    height: calc(100dvh - #{$bottom-tab-bar-height} - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+// ── Top bar ────────────────────────────────────────────────────────────────
+.reels__bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  height: $_bar-height;
+  padding: env(safe-area-inset-top, 0px) $spacing-md 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.reels__tabs {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.reels__tab {
+  position: relative;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+
+  &--active {
+    color: #fff;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 20%;
+      right: 20%;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px;
+      background: $color-primary;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.reels__bar-actions {
+  display: flex;
+  gap: $spacing-sm;
+}
+
+.reels__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 1.05rem;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.28);
+    color: #fff;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+
+  &--primary {
+    background: $color-primary;
+    color: #1c1917;
+
+    &:hover {
+      background: $color-primary-dark;
+      color: #1c1917;
+    }
+  }
+}
+
+.reels__offline {
+  position: absolute;
+  top: calc(#{$_bar-height} + env(safe-area-inset-top, 0px) + 4px);
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  // Own dark pill regardless of theme — no longer inherited from .reels.
+  color: #fff;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+// The banner is its own light card (see ReelUploadBannerComponent), floated
+// like a toast just below the bar — same positioning formula as .reels__offline.
+.reels__upload-banner {
+  position: absolute;
+  top: calc(#{$_bar-height} + env(safe-area-inset-top, 0px) + 4px);
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 420px;
+}
+
+// ── Scroller + slides ──────────────────────────────────────────────────────
+.reels__scroller {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.reel {
+  position: relative;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.reel__stage {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  // Desktop: a phone-shaped column in the middle of the dark page.
+  max-width: calc((100vh - #{$header-height}) * 9 / 16);
+  background: #0c0a09;
+  cursor: pointer;
+
+  @include media-lg-max {
+    max-width: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    // Above .reel__video (z-index 1) so the bottom-darkening scrim still
+    // shows over the video now that both are explicitly stacked.
+    z-index: 1;
+    background: $_scrim;
+    pointer-events: none;
+  }
+}
+
+// A blurred, enlarged copy of the cover behind a letterboxed (contain) video,
+// so a landscape/square reel fills the vertical player without cropping its
+// content. Sits below .reel__video (z-index 0 vs. 1) and above nothing else.
+.reel__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(25px) brightness(0.6);
+  transform: scale(1.1); // hides the blur filter's soft edge
+}
+
+.reel__video {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  // Instagram-style: fills the frame edge-to-edge, cropping a video that
+  // isn't exactly 9:16 rather than letterboxing it. Display-only — the
+  // stored file itself keeps its full, uncropped frame (reels.processing.ts).
+  object-fit: cover;
+  display: block;
+
+  &--cover {
+    object-fit: cover;
+    filter: brightness(0.85);
+  }
+
+  // Landscape/square reels: show the whole frame over .reel__backdrop instead
+  // of cropping it to fill the 9:16 stage.
+  &--contain {
+    object-fit: contain;
+  }
+}
+
+// YouTube-Shorts-style playback progress, flush with the bottom edge of the
+// video. Non-interactive (just a passive indicator, not a scrubber); only
+// the active slide's bar ever fills (see [style.width.%] in the template).
+.reel__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+
+  span {
+    display: block;
+    height: 100%;
+    background: #fff;
+  }
+}
+
+.reel__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 2.4rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+// Double-tap-to-like feedback — pops in, holds, fades out over ~750ms
+// (matches the mobile app's heart timing).
+.reel__heart {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  color: #f43f5e;
+  font-size: 5rem;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4));
+  pointer-events: none;
+  animation: reel-heart-pop 0.75s ease-out;
+}
+
+@keyframes reel-heart-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  30% {
+    transform: scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel__heart {
+    animation: none;
+  }
+}
+
+.reel__error {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-lg;
+  text-align: center;
+
+  i {
+    font-size: 2rem;
+    opacity: 0.8;
+  }
+
+  p {
+    margin: 0;
+    max-width: 260px;
+    font-size: 0.9rem;
+    opacity: 0.9;
+  }
+}
+
+.reel__mute {
+  position: absolute;
+  top: calc(#{$_bar-height} + env(safe-area-inset-top, 0px) + 8px);
+  // Sits over the video column, not the page edge, on desktop.
+  right: max(#{$spacing-md}, calc(50% - (100vh - #{$header-height}) * 9 / 32 + #{$spacing-md}));
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+
+  @include media-lg-max {
+    right: $spacing-md;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+// Info and rail share the phone-shaped column on desktop.
+.reel__info,
+.reel__rail {
+  position: absolute;
+  z-index: 3;
+  bottom: $spacing-md;
+}
+
+.reel__info {
+  left: max(#{$spacing-md}, calc(50% - (100vh - #{$header-height}) * 9 / 32 + #{$spacing-md}));
+  right: calc(max(#{$spacing-md}, calc(50% - (100vh - #{$header-height}) * 9 / 32 + #{$spacing-md})) + #{$_rail-width});
+  display: flex;
+  // The line stays pinned to the bottom edge; a "more info" panel (declared
+  // after it in the DOM) opens upward, above the line, not underneath it.
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+
+  @include media-lg-max {
+    left: $spacing-md;
+    right: calc(#{$spacing-md} + #{$_rail-width});
+  }
+}
+
+// Line 1 (profile) + line 2 (caption) stacked, in the .reel__info slot that
+// .reel__more-panel opens above (see column-reverse on .reel__info).
+.reel__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+// Line 1: avatar + name + badges. Only the link itself is clickable (navigates).
+.reel__profile-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// Line 2: the caption itself — no separate icon button; tapping the whole
+// row opens "more info".
+.reel__caption-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.reel__creator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+
+  &:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+}
+
+// Instagram-style outlined pill right next to the creator's name; hidden
+// entirely once followed (see the @if in the template).
+.reel__follow {
+  flex: none;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:disabled { opacity: 0.6; cursor: default; }
+  &--pending { border-color: rgba(255, 255, 255, 0.5); color: rgba(255, 255, 255, 0.75); }
+}
+
+.reel__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  object-fit: cover;
+
+  &--initial {
+    display: grid;
+    place-items: center;
+    background: $color-primary;
+    color: #1c1917;
+    font-weight: 700;
+    text-shadow: none;
+  }
+}
+
+.reel__name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Replaces the old block-level, 2-line-clamped caption: a single truncated
+// line next to the name. The full text lives in .reel__more-panel instead.
+.reel__caption-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 0.86rem;
+  opacity: 0.92;
+}
+
+// Instagram-style "more info": the full caption/hashtags/music/category/
+// location just expand in place over the video — plain text (inherits
+// .reel__info's text-shadow), no card/background/border/blur.
+.reel__more-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-height: 40vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.reel__trusted {
+  color: #38bdf8;
+  font-size: 0.9rem;
+}
+
+.reel__badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1917;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+// Full caption, inside .reel__more-panel — plain wrapped text over the
+// video (no clamp; own color because .reel__info isn't theme-reactive).
+.reel__caption {
+  margin: 0;
+  color: #fff;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.reel__tags,
+.reel__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.reel__tag {
+  color: #fde68a;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+}
+
+.reel__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 0.76rem;
+  text-decoration: none;
+  text-shadow: none;
+  backdrop-filter: blur(6px);
+}
+
+a.reel__chip:hover {
+  background: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.reel__rail {
+  right: max(#{$spacing-sm}, calc(50% - (100vh - #{$header-height}) * 9 / 32 + #{$spacing-sm}));
+  // Sits above the single-line info row instead of sharing its baseline.
+  bottom: calc(#{$spacing-md} + 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: $_rail-width;
+
+  @include media-lg-max {
+    right: $spacing-sm;
+  }
+}
+
+.reel__action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  // Smaller than the usual 44px minimum — these sit in a tight column, not
+  // spaced out, so a slightly reduced target is an intentional trade-off.
+  min-width: 36px;
+  min-height: 36px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+
+  i {
+    font-size: 1.25rem;
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    transition: transform 0.15s ease;
+  }
+
+  &:active i {
+    transform: scale(0.85);
+  }
+
+  &--liked i {
+    color: #f43f5e;
+  }
+
+  &--saved i {
+    color: $color-primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+// ── Desktop prev/next ──────────────────────────────────────────────────────
+.reels__nav {
+  position: absolute;
+  top: 50%;
+  right: $spacing-lg;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  transform: translateY(-50%);
+
+  @include media-lg-max {
+    display: none;
+  }
+}
+
+// ── States ─────────────────────────────────────────────────────────────────
+.reels__state {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-xl;
+  text-align: center;
+}
+
+.reels__state-icon {
+  font-size: 2.6rem;
+  opacity: 0.75;
+}
+
+.reels__state-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.reels__state-text {
+  margin: 0;
+  max-width: 320px;
+  font-size: 0.92rem;
+  opacity: 0.8;
+}
+
+.reels__cta {
+  margin-top: $spacing-sm;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: $color-primary;
+  color: #1c1917;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-primary-dark;
+    color: #1c1917;
+  }
+
+  &--small {
+    padding: 6px 16px;
+    font-size: 0.85rem;
+  }
+}
+
+.reels__skeleton {
+  height: 100%;
+  width: 100%;
+  max-width: calc((100vh - #{$header-height}) * 9 / 16);
+  background: linear-gradient(110deg, $color-bg-light 30%, $color-bg-hover 50%, $color-bg-light 70%);
+  background-size: 200% 100%;
+  animation: reels-shimmer 1.4s linear infinite;
+
+  @include media-lg-max {
+    max-width: none;
+  }
+}
+
+.reels__more {
+  display: grid;
+  place-items: center;
+  height: 64px;
+}
+
+.reels__spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid $color-border;
+  border-top-color: $color-text-primary;
+  border-radius: 50%;
+  animation: reels-spin 0.8s linear infinite;
+}
+
+@keyframes reels-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes reels-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reels__skeleton,
+  .reels__spinner {
+    animation: none;
+  }
+
+  .reels__scroller {
+    scroll-behavior: auto;
+  }
+}
+
+.reel__music {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// Inside .reel__more-panel — plain text over the video, same as .reel__caption.
+.reel__credit {
+  margin: 0;
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  user-select: text;
+}
+
+// ── Short screens (phones held sideways, small laptops' split windows) ────
+// Five stacked actions do not fit in ~260px, so the rail wraps into a
+// second column.
+@media (max-height: 520px) {
+  .reel__rail {
+    flex-wrap: wrap;
+    align-content: flex-end;
+    justify-content: flex-end;
+    width: auto;
+    max-height: calc(100% - 120px);
+    gap: 2px 6px;
+  }
+
+  .reel__action {
+    min-width: 32px;
+    min-height: 32px;
+
+    i {
+      font-size: 1.1rem;
+    }
+  }
+}

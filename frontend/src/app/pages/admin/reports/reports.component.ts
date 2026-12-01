@@ -10,7 +10,7 @@ import { SearchableSelectComponent, SelectOption } from '../../../shared/compone
 import { REPORT_REASON_OPTIONS } from '../../../shared/constants/report-reasons';
 import { Report, ReportReason, ReportStatus, ReportTargetType } from '../../../core/models';
 
-const TARGET_TYPES: ReportTargetType[] = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT'];
+const TARGET_TYPES: ReportTargetType[] = ['USER', 'POST', 'BUSINESS', 'JOB', 'COMMUNITY', 'EVENT', 'REEL', 'REEL_COMMENT', 'CHAT_MESSAGE', 'COMMUNITY_CHAT_MESSAGE'];
 
 // Only entity types with an admin-side detail route can be linked — these
 // are the admin console's own pages (which an ADMIN account can actually
@@ -21,6 +21,7 @@ const TARGET_TYPES: ReportTargetType[] = ['USER', 'POST', 'BUSINESS', 'JOB', 'CO
 const VIEW_ROUTE: Partial<Record<ReportTargetType, string>> = {
   EVENT: '/admin/events',
   COMMUNITY: '/admin/community',
+  REEL: '/admin/reels',
 };
 
 const TARGET_ICON: Record<ReportTargetType, string> = {
@@ -30,6 +31,10 @@ const TARGET_ICON: Record<ReportTargetType, string> = {
   JOB: 'bi-briefcase-fill',
   COMMUNITY: 'bi-people-fill',
   EVENT: 'bi-calendar-event-fill',
+  REEL: 'bi-camera-reels-fill',
+  REEL_COMMENT: 'bi-chat-dots-fill',
+  CHAT_MESSAGE: 'bi-chat-left-text-fill',
+  COMMUNITY_CHAT_MESSAGE: 'bi-chat-square-text-fill',
 };
 
 @Component({
@@ -151,6 +156,11 @@ export class AdminReportsComponent implements OnInit, OnDestroy {
   viewTarget(report: Report): void {
     const base = this.viewRoute(report);
     if (!base) return;
+    // Reels open directly to this reel's own card with its reports drawer.
+    if (report.targetType === 'REEL') {
+      this.router.navigate([base], { queryParams: { reel: report.targetId, reports: 1 } });
+      return;
+    }
     this.router.navigate([base, report.targetId]);
   }
 

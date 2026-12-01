@@ -41,6 +41,16 @@ class ProfileRepositoryImpl implements ProfileRepository {
       });
 
   @override
+  Future<void> setChatAllowed(bool value) => guardApi(() async {
+        await _dio.put<Object?>('/users/chat-settings', data: {'chatAllowed': value});
+      });
+
+  @override
+  Future<void> setShowPresence(bool value) => guardApi(() async {
+        await _dio.put<Object?>('/users/chat-settings', data: {'showPresence': value});
+      });
+
+  @override
   Future<Paged<Post>> savedPosts({int page = 1}) => guardApi(() async {
         final res = await _dio.get<Object?>('/posts/saved', queryParameters: {'page': page, 'limit': 10});
         return parsePaged(res.data, PostDto.fromJson).map((d) => d.toEntity());
@@ -129,6 +139,8 @@ UserProfile parseProfile(Map<String, dynamic> j) {
     website: _s(j['website']),
     linkedinUrl: _s(j['linkedinUrl']),
     isTrusted: j['isTrusted'] == true,
+    chatAllowed: j['chatAllowed'] != false,
+    showPresence: j['showPresence'] != false,
     profileCompletion: completion is num ? completion.toInt().clamp(0, 100) : 0,
     communityCount: communities is List<dynamic> ? communities.length : 0,
     createdAt: parseServerDate(_s(j['createdAt'])),

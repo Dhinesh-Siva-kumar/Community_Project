@@ -1,0 +1,295 @@
+<section class="reels" [attr.aria-label]="'nav.reels' | translate">
+  <!-- Tabs + shortcuts float over the video -->
+  <header class="reels__bar">
+    <div class="reels__tabs" role="tablist">
+      @for (t of tabs; track t.id) {
+        <button
+          type="button"
+          role="tab"
+          class="reels__tab"
+          [class.reels__tab--active]="tab() === t.id"
+          [attr.aria-selected]="tab() === t.id"
+          (click)="selectTab(t.id)"
+        >
+          {{ t.label | translate }}
+        </button>
+      }
+    </div>
+    <div class="reels__bar-actions">
+      <a class="reels__icon-btn" [routerLink]="base + '/explore'" [attr.aria-label]="'user.reels.explore.title' | translate">
+        <i class="bi bi-search" aria-hidden="true"></i>
+      </a>
+      @if (config()?.uploadsEnabled) {
+        <a class="reels__icon-btn reels__icon-btn--primary" [routerLink]="base + '/create'" [attr.aria-label]="'user.reels.create.title' | translate">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        </a>
+      }
+    </div>
+  </header>
+
+  <div class="reels__upload-banner">
+    <app-reel-upload-banner />
+  </div>
+
+  @if (!online()) {
+    <div class="reels__offline" role="status">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      {{ 'user.reels.state.offline' | translate }}
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="reels__state" role="status" aria-live="polite">
+      <div class="reels__skeleton" aria-hidden="true"></div>
+      <span class="visually-hidden">{{ 'common.loading' | translate }}</span>
+    </div>
+  } @else if (loadFailed()) {
+    <div class="reels__state">
+      <i class="bi bi-exclamation-triangle reels__state-icon" aria-hidden="true"></i>
+      <h2 class="reels__state-title">{{ 'user.reels.state.errorTitle' | translate }}</h2>
+      <p class="reels__state-text">{{ 'user.reels.state.errorText' | translate }}</p>
+      <button type="button" class="reels__cta" (click)="reload()">{{ 'user.reels.state.retry' | translate }}</button>
+    </div>
+  } @else if (!reels().length) {
+    <div class="reels__state">
+      <i class="bi bi-camera-reels reels__state-icon" aria-hidden="true"></i>
+      <h2 class="reels__state-title">{{ 'user.reels.state.emptyTitle' | translate }}</h2>
+      <p class="reels__state-text">{{ 'user.reels.state.emptyText' | translate }}</p>
+      @if (config()?.uploadsEnabled) {
+        <a class="reels__cta" [routerLink]="base + '/create'">{{ 'user.reels.create.title' | translate }}</a>
+      }
+    </div>
+  } @else {
+    <div class="reels__scroller" #scroller>
+      @for (reel of reels(); track reel.id; let i = $index) {
+        <article class="reel" #slide [attr.data-index]="i" [attr.aria-label]="displayName(reel)">
+          <div class="reel__stage" (click)="onStageTap(reel)">
+            <div class="reel__progress" aria-hidden="true"><span [style.width.%]="i === activeIndex() ? progress() : 0"></span></div>
+            @if (fitMode(reel) === 'contain' && reel.coverUrl) {
+              <img class="reel__backdrop" [src]="reel.coverUrl | imageUrl" alt="" aria-hidden="true" />
+            }
+            @if (shouldLoad(i) && reel.videoUrl && !playbackErrors().has(reel.id)) {
+              <video
+                class="reel__video"
+                [class.reel__video--contain]="fitMode(reel) === 'contain'"
+                [attr.data-reel]="reel.id"
+                [src]="reel.videoUrl | imageUrl"
+                [poster]="(reel.coverUrl | imageUrl) || ''"
+                [muted]="muted()"
+                [style.object-position]="fitMode(reel) === 'cover' ? reel.coverFocusX + '% ' + reel.coverFocusY + '%' : null"
+                playsinline
+                [attr.preload]="i === activeIndex() ? 'auto' : 'metadata'"
+                (timeupdate)="onTimeUpdate(reel, $event)"
+                (ended)="onEnded(reel, $event)"
+                (error)="onVideoError(reel)"
+              ></video>
+            } @else if (reel.coverUrl) {
+              <img
+                class="reel__video reel__video--cover"
+                [class.reel__video--contain]="fitMode(reel) === 'contain'"
+                [src]="reel.coverUrl | imageUrl"
+                [style.object-position]="fitMode(reel) === 'cover' ? reel.coverFocusX + '% ' + reel.coverFocusY + '%' : null"
+                alt=""
+              />
+            }
+
+            @if (playbackErrors().has(reel.id)) {
+              <div class="reel__error">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                <p>{{ 'user.reels.state.playbackError' | translate }}</p>
+                <button type="button" class="reels__cta reels__cta--small" (click)="retryPlayback(reel, $event)">
+                  {{ 'user.reels.state.retry' | translate }}
+                </button>
+              </div>
+            } @else if (i === activeIndex() && paused()) {
+              <span class="reel__play" aria-hidden="true"><i class="bi bi-play-fill"></i></span>
+            }
+
+            @if (showHeart() === reel.id) {
+              <i class="bi bi-heart-fill reel__heart" aria-hidden="true"></i>
+            }
+          </div>
+
+          <button
+            type="button"
+            class="reel__mute"
+            (click)="toggleMute($event)"
+            [attr.aria-label]="(muted() ? 'user.reels.action.unmute' : 'user.reels.action.mute') | translate"
+            [attr.aria-pressed]="!muted()"
+          >
+            <i class="bi" [class.bi-volume-mute-fill]="muted()" [class.bi-volume-up-fill]="!muted()" aria-hidden="true"></i>
+          </button>
+
+          <!-- Creator on its own line, caption below it; everything else is behind "more info" -->
+          <div class="reel__info">
+            <div class="reel__summary">
+              <div class="reel__profile-row">
+                <a class="reel__creator" [routerLink]="['/profile', reel.user.id]" (click)="$event.stopPropagation()">
+                  @if (reel.user.avatar) {
+                    <img class="reel__avatar" [src]="reel.user.avatar | imageUrl" alt="" />
+                  } @else {
+                    <span class="reel__avatar reel__avatar--initial" aria-hidden="true">{{ initial(reel) }}</span>
+                  }
+                  <span class="reel__name">{{ displayName(reel) }}</span>
+                  @if (reel.user.isTrusted) {
+                    <i class="bi bi-patch-check-fill reel__trusted" [attr.aria-label]="'user.reels.trusted' | translate"></i>
+                  }
+                </a>
+
+                @if (!reel.isOwner && !reel.user.isAdmin && reel.user.followStatus !== 'ACCEPTED') {
+                  <button type="button" class="reel__follow"
+                          [class.reel__follow--pending]="reel.user.followStatus === 'PENDING'"
+                          [disabled]="busy().has('follow:' + reel.user.id)"
+                          (click)="toggleFollow(reel, $event)">
+                    {{ (reel.user.followStatus === 'PENDING' ? 'profile.public.follow.requested' : 'profile.public.follow.follow') | translate }}
+                  </button>
+                }
+
+                @if (reel.status !== 'APPROVED' || reel.visibility === 'PRIVATE') {
+                  <span class="reel__badge">
+                    {{ (reel.status !== 'APPROVED' ? 'user.reels.status.' + reel.status : 'user.reels.visibility.PRIVATE') | translate }}
+                  </span>
+                }
+              </div>
+
+              @if (reel.caption || hasMoreInfo(reel)) {
+                <button
+                  type="button"
+                  class="reel__caption-row"
+                  (click)="toggleMoreInfo(reel, $event)"
+                  [attr.aria-expanded]="moreInfoFor() === reel.id"
+                  [attr.aria-label]="'user.reels.action.moreInfo' | translate"
+                >
+                  @if (reel.caption) {
+                    <span class="reel__caption-line">{{ reel.caption }}</span>
+                  }
+                </button>
+              }
+            </div>
+
+            @if (moreInfoFor() === reel.id) {
+              <div class="reel__more-panel" (click)="$event.stopPropagation()">
+                @if (reel.caption) {
+                  <p class="reel__caption">{{ reel.caption }}</p>
+                }
+
+                @if (reel.music; as music) {
+                  <p class="reel__music"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> {{ music.title }} · {{ music.artist }}</p>
+                  @if (music.credit) {
+                    <p class="reel__credit">{{ music.credit }}</p>
+                  }
+                }
+
+                @if (reel.hashtags.length) {
+                  <div class="reel__tags">
+                    @for (tag of reel.hashtags; track tag) {
+                      <a class="reel__tag" [routerLink]="base + '/explore'" [queryParams]="{ hashtag: tag }">#{{ tag }}</a>
+                    }
+                  </div>
+                }
+
+                @if (reel.category || reel.location) {
+                  <div class="reel__meta">
+                    @if (reel.category) {
+                      <a class="reel__chip" [routerLink]="base + '/explore'" [queryParams]="{ categoryId: reel.category.id }">
+                        <i class="bi bi-grid" aria-hidden="true"></i> {{ reel.category.name }}
+                      </a>
+                    }
+                    @if (reel.location) {
+                      <span class="reel__chip"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ reel.location }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Action rail -->
+          <div class="reel__rail">
+            <button
+              type="button"
+              class="reel__action"
+              [class.reel__action--liked]="reel.isLiked"
+              (click)="toggleLike(reel, $event)"
+              [attr.aria-pressed]="reel.isLiked"
+              [attr.aria-label]="(reel.isLiked ? 'user.reels.action.unlike' : 'user.reels.action.like') | translate"
+            >
+              <i class="bi" [class.bi-heart-fill]="reel.isLiked" [class.bi-heart]="!reel.isLiked" aria-hidden="true"></i>
+              <span>{{ compact(reel.counts.likes) }}</span>
+            </button>
+            <button type="button" class="reel__action" (click)="openComments(reel, $event)" [attr.aria-label]="'user.reels.action.comments' | translate">
+              <i class="bi bi-chat-dots" aria-hidden="true"></i>
+              <span>{{ compact(reel.counts.comments) }}</span>
+            </button>
+            <button
+              type="button"
+              class="reel__action"
+              [class.reel__action--saved]="reel.isSaved"
+              (click)="toggleSave(reel, $event)"
+              [attr.aria-pressed]="reel.isSaved"
+              [attr.aria-label]="(reel.isSaved ? 'user.reels.action.unsave' : 'user.reels.action.save') | translate"
+            >
+              <i class="bi" [class.bi-bookmark-fill]="reel.isSaved" [class.bi-bookmark]="!reel.isSaved" aria-hidden="true"></i>
+              <span>{{ 'user.reels.action.saveShort' | translate }}</span>
+            </button>
+            @if (reel.status === 'APPROVED' && reel.visibility === 'PUBLIC') {
+              <button type="button" class="reel__action" (click)="openShare(reel, $event)" [attr.aria-label]="'user.reels.action.share' | translate">
+                <i class="bi bi-send" aria-hidden="true"></i>
+                <span>{{ compact(reel.counts.shares) }}</span>
+              </button>
+            }
+            @if (!reel.isOwner) {
+              <button type="button" class="reel__action" (click)="openReport(reel, $event)" [attr.aria-label]="'user.reels.action.report' | translate">
+                <i class="bi bi-flag" aria-hidden="true"></i>
+                <span>{{ 'user.reels.action.reportShort' | translate }}</span>
+              </button>
+            }
+          </div>
+        </article>
+      }
+
+      @if (loadingMore()) {
+        <div class="reels__more" role="status"><span class="reels__spinner" aria-hidden="true"></span></div>
+      }
+    </div>
+
+    <!-- Desktop: step between reels without a scroll wheel -->
+    <div class="reels__nav" aria-hidden="false">
+      <button type="button" class="reels__icon-btn" (click)="scrollTo(activeIndex() - 1)" [disabled]="activeIndex() === 0" [attr.aria-label]="'user.reels.action.previous' | translate">
+        <i class="bi bi-chevron-up" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="reels__icon-btn" (click)="scrollTo(activeIndex() + 1)" [disabled]="activeIndex() >= reels().length - 1" [attr.aria-label]="'user.reels.action.next' | translate">
+        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+</section>
+
+<app-reel-comments
+  [reel]="commentsFor()"
+  (closed)="commentsFor.set(null)"
+  (countChange)="onCommentCount($event)"
+/>
+
+<app-share-modal
+  [open]="!!shareFor()"
+  [heading]="'user.reels.share.heading' | translate"
+  [subheading]="'user.reels.share.subheading' | translate"
+  [url]="shareUrl()"
+  [previewText]="shareFor() ? shareText(shareFor()!) : null"
+  [previewImage]="shareFor()?.coverUrl ?? null"
+  [shareText]="shareFor() ? shareText(shareFor()!) : null"
+  [chatReelId]="shareFor()?.id ?? null"
+  (shared)="onShared($event)"
+  (closed)="shareFor.set(null)"
+/>
+
+<app-report-modal
+  #reportModal
+  [open]="!!reportFor()"
+  [heading]="'user.reels.report.heading' | translate"
+  [subheading]="'user.reels.report.subheading' | translate"
+  [submitting]="reportSubmitting()"
+  (closed)="reportFor.set(null)"
+  (submit)="submitReport($event, reportModal)"
+/>

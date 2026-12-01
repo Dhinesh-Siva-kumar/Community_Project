@@ -88,7 +88,13 @@
   &__label { font-size: $font-size-xs; color: $color-text-muted; font-weight: $font-weight-medium; margin-top: 1px; }
 
   @include media-md-max { &__value { font-size: $font-size-xl; } }
-  @include media-sm-max { &__value { font-size: 1.5rem; } }
+  @include media-sm-max {
+    padding: $spacing-sm $spacing-md;
+    gap: $spacing-sm;
+    min-height: 0;
+    &__icon { width: 36px; height: 36px; font-size: 1rem; }
+    &__value { font-size: 1.5rem; }
+  }
 }
 
 // ── PAGE HEADER ───────────────────────────────────────────────────
@@ -336,6 +342,8 @@
     &::placeholder { color: $color-stone-400; }
     &:focus { border-color: $color-primary; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); background: $color-bg-card; }
     &::-webkit-search-cancel-button { display: none; }
+
+    @include media-sm-max { height: 36px; padding: 0 32px; }
   }
 
   &__clear {
@@ -603,7 +611,34 @@
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: $spacing-lg;
   margin-bottom: $spacing-lg;
-  @include media-sm-max { grid-template-columns: 1fr; }
+  @include media-sm-max { grid-template-columns: 1fr; gap: $spacing-sm; margin-bottom: $spacing-md; }
+}
+
+@include media-sm-max {
+  .ev-card__media { height: 150px; }
+  .ev-card__body { padding: $spacing-sm $spacing-md $spacing-md; gap: 6px; }
+
+  // [search][Advanced Filters] stays the first line (overrides the
+  // media-md-max 100%-width search rule above, which also applies in
+  // this narrower range); quick-status pills/view toggle wrap below.
+  // DOM order itself stays search → pills → view toggle → Advanced
+  // Filters → Clear All on desktop/tablet — `order` only applies here.
+  // A floor (not 0) so the row wraps once it's genuinely too narrow,
+  // instead of squeezing the input to an illegible sliver.
+  .jb-filter-row--top > .jb-search-wrap { min-width: 140px; flex: 1 1 140px; }
+  .jb-filter-row--top > .jb-quickstatus { order: 3; }
+  .jb-filter-row--top > .um-view-toggle { order: 4; }
+  .jb-filter-row--top > .jb-clear-all-btn { order: 2; }
+  .jb-advanced-toggle {
+    order: 1;
+    position: relative;
+    padding: 0 $spacing-sm;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    &__label { display: none; }
+  }
+  .jb-advanced-count { position: absolute; top: -4px; right: -4px; }
 }
 
 // ── Event / Activity Card ───────────────────────────────────────────────────

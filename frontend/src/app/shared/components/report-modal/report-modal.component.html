@@ -33,7 +33,8 @@
       @if (selectedReason() === 'OTHER') {
         <textarea class="rp-details" rows="3" maxlength="500"
           [value]="details()" (input)="details.set($any($event.target).value)"
-          [placeholder]="'shared.report.detailsPlaceholder' | translate"></textarea>
+          [placeholder]="'shared.report.detailsPlaceholder' | translate" aria-required="true"></textarea>
+        <small class="rp-details-hint">{{ 'shared.report.detailsRequired' | translate }}</small>
       }
     </div>
 
@@ -41,7 +42,7 @@
       <button type="button" class="au-btn rp-btn-cancel au-btn--ghost" (click)="requestClose()" [disabled]="submitting">
         {{ 'common.cancel' | translate }}
       </button>
-      <button type="button" class="au-btn rp-btn-submit au-btn--danger" (click)="onSubmit()" [disabled]="submitting || !selectedReason()">
+      <button type="button" class="au-btn rp-btn-submit au-btn--danger" (click)="onSubmit()" [disabled]="submitting || !canSubmit()">
         @if (submitting) {
           <span class="spinner-border spinner-border-sm"></span>
           {{ 'shared.report.submitting' | translate }}

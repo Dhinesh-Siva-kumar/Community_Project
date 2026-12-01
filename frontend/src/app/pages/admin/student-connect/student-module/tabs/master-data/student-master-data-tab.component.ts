@@ -1,6 +1,6 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AdminStudentService } from '../../../../../../core/services/admin-student.service';
 import { MasterDataService } from '../../../../../../core/services/master-data.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -41,6 +41,7 @@ export class StudentMasterDataTabComponent implements OnInit, OnDestroy {
   private adminStudentService = inject(AdminStudentService);
   private masterDataService = inject(MasterDataService);
   private toast = inject(ToastService);
+  private translate = inject(TranslateService);
 
   section = signal<Section>('universities');
   readonly pageSize = 20;
@@ -79,6 +80,10 @@ export class StudentMasterDataTabComponent implements OnInit, OnDestroy {
   linkCourseOptions = signal<SelectOption[]>([]);
   linkCourseId = signal<number | null>(null);
   linkLevel = signal<StudyLevel | ''>('');
+  studyLevelOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.translate.instant('admin.students.masterData.anyLevel') },
+    ...this.studyLevels.map((lv) => ({ value: lv, label: lv })),
+  ]);
 
   // ── Shared ──
   saving = signal(false);

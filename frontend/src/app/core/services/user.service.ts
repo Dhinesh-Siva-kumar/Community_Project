@@ -5,7 +5,15 @@ import { ApiService } from './api.service';
 import {
   User, UserDetail, UserListResponse, AuditLog, AuditLogResponse,
   NotificationType, PaginatedResponse, DashboardStats, ChartData, BlockedMember,
+  MemberPreview, MemberSuggestion, MemberProfile, ProfileCommunity, ProfileActivity,
+  FollowListItem,
 } from '../models';
+
+export interface FollowActionResult {
+  followStatus: 'NONE' | 'PENDING' | 'ACCEPTED';
+  followers: number;
+  following: number;
+}
 import { FORM_DATA_FIELD_NAMES } from '../constants/upload.constants';
 
 export interface AdminCreateUserPayload {
@@ -15,14 +23,16 @@ export interface AdminCreateUserPayload {
   phoneNo?:    string;
   password:    string;
   countryId?:  number;
+  // Only honored by the backend when the caller is SUPER_ADMIN; omit/undefined -> USER.
+  role?:       'USER' | 'ADMIN' | 'SUPER_ADMIN';
 }
 
 export interface UserFilterParams {
   page?:    number;
   limit?:   number;
   search?:  string;
-  role?:    'ADMIN' | 'USER' | '';
-  status?:  'active' | 'blocked' | 'trusted' | '';
+  role?:    'ADMIN' | 'USER' | 'SUPER_ADMIN' | '';
+  status?:  'active' | 'blocked' | 'deactivated' | 'trusted' | '';
   joined?:  'today' | '7d' | '30d' | '90d' | '';
   country?: string;
   sortBy?:  'name' | 'email' | 'joined' | 'role';
@@ -33,7 +43,7 @@ export interface BroadcastPayload {
   type:      NotificationType;
   message:   string;
   recipient: 'all' | 'role' | 'user';
-  role?:     'ADMIN' | 'USER';
+  role?:     'ADMIN' | 'USER' | 'SUPER_ADMIN';
   userId?:   string;
 }
 
@@ -52,6 +62,14 @@ export class UserService {
      }
      return this.api.put<User>('/users/profile', data);
    }
+
+  setChatAllowed(chatAllowed: boolean): Observable<{ chatAllowed: boolean; showPresence: boolean }> {
+    return this.api.put<{ chatAllowed: boolean; showPresence: boolean }>('/users/chat-settings', { chatAllowed });
+  }
+
+  setShowPresence(showPresence: boolean): Observable<{ chatAllowed: boolean; showPresence: boolean }> {
+    return this.api.put<{ chatAllowed: boolean; showPresence: boolean }>('/users/chat-settings', { showPresence });
+  }
 
   getDashboardStats(): Observable<DashboardStats> {
     return this.api.get<DashboardStats>('/users/dashboard');
@@ -90,6 +108,30 @@ export class UserService {
     return this.api.delete<{ success: boolean; message: string }>('/users/me', { confirm: 'DELETE' });
   }
 
+  /** Active members matching `search` (name or username); excludes you, admins and blocked pairs. */
+  searchMembers(search: string, page = 1, limit = 12): Observable<PaginatedResponse<MemberPreview>> {
+    return this.api.get<PaginatedResponse<MemberPreview>>('/users/members', { search, page, limit });
+  }
+
+  /** People you share communities with and have not messaged yet. `offset` pages through them. */
+  getMemberSuggestions(limit = 8, offset = 0): Observable<MemberSuggestion[]> {
+    return this.api.get<MemberSuggestion[]>('/users/members/suggestions', { limit, offset });
+  }
+
+  /** Public profile of any member (404 when missing, inactive or blocked in either direction). */
+  getMemberProfile(userId: string): Observable<MemberProfile> {
+    return this.api.get<MemberProfile>(`/users/members/${userId}`);
+  }
+
+  getMemberCommunities(userId: string, page = 1, limit = 12): Observable<PaginatedResponse<ProfileCommunity>> {
+    return this.api.get<PaginatedResponse<ProfileCommunity>>(`/users/members/${userId}/communities`, { page, limit });
+  }
+
+  getMemberActivity(userId: string, page = 1, limit = 15): Observable<{ data: ProfileActivity[]; page: number; limit: number; hasMore: boolean }> {
+    return this.api.get<{ data: ProfileActivity[]; page: number; limit: number; hasMore: boolean }>(
+      `/users/members/${userId}/activity`, { page, limit });
+  }
+
   getBlockedMembers(): Observable<BlockedMember[]> {
     return this.api.get<BlockedMember[]>('/users/blocks');
   }
@@ -102,12 +144,56 @@ export class UserService {
     return this.api.delete<{ success: boolean }>(`/users/blocks/${userId}`);
   }
 
+  // ── Follows ────────────────────────────────────────────────────────────────
+  followMember(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/members/${userId}/follow`, {});
+  }
+
+  /** Also cancels my own pending request to this user — same action, same direction. */
+  unfollowMember(userId: string): Observable<FollowActionResult> {
+    return this.api.delete<FollowActionResult>(`/users/members/${userId}/follow`);
+  }
+
+  /** Owner removes someone who follows them — the opposite direction from unfollowMember. */
+  removeFollower(userId: string): Observable<{ success: boolean }> {
+    return this.api.delete<{ success: boolean }>(`/users/followers/${userId}`);
+  }
+
+  getFollowers(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/followers`, { page, limit, search });
+  }
+
+  getFollowing(userId: string, page = 1, limit = 20, search?: string): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>(`/users/members/${userId}/following`, { page, limit, search });
+  }
+
+  getFollowRequests(page = 1, limit = 20): Observable<PaginatedResponse<FollowListItem>> {
+    return this.api.get<PaginatedResponse<FollowListItem>>('/users/follow-requests', { page, limit });
+  }
+
+  acceptFollowRequest(userId: string): Observable<FollowActionResult> {
+    return this.api.post<FollowActionResult>(`/users/follow-requests/${userId}/accept`, {});
+  }
+
+  rejectFollowRequest(userId: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>(`/users/follow-requests/${userId}/reject`, {});
+  }
+
+  setPrivateAccount(isPrivate: boolean): Observable<{ isPrivate: boolean }> {
+    return this.api.put<{ isPrivate: boolean }>('/users/privacy', { isPrivate });
+  }
+
   softDeleteUser(id: string): Observable<{ success: boolean; message: string }> {
     return this.api.delete<{ success: boolean; message: string }>(`/users/${id}`);
   }
 
   adminResetPassword(id: string, newPassword: string): Observable<{ success: boolean }> {
     return this.api.post<{ success: boolean }>(`/users/${id}/reset-password`, { newPassword });
+  }
+
+  // Super-admin only — the backend rejects this for any other caller.
+  changeUserRole(id: string, role: 'USER' | 'ADMIN'): Observable<Partial<User>> {
+    return this.api.put<Partial<User>>(`/users/${id}/role`, { role });
   }
 
   // ── Admin — block / trust ─────────────────────────────────────────────────
@@ -128,7 +214,7 @@ export class UserService {
   }
 
   // ── Admin — audit & notifications ────────────────────────────────────────
-  getAuditLogs(params?: { page?: number; limit?: number; action?: string; userId?: string }): Observable<AuditLogResponse> {
+  getAuditLogs(params?: { page?: number; limit?: number; action?: string; userId?: string; scope?: 'all' | 'admin' }): Observable<AuditLogResponse> {
     return this.api.get<AuditLogResponse>('/users/audit-logs', params ?? {});
   }
 
@@ -136,23 +222,10 @@ export class UserService {
     return this.api.post<{ success: boolean; sent: number }>('/users/broadcast', payload);
   }
 
-  // ── Admin — export ────────────────────────────────────────────────────────
-  // Overall export: every user in the system, ignoring any active list
-  // filters. The listing endpoint caps `limit` at 100 per request, so this
-  // pages through everything and stitches the results back together.
-  private static readonly EXPORT_PAGE_SIZE = 100;
-
-  exportAllUsers(): Observable<User[]> {
-    return this.getUsers({ page: 1, limit: UserService.EXPORT_PAGE_SIZE }).pipe(
-      switchMap((first) => {
-        if (first.totalPages <= 1) return of(first.data);
-        const remainingPages = Array.from({ length: first.totalPages - 1 }, (_, i) =>
-          this.getUsers({ page: i + 2, limit: UserService.EXPORT_PAGE_SIZE }),
-        );
-        return forkJoin(remainingPages).pipe(
-          map((pages) => [...first.data, ...pages.flatMap((p) => p.data)]),
-        );
-      }),
-    );
+  // ── Super Admin — export ─────────────────────────────────────────────────
+  // Built and audited by the server (GET /users/export, Super Admin only);
+  // every user in the system, ignoring the table's current filters.
+  exportUsersCsv(): Observable<string> {
+    return this.api.getText('/users/export');
   }
 }

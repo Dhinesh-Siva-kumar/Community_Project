@@ -19,6 +19,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(440px, calc(100vw - 32px));
+  max-height: 92dvh;
   background: $color-bg-card;
   border-radius: $radius-xl;
   z-index: $z-modal;
@@ -79,7 +80,7 @@
   &:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
-.au-body.rp-modal-body { padding: 20px 24px 4px; }
+.au-body.rp-modal-body { padding: 20px 24px 4px; overflow-y: auto; min-height: 0; }
 
 .rp-reasons { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 
@@ -131,3 +132,15 @@
   box-shadow: 0 4px 14px rgba(220, 38, 38, 0.28);
   &:not(:disabled):hover { background: #b91c1c; border-color: #b91c1c; box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35); }
 }
+
+// ── Compact mobile chrome — less dead padding and smaller decorative
+// cover-shapes so the popup doesn't read as a shrunk desktop dialog. ──
+@include media-sm-max {
+  .au-header.rp-modal-header { padding: $spacing-sm $spacing-md; }
+  .au-header__cover-shapes { transform: scale(0.55); transform-origin: top right; }
+  .au-header__icon.rp-modal-icon { width: 36px; height: 36px; font-size: 1rem; }
+  .au-body.rp-modal-body { padding: $spacing-sm $spacing-md 4px; }
+  .au-footer.rp-modal-footer { padding: $spacing-sm $spacing-md; }
+}
+
+.rp-details-hint { display: block; margin-top: 4px; font-size: 12px; opacity: 0.75; }

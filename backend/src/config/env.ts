@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/** A setting that may be left out; an empty `NAME=` line counts as left out. */
+const optionalText = z
+  .string()
+  .optional()
+  .transform((v) => v?.trim() || undefined);
+
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -49,6 +55,25 @@ const envSchema = z.object({
   // on the next redeploy/rebuild, since a relative path just recreates an
   // empty folder inside whatever fresh app directory gets deployed.
   UPLOADS_PATH: z.string().min(1).default('uploads'),
+
+  // Where uploaded files are kept: this machine's disk ('local') or Cloudflare R2 ('r2').
+  // The R2_* values are required for 'r2'; the migration script also reads them while the
+  // app still runs on 'local'. With 'r2', UPLOADS_PATH only locates the temporary work
+  // folder (tmp-uploads, next to it). Never point a development machine at production
+  // buckets: the clean-up jobs delete files its database does not know about.
+  STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),
+  R2_ACCOUNT_ID: optionalText,
+  R2_ACCESS_KEY_ID: optionalText,
+  R2_SECRET_ACCESS_KEY: optionalText,
+  R2_PUBLIC_BUCKET: optionalText,
+  R2_PRIVATE_BUCKET: optionalText,
+  // Custom domain attached to the public bucket, e.g. https://media.example.com
+  MEDIA_PUBLIC_URL: optionalText.refine((v) => !v || /^https?:\/\/[^/]+/.test(v), 'must be an http(s) URL'),
+  // Only for a non-default S3 endpoint (an R2 jurisdiction, or a local test server).
+  R2_ENDPOINT: optionalText,
+  // Optional: removes hidden/deleted files from Cloudflare's edge cache at once.
+  CLOUDFLARE_ZONE_ID: optionalText,
+  CLOUDFLARE_PURGE_TOKEN: optionalText,
 
   // Image uploads. IMAGE_MAX_UPLOAD_BYTES is the largest file multer will
   // ACCEPT — a DoS ceiling, not a UX limit: anything larger than
@@ -110,6 +135,42 @@ const envSchema = z.object({
   // process is the entire "hide manually if needed" mechanism — no rebuild,
   // no migration, the frontend reads it live via GET /api/student-connect/config.
   STUDENT_CONNECT_MODEL: z.enum(['CONTACT_SHARING', 'IN_APP_CHAT']).default('CONTACT_SHARING'),
+
+  // Mobile push (optional). Firebase service-account JSON, inline or base64;
+  // push is a silent no-op when unset.
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+
+  // Reels (short vertical videos). REELS_ENABLED is the feature flag: while it
+  // is not 'true' every /api/reels route answers 404 and the clients hide the
+  // section (they read GET /api/reels/config). REELS_PUBLISHING_ENABLED is the
+  // softer rollback switch: set it to 'false' to stop NEW uploads/publishing
+  // while already-published reels stay watchable.
+  REELS_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  REELS_PUBLISHING_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  // Largest source file accepted, and the longest reel after trimming. This
+  // caps the RAW upload before ffmpeg ever runs — ffmpeg's compressed output
+  // is never size-checked, so a generous ceiling here just gives higher-
+  // bitrate source clips room to be accepted before compression shrinks them.
+  REEL_MAX_UPLOAD_BYTES: z.coerce.number().default(400 * 1024 * 1024),
+  // Chat attachments other than photos (private storage, streamed to participants only).
+  CHAT_VIDEO_MAX_BYTES: z.coerce.number().default(50 * 1024 * 1024),
+  CHAT_FILE_MAX_BYTES: z.coerce.number().default(20 * 1024 * 1024),
+  // A chat video/document uploaded but never attached to a message is deleted after this many hours.
+  CHAT_ORPHAN_UPLOAD_HOURS: z.coerce.number().min(1).default(24),
+  REEL_MAX_DURATION_SEC: z.coerce.number().default(90),
+  // Uploads one member may start per rolling 24h (admins are exempt).
+  REEL_DAILY_UPLOAD_LIMIT: z.coerce.number().default(10),
+  // Reels are transcoded with ffmpeg, which must be installed on the server.
+  // Leave these as bare command names when ffmpeg is on PATH; otherwise give
+  // absolute paths. Without a working ffmpeg, uploads answer 503.
+  FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
+  FFPROBE_PATH: z.string().min(1).default('ffprobe'),
 });
 
 let env: z.infer<typeof envSchema>;

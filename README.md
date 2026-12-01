@@ -130,7 +130,11 @@ GOOGLE_CLIENT_ID=
 | `CORS_ORIGIN`           | no       | Allowed CORS origin (default `http://localhost:4200`)       |
 | `APP_URL`               | no       | Public backend URL                                          |
 | `FRONTEND_URL`          | no       | Frontend URL used in links/redirects                        |
-| `UPLOADS_PATH`          | no       | Directory for uploaded files (default `uploads`)            |
+| `UPLOADS_PATH`          | no       | Directory for uploaded files (default `uploads`). With R2 it still anchors the sibling `private-uploads/` and `tmp-uploads/` folders |
+| `STORAGE_DRIVER`        | no (local)| Where files are stored: `local` or `r2` (see [File Storage](#file-storage-local-disk-or-cloudflare-r2)) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | with `r2` | Cloudflare R2 credentials, the two buckets and the public bucket's custom domain (also needed by `npm run storage:migrate`) |
+| `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` | no | Purge Cloudflare's cache when a public file is deleted or hidden |
+| `R2_ENDPOINT`           | no       | Override the S3 endpoint (default `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`) |
 | `FRONTEND_DIST_PATH`    | no       | Path to the built Angular app (`ng build` output) for same-domain production deployment; skipped if it has no `index.html` |
 | `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL` | no | Email delivery; omit to fall back to an Ethereal test account (**development only** - in other environments email is not sent without SMTP) |
 | `DB_SSL_REJECT_UNAUTHORIZED` | no (true) | Production DB TLS certificate verification; set `false` only for a self-signed DB certificate |
@@ -250,6 +254,7 @@ The API will be available at: **http://localhost:3000/api**
 | `npm run build`            | Compile TypeScript to `dist/`                |
 | `npm test`                 | Security unit tests (Node test runner, no DB needed) |
 | `npm run test:integration` | DB-backed security tests; runs only against a database whose name ends in `_test` (default `tamilya_security_test`, migrated first with `DB_NAME=tamilya_security_test npm run migrate`) |
+| `npm run test:reels` | Reels end-to-end tests (real video through ffmpeg); same `_test` database rule; needs ffmpeg/ffprobe (set `FFMPEG_PATH` / `FFPROBE_PATH` if not on PATH) |
 | `npm run start`            | Run the compiled server (`dist/src/server.js`) |
 | `npm run migrate`          | Apply pending Knex migrations                |
 | `npm run migrate:rollback` | Roll back the last migration batch           |
@@ -326,6 +331,112 @@ Run these from the `backend/` directory:
 
 ---
 
+## File Storage (local disk or Cloudflare R2)
+
+`STORAGE_DRIVER` chooses where uploaded files live. The database stores the same values either way
+(`/uploads/...` paths and `chat-private/...` references), so switching needs no migration and no web or
+mobile release.
+
+| | `local` (default) | `r2` |
+|---|---|---|
+| Public files | `UPLOADS_PATH/` | public bucket; `/uploads/<key>` answers `302` to `MEDIA_PUBLIC_URL/<key>` |
+| Private files (chat videos and documents, unpublished reels, verification documents) | `private-uploads/` | private bucket; the API checks permission, then redirects to a signed link or streams the file |
+| Uploads | written in place | received by the API into `tmp-uploads/`, checked and processed, then sent to R2 |
+
+Object keys are the paths inside those two folders. Use **separate buckets for development and
+production**: the clean-up jobs delete files their database does not know about.
+
+### One-time Cloudflare setup
+
+1. Create a public and a private bucket (plus a second pair for development).
+2. Create an R2 API token with **Object Read & Write**, limited to those buckets (one token for
+   development, one for production).
+3. Public bucket only: connect a custom domain such as `media.example.com` and leave the `r2.dev` URL
+   disabled. Never give the private bucket a public domain.
+4. CORS policy on both buckets (replace the origin with the web app's):
+   ```json
+   [{ "AllowedOrigins": ["https://app.example.com"], "AllowedMethods": ["GET", "HEAD"],
+      "AllowedHeaders": ["Range"], "ExposeHeaders": ["Content-Length", "Content-Range", "Accept-Ranges"],
+      "MaxAgeSeconds": 3600 }]
+   ```
+   On development buckets use `"*"` as the origin if a web client runs on a different origin than the API
+   (Flutter web): the browser sends `Origin: null` after such a redirect.
+5. A *Modify response header* rule for the media domain:
+   - `X-Content-Type-Options: nosniff`
+   - `Content-Security-Policy: default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox`
+6. Optional but recommended: an API token with **Cache Purge** on the zone, as `CLOUDFLARE_PURGE_TOKEN`.
+   Without it a hidden or deleted file can stay in Cloudflare's cache until its cache time ends
+   (1 hour for reels, up to 30 days for other files).
+
+If nginx (not the backend) serves the web app and sends its own Content-Security-Policy, allow the media
+domain and `https://<account id>.r2.cloudflarestorage.com` in `img-src` and `media-src`.
+
+### Moving a running server to R2
+
+**First deploy of this change.** `backend/.env` and old files in `backend/uploads/` used to be tracked
+in git, so pulling the commit that untracks them removes them from the working tree. `scripts/deploy.sh`
+restores them, but take your own copy first. If `git status` shows local changes to those files, `git pull`
+refuses to run; do this instead:
+
+```bash
+mkdir -p ~/pre-r2 && cp -p backend/.env ~/pre-r2/ && cp -a backend/uploads ~/pre-r2/
+git checkout -- backend/.env backend/uploads     # discards the local edits that were just copied
+git pull origin main
+cp -p ~/pre-r2/.env backend/.env
+mkdir -p backend/uploads && cp -a ~/pre-r2/uploads/. backend/uploads/
+bash scripts/deploy.sh
+```
+
+Then, from `backend/`:
+
+1. Back up the database (`pg_dump`) and both upload folders. Check whether nginx serves `/uploads` from
+   disk: `sudo nginx -T | grep -n -B3 -A8 uploads`.
+2. Add the R2 settings to `.env`, keeping `STORAGE_DRIVER=local`. Rehearse against the development
+   buckets first.
+3. With the site still running, copy and check:
+   ```bash
+   npm run storage:migrate                      # dry run
+   npm run storage:migrate -- --confirm         # upload; repeatable, never touches local files
+   npm run storage:migrate -- --verify          # files uploaded meanwhile may show as missing
+   ```
+4. **Downtime starts:** `pm2 stop tamilya-backend`
+5. Final pass. `--prune` removes objects whose file has since been deleted or moved (for example a reel
+   hidden after the first copy). It treats the buckets as belonging to this app alone.
+   ```bash
+   npm run storage:migrate -- --confirm --prune
+   npm run storage:migrate -- --verify          # must exit cleanly
+   ```
+   `--verify` also lists database references whose file was already missing from disk; these do not fail
+   the check, because the migration cannot recover them.
+6. Set `STORAGE_DRIVER=r2`. If nginx served `/uploads` from disk, proxy that location to the backend.
+7. `pm2 restart tamilya-backend --update-env` and `sudo systemctl reload nginx`. **Downtime ends.**
+   The backend refuses to start unless it can list, write and delete in both buckets (it writes and removes
+   a tiny file under `_healthcheck/`).
+8. Test: avatar, post image and video (with seeking), chat photo, video and document, a reel from upload
+   to approval and hiding, a music track, a student verification document, a share link preview, and the
+   browser console for blocked content. On a development bucket, also confirm that a wrong key makes
+   uploads fail with `502 STORAGE_UNAVAILABLE`.
+
+### Rolling back
+
+The database needs no change. Stop the backend, copy the buckets back (using an
+[rclone](https://rclone.org/) remote, here `r2:`), set `STORAGE_DRIVER=local`, undo the nginx change and
+restart. Use `sync`, so files hidden or deleted since the switch stay that way, and preview it first:
+
+```bash
+rclone sync r2:<public-bucket>  <UPLOADS_PATH>    --backup-dir <folder-outside-both> --dry-run
+rclone sync r2:<private-bucket> <private-uploads> --backup-dir <another-folder>      --dry-run
+# then run both again without --dry-run
+cp -a tmp-uploads/private/reels/source/. private-uploads/reels/source/   # reels still waiting to be processed, if any
+```
+
+### Afterwards
+
+After a few stable weeks, archive the old folders off the server and delete them. R2 keeps no copy of a
+deleted object, so schedule an `rclone copy` of both buckets to another location.
+
+---
+
 ## Project Structure
 
 ```
@@ -334,13 +445,14 @@ Community_Project/
 │   ├── knexfile.ts             # Knex config (pg connection, migrations + seeds dirs)
 │   ├── migrations/             # Knex migration files
 │   ├── seeds/                  # Knex seed files (countries, interests, admin user)
-│   ├── uploads/                # Uploaded files (auto-created)
+│   ├── uploads/                # Public uploaded files with local storage (auto-created, not committed)
+│   ├── private-uploads/        # Private files with local storage (not committed)
 │   ├── src/
 │   │   ├── server.ts           # Process entry (HTTP + Socket.IO)
 │   │   ├── app.ts              # Express app: middleware + router mounting + error handler
 │   │   ├── config/             # env.ts (Zod-validated), db.ts (Knex), multer.ts
 │   │   ├── middleware/         # authenticate, authorize, rateLimiter, errorHandler
-│   │   ├── services/           # email, otp, token, openai, whatsapp, notifications, audit
+│   │   ├── services/           # email, otp, token, openai, whatsapp, notifications, audit, storage/ (local or R2)
 │   │   ├── common/             # shared DTO helpers
 │   │   ├── types/              # ambient types (e.g. express.d.ts)
 │   │   └── modules/            # feature modules (router/controller/service/dto each)

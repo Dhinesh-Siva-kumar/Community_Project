@@ -72,6 +72,24 @@
   .info-card-body {
     padding: $spacing-lg;
   }
+
+  @include media-sm-max {
+    margin-bottom: $spacing-md;
+
+    .info-card-header {
+      padding: $spacing-sm $spacing-md;
+
+      .card-title-row .title-icon {
+        width: 28px;
+        height: 28px;
+        font-size: 0.85rem;
+      }
+    }
+
+    .info-card-body {
+      padding: $spacing-md;
+    }
+  }
 }
 
 // ── Action buttons ─────────────────────────────────────────

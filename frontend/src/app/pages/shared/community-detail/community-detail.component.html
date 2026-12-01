@@ -9,8 +9,8 @@
       <div class="skel-hero-body">
         <div class="skel-avatar skel-shimmer"></div>
         <div class="skel-hero-text">
-          <div class="skel-line skel-shimmer mb-2" style="width:220px; height:22px;"></div>
-          <div class="skel-line skel-shimmer mb-2" style="width:340px; height:14px;"></div>
+          <div class="skel-line skel-shimmer mb-2" style="max-width:220px; width:100%; height:22px;"></div>
+          <div class="skel-line skel-shimmer mb-2" style="max-width:340px; width:100%; height:14px;"></div>
           <div class="d-flex gap-2">
             <div class="skel-line skel-shimmer" style="width:90px; height:24px; border-radius:20px;"></div>
             <div class="skel-line skel-shimmer" style="width:80px; height:24px; border-radius:20px;"></div>
@@ -420,6 +420,17 @@
           }
         </button>
 
+        @if (showChatTab()) {
+          <button class="cd-tab-btn cd-tab-btn--chat" role="tab" [class.cd-tab-btn--active]="displayTab() === 'chat'"
+            (click)="setTab('chat')" [attr.aria-selected]="displayTab() === 'chat'">
+            <i class="bi bi-chat-square-text-fill"></i>
+            <span class="cd-tab-label">{{ 'communityChat.tab' | translate }}</span>
+            @if (chatUnread() > 0 && !chatState()?.muted) {
+              <span class="cd-tab-badge cd-tab-badge--posts" [attr.aria-label]="chatUnread() + ' unread'">{{ chatUnread() > 99 ? '99+' : chatUnread() }}</span>
+            }
+          </button>
+        }
+
         @if (showHelpTab()) {
           <button class="cd-tab-btn cd-tab-btn--help" role="tab" [class.cd-tab-btn--active]="displayTab() === 'help'"
             (click)="setTab('help')" [attr.aria-selected]="displayTab() === 'help'">
@@ -589,16 +600,39 @@
         <!-- Textarea -->
         <div class="cd-compose-body">
           <textarea
+            #postBox
             class="cd-compose-textarea"
             formControlName="content"
             rows="3"
+            spellcheck="true"
             [attr.maxlength]="postContentMaxLength"
             [placeholder]="'shared.communityDetail.whatSMind' | translate"
             [class.is-invalid]="postForm.get('content')?.touched && postForm.get('content')?.invalid"
+            (input)="postGrammarUndo.set(null); postGrammarError.set(null); postGrammarNoChange.set(false)"
           ></textarea>
           <div class="cd-input-meta-row">
+            <button type="button" class="cd-emoji-btn" (click)="$event.stopPropagation(); postEmojiOpen.set(!postEmojiOpen())"
+              [attr.aria-label]="'messages.emoji' | translate" [attr.aria-expanded]="postEmojiOpen()">
+              <i class="bi bi-emoji-smile" aria-hidden="true"></i>
+            </button>
+            @if (postEmojiOpen()) {
+              <div class="cd-emoji-pop">
+                <app-emoji-picker (pick)="addPostEmoji($event)" (closed)="postEmojiOpen.set(false)" />
+              </div>
+            }
+            <button type="button" class="cd-emoji-btn" (click)="fixPostGrammar()" [disabled]="!postForm.get('content')?.value?.trim() || fixingPostGrammar()"
+              [attr.aria-label]="'shared.writing.fixGrammar' | translate" [attr.title]="'shared.writing.fixGrammar' | translate">
+              @if (fixingPostGrammar()) { <span class="cd-grammar-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-magic" aria-hidden="true"></i> }
+            </button>
             <span class="cd-input-counter">{{ postForm.get('content')?.value?.length ?? 0 }}/{{ postContentMaxLength }}</span>
           </div>
+          @if (postGrammarUndo()) {
+            <div class="small mt-1">{{ 'shared.writing.corrected' | translate }} <button type="button" class="cd-grammar-undo" (click)="undoPostGrammar()">{{ 'shared.writing.undo' | translate }}</button></div>
+          } @else if (postGrammarNoChange()) {
+            <div class="small mt-1">{{ 'shared.writing.noChanges' | translate }}</div>
+          } @else if (postGrammarError()) {
+            <div class="text-danger small mt-1">{{ postGrammarError()! | translate }}</div>
+          }
           @if ((postForm.get('content')?.value?.length ?? 0) >= postContentMaxLength) {
             <div class="text-danger small mt-1">{{ 'shared.communityDetail.maxCharactersReached' | translate: { max: postContentMaxLength } }}</div>
           }
@@ -1072,7 +1106,7 @@
                 <div class="card-body">
                    <!-- Post header -->
                    <div class="d-flex align-items-center gap-3 mb-3 post-head-row">
-                     <div class="post-avatar flex-shrink-0">
+                     <div class="post-avatar flex-shrink-0" [appProfileLink]="post.userId">
                        @if (post.user?.avatar) {
                          <img [src]="post.user?.avatar | imageUrl" [alt]="post.user?.displayName ?? post.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                        } @else {
@@ -1082,7 +1116,7 @@
                        }
                      </div>
                     <div class="flex-grow-1">
-                      <h6 class="mb-0 fw-semibold small">{{ getUserFullName(post.user) }}</h6>
+                      <h6 class="mb-0 fw-semibold small" [appProfileLink]="post.userId">{{ getUserFullName(post.user) }}</h6>
                       <small class="text-muted">{{ getTimeAgo(post.createdAt) }}</small>
                     </div>
                     <span class="post-type-chip"
@@ -1205,7 +1239,7 @@
                         <div class="comment-list-scroll" [attr.data-post-id]="post.id">
                           @for (comment of getComments(post.id); track comment.id; let ci = $index) {
                             <div class="comment-item d-flex gap-2 mb-3 comment-fade-in" [style.animation-delay]="(ci * 50) + 'ms'">
-                              <div class="comment-avatar flex-shrink-0">
+                              <div class="comment-avatar flex-shrink-0" [appProfileLink]="comment.userId">
                                 @if (comment.user?.avatar) {
                                   <img [src]="comment.user?.avatar | imageUrl" [alt]="comment.user?.displayName ?? comment.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                                 } @else {
@@ -1217,7 +1251,7 @@
                               <div class="comment-body">
                                 <div class="comment-bubble p-2 rounded">
                                   <div class="comment-meta-row">
-                                    <span class="comment-author-name">{{ getUserFullName(comment.user) }}</span>
+                                    <span class="comment-author-name" [appProfileLink]="comment.userId">{{ getUserFullName(comment.user) }}</span>
                                     @if (isCommentByPostAuthor(post, comment)) {
                                       <span class="comment-author-tag">{{ 'shared.communityDetail.author' | translate }}</span>
                                     }
@@ -1358,7 +1392,7 @@
               <div class="card border-0 shadow-sm mb-3 post-card post-card--help post-stagger-in" [style.animation-delay]="(i * 60) + 'ms'" appAnimateOnScroll [attr.data-post-id]="post.id" [class.post-card--highlighted]="highlightedPostId() === post.id">
                 <div class="card-body">
                   <div class="d-flex align-items-center gap-3 mb-3 post-head-row">
-                    <div class="post-avatar flex-shrink-0">
+                    <div class="post-avatar flex-shrink-0" [appProfileLink]="post.userId">
                       @if (post.user?.avatar) {
                         <img [src]="post.user?.avatar | imageUrl" [alt]="post.user?.displayName ?? post.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                       } @else {
@@ -1366,7 +1400,7 @@
                       }
                     </div>
                     <div class="flex-grow-1">
-                      <h6 class="mb-0 fw-semibold small">{{ getUserFullName(post.user) }}</h6>
+                      <h6 class="mb-0 fw-semibold small" [appProfileLink]="post.userId">{{ getUserFullName(post.user) }}</h6>
                       <small class="text-muted">{{ getTimeAgo(post.createdAt) }}</small>
                     </div>
                     <span class="post-type-chip post-type-chip--help">
@@ -1471,7 +1505,7 @@
                         <div class="comment-list-scroll" [attr.data-post-id]="post.id">
                           @for (comment of getComments(post.id); track comment.id; let ci = $index) {
                             <div class="comment-item d-flex gap-2 mb-3 comment-fade-in" [style.animation-delay]="(ci * 50) + 'ms'">
-                              <div class="comment-avatar flex-shrink-0">
+                              <div class="comment-avatar flex-shrink-0" [appProfileLink]="comment.userId">
                                 @if (comment.user?.avatar) {
                                   <img [src]="comment.user?.avatar | imageUrl" [alt]="comment.user?.displayName ?? comment.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                                 } @else {
@@ -1481,7 +1515,7 @@
                               <div class="comment-body">
                                 <div class="comment-bubble p-2 rounded">
                                   <div class="comment-meta-row">
-                                    <span class="comment-author-name">{{ getUserFullName(comment.user) }}</span>
+                                    <span class="comment-author-name" [appProfileLink]="comment.userId">{{ getUserFullName(comment.user) }}</span>
                                     @if (isCommentByPostAuthor(post, comment)) {
                                       <span class="comment-author-tag">{{ 'shared.communityDetail.author' | translate }}</span>
                                     }
@@ -1603,7 +1637,7 @@
               <div class="card border-0 shadow-sm mb-3 post-card post-card--emergency post-stagger-in" [style.animation-delay]="(i * 60) + 'ms'" appAnimateOnScroll [attr.data-post-id]="post.id" [class.post-card--highlighted]="highlightedPostId() === post.id">
                 <div class="card-body">
                   <div class="d-flex align-items-center gap-3 mb-3 post-head-row">
-                    <div class="post-avatar flex-shrink-0">
+                    <div class="post-avatar flex-shrink-0" [appProfileLink]="post.userId">
                       @if (post.user?.avatar) {
                         <img [src]="post.user?.avatar | imageUrl" [alt]="post.user?.displayName ?? post.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                       } @else {
@@ -1611,7 +1645,7 @@
                       }
                     </div>
                     <div class="flex-grow-1">
-                      <h6 class="mb-0 fw-semibold small">{{ getUserFullName(post.user) }}</h6>
+                      <h6 class="mb-0 fw-semibold small" [appProfileLink]="post.userId">{{ getUserFullName(post.user) }}</h6>
                       <small class="text-muted">{{ getTimeAgo(post.createdAt) }}</small>
                     </div>
                     <span class="post-type-chip post-type-chip--emergency">
@@ -1716,7 +1750,7 @@
                         <div class="comment-list-scroll" [attr.data-post-id]="post.id">
                           @for (comment of getComments(post.id); track comment.id; let ci = $index) {
                             <div class="comment-item d-flex gap-2 mb-3 comment-fade-in" [style.animation-delay]="(ci * 50) + 'ms'">
-                              <div class="comment-avatar flex-shrink-0">
+                              <div class="comment-avatar flex-shrink-0" [appProfileLink]="comment.userId">
                                 @if (comment.user?.avatar) {
                                   <img [src]="comment.user?.avatar | imageUrl" [alt]="comment.user?.displayName ?? comment.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                                 } @else {
@@ -1726,7 +1760,7 @@
                               <div class="comment-body">
                                 <div class="comment-bubble p-2 rounded">
                                   <div class="comment-meta-row">
-                                    <span class="comment-author-name">{{ getUserFullName(comment.user) }}</span>
+                                    <span class="comment-author-name" [appProfileLink]="comment.userId">{{ getUserFullName(comment.user) }}</span>
                                     @if (isCommentByPostAuthor(post, comment)) {
                                       <span class="comment-author-tag">{{ 'shared.communityDetail.author' | translate }}</span>
                                     }
@@ -1848,7 +1882,7 @@
               <div class="card border-0 shadow-sm mb-3 post-card post-card--enquire post-stagger-in" [style.animation-delay]="(i * 60) + 'ms'" appAnimateOnScroll [attr.data-post-id]="post.id" [class.post-card--highlighted]="highlightedPostId() === post.id">
                 <div class="card-body">
                   <div class="d-flex align-items-center gap-3 mb-3 post-head-row">
-                    <div class="post-avatar flex-shrink-0">
+                    <div class="post-avatar flex-shrink-0" [appProfileLink]="post.userId">
                       @if (post.user?.avatar) {
                         <img [src]="post.user?.avatar | imageUrl" [alt]="post.user?.displayName ?? post.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                       } @else {
@@ -1856,7 +1890,7 @@
                       }
                     </div>
                     <div class="flex-grow-1">
-                      <h6 class="mb-0 fw-semibold small">{{ getUserFullName(post.user) }}</h6>
+                      <h6 class="mb-0 fw-semibold small" [appProfileLink]="post.userId">{{ getUserFullName(post.user) }}</h6>
                       <small class="text-muted">{{ getTimeAgo(post.createdAt) }}</small>
                     </div>
                     <span class="post-type-chip post-type-chip--enquire">
@@ -1961,7 +1995,7 @@
                         <div class="comment-list-scroll" [attr.data-post-id]="post.id">
                           @for (comment of getComments(post.id); track comment.id; let ci = $index) {
                             <div class="comment-item d-flex gap-2 mb-3 comment-fade-in" [style.animation-delay]="(ci * 50) + 'ms'">
-                              <div class="comment-avatar flex-shrink-0">
+                              <div class="comment-avatar flex-shrink-0" [appProfileLink]="comment.userId">
                                 @if (comment.user?.avatar) {
                                   <img [src]="comment.user?.avatar | imageUrl" [alt]="comment.user?.displayName ?? comment.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                                 } @else {
@@ -1971,7 +2005,7 @@
                               <div class="comment-body">
                                 <div class="comment-bubble p-2 rounded">
                                   <div class="comment-meta-row">
-                                    <span class="comment-author-name">{{ getUserFullName(comment.user) }}</span>
+                                    <span class="comment-author-name" [appProfileLink]="comment.userId">{{ getUserFullName(comment.user) }}</span>
                                     @if (isCommentByPostAuthor(post, comment)) {
                                       <span class="comment-author-tag">{{ 'shared.communityDetail.author' | translate }}</span>
                                     }
@@ -2080,6 +2114,33 @@
       }
 
       <!-- ══════════════════════════════════════════════════════
+           CHAT TAB — the community's group chat
+      ══════════════════════════════════════════════════════════ -->
+      @case ('chat') {
+        <div class="tab-enter" data-tab-panel="chat">
+          <ng-container [ngTemplateOutlet]="communityTabs"></ng-container>
+          <span class="cd-tab-panel-start" aria-hidden="true"></span>
+
+          @if (chatState(); as chat) {
+            @if (chat.available || chat.reason === 'BANNED') {
+              <div class="cd-chat-host">
+                <app-community-chat [communityId]="communityId()" [state]="chat" (stateChange)="onChatStateChange($event)" />
+              </div>
+            } @else {
+              <div class="cd-surface-card cd-chat-off">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                <h3>{{ 'communityChat.offTitle' | translate }}</h3>
+                <p>{{ (chat.isModerator ? 'communityChat.ownerTurnOn' : 'communityChat.offBody') | translate }}</p>
+                @if (chat.isModerator) {
+                  <button type="button" class="btn btn-primary" (click)="turnChatOn()">{{ 'communityChat.turnOn' | translate }}</button>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <!-- ══════════════════════════════════════════════════════
            MEMBERS TAB
       ══════════════════════════════════════════════════════════ -->
       @case ('members') {
@@ -2144,7 +2205,7 @@
                 @for (member of displayMembers(); track member.id; let mi = $index) {
                   <div class="cd-member-row member-fade-in" [style.animation-delay]="(mi * 30) + 'ms'">
                     <!-- Avatar -->
-                    <div class="member-avatar flex-shrink-0">
+                    <div class="member-avatar flex-shrink-0" [appProfileLink]="member.userId">
                       @if (member.user?.avatar) {
                         <img [src]="member.user?.avatar | imageUrl" [alt]="member.user?.displayName ?? member.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                       } @else {
@@ -2157,7 +2218,7 @@
                     <div class="cd-member-info">
                       <div class="cd-member-main-line">
                         <div class="cd-member-name-wrap">
-                          <span class="cd-member-name text-truncate">{{ getUserFullName(member.user) }}</span>
+                          <span class="cd-member-name text-truncate" [appProfileLink]="member.userId">{{ getUserFullName(member.user) }}</span>
                           @if (isCommunityCreator(member)) {
                             <span class="cd-member-author-chip">{{ 'shared.communityDetail.author' | translate }}</span>
                           }
@@ -2547,7 +2608,7 @@
                 <div class="card-body">
                   <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                     <!-- Author identity, same shape as the feed's post header -->
-                    <div class="post-avatar flex-shrink-0">
+                    <div class="post-avatar flex-shrink-0" [appProfileLink]="post.userId">
                       @if (post.user?.avatar) {
                         <img [src]="post.user?.avatar | imageUrl" [alt]="post.user?.displayName ?? post.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
                       } @else {
@@ -2557,7 +2618,7 @@
                       }
                     </div>
                     <div class="flex-grow-1">
-                      <h6 class="mb-0 fw-semibold small">{{ getUserFullName(post.user) }}</h6>
+                      <h6 class="mb-0 fw-semibold small" [appProfileLink]="post.userId">{{ getUserFullName(post.user) }}</h6>
                       <small class="text-muted">{{ getTimeAgo(post.createdAt) }}</small>
                     </div>
                     <span class="post-type-chip"

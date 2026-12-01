@@ -449,5 +449,8 @@
   .an-date-inputs { flex-wrap: wrap; }
   .an-date-inputs .jb-adv-input { width: 100%; flex: 1; min-width: 0; }
   .an-granularity { margin-left: 0; }
-  .an-stat-row { flex-direction: column; }
+  .an-stat-row { flex-direction: column; gap: $spacing-sm; }
+  .an-stat-card { padding: $spacing-sm $spacing-md; }
+  .an-panel { padding: $spacing-md; }
+  .an-panel__head { margin-bottom: $spacing-sm; }
 }

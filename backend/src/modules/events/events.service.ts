@@ -1,3 +1,4 @@
+import { eventStartInstantSql } from './event-time';
 import type { Knex } from 'knex';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
@@ -12,9 +13,10 @@ import type {
 import { escapeLike } from '../../common/like';
 import { assertOwnsUploads } from '../../services/upload-ownership.service';
 import { contentChanged } from '../../common/moderation';
+import { isAdminRole } from '../../common/roles';
 
 async function notifyAdminsOfPendingEvent(eventId: string, title: string): Promise<void> {
-  const admins = await db('users').where({ role: 'ADMIN' }).select('id');
+  const admins = await db('users').whereIn('role', ['ADMIN', 'SUPER_ADMIN']).select('id');
   if (!admins.length) return;
   const message = `New event "${title}" pending approval.`;
   await Promise.all(
@@ -183,7 +185,7 @@ export async function create(data: CreateEventDtoType, userId: string) {
   }
 
   const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-  const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+  const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
   const status = isAutoApproved ? 'APPROVED' : 'PENDING';
 
   const [event] = await db('events')
@@ -251,11 +253,11 @@ export async function create(data: CreateEventDtoType, userId: string) {
   };
 }
 
-export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string; viewerId?: string }) {
+export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilter?: boolean; userId?: string; savedByUserId?: string; viewerId?: string; guestTeaser?: boolean }) {
   const {
     pincode, nearPincode, eventMode, page, limit, search, country, stateId, cityId, eventCategory, status, approvalStatus,
     dateFrom, dateTo, eventDateFrom, eventDateTo, sortBy = 'eventDate', sortDir = 'asc', skipActiveFilter, userId, savedByUserId, viewerId,
-    visibilityType,
+    visibilityType, guestTeaser,
   } = params;
   const offset = (page - 1) * limit;
 
@@ -282,9 +284,7 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
   // comparison implicitly used and could disagree with the event's actual
   // timezone by several hours.
   if (status) {
-    const startInstant =
-      `((e.event_date AT TIME ZONE 'UTC')::date + COALESCE(NULLIF(e.event_time, '')::time, TIME '23:59:59')) ` +
-      `AT TIME ZONE COALESCE(NULLIF(e.timezone, ''), 'UTC')`;
+    const startInstant = eventStartInstantSql('e');
     const op = status === 'upcoming' ? '>=' : '<';
     query.andWhereRaw(`${startInstant} ${op} NOW()`);
     countQuery.andWhereRaw(`${startInstant} ${op} NOW()`);
@@ -353,7 +353,7 @@ export async function findAll(params: ListEventsQueryDtoType & { skipActiveFilte
     const scope = await getViewerScope(viewerId);
     applyEventVisibilityRestriction(query, 'e.', viewerId, scope);
     applyEventVisibilityRestriction(countQuery, 'e.', viewerId, scope);
-  } else if (!skipActiveFilter && !viewerId) {
+  } else if (!skipActiveFilter && !viewerId && !guestTeaser) {
     // Guest — no profile country to fall back on, so only WORLDWIDE events
     // are visible by default; picking a country (the `country` filter
     // above) additionally reveals that country's COUNTRY-scoped events.
@@ -468,12 +468,12 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
   // Unapproved or deactivated listings are visible only to their owner and admins;
   // everyone else gets the same 404 as a missing record.
   if (e['status'] !== 'APPROVED' || e['is_active'] === false) {
-    if (viewerRole !== 'ADMIN' && (!viewerId || e['user_id'] !== viewerId)) {
+    if (!isAdminRole(viewerRole) && (!viewerId || e['user_id'] !== viewerId)) {
       throw new AppError(404, 'Event not found', 'EVENT_FOUND');
     }
   }
 
-  if (viewerId && viewerRole !== 'ADMIN' && e['user_id'] !== viewerId) {
+  if (viewerId && !isAdminRole(viewerRole) && e['user_id'] !== viewerId) {
     const scope = await getViewerScope(viewerId);
     const visible = await db('events as e')
       .where('e.id', id)
@@ -522,7 +522,7 @@ export async function findOne(id: string, viewerId?: string, viewerRole?: string
     isSaved,
     user: {
       id: e['uid'], userName: e['user_name'], displayName: e['display_name'],
-      email: viewerRole === 'ADMIN' || (viewerId && viewerId === e['user_id']) ? e['user_email'] : undefined,
+      email: isAdminRole(viewerRole) || (viewerId && viewerId === e['user_id']) ? e['user_email'] : undefined,
       avatar: e['avatar'],
     },
   };
@@ -833,7 +833,7 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
   const byAdmin = event['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only update your own events', 'ONLY_UPDATE_OWN_EVENTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only update your own events', 'ONLY_UPDATE_OWN_EVENTS');
   }
 
   await assertOwnsUploads(userId, byAdmin, data.images, event['images']);
@@ -937,7 +937,7 @@ export async function update(id: string, data: UpdateEventDtoType, userId: strin
     || (event['status'] === 'APPROVED' && contentChanged(data as Record<string, unknown>, event, EVENT_MODERATED_FIELDS))
   )) {
     const caller = await db('users').where({ id: userId }).select('role', 'is_trusted', 'is_blocked').first() as Record<string, unknown> | undefined;
-    const isAutoApproved = !!caller && caller['role'] === 'ADMIN';
+    const isAutoApproved = !!caller && isAdminRole(caller['role'] as string | undefined);
     updateData['status'] = isAutoApproved ? 'APPROVED' : 'PENDING';
     updateData['rejection_reason'] = null;
     reenteredPending = !isAutoApproved;
@@ -970,7 +970,7 @@ export async function deleteEvent(id: string, userId: string) {
   const byAdmin = event['user_id'] !== userId;
   if (byAdmin) {
     const user = await db('users').where({ id: userId }).first() as Record<string, unknown> | undefined;
-    if (!user || user['role'] !== 'ADMIN') throw new AppError(403, 'You can only delete your own events', 'ONLY_DELETE_OWN_EVENTS');
+    if (!user || !isAdminRole(user['role'] as string | undefined)) throw new AppError(403, 'You can only delete your own events', 'ONLY_DELETE_OWN_EVENTS');
   }
 
   await db('events').where({ id }).delete();

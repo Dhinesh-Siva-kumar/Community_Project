@@ -279,6 +279,7 @@ mobile-app/
       community/           community list (All / Joined / Trending / Mine; card grid or list, Suggested rail), detail (posts / my posts / members / about), new post
       listings/            jobs, businesses, events: list (All / Saved / Mine), detail, save
       profile/             my profile, edit (+ photo), saved posts, notification settings
+      reels/               Reels tab (full-screen swipe feed, video_player), viewer, explore/search, My reels / Saved, create (trim / music / cover, upload, publish)
       approval/            admin Approval queues (posts, communities)
       admin_tools/         admin Users, Communities, Analytics, Audit log
       student_connect/     discover students / mentors, requests, connections, saved
@@ -315,7 +316,7 @@ changes (not on profile edits).
 
 | Role | Bottom tabs | "More" sheet |
 |---|---|---|
-| User | **Home**, **Community**, **Business**, **Jobs** | Events, Student Connect, Profile, Logout |
+| User | **Home**, **Community**, **Reels**, **Business** | Jobs, Events, My posts, Student Connect, Profile, Logout |
 | Admin | **Dashboard**, **Community**, **Approval** (badge = pending total), **Users** | Business, Jobs, Events, Students *(coming soon)*, Analytics, Audit Log, Profile, Logout |
 
 | Screen | API (under `/api`) |
@@ -325,6 +326,7 @@ changes (not on profile edits).
 | Community | `GET /communities[?joined=true&search]`, `/communities/:id`, `/:id/members`, `POST /:id/join`, `/:id/leave`, `GET /posts?communityId`, `/posts/mine`, `POST /posts` (JSON, or multipart `images[]`), `DELETE /posts/:id` |
 | Jobs / Business / Events | `GET /{jobs,business,events}[/saved|/mine]`, `/:id`, `POST|DELETE /:id/save`, `POST|DELETE /jobs/:id/interest`, `GET /business/categories` |
 | Profile | `GET|PUT /users/profile` (multipart `avatar`), `GET /posts/saved`, `GET|PUT /notifications/preferences` |
+| Reels | `GET /reels/config`, `/reels/feed?tab=forYou|trending|latest&cursor`, `/reels/explore`, `/reels/search?q|hashtag|categoryId`, `/reels/:id`, `/reels/me`, `/reels/me/saved`, `POST|DELETE /reels/:id/like|save`, `GET|POST /reels/:id/comments`, `DELETE /reels/comments/:id`, `POST /reels/:id/view|share`, `POST /reports` (`REEL`); creating: `GET /reels/tracks`, `/reels/categories`, `POST /reels/uploads` (multipart `video` + trim/cover/music fields), `PATCH /reels/:id`, `POST /reels/:id/publish|retry`, `DELETE /reels/:id` |
 | Student Connect | `GET /student-connect/me`, `/search`, `/profile/:userId`, `POST /saved/:userId`, `GET /saved`, `POST /connections/requests`, `GET /connections/requests`, `POST /connections/requests/:id/accept|decline`, `GET /connections` |
 | Admin Dashboard / Analytics | `GET /users/dashboard`, `/users/charts`, `/communities/analytics`, `/users/audit-logs` |
 | Admin Approval | `GET /posts/pending`, `/communities/pending`, `PUT /{posts,communities}/:id/{approve,reject,request-more-info}`; other queue counts |

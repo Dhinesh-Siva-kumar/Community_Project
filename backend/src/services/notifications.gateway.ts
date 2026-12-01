@@ -21,7 +21,7 @@ export function createSocketIOServer(httpServer: HttpServer): SocketIOServer {
 // socket. A socket can only ever join its own room — there is no
 // client-supplied `join` event to trust, closing the hole where any socket
 // could join any user's room by just naming an id.
-async function verifySocketToken(socket: Socket, next: (err?: Error) => void): Promise<void> {
+export async function verifySocketToken(socket: Socket, next: (err?: Error) => void): Promise<void> {
   const token = socket.handshake.auth?.['token'] as string | undefined;
   if (!token) {
     next(new Error('Authentication required'));
@@ -36,6 +36,7 @@ async function verifySocketToken(socket: Socket, next: (err?: Error) => void): P
       return;
     }
     socket.data['userId'] = decoded.sub;
+    socket.data['role'] = state.role;
     next();
   } catch {
     next(new Error('Invalid or expired token'));

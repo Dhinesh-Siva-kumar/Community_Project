@@ -120,7 +120,9 @@ void main() {
   testWidgets('post a job: required fields, then submitted to review', (tester) async {
     final listings = FakeListingsRepository();
     await pumpApp(tester, listings: listings);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Jobs'));
+    // Jobs moved from the tab bar to More when Reels took its tab.
+    await tap(tester, find.widgetWithText(NavigationDestination, 'More'));
+    await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.text('Jobs')));
     await tap(tester, find.text('Post a job'));
 
     await tap(tester, find.text('Submit for review'));
@@ -177,7 +179,9 @@ void main() {
   testWidgets('owner can delete their job from its page', (tester) async {
     final listings = FakeListingsRepository();
     await pumpApp(tester, listings: listings);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Jobs'));
+    // Jobs moved from the tab bar to More when Reels took its tab.
+    await tap(tester, find.widgetWithText(NavigationDestination, 'More'));
+    await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.text('Jobs')));
     await tap(tester, find.text('Delivery Driver'));
 
     await tap(tester, find.byTooltip('Manage'));

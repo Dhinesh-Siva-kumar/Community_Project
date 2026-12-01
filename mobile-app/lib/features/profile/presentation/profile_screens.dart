@@ -8,6 +8,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/utils/launcher.dart';
@@ -87,7 +88,7 @@ class ProfileScreen extends ConsumerWidget {
                         ],
                       ),
                       Text(
-                        tr('@${p.userName}${p.isAdmin ? ' · Administrator' : ''}'),
+                        '@${p.userName}${p.isAdmin ? ' · ${p.role == 'SUPER_ADMIN' ? tr('Super Admin') : tr('Administrator')}' : ''}',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
@@ -108,10 +109,26 @@ class ProfileScreen extends ConsumerWidget {
                       const Divider(height: 32),
                       if (!p.isAdmin)
                         ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: Text(tr('View my profile')),
+                          subtitle: Text(tr('Followers, following and your posts')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.memberProfile(p.id)),
+                        ),
+                      if (!p.isAdmin)
+                        ListTile(
                           leading: const Icon(Icons.bookmark_outline),
                           title: Text(tr('Saved posts')),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('$basePath/saved'),
+                        ),
+                      if (!p.isAdmin)
+                        ListTile(
+                          leading: const Icon(Icons.slow_motion_video_outlined),
+                          title: Text(tr('My reels')),
+                          subtitle: Text(tr('Your reels and the ones you saved')),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('$basePath/reels'),
                         ),
                       ListTile(
                         leading: const Icon(Icons.translate),
@@ -125,6 +142,38 @@ class ProfileScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('$basePath/notifications'),
                       ),
+                      if (!p.isAdmin)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.chat_bubble_outline),
+                          title: Text(tr('Allow chats')),
+                          subtitle: Text(tr(p.chatAllowed
+                              ? 'Anyone can message you'
+                              : "You're hidden from member search and nobody can message you")),
+                          value: p.chatAllowed,
+                          onChanged: (on) async {
+                            try {
+                              await ref.read(profileProvider.notifier).setChatAllowed(on);
+                            } on ApiException catch (e) {
+                              if (context.mounted) context.showSnack(e.message, error: true);
+                            }
+                          },
+                        ),
+                      if (!p.isAdmin)
+                        SwitchListTile(
+                          secondary: const Icon(Icons.circle),
+                          title: Text(tr("Show when I'm online")),
+                          subtitle: Text(tr(p.showPresence
+                              ? "Others can see when you're online or when you were last active"
+                              : "Your online status and last seen are hidden — and you won't see anyone else's either")),
+                          value: p.showPresence,
+                          onChanged: (on) async {
+                            try {
+                              await ref.read(profileProvider.notifier).setShowPresence(on);
+                            } on ApiException catch (e) {
+                              if (context.mounted) context.showSnack(e.message, error: true);
+                            }
+                          },
+                        ),
                       ListTile(
                         leading: const Icon(Icons.block),
                         title: Text(tr('Blocked users')),

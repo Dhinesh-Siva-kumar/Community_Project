@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/json_utils.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../admin_dashboard/presentation/controllers/admin_dashboard_providers.dart';
+import '../../community/data/community_socket.dart';
 import '../../community/domain/entities/community.dart';
 import '../../feed/domain/entities/post.dart';
 import '../../listings/domain/listing.dart';
@@ -29,6 +32,33 @@ abstract class _QueueController<T> extends PagedController<T> {
 }
 
 class PendingPostsController extends _QueueController<Post> {
+  /// Live queue: a new submission, or another admin's review, reloads the list
+  /// (debounced, so a burst of events causes one reload).
+  @override
+  Future<Paged<Post>> build() {
+    final socket = ref.read(communitySocketProvider);
+    Timer? debounce;
+    void changed([Object? _]) {
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 600), () {
+        if (ref.mounted) unawaited(refresh());
+      });
+    }
+
+    final subs = [
+      socket.postPending.listen(changed),
+      socket.postStatus.listen(changed),
+      socket.reconnections.listen(changed),
+    ];
+    ref.onDispose(() {
+      debounce?.cancel();
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
+    });
+    return fetchPage(1);
+  }
+
   @override
   Future<Paged<Post>> fetchPage(int page) => repo.pendingPosts(page: page);
 

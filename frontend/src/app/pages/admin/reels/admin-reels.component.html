@@ -1,0 +1,293 @@
+<div class="adr">
+  <header class="adr__header">
+    <div class="adr__heading">
+      <span class="adr__heading-icon" aria-hidden="true"><i class="bi bi-camera-reels"></i></span>
+      <div>
+        <h2 class="adr__title">{{ 'admin.reels.title' | translate }}</h2>
+        <p class="adr__sub">{{ 'admin.reels.subtitle' | translate }}</p>
+      </div>
+    </div>
+    @if (enabled()) {
+      <!-- Lets an admin browse/upload exactly like a member, reusing the
+           /user/reels pages under /admin/reels/watch (see app.routes.ts). -->
+      <div class="adr__header-actions">
+        <a class="adr__btn adr__btn--ghost" routerLink="/admin/reels/watch">
+          <i class="bi bi-play-circle" aria-hidden="true"></i> {{ 'admin.reels.watchFeed' | translate }}
+        </a>
+        <a class="adr__btn adr__btn--primary" routerLink="/admin/reels/watch/create">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ 'admin.reels.createReel' | translate }}
+        </a>
+      </div>
+    }
+  </header>
+
+  @if (enabled()) {
+    <nav class="adr__views" [attr.aria-label]="'admin.reels.views.label' | translate">
+      @for (v of views; track v.id) {
+        <a class="adr__view" [class.is-active]="view() === v.id" [attr.aria-current]="view() === v.id ? 'page' : null"
+          routerLink="." [queryParams]="{ view: v.id === 'reels' ? null : v.id }">
+          <i class="bi {{ v.icon }}" aria-hidden="true"></i>
+          <span>{{ v.label | translate }}</span>
+          @if (v.id === 'reels' && pendingCount()) { <span class="adr__view-badge" [attr.title]="'admin.reels.stat.pending' | translate">{{ pendingCount() }}</span> }
+          @if (v.id === 'categories' && categories().length) { <span class="adr__view-count">{{ categories().length }}</span> }
+        </a>
+      }
+    </nav>
+  }
+
+  @if (enabled() === false) {
+    <div class="adr__banner">
+      <i class="bi bi-toggle-off" aria-hidden="true"></i>
+      <p>{{ 'admin.reels.disabled' | translate }}</p>
+    </div>
+  } @else if (enabled()) {
+    @if (stats(); as s) {
+      @if (!s.ffmpegAvailable) {
+        <div class="adr__banner adr__banner--warn" role="alert">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <p>{{ 'admin.reels.ffmpegMissing' | translate }}</p>
+        </div>
+      }
+    }
+
+    @switch (view()) {
+    @case ('music') {
+      <app-admin-reel-music />
+    }
+    @case ('categories') {
+      <app-admin-reel-categories (changed)="loadCategories()" />
+    }
+    @default {
+    <!-- ── Summary ────────────────────────────────────────────────────────── -->
+    <div class="adr__stats">
+      @for (card of statCards(); track card.key) {
+        @if (card.go) {
+          <button type="button" class="adr__stat adr__stat--{{ card.tone }}" [class.is-alert]="card.alert" [class.is-active]="isStatActive(card)" [attr.aria-pressed]="isStatActive(card)" (click)="openStat(card)">
+            <span class="adr__stat-icon" aria-hidden="true"><i class="bi {{ card.icon }}"></i></span>
+            <span class="adr__stat-body">
+              <span class="adr__stat-value">{{ card.value | number }}</span>
+              <span class="adr__stat-label">{{ 'admin.reels.stat.' + card.key | translate }}</span>
+            </span>
+            @if (card.alert) { <span class="adr__stat-dot" aria-hidden="true"></span> }
+          </button>
+        } @else {
+          <div class="adr__stat adr__stat--{{ card.tone }}">
+            <span class="adr__stat-icon" aria-hidden="true"><i class="bi {{ card.icon }}"></i></span>
+            <span class="adr__stat-body">
+              <span class="adr__stat-value">{{ card.value | number }}</span>
+              <span class="adr__stat-label">{{ 'admin.reels.stat.' + card.key | translate }}</span>
+            </span>
+          </div>
+        }
+      } @empty {
+        @for (n of skeletons; track n) { <div class="adr__stat adr__stat--sk" aria-hidden="true"></div> }
+      }
+    </div>
+
+    <!-- ── Toolbar: status tabs + filters ─────────────────────────────────── -->
+    <div class="adr__toolbar">
+      <div class="adr__tabs" role="group" [attr.aria-label]="'admin.reels.filter.status' | translate">
+        @for (s of statuses; track s) {
+          <button type="button" class="adr__tab" [class.is-active]="status() === s" [attr.aria-pressed]="status() === s" (click)="setStatus(s)">
+            {{ (s === 'ALL' ? 'admin.reels.filter.all' : 'user.reels.status.' + s) | translate }}
+            @if (statusCount(s) !== null) { <span class="adr__tab-count">{{ statusCount(s) }}</span> }
+          </button>
+        }
+      </div>
+
+      <div class="adr__filters">
+        <div class="adr__search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" [value]="search()" (input)="onSearch($any($event.target).value)" [placeholder]="'admin.reels.filter.search' | translate" [attr.aria-label]="'admin.reels.filter.search' | translate" />
+        </div>
+        <app-searchable-select class="adr__select-wrap"
+          [ngModel]="categoryId() ?? ''" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onCategory($any($event))"
+          [options]="categoryOptions()" [placeholder]="'admin.reels.filter.category' | translate">
+        </app-searchable-select>
+        <button type="button" class="adr__toggle" [class.is-active]="reportedOnly()" (click)="toggleReported()" [attr.aria-pressed]="reportedOnly()">
+          <i class="bi" [class.bi-flag-fill]="reportedOnly()" [class.bi-flag]="!reportedOnly()" aria-hidden="true"></i> {{ 'admin.reels.filter.reported' | translate }}
+        </button>
+      </div>
+
+      @if (!loading() && !loadFailed()) {
+        <p class="adr__result" aria-live="polite">{{ 'admin.reels.results' | translate: { count: total() } }}</p>
+      }
+    </div>
+
+    <!-- ── List ───────────────────────────────────────────────────────────── -->
+    @if (loading()) {
+      <ul class="adr__grid" aria-hidden="true">
+        @for (n of skeletons; track n) {
+          <li class="adr__card adr__card--sk">
+            <div class="adr__media adr__sk"></div>
+            <div class="adr__body">
+              <span class="adr__sk adr__sk--line" style="width: 55%"></span>
+              <span class="adr__sk adr__sk--line" style="width: 80%"></span>
+              <span class="adr__sk adr__sk--line" style="width: 40%"></span>
+            </div>
+          </li>
+        }
+      </ul>
+      <span class="adr__sr" role="status">{{ 'admin.reels.loading' | translate }}</span>
+    } @else if (loadFailed()) {
+      <div class="adr__state">
+        <span class="adr__state-icon adr__state-icon--error" aria-hidden="true"><i class="bi bi-wifi-off"></i></span>
+        <p>{{ 'admin.reels.loadFailed' | translate }}</p>
+        <button type="button" class="adr__btn adr__btn--primary" (click)="load()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ 'common.retry' | translate }}</button>
+      </div>
+    } @else if (!reels().length) {
+      <div class="adr__state">
+        <span class="adr__state-icon" aria-hidden="true"><i class="bi" [class.bi-check2-circle]="status() === 'PENDING'" [class.bi-camera-reels]="status() !== 'PENDING'"></i></span>
+        <p>{{ (status() === 'PENDING' ? 'admin.reels.emptyPending' : 'admin.reels.empty') | translate }}</p>
+      </div>
+    } @else {
+      <ul class="adr__grid">
+        @for (reel of reels(); track reel.id) {
+          <li class="adr__card" [class.is-deleted]="reel.deletedAt" [class.is-flagged]="reel.pendingReports">
+            <div class="adr__media">
+              @if (playing() === reel.id && reel.videoUrl) {
+                <video [src]="reel.videoUrl | imageUrl" controls autoplay playsinline></video>
+              } @else {
+                @if (reel.coverUrl) {
+                  <img [src]="reel.coverUrl | imageUrl" alt="" loading="lazy" />
+                } @else {
+                  <span class="adr__media-empty" aria-hidden="true"><i class="bi bi-camera-reels"></i></span>
+                }
+                @if (reel.videoUrl) {
+                  <button type="button" class="adr__play" (click)="play(reel)" [attr.aria-label]="'admin.reels.play' | translate">
+                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                  </button>
+                }
+                <span class="adr__media-status" [attr.data-status]="reel.status">{{ ('user.reels.status.' + reel.status) | translate }}</span>
+                @if (reel.durationMs) { <span class="adr__media-time">{{ seconds(reel) }}</span> }
+                @if (reel.isFeatured) {
+                  <span class="adr__media-star" [attr.title]="'user.reels.featuredLabel' | translate"><i class="bi bi-star-fill" aria-hidden="true"></i></span>
+                }
+              }
+            </div>
+
+            <div class="adr__body">
+              <a class="adr__who" routerLink="/admin/user-management" [queryParams]="{ userId: reel.user.id }">
+                @if (reel.user.avatar) {
+                  <img class="adr__avatar" [src]="reel.user.avatar | imageUrl" alt="" loading="lazy" />
+                } @else {
+                  <span class="adr__avatar" aria-hidden="true">{{ initial(reel) }}</span>
+                }
+                <span class="adr__who-text">
+                  <strong>{{ name(reel) }}</strong>
+                  <small>{{ reel.createdAt | localizedDate: 'medium' }}</small>
+                </span>
+              </a>
+
+              <div class="adr__badges">
+                <span class="adr__badge"><i class="bi" [class.bi-globe2]="reel.visibility === 'PUBLIC'" [class.bi-lock]="reel.visibility !== 'PUBLIC'" aria-hidden="true"></i> {{ ('user.reels.visibility.' + reel.visibility) | translate }}</span>
+                @if (reel.category) { <span class="adr__badge"><i class="bi bi-tag" aria-hidden="true"></i> {{ reel.category.name }}</span> }
+                @if (reel.isFeatured) { <span class="adr__badge adr__badge--star"><i class="bi bi-star-fill" aria-hidden="true"></i> {{ 'user.reels.featuredLabel' | translate }}</span> }
+                @if (reel.pendingReports) {
+                  <button type="button" class="adr__badge adr__badge--flag adr__badge--clickable" (click)="openReports(reel)">
+                    <i class="bi bi-flag-fill" aria-hidden="true"></i> {{ 'admin.reels.reports' | translate: { count: reel.pendingReports } }}
+                  </button>
+                }
+                @if (reel.deletedAt) { <span class="adr__badge adr__badge--flag"><i class="bi bi-trash" aria-hidden="true"></i> {{ 'admin.reels.deleted' | translate }}</span> }
+              </div>
+
+              @if (reel.caption) { <p class="adr__caption">{{ reel.caption }}</p> }
+              @if (reel.hashtags.length) {
+                <p class="adr__tags">@for (tag of reel.hashtags; track tag) { <span>#{{ tag }}</span> }</p>
+              }
+              @if (reel.music) {
+                <p class="adr__music"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> <span>{{ reel.music.title }} · {{ reel.music.artist }}</span></p>
+              }
+              @if (reel.rejectionReason) {
+                <p class="adr__reason"><i class="bi bi-info-circle" aria-hidden="true"></i> <span><strong>{{ 'admin.reels.reason' | translate }}:</strong> {{ reel.rejectionReason }}</span></p>
+              }
+              @if (reel.status === 'FAILED' && reel.processingError) {
+                <p class="adr__reason"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> <span>{{ reel.processingError }}</span></p>
+              }
+
+              <ul class="adr__counts">
+                <li [attr.title]="'admin.reels.count.views' | translate" [attr.aria-label]="'admin.reels.count.views' | translate"><i class="bi bi-eye" aria-hidden="true"></i> {{ reel.counts.views | number }}</li>
+                <li [attr.title]="'admin.reels.count.likes' | translate" [attr.aria-label]="'admin.reels.count.likes' | translate"><i class="bi bi-heart" aria-hidden="true"></i> {{ reel.counts.likes | number }}</li>
+                <li [attr.title]="'admin.reels.count.comments' | translate" [attr.aria-label]="'admin.reels.count.comments' | translate"><i class="bi bi-chat" aria-hidden="true"></i> {{ reel.counts.comments | number }}</li>
+                <li [attr.title]="'admin.reels.count.shares' | translate" [attr.aria-label]="'admin.reels.count.shares' | translate"><i class="bi bi-send" aria-hidden="true"></i> {{ reel.counts.shares | number }}</li>
+                <li [attr.title]="'admin.reels.count.saves' | translate" [attr.aria-label]="'admin.reels.count.saves' | translate"><i class="bi bi-bookmark" aria-hidden="true"></i> {{ reel.counts.saves | number }}</li>
+              </ul>
+            </div>
+
+            @if (!reel.deletedAt) {
+              <div class="adr__foot">
+                @if (reasonFor()?.reel?.id === reel.id) {
+                  <div class="adr__reason-box">
+                    <label [for]="'reason-' + reel.id">{{ ('admin.reels.reasonFor.' + reasonFor()!.action) | translate }}</label>
+                    <textarea [id]="'reason-' + reel.id" rows="2" maxlength="500" [ngModel]="reasonText()" (ngModelChange)="reasonText.set($event)" [placeholder]="'admin.reels.reasonPlaceholder' | translate"></textarea>
+                    @if (reasonRequired(reasonFor()!.action) && reasonText().trim().length > 0 && reasonText().trim().length < 3) {
+                      <p class="adr__reason-hint">{{ 'admin.reels.reasonTooShort' | translate }}</p>
+                    }
+                    <div class="adr__actions">
+                      <button type="button" class="adr__btn adr__btn--danger" (click)="confirmReason()" [disabled]="working() === reel.id || (reasonRequired(reasonFor()!.action) && reasonText().trim().length < 3)">
+                        {{ ('admin.reels.action.' + reasonFor()!.action) | translate }}
+                      </button>
+                      <button type="button" class="adr__btn adr__btn--ghost" (click)="cancelReason()">{{ 'common.cancel' | translate }}</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="adr__actions">
+                    @if (reel.status === 'PENDING' || reel.status === 'REJECTED') {
+                      <button type="button" class="adr__btn adr__btn--approve" (click)="approve(reel)" [disabled]="working() === reel.id">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> {{ 'admin.reels.action.approve' | translate }}
+                      </button>
+                    }
+                    @if (reel.status === 'PENDING') {
+                      <button type="button" class="adr__btn adr__btn--ghost" (click)="askReason(reel, 'reject')">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> {{ 'admin.reels.action.reject' | translate }}
+                      </button>
+                    }
+                    @if (reel.status === 'APPROVED') {
+                      <button type="button" class="adr__btn adr__btn--ghost" (click)="askReason(reel, 'hide')">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i> {{ 'admin.reels.action.hide' | translate }}
+                      </button>
+                      @if (reel.visibility === 'PUBLIC') {
+                        <button type="button" class="adr__btn adr__btn--ghost" [class.is-on]="reel.isFeatured" (click)="toggleFeatured(reel)" [disabled]="working() === reel.id">
+                          <i class="bi" [class.bi-star]="!reel.isFeatured" [class.bi-star-fill]="reel.isFeatured" aria-hidden="true"></i>
+                          {{ (reel.isFeatured ? 'admin.reels.action.unfeature' : 'admin.reels.action.feature') | translate }}
+                        </button>
+                      }
+                    }
+                    @if (reel.status === 'HIDDEN') {
+                      <button type="button" class="adr__btn adr__btn--approve" (click)="unhide(reel)" [disabled]="working() === reel.id">
+                        <i class="bi bi-eye" aria-hidden="true"></i> {{ 'admin.reels.action.unhide' | translate }}
+                      </button>
+                    }
+                    <button type="button" class="adr__btn adr__btn--danger-ghost" (click)="askReason(reel, 'remove')" [attr.aria-label]="'admin.reels.action.remove' | translate" [attr.title]="'admin.reels.action.remove' | translate">
+                      <i class="bi bi-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (totalPages() > 1) {
+        <nav class="adr__pager" [attr.aria-label]="'admin.reels.pagination' | translate">
+          <button type="button" class="adr__btn adr__btn--ghost" (click)="load(page() - 1)" [disabled]="page() <= 1">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="adr__pager-label">{{ 'admin.reels.prev' | translate }}</span>
+          </button>
+          <span>{{ 'admin.reels.pageOf' | translate: { page: page(), pages: totalPages(), total: total() } }}</span>
+          <button type="button" class="adr__btn adr__btn--ghost" (click)="load(page() + 1)" [disabled]="page() >= totalPages()">
+            <span class="adr__pager-label">{{ 'admin.reels.next' | translate }}</span> <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </nav>
+      }
+    }
+    }
+    }
+  } @else {
+    <div class="adr__state" role="status"><span class="adr__spinner" aria-hidden="true"></span></div>
+  }
+
+  @if (reportsFor(); as reel) {
+    <app-reel-reports-panel [reel]="reel" (close)="closeReports()" (reelChanged)="onReportsPanelReelChanged()" />
+  }
+</div>

@@ -1,6 +1,6 @@
 <!-- ═══════════════════════════════════════════════════════════
-     TAMILYA — Dark & Premium Landing Page
-     12 Sections | EN / தமிழ் Toggle | Cursor Spotlight | Animated Borders
+     TAMILYA — Landing Page (Design 3, "Matches your app")
+     See docs/design-3/DESIGN-3.md for the full spec.
      ═══════════════════════════════════════════════════════════ -->
 
 <!-- ═══ 1. NAVBAR ═══ -->
@@ -15,289 +15,524 @@
     <li><a href="landing#categories" [class.active]="activeSection === 'categories'" (click)="setActive('categories')">{{ 'landing.nav_categories' | translate }}</a></li>
     <li><a href="landing#how-it-works" [class.active]="activeSection === 'how-it-works'" (click)="setActive('how-it-works')">{{ 'landing.nav_how_it_works' | translate }}</a></li>
     <li><a href="landing#about" [class.active]="activeSection === 'about'" (click)="setActive('about')">{{ 'landing.nav_about' | translate }}</a></li>
-    <li><a href="landing#explore-more" [class.active]="activeSection === 'explore-more'" (click)="setActive('explore-more')">{{ 'landing.discover_pill' | translate }}</a></li>
+    <li><a href="landing#trust" [class.active]="activeSection === 'trust'" (click)="setActive('trust')">{{ 'landing.nav_safety' | translate }}</a></li>
     <li><a href="landing#contact" [class.active]="activeSection === 'contact'" (click)="setActive('contact')">{{ 'landing.nav_contact' | translate }}</a></li>
   </ul>
 
-  <div class="lp-nav-right">
-    <!-- Language toggle pill -->
-    <app-language-toggle></app-language-toggle>
-    <button class="lp-theme-btn" (click)="toggleTheme()" [attr.aria-label]="(currentTheme === 'dark' ? 'common.switchToLight' : 'common.switchToDark') | translate">
-      <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-    </button>
-    <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-sm">{{ 'landing.nav_login' | translate }}</a>
-    <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-sm">{{ 'landing.nav_get_started' | translate }}</a>
-  </div>
+  <div class="lp-nav-actions">
+    <div class="lp-nav-right">
+      <!-- Language toggle pill -->
+      <app-language-toggle></app-language-toggle>
+      <button class="lp-theme-btn" (click)="toggleTheme()" [attr.aria-label]="(currentTheme === 'dark' ? 'common.switchToLight' : 'common.switchToDark') | translate">
+        <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
+      </button>
+      <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-sm">{{ 'landing.nav_login' | translate }}</a>
+      <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-sm">{{ 'landing.nav_get_started' | translate }}</a>
+    </div>
 
-  <button class="lp-burger" [class.open]="mobileOpen" (click)="toggleMobile()" [attr.aria-label]="'common.toggleMenu' | translate">
-    <span></span><span></span><span></span>
-  </button>
+    <button class="lp-burger" [class.open]="mobileOpen" (click)="toggleMobile()" [attr.aria-label]="'common.toggleMenu' | translate">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
 </nav>
 
 <!-- Mobile Menu -->
-<div class="lp-mobile" [class.open]="mobileOpen">
+<div class="lp-mobile" [class.open]="mobileOpen" [appScrollLock]="mobileOpen">
   <a href="landing#home" (click)="closeMobile()"><i class="bi bi-house-fill"></i> {{ 'landing.nav_home' | translate }}</a>
   <a href="landing#categories" (click)="closeMobile()"><i class="bi bi-grid-3x3-gap-fill"></i> {{ 'landing.nav_categories' | translate }}</a>
   <a href="landing#how-it-works" (click)="closeMobile()"><i class="bi bi-compass-fill"></i> {{ 'landing.nav_how_it_works' | translate }}</a>
   <a href="landing#about" (click)="closeMobile()"><i class="bi bi-info-circle-fill"></i> {{ 'landing.nav_about' | translate }}</a>
-  <a href="landing#explore-more" (click)="closeMobile()"><i class="bi bi-signpost-split-fill"></i> {{ 'landing.discover_pill' | translate }}</a>
+  <a href="landing#trust" (click)="closeMobile()"><i class="bi bi-shield-fill-check"></i> {{ 'landing.nav_safety' | translate }}</a>
   <a href="landing#contact" (click)="closeMobile()"><i class="bi bi-envelope-fill"></i> {{ 'landing.nav_contact' | translate }}</a>
   <div class="lp-mobile-actions">
-    <!-- Language toggle (mobile) -->
-    <app-language-toggle [block]="true"></app-language-toggle>
-    <button class="lp-theme-btn lp-theme-btn-wide" (click)="toggleTheme()">
-      <i class="bi" [ngClass]="currentTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-      <span>{{ currentTheme === 'dark' ? ('landing.mobile_light_mode' | translate) : ('landing.mobile_dark_mode' | translate) }}</span>
-    </button>
     <a routerLink="/auth/login" class="lp-btn lp-btn-ghost lp-btn-full" (click)="closeMobile()">{{ 'landing.nav_login' | translate }}</a>
     <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-full" (click)="closeMobile()">{{ 'landing.nav_get_started' | translate }}</a>
   </div>
 </div>
 
 
-<!-- ═══ 2. HERO ═══ -->
-<section class="lp-hero" id="home">
+<!-- ═══ HERO — matches docs/design-3/design-3.reference.dc.html's #home
+     exactly: full-bleed photo + gradient wash, centered copy, 3 concentric
+     decorative rings with the two CTAs centered inside, 6 floating module
+     chips scattered around the rings. ═══ -->
+<section class="herosec" id="home">
+  <div class="hero-bg-layers" aria-hidden="true">
+    <div class="heroimg"></div>
+    <div class="hero-overlay"></div>
+  </div>
+  <div class="hero-wrap">
+    <h1 class="hero-h1">{{ 'landing.hero_h1_pre' | translate }}<br /><span class="grad">{{ 'landing.hero_h1_accent' | translate }}</span> {{ 'landing.hero_h1_post' | translate }}</h1>
+    <p class="hero-motto">{{ 'landing.hero_desc' | translate }}</p>
 
-  <div class="lp-hero-bg-gradient"></div>
-
-  <!-- World map image background -->
-  <div class="lp-hero-worldmap"></div>
-
-  <!-- ── Zone 1: Above the rings — Eyebrow · H1 · Motto · Desc ── -->
-  <div class="lp-hero-above rv">
-
-    <!-- Headline -->
-    <h1 class="lp-hero-h1">
-      <span class="lp-hero-h1-line1">{{ 'landing.hero_h1_pre' | translate }} <br><span class="lp-hero-h1-accent">{{ 'landing.hero_h1_accent' | translate }}</span> {{ 'landing.hero_h1_post' | translate }}</span><br>
-      <!-- <span class="lp-hero-h1-sub">{{ 'landing.hero_h1_sub' | translate }}</span> -->
-    </h1>
-
-    <!-- Power Line -->
-    <!-- <p class="lp-hero-power-line">{{ 'landing.hero_power_line' | translate }}</p> -->
-
-    <!-- Motto with flanking lines -->
-    <div class="lp-hero-motto">
-      <span class="lp-hero-motto-line"></span>
-      <span class="lp-hero-motto-text">{{ 'landing.hero_motto' | translate }}</span>
-      <span class="lp-hero-motto-line"></span>
+    <div class="orbit">
+      <!-- <div class="ring ring-1"></div>
+      <div class="ring ring-2"></div>
+      <div class="ring ring-3"></div> -->
+      <div class="ctas">
+        <a routerLink="/auth/register" class="pillbtn pillbtn-white"><i class="bi bi-people-fill"></i><span>{{ 'landing.hero_join_community' | translate }}</span></a>
+        <a routerLink="/home" class="pillbtn pillbtn-grad"><span>{{ 'landing.hero_explore_btn' | translate }}</span><i class="bi bi-arrow-right"></i></a>
+      </div>
+      <!-- @for (chip of ('landing.heroChips' | translate); track chip.t) {
+        <div class="chip" [style.left]="chip.x" [style.top]="chip.y">
+          <span class="ct" [style.background]="chip.grad"><i class="bi" [ngClass]="chip.icon"></i></span>{{ chip.t }}
+        </div>
+      } -->
     </div>
 
-    <!-- Supporting description line -->
-    <!-- <p class="lp-hero-support">{{ 'landing.hero_support_line' | translate }}</p> -->
-
-    <!-- Description -->
-    <!-- <p class="lp-hero-desc">
-      {{ t.hero_desc1 }}<br class="lp-br-desk">
-      {{ t.hero_desc2 }}
-    </p> -->
-
+    <!-- One glass card: social proof (last 4 joined members + overflow count,
+         real data from PlatformStatsService — that cell is omitted until it
+         loads or if it fails) followed by the three trust points. -->
+    @let ps = platformStats.stats();
+    <div class="hero-joined">
+      @if (ps && ps.recentMembers.length) {
+        @let shown = ps.recentMembers.slice(0, 4);
+        @let extra = ps.members - shown.length;
+        <div class="hj-cell hj-members">
+          <div class="hj-stack" aria-hidden="true">
+            @for (m of shown; track $index) {
+              <span class="hj-av" [style.background]="statMeta[1].avatarColors[$index % statMeta[1].avatarColors.length]" [style.z-index]="shown.length - $index">
+                @if (m.avatar) { <img [src]="m.avatar | imageUrl" alt="" loading="lazy" /> } @else { {{ m.initial }} }
+              </span>
+            }
+            @if (extra > 0) { <span class="hj-av hj-more">+{{ extra | number }}</span> }
+          </div>
+          <span class="hj-label">{{ 'landing.hero_joined_label' | translate }}</span>
+        </div>
+      }
+      <div class="hj-cell hj-trust"><i class="bi bi-shield-check"></i><span class="hj-label">{{ 'landing.trust_secure' | translate }}</span></div>
+      <div class="hj-cell hj-trust"><i class="bi bi-gift"></i><span class="hj-label">{{ 'landing.trust_free' | translate }}</span></div>
+      <div class="hj-cell hj-trust"><i class="bi bi-globe2"></i><span class="hj-label">{{ 'landing.trust_worldwide' | translate }}</span></div>
+    </div>
   </div>
-
-  <!-- ── Zone 2: Orbital ring system ── -->
-  <div class="lp-hero-orbit-system">
-
-    <!-- Stadium orbit rings -->
-    <div class="lp-hero-ring lp-hero-ring-outer"></div>
-    <div class="lp-hero-ring lp-hero-ring-inner"></div>
-    <div class="lp-hero-ring lp-hero-ring-core"></div>
-
-    <!-- CTAs — centered inside rings -->
-    <div class="lp-hero-content">
-      <div class="lp-hero-ctas">
-        <a routerLink="/auth/register" class="lp-hbtn lp-hbtn-primary">
-          <i class="bi bi-people-fill"></i> {{ 'landing.hero_join_community' | translate }}
-        </a>
-        <a routerLink="/home" class="lp-hbtn lp-hbtn-outline">
-          {{ 'landing.nav_explore' | translate }} <i class="bi bi-compass-fill"></i>
-        </a>
-      </div>
+</section>
+<!-- ═══ EVERYTHING IN ONE APP — bento grid showing all five modules (communities,
+     events, jobs, business, students) at once, each with its 3 steps, live
+     preview rows and CTA. Module data comes from `landing.moduleSlider` i18n. ═══ -->
+<section id="categories">
+  <div class="lp-wrap cats-wrap">
+    <div class="sh-head rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.categories_pill' | translate }}</span>
+      <h2 class="h2 sh-title">
+        {{ 'landing.categories_title1' | translate }}
+        <span class="sh-mark">
+          <span class="grad">{{ 'landing.categories_title2' | translate }}</span>
+          <!-- highlighter-marker swash behind the lower half of the words; sweeps in
+               left → right when the header reveals -->
+          <svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" />
+          </svg>
+        </span>
+      </h2>
+      <p class="sh-sub">{{ 'landing.categories_sub' | translate }}</p>
     </div>
 
-    <!-- Feature pills — absolute on desktop, flex-wrap on mobile -->
-    <div class="lp-pills-wrap">
-
-      <div class="lp-feature-pill lp-fp-jobs">
-        <div class="lp-fp-icon"><i class="bi bi-briefcase-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_jobs_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_jobs_stat' | translate }}</span> -->
+    @if (('landing.moduleSlider' | translate); as modulesData) {
+      <!-- Two masonry columns: card 1 left, card 2 right, then each next card in
+           the shorter column (colOf(), measured in the component). Each card
+           keeps its natural height. On phones the columns dissolve and `order`
+           restores 1→5. -->
+      <div class="bento">
+        <div class="bento-col">
+          @for (m of modulesData; track m.key; let i = $index) {
+            @if (colOf(i) === 0) { <ng-container *ngTemplateOutlet="modCard; context: { $implicit: m, i: i }" /> }
+          }
+        </div>
+        <div class="bento-col">
+          @for (m of modulesData; track m.key; let i = $index) {
+            @if (colOf(i) === 1) { <ng-container *ngTemplateOutlet="modCard; context: { $implicit: m, i: i }" /> }
+          }
         </div>
       </div>
 
-      <div class="lp-feature-pill lp-fp-communities">
-        <div class="lp-fp-icon"><i class="bi bi-people-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_communities_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_communities_stat' | translate }}</span> -->
-        </div>
-      </div>
+      <ng-template #modCard let-m let-i="i">
+          <article class="bc rv" [class.bc-lead]="i === 0" [style.order]="i" [attr.data-mod-i]="i" [attr.data-mod-key]="m.key">
+            <div class="bc-top">
+              <span class="bc-title">{{ m.title }}</span>
+              <span class="bc-num">0{{ i + 1 }}</span>
+            </div>
+            <h3 class="bc-h">{{ m.headlinePre }} <em>{{ m.headlineEm }}</em></h3>
+            <p class="bc-p">{{ m.desc }}</p>
 
-      <div class="lp-feature-pill lp-fp-events">
-        <div class="lp-fp-icon"><i class="bi bi-calendar-event-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_events_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_events_stat' | translate }}</span> -->
-        </div>
-      </div>
+            @if (i === 0) {
+              <ul class="bc-chips">
+                @for (card of m.stepCards; track card.title) {
+                  <li><i class="bi" [ngClass]="card.icon"></i>{{ card.title }}</li>
+                }
+              </ul>
+              @let ps = platformStats.stats();
+              @if (ps) {
+                <div class="bc-stat"><i class="bi bi-people-fill"></i><b>{{ ps.members | number }}</b> {{ 'landing.bc_stat_members_suffix' | translate }}</div>
+              }
+            }
 
-      <div class="lp-feature-pill lp-fp-support">
-        <div class="lp-fp-icon"><i class="bi bi-headset"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_support_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_support_stat' | translate }}</span> -->
-        </div>
-      </div>
+            <div class="bc-live" [ngClass]="'bc-live--' + m.key" [class.bc-grid]="i === 0">
+              @switch (m.key) {
+                @case ('students') {
+                  @let sc = studentShowcase();
+                  @if (sc && sc.students > 0) {
+                    <!-- Social proof: newest 4 students + overflow count, real totals -->
+                    <div class="st-proof">
+                      <div class="st-stack" aria-hidden="true">
+                        @for (s of sc.recentStudents ?? []; track $index) {
+                          <span class="st-av" [style.z-index]="10 - $index">
+                            @if (s.photo) { <img [src]="s.photo | imageUrl" alt="" loading="lazy" /> }
+                            @else { {{ s.initial }} }
+                          </span>
+                        }
+                        @if (sc.students > (sc.recentStudents?.length ?? 0)) {
+                          <span class="st-av st-more">+{{ sc.students - (sc.recentStudents?.length ?? 0) | number }}</span>
+                        }
+                      </div>
+                      <div class="st-count">
+                        <b>{{ sc.students | number }}</b>
+                        <small>{{ (sc.students === 1 ? 'landing.sc_count_student_singular' : 'landing.sc_count_student_plural') | translate }} {{ 'landing.sc_showcase_connecting' | translate }}</small>
+                      </div>
+                    </div>
+                    <ul class="st-stats">
+                      @if (sc.countries) { <li><i class="bi bi-globe2"></i><b>{{ sc.countries | number }}</b> {{ (sc.countries === 1 ? 'landing.sc_count_country_singular' : 'landing.sc_count_country_plural') | translate }}</li> }
+                      @if (sc.universities) { <li><i class="bi bi-bank2"></i><b>{{ sc.universities | number }}</b> {{ (sc.universities === 1 ? 'landing.sc_count_university_singular' : 'landing.sc_count_university_plural') | translate }}</li> }
+                      @if (sc.mentors) { <li><i class="bi bi-patch-check-fill"></i><b>{{ sc.mentors | number }}</b> {{ (sc.mentors === 1 ? 'landing.sc_count_mentor_singular' : 'landing.sc_count_mentor_plural') | translate }}</li> }
+                    </ul>
+                  }
 
-      <div class="lp-feature-pill lp-fp-help">
-        <div class="lp-fp-icon"><i class="bi bi-heart-fill"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_help_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_help_stat' | translate }}</span> -->
-        </div>
-      </div>
+                  <!-- Journey stepper: Country → City → University → Course -->
+                  <ol class="bc-journey">
+                    <li><span><i class="bi bi-globe2"></i></span>{{ 'landing.sc_country' | translate }}</li>
+                    <li><span><i class="bi bi-geo-alt-fill"></i></span>{{ 'landing.sc_city' | translate }}</li>
+                    <li><span><i class="bi bi-bank2"></i></span>{{ 'landing.sc_university' | translate }}</li>
+                    <li><span><i class="bi bi-book-fill"></i></span>{{ 'landing.sc_course' | translate }}</li>
+                  </ol>
 
-      <div class="lp-feature-pill lp-fp-business">
-        <div class="lp-fp-icon"><i class="bi bi-shop"></i></div>
-        <div class="lp-fp-text">
-          <span class="lp-fp-label">{{ 'landing.pill_business_label' | translate }}</span>
-          <!-- <span class="lp-fp-stat">{{ 'landing.pill_business_stat' | translate }}</span> -->
-        </div>
-      </div>
+                  @if (!sc || sc.students === 0) {
+                    <div class="bc-row bc-note">
+                      <span class="bc-av"><i class="bi bi-mortarboard-fill"></i></span>
+                      <div><b>{{ 'landing.categories_students_row_title' | translate }}</b><small>{{ 'landing.categories_students_row_sub' | translate }}</small></div>
+                    </div>
+                  }
+                }
+                @case ('events') {
+                  @let evs = previewsFor(m.key);
+                  @if (evs.length) {
+                    @let ev = evs[evActive()] ?? evs[0];
+                    <!-- Preview banner: shows the hovered/focused event, defaulting to the
+                         next upcoming one. Covers are stacked and crossfade. -->
+                    <a class="ev-feat" [routerLink]="m.link" aria-hidden="true" tabindex="-1">
+                      <div class="ev-cover">
+                        @for (e of evs; track e.id; let ei = $index) {
+                          <span class="ev-img" [class.on]="ei === evActive()"
+                                [style.--evimg]="e.image ? 'url(' + (e.image | imageUrl) + ')' : null">
+                            @if (!e.image) { <i class="bi bi-calendar2-event"></i> }
+                          </span>
+                        }
+                        <span class="ev-date"><small>{{ ev.mon }}</small><b>{{ ev.day }}</b></span>
+                        @if (ev.tags?.length) { <span class="ev-mode"><i class="bi" [ngClass]="ev.tags![0] === 'Online' ? 'bi-camera-video-fill' : 'bi-geo-alt-fill'"></i> {{ ev.tags![0] }}</span> }
+                        <div class="ev-over">
+                          @if (ev.subtitle) { <span class="ev-cat">{{ ev.subtitle }}</span> }
+                          <b class="ev-title">{{ ev.title }}</b>
+                          <div class="ev-info">
+                            <span><i class="bi bi-clock"></i> {{ ev.wk }}{{ ev.time ? ', ' + ev.time : '' }}</span>
+                            @if (ev.loc) { <span><i class="bi bi-geo-alt"></i> {{ ev.loc }}</span> }
+                            @if (ev.host) { <span><i class="bi bi-person-circle"></i> {{ ev.host }}</span> }
+                          </div>
+                        </div>
+                      </div>
+                    </a>
 
-    </div>
+                    <!-- All upcoming events; hovering/focusing one drives the banner -->
+                    <div class="ev-list" (mouseleave)="evActive.set(0)" (focusout)="evActive.set(0)">
+                      @for (row of evs; track row.id; let ei = $index) {
+                        <a class="ev-row" [class.on]="ei === evActive()" [routerLink]="m.link"
+                           (mouseenter)="evActive.set(ei)" (focus)="evActive.set(ei)">
+                          <span class="ev-tile"><small>{{ row.mon }}</small><b>{{ row.day }}</b></span>
+                          <div class="ev-rt">
+                            <b>{{ row.title }}</b>
+                            <small><i class="bi bi-clock"></i> {{ row.wk }}{{ row.time ? ', ' + row.time : '' }}@if (row.loc) { <span class="ev-sep">·</span><i class="bi bi-geo-alt"></i> {{ row.loc }} }</small>
+                          </div>
+                          @if (row.tags?.length) { <span class="bc-tag">{{ row.tags![0] }}</span> }
+                        </a>
+                      }
+                    </div>
+                  }
+                }
+                @case ('communities') {
+                  @for (row of previewsFor(m.key); track row.id) {
+                    <a class="bc-row bc-comm" [routerLink]="m.link" [style.--rimg]="row.image ? 'url(' + (row.image | imageUrl) + ')' : null">
+                      <div class="bc-in">
+                        <span class="bc-av">
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { {{ initialFor(row.title) }} }
+                        </span>
+                        <div class="bc-rt">
+                          <b>{{ row.title }}</b>
+                          @if (row.subtitle) { <small>{{ row.subtitle }}</small> }
+                          @if (row.desc) { <p class="bc-rd">{{ row.desc }}</p> }
+                          @if (row.meta) { <em class="bc-meta"><i class="bi bi-people-fill"></i> {{ row.meta }}</em> }
+                        </div>
+                      </div>
+                      <span class="bc-go" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>
+                    </a>
+                  }
+                }
+                @case ('jobs') {
+                  <div class="jb-list">
+                    @for (row of previewsFor(m.key); track row.id) {
+                      <a class="jb-row" [routerLink]="m.link">
+                        <span class="jb-logo">
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { <span class="jb-logo-initial">{{ initialFor(row.title) }}</span> }
+                        </span>
+                        <div class="jb-main">
+                          <div class="jb-head">
+                            <b class="jb-title">{{ row.title }}</b>
+                            @if (row.flag) { <span class="jb-flag" [class.jb-flag--hot]="row.flagHot">{{ row.flag }}</span> }
+                          </div>
+                          <small class="jb-co">
+                            @if (row.subtitle) { <span>{{ row.subtitle }}</span> }
+                            @if (row.posted) { <span class="jb-dot">·</span><span>{{ row.posted }}</span> }
+                          </small>
+                          <div class="jb-meta">
+                            @if (row.loc) { <span><i class="bi bi-geo-alt"></i> {{ row.loc }}</span> }
+                            @if (row.exp) { <span><i class="bi bi-award"></i> {{ row.exp }}</span> }
+                          </div>
+                          @if (row.tags?.length || row.salary) {
+                            <div class="jb-foot">
+                              <div class="jb-tags">
+                                @for (t of row.tags; track t) { <span class="bc-tag">{{ t }}</span> }
+                              </div>
+                              @if (row.salary) { <span class="jb-pay">{{ row.salary }}</span> }
+                            </div>
+                          }
+                        </div>
+                      </a>
+                    }
+                  </div>
+                }
+                @default {
+                  <!-- business: storefront tiles — the business's own image as the header
+                       background, round logo, name, category (with its icon), location
+                       and a short description -->
+                  <div class="bz-grid">
+                    @for (row of previewsFor(m.key); track row.id) {
+                      <a class="bz-tile" [routerLink]="m.link">
+                        <span class="bz-band" aria-hidden="true" [style.--bzimg]="row.image ? 'url(' + (row.image | imageUrl) + ')' : null"></span>
+                        <span class="bz-logo">
+                          @if (row.image && !row.imgError) { <img [src]="row.image | imageUrl" alt="" loading="lazy" (error)="row.imgError = true" /> }
+                          @else { <span class="bz-logo-initial">{{ initialFor(row.title) }}</span> }
+                        </span>
+                        <b class="bz-name">{{ row.title }}</b>
+                        @if (row.subtitle) {
+                          <span class="bz-cat"><i class="bi" [ngClass]="row.catIcon || 'bi-shop'"></i> {{ row.subtitle }}</span>
+                        }
+                        @if (row.loc) { <small class="bz-loc"><i class="bi bi-geo-alt"></i> {{ row.loc }}</small> }
+                        @if (row.desc) { <p class="bz-desc">{{ row.desc }}</p> }
+                      </a>
+                    }
+                  </div>
+                }
+              }
+            </div>
 
+            <a [routerLink]="m.link" class="bc-cta">{{ 'landing.categories_cta' | translate }}<span aria-hidden="true">→</span></a>
+          </article>
+      </ng-template>
+    }
   </div>
-
-  <!-- ── Trust microcopy — end of hero section ── -->
-  <div class="lp-hero-trust-line">
-    <span><i class="bi bi-shield-fill-check"></i> {{ 'landing.trust_secure' | translate }}</span>
-    <span><i class="bi bi-globe2"></i> {{ 'landing.trust_free' | translate }}</span>
-    <span><i class="bi bi-heart-fill"></i> {{ 'landing.trust_worldwide' | translate }}</span>
-  </div>
-
 </section>
 
 <div class="lp-section-divider"></div>
 
-<!-- ═══ 3. MARQUEE TICKER ═══ -->
-<div class="lp-marquee">
-  <div class="lp-marquee-track">
-    @for (item of ('landing.marqueeItems' | translate); track $index) {
-      <div class="lp-marquee-item">
-        <i class="bi" [ngClass]="item.icon"></i>
-        <span>{{ item.text }}</span>
+<!-- ═══ WHY TAMILYA — matches docs/design-3/design-3.reference.dc.html's
+     #why exactly: whyband background tint, exact per-photo arch/circle/
+     asymmetric shapes with a dashed connector line painted over them, and
+     gradient-tinted zig-zag ribbon rows. ═══ -->
+<section id="why" class="whyband">
+  <span class="wy-glow wy-glow--a" aria-hidden="true"></span>
+  <span class="wy-glow wy-glow--b" aria-hidden="true"></span>
+  <div class="lp-wrap wy-wrap">
+    <div class="sh-head rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.why_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.why_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.why_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+    </div>
+
+    <!-- The motive, as one statement: far from home, Tamils find each other here -->
+    <p class="wy-statement rv"><i class="bi bi-quote" aria-hidden="true"></i>{{ 'landing.why_lead' | translate }}</p>
+
+    <!-- Life abroad, together: real moments as a pinned photo strip joined by a thread -->
+    <div class="wy-strip rv" role="list">
+      <svg class="wy-thread" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 30 C 100 6, 200 54, 300 30 S 500 6, 600 30 S 800 54, 1000 26" />
+      </svg>
+      @for (p of whyMoments; track p.img; let i = $index) {
+        <figure class="wy-polaroid" role="listitem" [style.--tilt]="(i % 2 ? 2.2 : -2.2) + 'deg'" [style.--i]="i">
+          <span class="wy-pin" aria-hidden="true"></span>
+          <span class="wy-photo" [style.background-image]="'url(' + p.img + ')'"></span>
+          <figcaption>{{ p.caption | translate }}</figcaption>
+        </figure>
+      }
+    </div>
+
+    <!-- What Tamilya stands for: a 2x2 bento grid, one card per benefit.
+         `whyBenefits` keeps the order used by the old pillar layout (see
+         en.json/ta.json) — indices are fixed here to match this grid's
+         reading order: 0 Made For Tamils, 1 Join Free, 2 Worldwide Network,
+         3 Real Human Support — same convention as STAT_META/MODULE_POSTERS
+         in landing.component.ts. -->
+    @if (('landing.whyBenefits' | translate); as wb) {
+      <div class="wyb-grid rv">
+        <!-- Card 1 — Made For Tamils -->
+        <article class="wyb-card wyb-card--tamils">
+          <div class="wyb-c1-copy">
+            <span class="wyb-icon" aria-hidden="true"><span class="wyb-icon-glyph">த</span></span>
+            <h3>{{ wb[0].title }}</h3>
+            <p>{{ wb[0].desc }}</p>
+          </div>
+          <div class="wyb-c1-scene" aria-hidden="true">
+            <span class="wyb-circle"></span>
+            <img class="wyb-kolam wyb-kolam--tr" src="/assets/landing/why/bento/kolam-top-right-a.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--tr2" src="/assets/landing/why/bento/kolam-top-right-b.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--br" src="/assets/landing/why/bento/kolam-bottom-right-a.svg" alt="" />
+            <img class="wyb-kolam wyb-kolam--br2" src="/assets/landing/why/bento/kolam-bottom-right-b.svg" alt="" />
+            <img class="wyb-thali" src="/assets/landing/why/bento/thali-plate.svg" alt="" />
+            <img class="wyb-spark--1" src="/assets/landing/why/bento/sparks-1.svg" alt="" />
+            <img class="wyb-spark--2" src="/assets/landing/why/bento/sparks-2.svg" alt="" />
+            <img class="wyb-spark--3" src="/assets/landing/why/bento/sparks-2.svg" alt="" />
+            <img class="wyb-dotcircle" src="/assets/landing/why/bento/dotted-circle.svg" alt="" />
+            <img class="wyb-squiggle" src="/assets/landing/why/bento/squiggle.svg" alt="" />
+            <img class="wyb-wave" src="/assets/landing/why/bento/wave.svg" alt="" />
+            <!-- Stacked with flex + gap (not each independently absolute)
+                 so longer translations (e.g. Tamil) push later bubbles down
+                 instead of overlapping them. -->
+            <div class="wyb-bubbles">
+              <span class="wyb-bubble wyb-bubble--1">{{ 'landing.why_chat_1' | translate }}</span>
+              <span class="wyb-bubble wyb-bubble--2">{{ 'landing.why_chat_2' | translate }}</span>
+              <span class="wyb-bubble wyb-bubble--3">{{ 'landing.why_chat_3' | translate }}</span>
+            </div>
+          </div>
+        </article>
+
+        <div class="wyb-col">
+          <div class="wyb-row">
+            <!-- Card 2 — Real Human Support -->
+            <article class="wyb-card wyb-card--support">
+              <div class="wyb-trust-row">
+                <div class="wyb-avatars">
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-1.svg" alt="" /></span>
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-2.svg" alt="" /></span>
+                  <span class="wyb-av"><img src="/assets/landing/why/bento/avatar-3.svg" alt="" /></span>
+                  <span class="wyb-verified"><i class="bi bi-shield-check"></i>{{ 'landing.why_support_verified' | translate }}</span>
+                </div>
+              </div>
+              <h3>{{ wb[3].title }}</h3>
+              <p>{{ wb[3].desc }}</p>
+            </article>
+
+            <!-- Card 3 — Join Free -->
+            <article class="wyb-card wyb-card--free">
+              <!-- Stamp floats so the heading text wraps around it instead of
+                   sitting at a fixed position — needed because translations
+                   (e.g. Tamil) wrap to more lines than the English original. -->
+              <div class="wyb-free-head">
+                <span class="wyb-free-stamp">{{ 'landing.why_free_stamp' | translate }}</span>
+                <h3>{{ wb[1].title }}</h3>
+              </div>
+              <p>{{ wb[1].desc }}</p>
+              <a routerLink="/auth/register" class="wyb-free-cta">{{ 'landing.why_free_cta' | translate }}<span aria-hidden="true">→</span></a>
+            </article>
+          </div>
+
+          <!-- Card 4 — Worldwide Network -->
+          <article class="wyb-card wyb-card--global">
+            <div class="wyb-c4-copy">
+              <h3>{{ wb[2].title }}</h3>
+              <p>{{ wb[2].desc }}</p>
+            </div>
+            <div class="wyb-map" aria-hidden="true">
+              <img class="wyb-map-img" src="/assets/landing/why/bento/world-map.png" alt="" />
+              <img class="wyb-map-arcs" src="/assets/landing/why/bento/network-arcs.svg" alt="" />
+              <span class="wyb-city wyb-city--london"><img src="/assets/landing/flags/gb.svg" alt="" />London</span>
+              <span class="wyb-city wyb-city--toronto"><img src="/assets/landing/flags/ca.svg" alt="" />Toronto</span>
+              <span class="wyb-city wyb-city--sydney"><img src="/assets/landing/flags/au.svg" alt="" />Sydney</span>
+              <span class="wyb-city wyb-city--munich"><img src="/assets/landing/flags/de.svg" alt="" />Munich</span>
+            </div>
+          </article>
+        </div>
       </div>
     }
-    <!-- Duplicate for seamless infinite scroll -->
-    @for (item of ('landing.marqueeItems' | translate); track $index) {
-      <div class="lp-marquee-item">
-        <i class="bi" [ngClass]="item.icon"></i>
-        <span>{{ item.text }}</span>
-        </div>
-      }
-  </div>
-</div>
 
-<div class="lp-section-divider"></div>
-
-<!-- ═══ MAIN CATEGORIES — whole-app module overview ═══ -->
-<section class="lp-section lp-categories-section" id="categories">
-  <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill"><i class="bi bi-grid-3x3-gap-fill"></i> {{ 'landing.categories_pill' | translate }}</span>
-      <h2 class="lp-sec-title">{{ 'landing.categories_title1' | translate }} <span class="neon-text">{{ 'landing.categories_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.categories_sub' | translate }}</p>
-    </div>
-
-    <div class="lp-cat-grid rv">
-      @for (cat of ('landing.mainCategories' | translate); track cat.link; let i = $index) {
-        <a [routerLink]="cat.link" class="lp-cat-card glass-card"
-           [attr.data-color]="cat.color"
-           [style.transition-delay]="(i * 0.06) + 's'">
-          <div class="lp-cat-top">
-            <div class="lp-cat-icon" [attr.data-color]="cat.color">
-              <i class="bi" [ngClass]="cat.icon"></i>
-            </div>
-            <span class="lp-cat-arrow" [attr.data-color]="cat.color"><i class="bi bi-arrow-right"></i></span>
-          </div>
-          <div class="lp-cat-body">
-            <span class="lp-cat-title">{{ cat.title }}</span>
-            <span class="lp-cat-desc">{{ cat.desc }}</span>
-          </div>
-          <span class="lp-cat-cta" [attr.data-color]="cat.color">{{ 'landing.categories_cta' | translate }}</span>
-        </a>
-      }
+    <!-- Closing promise + real reach + call to action -->
+    @let wps = platformStats.stats();
+    <div class="wy-promise rv">
+      <span class="wy-promise-glyph" aria-hidden="true">த</span>
+      <div class="wy-promise-main">
+        <span class="wy-promise-ic"><i class="bi bi-house-heart-fill" aria-hidden="true"></i></span>
+        <p>{{ 'landing.why_closing' | translate }}</p>
+      </div>
+      <div class="wy-promise-side">
+        @if (wps) {
+          <ul class="wy-promise-stats">
+            <li><b>{{ wps.members | number }}</b><small>{{ 'landing.stats_members' | translate }}</small></li>
+            <li><b>{{ wps.countries | number }}</b><small>{{ 'landing.stats_countries' | translate }}</small></li>
+            <li><b>{{ wps.events | number }}</b><small>{{ 'landing.stats_events' | translate }}</small></li>
+          </ul>
+        }
+        <a routerLink="/auth/register" class="wy-promise-cta">{{ 'landing.hero_join_community' | translate }}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
     </div>
   </div>
 </section>
 
 <div class="lp-section-divider"></div>
 
-<!-- ═══ WHY TAMILYA — 4 key benefits, kept short ═══ -->
-<section class="lp-section lp-why-section">
+<!-- ═══ FIND YOUR COUNTRY — flag carousel, links out to the full list ═══ -->
+<section class="lp-section lp-country-section" id="countries">
   <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill"><i class="bi bi-award-fill"></i> {{ 'landing.why_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.why_title1' | translate }} <span class="neon-text">{{ 'landing.why_title2' | translate }}</span></h2>
+    <div class="sh-head sh-head--spaced rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.country_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.country_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.country_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.country_sub' | translate }}</p>
     </div>
 
-    <div class="lp-why-strip rv">
-      @for (b of ('landing.whyBenefits' | translate); track b.title; let i = $index) {
-        <div class="lp-why-item" [style.transition-delay]="(i * 0.08) + 's'">
-          <i class="bi lp-why-benefit-icon" [ngClass]="b.icon" [attr.data-color]="b.color"></i>
-          <h3>{{ b.title }}</h3>
-          <p>{{ b.desc }}</p>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-<div class="lp-section-divider"></div>
-
-<!-- ═══ COUNTRY PREVIEW — flag showcase, links out to the full list ═══ -->
-<section class="lp-section lp-country-section">
-  <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill-violet"><i class="bi bi-globe-americas"></i> {{ 'landing.country_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.country_title1' | translate }} <span class="neon-violet">{{ 'landing.country_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.country_sub' | translate }}</p>
-    </div>
-
-    <div class="lp-country-scroll-wrap rv">
-      <button class="lp-country-arrow-btn lp-country-arrow-left" (click)="scrollCountries('left')" [attr.aria-label]="'common.scrollLeft' | translate">
+    <!-- Horizontal country carousel: compact flag cards (flag, country, main Tamil
+         hub city). Arrows dim at the ends; edges fade where more cards remain. -->
+    <div class="ct-wrap rv">
+      <button type="button" class="ct-arrow ct-arrow--left" [disabled]="!ctState().left"
+              (click)="scrollCountries('left')" [attr.aria-label]="'common.scrollLeft' | translate">
         <i class="bi bi-chevron-left"></i>
       </button>
 
-      <div class="lp-country-scroll" #countryScroll>
-        <div class="lp-country-track">
-          @for (c of countryPreview; track c.code) {
-            <a routerLink="/user/community" class="lp-country-card glass-card" [style.--flag-color]="c.accent">
+      <div class="ct-scroll" #countryScroll (scroll)="onCountryScroll()"
+           [class.fade-l]="ctState().left" [class.fade-r]="ctState().right">
+        <div class="ct-track">
+          @for (c of countryPreview; track c.code; let i = $index) {
+            <a routerLink="/user/community" class="lp-country-card glass-card ct-card" [style.--flag-color]="c.accent">
               <div class="lp-country-flag-wrap">
-                <img
-                  class="lp-country-flag"
-                  [src]="'https://flagcdn.com/w160/' + c.code + '.png'"
-                  [srcset]="'https://flagcdn.com/w320/' + c.code + '.png 2x'"
-                  [alt]="c.name + ' flag'"
-                  loading="lazy"
-                  width="160"
-                  height="107"
-                />
+                <img class="lp-country-flag" [src]="'/assets/landing/flags/' + c.code + '.svg'" [alt]="c.name + ' flag'" loading="lazy" width="160" height="107" />
               </div>
               <span class="lp-country-name">{{ c.name }}</span>
+              <span class="ct-city"><i class="bi bi-geo-alt-fill"></i>{{ c.city }}</span>
             </a>
           }
         </div>
       </div>
 
-      <button class="lp-country-arrow-btn lp-country-arrow-right" (click)="scrollCountries('right')" [attr.aria-label]="'common.scrollRight' | translate">
+      <button type="button" class="ct-arrow ct-arrow--right" [disabled]="!ctState().right"
+              (click)="scrollCountries('right')" [attr.aria-label]="'common.scrollRight' | translate">
         <i class="bi bi-chevron-right"></i>
       </button>
     </div>
 
-    <div class="lp-country-cta-row rv">
-      <a routerLink="/user/community" class="lp-btn lp-btn-neon lp-btn-lg">
-        <i class="bi bi-globe2"></i> {{ 'landing.country_cta' | translate }}
+    <div class="ct-cta-row rv">
+      <a routerLink="/user/community" class="allc">
+        <span class="allc-flags">
+          @for (c of countryPreview.slice(0, 4); track c.code) {
+            <img [src]="'/assets/landing/flags/' + c.code + '.svg'" [alt]="c.name + ' flag'" loading="lazy" />
+          }
+        </span>
+        <span class="allc-text">
+          <span class="allc-line1">{{ 'landing.country_cta' | translate }}</span>
+          <span class="allc-line2">{{ 'landing.country_cta_sub' | translate }}</span>
+        </span>
+        <span class="allc-arrow"><i class="bi bi-arrow-right"></i></span>
       </a>
     </div>
   </div>
@@ -305,157 +540,352 @@
 
 <div class="lp-section-divider"></div>
 
-<!-- ═══ 6. HOW IT WORKS — Vertical Alternating Path ═══ -->
-<section class="lp-section lp-timeline-section lp-section-mesh" id="how-it-works">
-  <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill-green"><i class="bi bi-rocket-takeoff-fill"></i> {{ 'landing.timeline_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.timeline_title1' | translate }} <span class="neon-green">{{ 'landing.timeline_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.timeline_sub' | translate }}</p>
+<!-- ═══ HOW IT WORKS — matches the Figma reference (Tamilya · Why Tamilya
+     Bento Grid, node 19:349): four uniform white cards, a flat colored
+     number badge + "Step N" label, title, description. The static mock has
+     no animation, so the motion layer is this build's own addition: a jet
+     hops across each gutter — appearing, arcing over, disappearing — as the
+     section scrolls into view and the next card lights up, rather than one
+     plane flying the full row. ═══ -->
+<section id="how-it-works" class="jr-band">
+  <!-- Ambient drifting clouds behind the whole band — purely decorative,
+       ties the "flying abroad" motif into the section background. -->
+  <div class="hw-sky" aria-hidden="true">
+    <svg class="hw-cloud hw-cloud--1" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+    <svg class="hw-cloud hw-cloud--2" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+    <svg class="hw-cloud hw-cloud--3" viewBox="0 0 64 40"><ellipse cx="20" cy="26" rx="14" ry="10" /><ellipse cx="36" cy="19" rx="17" ry="14" /><ellipse cx="50" cy="27" rx="13" ry="9" /><rect x="11" y="24" width="44" height="11" rx="5.5" /></svg>
+  </div>
+  <div class="lp-wrap jr-wrap">
+    <div class="sh-head rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.timeline_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.timeline_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.timeline_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.timeline_sub' | translate }}</p>
     </div>
 
-    <div class="lp-timeline">
-      <div class="lp-tl-list">
-        <div class="lp-tl-track"></div>
-        @for (s of ('landing.steps' | translate); track s.num; let i = $index) {
-          <div class="lp-tl-item rv" [class.lp-tl-right]="i % 2 !== 0" [style.transition-delay]="(i * 0.1) + 's'">
-            <div class="lp-tl-dot" [attr.data-color]="s.color">
-              <span>{{ s.num }}</span>
-            </div>
-            <div class="lp-tl-card glass-card" [attr.data-color]="s.color">
-              <div class="lp-tl-icon" [attr.data-color]="s.color">
-                <i class="bi" [ngClass]="s.icon"></i>
-              </div>
-              <div class="lp-tl-body">
-                <h3>{{ s.title }}</h3>
-                <p>{{ s.desc }}</p>
+    @if (('landing.steps' | translate); as steps) {
+      <div class="hw-track rv" role="list">
+        <!-- Mobile-only: straight dashed progress line behind the stacked
+             cards (desktop has no equivalent — the gutter hops below carry
+             that role there instead). -->
+        <div class="hw-flight" aria-hidden="true">
+          <span class="hw-line" aria-hidden="true"><span class="hw-line-fill"></span></span>
+        </div>
+        @for (s of steps; track s.num; let i = $index; let last = $last) {
+          <div class="hw-step" role="listitem" [style.--i]="i">
+            <!-- Mobile-only: small numbered/check dot to the left of the
+                 stacked card (the desktop journey line becomes a single
+                 vertical line + per-card dot here instead). -->
+            <span class="hw-dot" aria-hidden="true" [style.background]="journeyAccent(i).bg" [style.color]="journeyAccent(i).color" [style.borderColor]="journeyAccent(i).color">
+              <span class="hw-dot-num">{{ i + 1 }}</span>
+              <svg class="hw-dot-done" viewBox="0 0 24 24" [style.background]="journeyAccent(i).color"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+            <div class="hw-card">
+              <div class="hw-art" [class]="'hw-art--' + i" aria-hidden="true"></div>
+              <div class="hw-card-body">
+                <div class="hw-card-top">
+                  <span class="hw-num-badge" [style.background]="journeyAccent(i).bg" [style.color]="journeyAccent(i).color">{{ s.num }}</span>
+                  <span class="hw-eyebrow" [style.color]="journeyAccent(i).color">{{ 'landing.timeline_step_label' | translate }} {{ i + 1 }}</span>
+                </div>
+                <div class="hw-card-text">
+                  <h3 class="hw-title">{{ s.title }}</h3>
+                  <p class="hw-desc">{{ s.desc }}</p>
+                </div>
               </div>
             </div>
           </div>
+          @if (!last) {
+            <!-- Desktop-only: a jet hops across this one gutter — appears,
+                 arcs over, disappears — right as the next card lights up,
+                 instead of one plane flying the whole row. -->
+            <span class="hw-hop" aria-hidden="true" [style.left.%]="(i + 1) * 25" [style.--i]="i">
+              <svg class="hw-hop-route" viewBox="0 0 110 60" preserveAspectRatio="none">
+                <path class="hw-hop-route-bg" d="M 5 45 Q 55 8 105 45" />
+                <path class="hw-hop-route-fill" pathLength="100" d="M 5 45 Q 55 8 105 45" />
+              </svg>
+              <span class="hw-jet">
+                <svg viewBox="0 0 40 40">
+                  <polygon class="hw-jet-fuselage" points="2,20 9,19.2 36,19.5 39,20 36,20.5 9,20.8" />
+                  <polygon class="hw-jet-wing" points="23,2 31,20 23,38 15,20" />
+                  <polygon class="hw-jet-tailwing" points="9,13 13,20 9,27 5,20" />
+                  <polygon class="hw-jet-fin" points="4,20 7,12 10,19" />
+                </svg>
+              </span>
+            </span>
+          }
         }
       </div>
-    </div>
+    }
   </div>
 </section>
 
 <div class="lp-section-divider lp-divider-violet"></div>
 
-<!-- ═══ 8. ABOUT US — Merged (Mission + Why Choose Us + Stats) ═══ -->
+<!-- ═══ ABOUT US — Mission, product-preview mockup, chips ═══ -->
 <section class="lp-section lp-about-section" id="about">
   <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill"><i class="bi bi-info-circle-fill"></i> {{ 'landing.about_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.about_title1' | translate }} <span class="neon-text">{{ 'landing.about_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.about_sub' | translate }}</p>
+    <div class="sh-head sh-head--spaced rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.about_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.about_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.about_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.about_sub' | translate }}</p>
     </div>
 
-    <div class="lp-about-split">
-      <!-- Left: Mission + Stats + CTA -->
-      <div class="lp-about-left rvl">
-        <div class="lp-about-mission glass-card">
-          <h3>{{ 'landing.about_mission_title' | translate }}</h3>
-          <p>{{ 'landing.about_mission_text' | translate }}</p>
-          <p class="lp-about-closing">{{ 'landing.about_mission_closing' | translate }}</p>
-          <div class="lp-about-chips">
-            @for (chip of ('landing.aboutChips' | translate); track chip) {
-              <span class="lp-mini-tag">{{ chip }}</span>
-            }
-          </div>
-          <div class="lp-about-contact">
-            <div><i class="bi bi-envelope-fill"></i> hello&#64;tamilya.uk</div>
-            <div><i class="bi bi-geo-alt-fill"></i> {{ 'landing.about_location' | translate }}</div>
-          </div>
-        </div>
-      </div>
+    <div class="ab-grid">
+      <!-- Left: a decorative "home screen" preview of the product itself
+           (not a stock photo) — sidebar nav, greeting, a mini world map with
+           animated connection lines drawing in once on scroll, plus the
+           same real member data as before floating on top. Everything in
+           .ab-mock is aria-hidden: it's illustrative chrome depicting the
+           app, not page content — the accessible copy lives entirely in
+           .ab-copy on the right, unchanged. -->
+      <div class="ab-photo-col rvl">
+        <div class="ab-mock" aria-hidden="true">
+          <span class="ab-mock-blob" aria-hidden="true"></span>
+          <span class="ab-mock-blob ab-mock-blob--2" aria-hidden="true"></span>
+          <span class="ab-mock-ring ab-mock-ring--1" aria-hidden="true"></span>
+          <span class="ab-mock-ring ab-mock-ring--2" aria-hidden="true"></span>
+          <span class="ab-mock-dots" aria-hidden="true"></span>
+          <span class="ab-mock-sq ab-mock-sq--1" aria-hidden="true"></span>
+          <span class="ab-mock-sq ab-mock-sq--2" aria-hidden="true"></span>
 
-      <!-- Right: Stats + CTA buttons -->
-      <div class="lp-about-right rvr">
-         <div class="lp-about-stats">
-          @for (stat of ('landing.aboutStats' | translate); track stat.value; let i = $index) {
-            <div class="lp-about-stat-card glass-card"
-                 [style.transition-delay]="(i * 0.1) + 's'">
-              <span class="lp-stat-val">{{ getCounterValue(stat) }}</span>
-              <span class="lp-stat-label">{{ stat.label }}</span>
+          <div class="ab-mock-window">
+            <div class="ab-mock-head">
+              <span class="ab-mock-brand"><img src="logo.svg" alt="" /><b>Tamilya</b></span>
+              <span class="ab-mock-head-ic"><i class="bi bi-search"></i></span>
+              <span class="ab-mock-head-ic ab-mock-head-ic--alert"><i class="bi bi-bell-fill"></i></span>
             </div>
-          }
-        </div>
-        <div class="lp-about-cta-row">
-          <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-shimmer lp-btn-lg">
-            <i class="bi bi-rocket-takeoff-fill"></i> {{ 'landing.about_join_now' | translate }}
-          </a>
-          <a routerLink="/auth/login" class="lp-btn lp-btn-glass lp-btn-lg">
-            <i class="bi bi-box-arrow-in-right"></i> {{ 'landing.about_log_in' | translate }}
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Emergency Help Highlight Box — its own full-width row ── -->
-    <div class="lp-emergency-box glass-card rv">
-      <div class="lp-emergency-icon">
-        <i class="bi bi-exclamation-triangle-fill"></i>
-      </div>
-      <div class="lp-emergency-content">
-        <h3>{{ 'landing.emergency_title' | translate }}</h3>
-        <p>{{ 'landing.emergency_text' | translate }}</p>
-      </div>
-      <a routerLink="/auth/register" class="lp-btn lp-btn-emergency lp-btn-lg lp-emergency-btn">
-        <i class="bi bi-shield-fill-check"></i> {{ 'landing.emergency_btn' | translate }}
-      </a>
-    </div>
-
-    <!-- ── Trust & Safety ── -->
-    <div class="lp-trust-section rv">
-
-      <div class="lp-sec-head rv">
-        <span class="lp-pill neon-pill-green"><i class="bi bi-shield-fill-check"></i> {{ 'landing.trust_badge' | translate }}</span>
-        <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.trust_title1' | translate }} <span class="neon-green">{{ 'landing.trust_title2' | translate }}</span></h2>
-        <p class="lp-sec-sub">{{ 'landing.trust_sub' | translate }}</p>
-      </div>
-
-      <div class="lp-trust-grid">
-        @for (c of ('landing.trustCards' | translate); track $index; let i = $index) {
-          <div class="lp-trust-card glass-card rv"
-               [attr.data-color]="c.color"
-               [style.transition-delay]="(i * 0.08) + 's'">
-            <div class="lp-trust-icon" [attr.data-color]="c.color">
-              <i class="bi" [ngClass]="c.icon"></i>
+            <div class="ab-mock-body">
+              <nav class="ab-mock-side">
+                <span class="ab-mock-side-ic is-active"><i class="bi bi-house-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-people-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-calendar-event-fill"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-journal-text"></i></span>
+                <span class="ab-mock-side-ic"><i class="bi bi-life-preserver"></i></span>
+              </nav>
+              <div class="ab-mock-main">
+                <p class="ab-mock-greet">{{ 'landing.about_mock_greeting' | translate }} <span class="ab-mock-wave">👋</span></p>
+                <p class="ab-mock-greet-sub">{{ 'landing.about_mock_greeting_sub' | translate }}</p>
+                <div class="ab-mock-map">
+                  <img class="ab-mock-map-img" src="/assets/landing/why/bento/world-map.png" alt="" />
+                  <!-- Endpoints match .ab-mock-node--1..6's percentage positions
+                       (left%/100*220, top%/100*150 — this SVG's viewBox is
+                       220x150 with preserveAspectRatio="none", i.e. it's
+                       stretched 1:1 onto the same box the % positions are
+                       relative to), which are read off world-map.png's own
+                       pixel geography so each of the 6 pins lands on a real
+                       landmass (North America / Europe / Asia / South
+                       America / South-&-SE Asia / Australia) instead of
+                       open space. -->
+                  <svg class="ab-mock-arcs" viewBox="0 0 220 150" preserveAspectRatio="none">
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 92.6 57.1, 66.3 54.3, 45.8 50" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 115.3 70.1, 116.3 62.6, 117.6 56.7" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 133.4 79.7, 155.7 67.7, 174.2 60" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 94.7 79.3, 85.1 93.2, 76.4 103.3" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 124.4 86.2, 143.6 85.6, 158.9 86.7" />
+                    <path class="ab-mock-arc" pathLength="100" d="M110 75 C 128.5 100, 160.3 107.9, 184.9 116.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--1" pathLength="100" d="M110 75 C 92.6 57.1, 66.3 54.3, 45.8 50" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--2" pathLength="100" d="M110 75 C 115.3 70.1, 116.3 62.6, 117.6 56.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--3" pathLength="100" d="M110 75 C 133.4 79.7, 155.7 67.7, 174.2 60" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--4" pathLength="100" d="M110 75 C 94.7 79.3, 85.1 93.2, 76.4 103.3" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--5" pathLength="100" d="M110 75 C 124.4 86.2, 143.6 85.6, 158.9 86.7" />
+                    <path class="ab-mock-arc-dash ab-mock-arc-dash--6" pathLength="100" d="M110 75 C 128.5 100, 160.3 107.9, 184.9 116.7" />
+                  </svg>
+                  <span class="ab-mock-node ab-mock-node--center"><i class="bi bi-people-fill"></i></span>
+                  <span class="ab-mock-node ab-mock-node--1"></span>
+                  <span class="ab-mock-node ab-mock-node--2"></span>
+                  <span class="ab-mock-node ab-mock-node--3"></span>
+                  <span class="ab-mock-node ab-mock-node--4"></span>
+                  <span class="ab-mock-node ab-mock-node--5"></span>
+                  <span class="ab-mock-node ab-mock-node--6"></span>
+                </div>
+              </div>
             </div>
-            <h4>{{ c.title }}</h4>
-            <p>{{ c.desc }}</p>
+          </div>
+        </div>
+        <span class="ab-mock-badge" aria-hidden="true"><i class="bi bi-globe2" aria-hidden="true"></i></span>
+
+        <!-- Real data, unchanged from before — just restyled to anchor to
+             the new rectangular mockup instead of the old arch photo. -->
+        @let aps = platformStats.stats();
+        @if (aps && aps.members) {
+          <div class="ab-proof">
+            <span class="ab-proof-stack" aria-hidden="true">
+              @for (m of aps.recentMembers.slice(0, 3); track $index) {
+                <span class="ab-proof-av" [style.z-index]="3 - $index">
+                  @if (m.avatar) { <img [src]="m.avatar | imageUrl" alt="" loading="lazy" /> } @else { {{ m.initial }} }
+                </span>
+              }
+            </span>
+            <span class="ab-proof-txt"><b>{{ aps.members | number }}</b><small>{{ 'landing.stats_members' | translate }} · {{ aps.countries | number }} {{ 'landing.stats_countries' | translate }}</small></span>
           </div>
         }
+        <!-- Reuses the 3rd landing.aboutChips string ("Everyone is welcome")
+             already rendered in .ab-values on the right — no new copy, just
+             a second, visual presentation of existing content. -->
+        <div class="ab-welcome">
+          <span class="ab-welcome-ic" aria-hidden="true"><i class="bi bi-people-fill"></i></span>
+          <span class="ab-welcome-txt">{{ ('landing.aboutChips' | translate)[2] }}</span>
+        </div>
+        <figure class="ab-quote">
+          <i class="bi bi-quote" aria-hidden="true"></i>
+          <blockquote>{{ 'landing.about_mission_closing' | translate }}</blockquote>
+        </figure>
       </div>
 
-      <p class="lp-trust-tagline">
-        <i class="bi bi-shield-fill-check"></i>
-        {{ 'landing.trust_tagline' | translate }}
-      </p>
+      <!-- Right: story, values, contact, actions -->
+      <div class="ab-copy rvr">
+        <span class="ab-eyebrow"><span aria-hidden="true"></span>{{ 'landing.about_mission_title' | translate }}</span>
+        <p class="ab-story">{{ 'landing.about_mission_text' | translate }}</p>
 
+        <ul class="ab-values">
+          @for (chip of ('landing.aboutChips' | translate); track chip; let ci = $index) {
+            <li><span class="ab-val-ic"><i class="bi" [ngClass]="aboutValueIcons[ci % aboutValueIcons.length]" aria-hidden="true"></i></span>{{ chip }}</li>
+          }
+        </ul>
+
+        <div class="ab-contact">
+          <a href="mailto:hello&#64;tamilya.uk"><i class="bi bi-envelope-fill" aria-hidden="true"></i>hello&#64;tamilya.uk</a>
+          <span><i class="bi bi-globe2" aria-hidden="true"></i>{{ 'landing.about_location' | translate }}</span>
+        </div>
+
+        <div class="ab-actions">
+          <a routerLink="/auth/register" class="ab-btn ab-btn--primary">{{ 'landing.about_join_now' | translate }}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <a routerLink="/auth/login" class="ab-btn ab-btn--ghost"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>{{ 'landing.about_log_in' | translate }}</a>
+        </div>
+      </div>
     </div>
-
   </div>
 </section>
 
 <div class="lp-section-divider lp-divider-pink"></div>
 
+<!-- ═══ TRUST & SAFETY ═══ -->
+<section class="lp-section lp-trust-section" id="trust">
+  <div class="lp-wrap">
+    <div class="sh-head sh-head--spaced rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.trust_badge' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.trust_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.trust_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.trust_sub' | translate }}</p>
+    </div>
+
+    <div class="sf-grid">
+      <!-- Custom shield + lock illustration (no photo/mockup) — a dimensional
+           shield (gradient-clipped bi-shield-fill, same trick as a two-tone
+           icon fill), a translucent world map behind it, 5 orbiting badges
+           connected by curved dashed lines (same draw-in + marching-ants
+           technique as the About section's map arcs), and layered platform
+           ellipses beneath the shield for depth. -->
+      <div class="sf-visual rvr">
+        <div class="sf-ill" aria-hidden="true">
+          <span class="sf-ill-blob sf-ill-blob--1"></span>
+          <span class="sf-ill-blob sf-ill-blob--2"></span>
+          <span class="sf-ill-dots"></span>
+          <span class="sf-ill-ring sf-ill-ring--1"></span>
+          <span class="sf-ill-ring sf-ill-ring--2"></span>
+          <span class="sf-ill-globe">
+            <img class="sf-ill-globe-map" src="/assets/landing/why/bento/world-map.png" alt="" />
+            <svg class="sf-ill-globe-grid" viewBox="0 0 200 200" aria-hidden="true">
+              <!-- <ellipse cx="100" cy="100" rx="99" ry="99" /> -->
+              <!-- <ellipse cx="100" cy="100" rx="56" ry="99" /> -->
+              <!-- <ellipse cx="100" cy="100" rx="99" ry="34" /> -->
+              <!-- <path d="M1 100 H199" /> -->
+              <!-- <path d="M100 1 V199" /> -->
+            </svg>
+          </span>
+
+          <!-- <svg class="sf-ill-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path class="sf-ill-line sf-ill-line--1" pathLength="100" d="M50 50 C 38 38, 28 28, 20 24" />
+            <path class="sf-ill-line sf-ill-line--2" pathLength="100" d="M50 50 C 60 38, 70 28, 78 24" />
+            <path class="sf-ill-line sf-ill-line--3" pathLength="100" d="M50 50 C 35 48, 22 47, 12 47" />
+            <path class="sf-ill-line sf-ill-line--4" pathLength="100" d="M50 50 C 65 48, 78 47, 88 47" />
+            <path class="sf-ill-line sf-ill-line--5" pathLength="100" d="M50 50 C 62 58, 72 64, 80 68" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--1" pathLength="100" d="M50 50 C 38 38, 28 28, 20 24" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--2" pathLength="100" d="M50 50 C 60 38, 70 28, 78 24" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--3" pathLength="100" d="M50 50 C 35 48, 22 47, 12 47" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--4" pathLength="100" d="M50 50 C 65 48, 78 47, 88 47" />
+            <path class="sf-ill-line-dash sf-ill-line-dash--5" pathLength="100" d="M50 50 C 62 58, 72 64, 80 68" />
+            small waypoint dots marking each line's midpoint
+            <circle class="sf-ill-waypoint sf-ill-waypoint--1" cx="34" cy="33" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--2" cx="65" cy="33" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--3" cx="31" cy="47.5" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--4" cx="69" cy="47.5" r="1.3" />
+            <circle class="sf-ill-waypoint sf-ill-waypoint--5" cx="66" cy="59" r="1.3" />
+          </svg> -->
+
+          <span class="sf-ill-platform sf-ill-platform--1"></span>
+          <span class="sf-ill-platform sf-ill-platform--2"></span>
+          <span class="sf-ill-platform sf-ill-platform--3"></span>
+
+          <span class="sf-ill-shield">
+            <i class="bi bi-shield-fill sf-ill-shield-halo"></i>
+            <i class="bi bi-shield-fill sf-ill-shield-ic"></i>
+            <span class="sf-ill-lock">
+              <svg viewBox="0 0 100 100">
+                <path d="M32 42 V28 a18 18 0 0 1 36 0 V42" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+                <rect x="18" y="42" width="64" height="50" rx="13" fill="#fff"/>
+                <circle cx="50" cy="61" r="7.5" fill="#15663F"/>
+                <rect x="46" y="65" width="8" height="15" rx="3" fill="#15663F"/>
+              </svg>
+            </span>
+          </span>
+
+          <span class="sf-ill-orbit sf-ill-orbit--1">
+            <span class="sf-ill-badge sf-ill-badge--1 sf-ill-badge--peach"><i class="bi bi-people-fill"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--2">
+            <span class="sf-ill-badge sf-ill-badge--2 sf-ill-badge--mint"><i class="bi bi-shield-fill-check"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--3">
+            <span class="sf-ill-badge sf-ill-badge--3 sf-ill-badge--peach"><i class="bi bi-file-earmark-text-fill"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--4">
+            <span class="sf-ill-badge sf-ill-badge--4 sf-ill-badge--peach"><i class="bi bi-globe2"></i></span>
+          </span>
+          <span class="sf-ill-orbit sf-ill-orbit--5">
+            <span class="sf-ill-badge sf-ill-badge--5 sf-ill-badge--mint"><i class="bi bi-gear-fill"></i></span>
+          </span>
+        </div>
+      </div>
+
+      <div class="sf-list rvl">
+        @for (c of ('landing.trustCards' | translate); track c.title; let i = $index) {
+          <div class="sf-item glass-card" [attr.data-color]="c.color" [style.transition-delay]="(i * 0.06) + 's'">
+            <div class="sf-icon" [attr.data-color]="c.color"><i class="bi" [ngClass]="c.icon"></i></div>
+            <h4>{{ c.title }}</h4>
+            <p>{{ c.desc }}</p>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="sf-help rv">
+      <div class="sf-help-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="sf-help-body">
+        <h3>{{ 'landing.emergency_title' | translate }}</h3>
+        <p>{{ 'landing.emergency_text' | translate }}</p>
+      </div>
+      <a routerLink="/auth/register" class="lp-btn lp-btn-sf-help lp-btn-lg">
+        <i class="bi bi-shield-fill-check"></i> {{ 'landing.emergency_btn' | translate }}
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="lp-section-divider"></div>
+
 <!-- ═══ MORE TO EXPLORE — teaser for /discover ═══ -->
 <section class="lp-section lp-discover-teaser-section" id="explore-more">
   <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill"><i class="bi bi-compass-fill"></i> {{ 'landing.discover_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-sec-title--oneline">{{ 'landing.discover_title1' | translate }} <span class="neon-text">{{ 'landing.discover_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.discover_sub' | translate }}</p>
+    <div class="sh-head sh-head--spaced rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.discover_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.discover_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.discover_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.discover_sub' | translate }}</p>
     </div>
     <div class="lp-discover-list rv">
       @for (card of ('landing.discoverCards' | translate); track card.fragment; let i = $index) {
-        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-row"
-           [attr.data-color]="card.color"
-           [style.transition-delay]="(i * 0.05) + 's'">
-          <span class="lp-discover-row-icon" [attr.data-color]="card.color">
-            <i class="bi" [ngClass]="card.icon"></i>
-          </span>
-          <span class="lp-discover-row-body">
+        <a [routerLink]="['/discover', card.fragment]" class="lp-discover-row" [attr.data-color]="card.color">
+          <span class="lp-discover-row-num">{{ i + 1 < 10 ? '0' + (i + 1) : (i + 1) }}</span>
+          <span class="lp-discover-row-icon"><i class="bi" [ngClass]="card.icon"></i></span>
+          <span class="lp-discover-row-text">
             <span class="lp-discover-row-title">{{ card.title }}</span>
             <span class="lp-discover-row-blurb">{{ card.blurb }}</span>
           </span>
@@ -468,23 +898,38 @@
 
 <div class="lp-section-divider"></div>
 
-<!-- ═══ 11. CONTACT US ═══ -->
+<!-- ═══ CONTACT US ═══ -->
 <section class="lp-section lp-contact-section" id="contact">
   <div class="lp-wrap">
-    <div class="lp-sec-head rv">
-      <span class="lp-pill neon-pill-pink"><i class="bi bi-headset"></i> {{ 'landing.contact_pill' | translate }}</span>
-      <h2 class="lp-sec-title">{{ 'landing.contact_title1' | translate }} <span class="neon-pink">{{ 'landing.contact_title2' | translate }}</span></h2>
-      <p class="lp-sec-sub">{{ 'landing.contact_sub' | translate }}</p>
+    <div class="sh-head sh-head--spaced rv">
+      <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.contact_pill' | translate }}</span>
+      <h2 class="h2 sh-title">{{ 'landing.contact_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.contact_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+      <p class="sh-sub">{{ 'landing.contact_sub' | translate }}</p>
     </div>
 
     <div class="lp-contact-grid">
 
-      <!-- ── Left: Dark info panel ── -->
+      <!-- ── Left: Maroon info panel with a faint kolam pattern ── -->
       <div class="lp-contact-panel rvl">
+        <svg class="ct-kolam" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="150" cy="150" r="76" stroke-dasharray="2 6" opacity="0.6" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(45 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(90 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(135 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(180 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(225 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(270 150 150)" />
+            <path d="M150 88 C166 102 166 130 150 142 C134 130 134 102 150 88 Z" transform="rotate(315 150 150)" />
+            <circle cx="150" cy="150" r="18" />
+            <circle cx="150" cy="150" r="4" fill="currentColor" stroke="none" />
+          </g>
+        </svg>
 
         <div class="lp-cp-head">
           <span class="lp-cp-badge">
-            <i class="bi bi-shield-fill-check"></i> {{ 'landing.contact_badge' | translate }}
+            <i class="bi bi-headset"></i> {{ 'landing.contact_badge' | translate }}
           </span>
           <h3>{{ 'landing.contact_panel_title' | translate }}</h3>
           <p>{{ 'landing.contact_panel_desc' | translate }}</p>
@@ -554,14 +999,14 @@
             </button>
           </div>
         } @else {
-          <form (ngSubmit)="submitContact()" #contactForm="ngForm" novalidate>
+          <form (ngSubmit)="submitContact(contactForm)" #contactForm="ngForm" novalidate>
             <div class="lp-form-row">
               <div class="lp-form-group">
                 <label class="lp-form-label">{{ 'landing.contact_first_name' | translate }}</label>
                 <input
                   type="text"
                   class="lp-form-control"
-                  placeholder="Dinesh"
+                  placeholder="First name"
                   [(ngModel)]="contact.firstName"
                   name="firstName"
                   required
@@ -576,7 +1021,7 @@
                 <input
                   type="text"
                   class="lp-form-control"
-                  placeholder="Moorthy"
+                  placeholder="Last name"
                   [(ngModel)]="contact.lastName"
                   name="lastName"
                   required
@@ -593,7 +1038,7 @@
               <input
                 type="email"
                 class="lp-form-control"
-                placeholder="dineshmoorthy&#64;tamilya.uk"
+                placeholder="you&#64;example.com"
                 [(ngModel)]="contact.email"
                 name="email"
                 required
@@ -641,7 +1086,7 @@
             <button
               type="submit"
               class="lp-btn lp-btn-neon lp-btn-lg lp-btn-full lp-btn-submit"
-              [disabled]="contactForm.invalid">
+              [disabled]="contactSubmitting()">
               <i class="bi bi-send-fill"></i> {{ 'landing.contact_send_message_btn' | translate }}
             </button>
           </form>
@@ -653,8 +1098,6 @@
   </div>
 </section>
 
-<div class="lp-section-divider lp-divider-pink"></div>
-
 <div class="lp-section-divider"></div>
 
 <!-- ═══ WHY JOIN TODAY — disabled, not needed on the page for now.
@@ -662,9 +1105,9 @@
 @if (false) {
   <section class="lp-section lp-why-join-section lp-section-mesh">
     <div class="lp-wrap">
-      <div class="lp-sec-head rv">
-        <span class="lp-pill neon-pill"><i class="bi bi-stars"></i> {{ 'landing.why_join_pill' | translate }}</span>
-        <h2 class="lp-sec-title">{{ 'landing.why_join_heading' | translate }}</h2>
+      <div class="sh-head sh-head--spaced rv">
+        <span class="badge sh-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.why_join_pill' | translate }}</span>
+        <h2 class="h2 sh-title">{{ 'landing.why_join_heading' | translate }}</h2>
       </div>
       <div class="lp-wj-grid">
         @for (item of ('landing.whyJoinItems' | translate); track $index; let i = $index) {
@@ -683,169 +1126,176 @@
   </section>
 }
 
-<!-- ═══ WAITLIST / EARLY MEMBERS ═══ -->
-<section class="lp-section lp-waitlist-section lp-section-mesh" id="waitlist">
+<!-- ═══ CLOSING CTA — flat marigold panel ═══ -->
+<section class="lp-section lp-cta-section" id="cta">
   <div class="lp-wrap">
-    <div class="lp-waitlist-card glass-card rv">
-      <span class="lp-pill neon-pill"><i class="bi bi-star-fill"></i> {{ 'landing.waitlist_pill' | translate }}</span>
-      <h2 class="lp-sec-title lp-waitlist-title">{{ 'landing.waitlist_title' | translate }}</h2>
-      <p class="lp-waitlist-text">{{ 'landing.waitlist_text' | translate }}</p>
+    <div class="cta-panel rv">
+      <svg class="cta-kolam cta-kolam-tl" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="20" cy="20" r="12" /><circle cx="20" cy="20" r="28" /><circle cx="20" cy="20" r="44" />
+        </g>
+      </svg>
+      <svg class="cta-kolam cta-kolam-tr" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="140" cy="20" r="12" /><circle cx="140" cy="20" r="28" /><circle cx="140" cy="20" r="44" />
+        </g>
+      </svg>
 
-      <!-- Benefits heading + checklist -->
-      <div class="lp-waitlist-benefits">
-        <h3 class="lp-wb-heading">{{ 'landing.waitlist_benefits_heading' | translate }}</h3>
-        <div class="lp-wb-grid">
-          @for (b of ('landing.waitlistBenefits' | translate); track $index; let i = $index) {
-            <div class="lp-wb-item" [attr.data-color]="b.color" [style.transition-delay]="(i * 0.07) + 's'">
-              <div class="lp-wb-icon" [attr.data-color]="b.color">
-                <i class="bi" [ngClass]="b.icon"></i>
-              </div>
-              <div class="lp-wb-text">
-                <span class="lp-wb-label">{{ b.label }}</span>
-                <span class="lp-wb-desc">{{ b.desc }}</span>
-              </div>
-            </div>
-          }
-        </div>
-      </div>
-
-      @if (waitlistSubmitted) {
-        <div class="lp-waitlist-success">
-          <i class="bi bi-check-circle-fill"></i>
-          <span>{{ 'landing.waitlist_success' | translate }}</span>
-        </div>
-      } @else {
-        <form class="lp-waitlist-form" (ngSubmit)="submitWaitlist()" #waitlistForm="ngForm" novalidate>
-          <input
-            type="email"
-            class="lp-form-control lp-waitlist-input"
-            [placeholder]="('landing.waitlist_email_placeholder' | translate)"
-            [(ngModel)]="waitlistEmail"
-            name="waitlistEmail"
-            required
-            email>
-          <button type="submit" class="lp-btn lp-btn-neon lp-btn-lg">
-            <i class="bi bi-envelope-fill"></i> {{ 'landing.waitlist_btn' | translate }}
-          </button>
-        </form>
-      }
-    </div>
-  </div>
-</section>
-
-<div class="lp-section-divider"></div>
-
-<!-- ═══ 12. CTA BANNER ═══ -->
-<section class="lp-section  lp-contact-section">
-  <div class="lp-wrap">
-    <div class="lp-cta-gloss rv">
-      <div class="lp-cta-gloss-shine"></div>
-      <div class="lp-cta-gloss-inner">
-
-        <div class="lp-cta-badge">
-          <i class="bi bi-globe2"></i> {{ 'landing.cta_badge' | translate }}
-        </div>
-
-        <h2 class="lp-cta-title">{{ 'landing.cta_title1' | translate }}<br/><span class="lp-cta-highlight">{{ 'landing.cta_title2' | translate }}</span></h2>
-
-        <p class="lp-cta-desc">{{ 'landing.cta_desc' | translate }}</p>
-
-        <div class="lp-cta-actions">
+      <div class="cta-inner">
+        <p class="cta-eyebrow">{{ 'landing.cta_badge' | translate }}</p>
+        <h2 class="cta-title">{{ 'landing.cta_title1' | translate }} <span class="cta-tag">{{ 'landing.cta_title2' | translate }}</span></h2>
+        <p class="cta-desc">{{ 'landing.cta_desc' | translate }}</p>
+        <div class="cta-actions">
           <a routerLink="/auth/register" class="lp-btn lp-btn-cta-primary lp-btn-lg">
             <i class="bi bi-people-fill"></i> {{ 'landing.cta_join_free' | translate }}
           </a>
-          <a routerLink="/auth/login" class="lp-btn lp-btn-cta-secondary lp-btn-lg">
+          <a routerLink="/auth/login" class="lp-btn lp-btn-cta-outline lp-btn-lg">
             {{ 'landing.cta_already_member' | translate }}
           </a>
         </div>
+      </div>
 
-        <p class="lp-cta-network-text">{{ 'landing.cta_network_text' | translate }}</p>
+      <div class="cta-crowd rv" aria-hidden="true">
+        <svg viewBox="0 204 800 300" class="cta-crowd-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <symbol id="cta-crowd-person" viewBox="-40 -50 80 220" overflow="visible">
+              <circle cx="0" cy="-18" r="20" />
+              <path d="M -16 8
+                       C -27 8, -32 15, -31 28
+                       L -27 88
+                       C -26 94, -22 96, -19 96
+                       L -17 166
+                       C -17 174, -13 178, -8 178
+                       C -3 178, -1 174, -1 166
+                       L -1 105
+                       L 1 105
+                       L 1 166
+                       C 1 174, 3 178, 8 178
+                       C 13 178, 17 174, 17 166
+                       L 19 96
+                       C 22 96, 26 94, 27 88
+                       L 31 28
+                       C 32 15, 27 8, 16 8
+                       Z" />
+            </symbol>
+            <linearGradient id="cta-crowd-primary" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#6E1B2A" /><stop offset="100%" stop-color="#52121E" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#9A5B66" /><stop offset="100%" stop-color="#B37D87" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#C299A1" /><stop offset="100%" stop-color="#D9BDC2" />
+            </linearGradient>
+            <linearGradient id="cta-crowd-fade-light" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#E3CED2" /><stop offset="100%" stop-color="#F5EBED" />
+            </linearGradient>
+          </defs>
 
-        <div class="lp-cta-trust">
-          <span><i class="bi bi-globe2"></i> {{ 'landing.cta_trust1' | translate }}</span>
-          <span class="lp-cta-trust-sep"></span>
-          <span><i class="bi bi-people-fill"></i> {{ 'landing.cta_trust2' | translate }}</span>
-          <span class="lp-cta-trust-sep"></span>
-          <span><i class="bi bi-heart-fill"></i> {{ 'landing.cta_trust3' | translate }}</span>
-        </div>
-
+          @if (ctaCrowdAnimating) {
+            @for (p of ctaCrowd; track p.id) {
+              <g [attr.transform]="'translate(' + p.x + ',' + p.y + ')'">
+                <g class="cta-crowd-person-pop" [class]="p.variant" [style.animation-delay]="p.delay">
+                  <g [attr.transform]="'scale(' + p.scale + ')'">
+                    <use href="#cta-crowd-person" x="-40" y="-50" width="80" height="220" />
+                  </g>
+                </g>
+              </g>
+            }
+          }
+        </svg>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ═══ MOBILE APP BANNER — Coming Soon ═══ -->
-<div class="lp-appbanner">
+<!-- ═══ MOBILE APP — COMING SOON ═══ -->
+<section class="lp-section lp-appsoon-section" id="app-soon">
   <div class="lp-wrap">
-    <div class="lp-appbanner-card rv">
-      <div class="lp-appbanner-shine"></div>
-      <div class="lp-appbanner-glow-a" aria-hidden="true"></div>
-      <div class="lp-appbanner-glow-b" aria-hidden="true"></div>
+    <div class="as-grid">
+      <div class="as-copy rvl">
+        <span class="badge sh-badge as-badge"><span class="sh-badge-dot" aria-hidden="true"></span>{{ 'landing.app_soon_badge' | translate }}</span>
+        <h2 class="h2 as-title">{{ 'landing.app_soon_title1' | translate }} <span class="sh-mark"><span class="grad">{{ 'landing.app_soon_title2' | translate }}</span><svg class="sh-underline" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M7 13 C 46 8, 128 6, 231 9 L 237 12 L 234 18 L 238 23 L 233 31 C 168 35, 84 34, 11 32 L 3 28 L 6 22 L 2 17 Z" /></svg></span></h2>
+        <p class="as-desc">{{ 'landing.app_soon_desc' | translate }}</p>
 
-      <div class="lp-appbanner-inner">
-        <!-- Premium app icon illustration -->
-        <div class="lp-appbanner-icon">
-          <div class="lp-app-glow"></div>
-          <div class="lp-app-mockup">
-            <div class="lp-app-screen">
-              <div class="lp-app-notch"></div>
-              <div class="lp-app-logo-wrap">
-                <img src="logo.svg" alt="Tamilya" class="lp-app-logo-img" />
-              </div>
-              <div class="lp-app-dot-row">
-                <span></span><span></span><span></span>
-              </div>
-            </div>
+        <!-- Not real store links yet — the app isn't live, so these are
+             presentational badges (dimmed + non-interactive) rather than
+             dead/misleading links. -->
+        <div class="as-stores" aria-hidden="true">
+          <div class="as-store-badge as-store-badge--apple">
+            <i class="bi bi-apple"></i>
+            <span class="as-store-text"><small>{{ 'landing.app_soon_appstore_label' | translate }}</small><b>{{ 'landing.app_soon_appstore_name' | translate }}</b></span>
           </div>
-          <span class="lp-app-spark" aria-hidden="true"><i class="bi bi-stars"></i></span>
+          <div class="as-store-badge as-store-badge--google">
+            <i class="bi bi-google-play"></i>
+            <span class="as-store-text"><small>{{ 'landing.app_soon_googleplay_label' | translate }}</small><b>{{ 'landing.app_soon_googleplay_name' | translate }}</b></span>
+          </div>
         </div>
 
-        <div class="lp-appbanner-content">
-          <span class="lp-appbanner-pill"><span class="lp-appbanner-pill-dot"></span>{{ 'landing.appbanner_pill' | translate }}</span>
-          <h3 class="lp-appbanner-title">{{ 'landing.appbanner_title' | translate }}</h3>
-          <p class="lp-appbanner-text">{{ 'landing.appbanner_text' | translate }}</p>
+        <a routerLink="/auth/register" class="lp-btn lp-btn-neon lp-btn-lg as-waitlist-btn">
+          <i class="bi bi-bell-fill"></i> {{ 'landing.app_soon_waitlist_cta' | translate }}
+        </a>
+        <p class="as-note"><i class="bi bi-info-circle-fill" aria-hidden="true"></i>{{ 'landing.app_soon_waitlist_note' | translate }}</p>
+      </div>
 
-          <!-- Informational badges — not yet real store links, so styled
-               as status chips (not buttons) rather than disabled controls -->
-          <div class="lp-appbanner-badges">
-            <span class="lp-appbanner-badge"><i class="bi bi-apple"></i>{{ 'landing.appbanner_ios' | translate }}</span>
-            <span class="lp-appbanner-badge"><i class="bi bi-google-play"></i>{{ 'landing.appbanner_android' | translate }}</span>
+      <!-- Illustrative phone mockup — aria-hidden, same convention as the
+           About section's .ab-mock dashboard preview: it's decorative
+           chrome, not page content. -->
+      <div class="as-visual rvr">
+        <div class="as-phone-stage" aria-hidden="true">
+          <span class="as-blob"></span>
+          <span class="as-ring as-ring--1"></span>
+          <span class="as-ring as-ring--2"></span>
+
+          <div class="as-phone">
+            <span class="as-phone-notch"></span>
+            <div class="as-phone-screen">
+              <div class="as-screen-status">
+                <span>9:41</span>
+                <span class="as-screen-status-icons"><i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i><i class="bi bi-battery-full"></i></span>
+              </div>
+              <div class="as-screen-bar">
+                <span class="as-screen-logo"><img src="logo.svg" alt="" /></span>
+                <b>Tamilya</b>
+                <i class="bi bi-bell-fill as-screen-bell"></i>
+              </div>
+              <div class="as-screen-post">
+                <span class="as-post-av"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <div class="as-screen-post">
+                <span class="as-post-av as-post-av--2"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <div class="as-screen-post as-screen-post--wide">
+                <span class="as-post-av as-post-av--3"></span>
+                <div class="as-post-lines"><span></span><span></span></div>
+              </div>
+              <nav class="as-screen-nav">
+                <i class="bi bi-house-fill is-active"></i>
+                <i class="bi bi-people-fill"></i>
+                <i class="bi bi-briefcase-fill"></i>
+                <i class="bi bi-calendar-event-fill"></i>
+                <i class="bi bi-person-circle"></i>
+              </nav>
+            </div>
           </div>
 
-          <!-- "landing#waitlist" (not a bare "#waitlist") matches the
-               fragment-link convention used by the rest of this page — a
-               bare hash here was causing a full page reload instead of an
-               in-page scroll -->
-          <a href="landing#waitlist" class="lp-appbanner-waitlist-cta">
-            <span class="lp-appbanner-waitlist-cta-icon"><i class="bi bi-bell-fill"></i></span>
-            <span class="lp-appbanner-waitlist-cta-text">
-              <span class="lp-appbanner-waitlist-cta-main">{{ 'landing.waitlist_btn' | translate }}</span>
-              <span class="lp-appbanner-waitlist-cta-sub">{{ 'landing.appbanner_waitlist_cta' | translate }}</span>
-            </span>
-            <i class="bi bi-arrow-right lp-appbanner-waitlist-cta-arrow"></i>
-          </a>
+          <span class="as-float as-float--1"><i class="bi bi-heart-fill"></i></span>
+          <span class="as-float as-float--2"><i class="bi bi-chat-dots-fill"></i></span>
+          <span class="as-float as-float--3"><i class="bi bi-people-fill"></i></span>
+          <span class="as-soon-ribbon">{{ 'landing.app_soon_badge' | translate }}</span>
         </div>
       </div>
     </div>
   </div>
-</div>
+</section>
 
 <!-- ═══ FOOTER ═══ -->
+<div class="ft-dots"></div>
 <footer class="lp-footer">
+  
   <div class="lp-wrap">
-
-    <!-- Platform metrics — joined into the footer's top -->
-    <div class="lp-metrics-grid">
-      @for (m of ('landing.footerMetrics' | translate); track m.label) {
-        <div class="lp-metric-item">
-          <div class="lp-metric-icon">
-            <i class="bi" [ngClass]="m.icon"></i>
-          </div>
-          <span class="lp-metric-value">{{ m.value }}</span>
-          <span class="lp-metric-label">{{ m.label }}</span>
-        </div>
-      }
-    </div>
 
     <div class="lp-footer-grid">
 
@@ -872,7 +1322,6 @@
         <ul>
           <li><a routerLink="/discover/communities">{{ 'landing.footer_platform_communities' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_platform_jobs' | translate }}</a></li>
-          <li><a routerLink="/auth/login">{{ 'landing.footer_platform_students' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_platform_help' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_platform_events' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_platform_share' | translate }}</a></li>
@@ -905,7 +1354,7 @@
           <li><a href="landing#contact">{{ 'landing.footer_contact_us' | translate }}</a></li>
           <li><a routerLink="/privacy">{{ 'landing.footer_privacy' | translate }}</a></li>
           <li><a routerLink="/terms">{{ 'landing.footer_terms' | translate }}</a></li>
-          <li><a href="#">{{ 'landing.footer_safety' | translate }}</a></li>
+          <li><a href="landing#trust">{{ 'landing.footer_safety' | translate }}</a></li>
           <li><a href="#">{{ 'landing.footer_report' | translate }}</a></li>
         </ul>
       </div>
