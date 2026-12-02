@@ -137,7 +137,11 @@ export async function updateTrack(adminId: string, id: string, body: unknown) {
 
   const finalSource = data.source !== undefined ? data.source : existing['source'];
   const finalLicenceType = data.licenceType !== undefined ? data.licenceType : existing['licence_type'];
-  if (!finalSource || !finalLicenceType) {
+  // A track that stays (or becomes) available to members needs its source and licence on record.
+  // Switching a track OFF is always allowed, so an admin can hide an undocumented track
+  // while its rights are checked.
+  const finalActive = data.isActive !== undefined ? data.isActive : !!existing['is_active'];
+  if (finalActive && (!finalSource || !finalLicenceType)) {
     throw new AppError(400, 'Source and licence type are required', 'REEL_TRACK_LICENCE_REQUIRED');
   }
 
