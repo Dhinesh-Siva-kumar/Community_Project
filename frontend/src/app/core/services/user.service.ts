@@ -35,6 +35,7 @@ export interface UserFilterParams {
   status?:  'active' | 'blocked' | 'deactivated' | 'trusted' | '';
   joined?:  'today' | '7d' | '30d' | '90d' | '';
   country?: string;
+  heardAbout?: string;
   sortBy?:  'name' | 'email' | 'joined' | 'role';
   sortDir?: 'asc' | 'desc';
 }

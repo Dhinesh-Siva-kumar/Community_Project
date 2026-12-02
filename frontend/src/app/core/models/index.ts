@@ -13,6 +13,7 @@ export interface UserRegister {
   phone_no: string;
   password: string;
   country_id: number;
+  heard_about?: string;
 }
 
 export interface Country {
@@ -102,6 +103,8 @@ export interface User {
   role: 'ADMIN' | 'USER' | 'SUPER_ADMIN';
   countryId?: number;
   country: string;
+  /** Registration answer (code) to "How did you hear about Tamilya"; admin views only. */
+  heardAbout?: string | null;
   stateId?: number;
   state?: string;
   cityId?: number;

@@ -15,6 +15,7 @@ import { LanguageService } from '../../../../../core/services/language.service';
 import { TranslationService } from '../../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../../shared/components/inline-spinner/inline-spinner.component';
 import { isAdminRole } from '../../../../../shared/utils/roles';
+import { heardAboutLabelKey } from '../../../../../shared/constants/heard-about';
 
 type DrawerTab = 'overview' | 'activity' | 'actions';
 /** Actions that change access get an inline "are you sure?" step first. */
@@ -46,6 +47,7 @@ const ACTION_ICONS: Record<string, string> = {
 })
 export class UserDetailDrawerComponent implements OnInit {
   private translate = inject(TranslateService);
+  readonly heardAboutKey = heardAboutLabelKey;
   @Input({ required: true }) userId!: string;
   @Output() close       = new EventEmitter<void>();
   @Output() userUpdated = new EventEmitter<User>();

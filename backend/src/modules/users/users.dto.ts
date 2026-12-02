@@ -2,6 +2,7 @@ import { httpUrl, optionalHttpUrl } from '../../common/dto/url';
 import { z } from 'zod';
 import { strongPassword } from '../../common/password';
 import { usernameSchema } from '../../common/user-lookup';
+import { HEARD_ABOUT_OPTIONS } from '../../common/dto/heard-about';
 
 export const UpdateUserDto = z.object({
   userName:             usernameSchema().optional(),
@@ -58,6 +59,7 @@ export const ListUsersQueryDto =z.object({
   status:  z.enum(['active', 'blocked', 'deactivated', 'trusted']).optional(),
   joined:  z.enum(['today', '7d', '30d', '90d']).optional(),
   country: z.string().optional(),
+  heardAbout: z.enum(HEARD_ABOUT_OPTIONS).optional(),
   sortBy:  z.enum(['name', 'email', 'joined', 'role']).default('joined'),
   sortDir: z.enum(['asc', 'desc']).default('desc'),
 });

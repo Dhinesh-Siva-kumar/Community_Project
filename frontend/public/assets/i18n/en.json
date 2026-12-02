@@ -1,4 +1,14 @@
 {
+  "heardAbout": {
+    "namakkal_to_london": "Namakkal to London",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "youtube": "YouTube",
+    "whatsapp": "WhatsApp",
+    "friend_family": "Friend / Family",
+    "influencer": "Influencer / Content Creator",
+    "other": "Other"
+  },
   "common": {
     "save": "Save",
     "saved": "Saved",
@@ -250,6 +260,9 @@
       "errDisplayNamePattern": "Must start with a letter; letters, spaces, hyphens, apostrophes only.",
       "countryLabel": "Country",
       "countryPlaceholder": "Select country",
+      "heardAboutLabel": "How did you hear about Tamilya?",
+      "heardAboutPlaceholder": "Select an option",
+      "errHeardAboutRequired": "Please tell us how you heard about Tamilya.",
       "mobileLabel": "Mobile Number",
       "mobilePlaceholder": "Enter mobile number",
       "errMobileTaken": "This mobile number is already registered with another account.",
@@ -5669,6 +5682,9 @@
       "filterByStatus": "Filter by status",
       "filterByJoinDate": "Filter by join date",
       "filterByCountry": "Filter by country",
+      "heardAbout": "Heard about",
+      "allHeardAbout": "All sources",
+      "filterByHeardAbout": "Filter by how they heard about Tamilya",
       "switchViewMode": "Switch view mode",
       "tableView": "Table view",
       "gridView": "Grid view",
@@ -6272,6 +6288,7 @@
         "communities": "Communities"
       },
       "notProvided": "Not provided",
+      "heardAbout": "How they heard about Tamilya",
       "copyValue": "Copy {{label}}",
       "copy": "Copy",
       "whatsapp": "WhatsApp",

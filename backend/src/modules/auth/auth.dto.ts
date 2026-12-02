@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { strongPassword } from '../../common/password';
 import { usernameSchema } from '../../common/user-lookup';
+import { HEARD_ABOUT_OPTIONS } from '../../common/dto/heard-about';
 
 export const RegisterDto = z.object({
   user_name: usernameSchema(),
@@ -9,6 +10,8 @@ export const RegisterDto = z.object({
   password: strongPassword(),
   country_id: z.number().int().positive(),
   email: z.string().trim().email().optional(),
+  // Optional on purpose: the mobile app and Google sign-up don't send it (web form requires it).
+  heard_about: z.enum(HEARD_ABOUT_OPTIONS).optional(),
 });
 
 export const LoginDto = z.object({

@@ -176,6 +176,13 @@
       </app-searchable-select>
     </div>
 
+    <div class="jb-select-wrap">
+      <app-searchable-select [options]="heardAboutFilterOptions" [ngModel]="filterHeardAbout()"
+        (ngModelChange)="setHeardAboutFilter($event)" [placeholder]="'admin.userManagement.allHeardAbout' | translate"
+        [attr.aria-label]="'admin.userManagement.filterByHeardAbout' | translate">
+      </app-searchable-select>
+    </div>
+
     <!-- View mode toggle (table / grid) -->
     <div class="um-view-toggle" role="group" [attr.aria-label]="'admin.userManagement.switchViewMode' | translate">
       <button class="um-view-btn" type="button" [class.active]="viewMode() === 'table'"
@@ -287,6 +294,7 @@
                 ></i>
               </th>
               <th class="um-th">{{ 'common.status' | translate }}</th>
+              <th class="um-th d-none d-lg-table-cell">{{ 'admin.userManagement.heardAbout' | translate }}</th>
               <th class="um-th um-th--sortable d-none d-xl-table-cell" (click)="toggleSort('joined')">
                 {{ 'admin.userManagement.joined' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -352,6 +360,11 @@
                       </span>
                     }
                   </span>
+                </td>
+
+                <!-- How they heard about Tamilya -->
+                <td class="um-td d-none d-lg-table-cell">
+                  <span class="um-td-text">{{ heardAboutKey(user.heardAbout) ? (heardAboutKey(user.heardAbout)! | translate) : '—' }}</span>
                 </td>
 
                 <!-- Joined -->
@@ -466,6 +479,9 @@
                       <span>{{ user.location ? (user.location + ', ' + user.country) : user.country }}</span>
                     </div>
                   }
+                  <div class="um-g-meta-row">
+                    <i class="bi bi-megaphone-fill"></i><span>{{ heardAboutKey(user.heardAbout) ? (heardAboutKey(user.heardAbout)! | translate) : ('admin.userDetail.notProvided' | translate) }}</span>
+                  </div>
                   <div class="um-g-meta-row">
                     <i class="bi bi-calendar-check-fill"></i><span>{{ 'common.joinedDate' | translate: { date: (user.createdAt | date:'d MMM yyyy') } }}</span>
                   </div>
