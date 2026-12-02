@@ -9,7 +9,7 @@ import { hashRefreshToken, refreshTokenMatches, verifyAccessToken, generateAcces
 import { httpUrl } from '../src/common/dto/url';
 import * as otp from '../src/services/otp.service';
 import { authenticate } from '../src/middleware/authenticate';
-import { imageServeWithCache } from '../src/middleware/cacheHeaders';
+import { imageServeWithCache, setUploadCacheHeaders } from '../src/middleware/cacheHeaders';
 import { errorHandler, AppError } from '../src/middleware/errorHandler';
 import { saveBufferToFile } from '../src/services/upload-storage.service';
 import { escapeLike } from '../src/common/like';
@@ -89,6 +89,13 @@ test('/uploads: html is forced to download, images render inline, everything is 
   assert.match(html['content-security-policy'] ?? '', /sandbox/);
   assert.equal(serve('/posts/x.svg')['content-disposition'], 'attachment');
   assert.equal(serve('/posts/x.png')['content-disposition'], undefined);
+});
+
+test('/uploads: cache headers are added only for files that exist, never up front', () => {
+  assert.equal(serve('/posts/missing.png')['cache-control'], undefined);
+  const headers: Record<string, string> = {};
+  setUploadCacheHeaders({ setHeader: (k: string, v: string) => { headers[k.toLowerCase()] = v; } } as unknown as Response, '/x/posts/a.png');
+  assert.equal(headers['cache-control'], 'public, max-age=2592000, immutable');
 });
 
 // ── upload extension comes from content, never the client filename ───────

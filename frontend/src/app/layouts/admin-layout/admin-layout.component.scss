@@ -23,7 +23,10 @@ $_sb-text:           $color-text-muted;
 $_sb-hover-bg:       $color-bg-hover;
 $_sb-hover-text:     $color-text-body;
 $_sb-active-bg:      rgba($color-primary, 0.08);
-$_sb-active-text:    $color-primary-dark;
+// Amber 500 is only 2:1 on the white sidebar, so light mode uses Amber 700 for text; dark mode keeps Amber 500.
+$_sb-active-text:    var(--sb-accent-ink);
+:host { --sb-accent-ink: #{$color-amber-700}; }
+:host-context([data-theme='dark']) { --sb-accent-ink: #{$color-primary-dark}; }
 
 // ============================================================
 // SIDEBAR OVERLAY (mobile backdrop)
@@ -370,7 +373,7 @@ $_sb-active-text:    $color-primary-dark;
 .sidebar-user-role {
   font-size: 10px;
   font-weight: $font-weight-medium;
-  color: $color-primary-dark;
+  color: var(--sb-accent-ink);
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -419,6 +422,9 @@ $_sb-active-text:    $color-primary-dark;
 }
 
 .header-title {
+  margin: 0;
+  font-family: inherit;
+  line-height: inherit;
   font-size: $font-size-sm;
   font-weight: $font-weight-bold;
   color: $navbar-brand-color;
@@ -845,7 +851,7 @@ $_sb-active-text:    $color-primary-dark;
   &:hover { color: $color-text-primary; }
 
   &.active {
-    color: $color-primary-dark;
+    color: var(--sb-accent-ink);
 
     .bottom-tab__icon-wrap .bi { transform: translateY(-1px); }
   }

@@ -127,7 +127,7 @@
       "signIn": "Sign In",
       "orContinueWith": "or continue with",
       "noAccount": "Don't have an account?",
-      "createOne": "Create one free",
+      "createOne": "Create an account",
       "googleSigningIn": "Signing in with Google...",
       "modalTitle": "Choose a Username",
       "modalDesc": "Your suggested username is already taken. Pick a unique username to complete sign-in.",
@@ -215,13 +215,13 @@
     "register": {
       "backToHome": "Back to home",
       "formHeadlinePre": "Start your journey",
-      "formHeadlineSub": "today. It's free.",
-      "formBrandDesc": "Create your account in seconds and join thousands of passionate people building meaningful connections.",
+      "formHeadlineSub": "today. Free to join.",
+      "formBrandDesc": "Create your account in seconds and join a growing Tamil community around the world.",
       "formFeature1": "Our community has {{count}} members and is growing",
       "formFeature1Fallback": "A growing community of members",
       "formFeature2": "Explore {{count}} communities across every topic",
       "formFeature2Fallback": "Communities across every topic",
-      "formFeature3": "Free forever — no credit card needed",
+      "formFeature3": "Free to join — no credit card needed",
       "avatarRowText": "Join {{count}} members already connected",
       "avatarRowFallback": "Join the members already connected",
       "otpHeadlinePre": "One last step!",
@@ -491,7 +491,8 @@
       "cancel": "Cancel",
       "successAll": "Forwarded to {{count}} chats",
       "successSome": "Sent to {{sent}}, failed for {{failed}}",
-      "failedAll": "Forwarding failed for all selected chats."
+      "failedAll": "Forwarding failed for all selected chats.",
+      "successOne": "Forwarded to 1 chat"
     },
     "settings": {
       "title": "Chat settings",
@@ -664,7 +665,7 @@
   "home": {
     "header": {
       "login": "Log In",
-      "joinFree": "Join Tamilya – Free",
+      "joinFree": "Join free",
       "dashboard": "Dashboard"
     },
     "hero": {
@@ -708,21 +709,21 @@
       "viewActivityFeed": "View your full activity feed"
     },
     "joinCta": {
-      "title": "Join Tamilya – Free",
+      "title": "Join Tamilya",
       "subtitle": "Create an account to unlock full details, personalised recommendations, and the ability to post and connect.",
-      "primaryButton": "Join Tamilya – Free",
+      "primaryButton": "Join free",
       "secondaryButton": "Log In"
     },
     "authPrompt": {
       "title": "Join Tamilya to continue",
       "message": "Create a free account to unlock this and connect with the Tamil community.",
-      "joinButton": "Join Tamilya – Free",
+      "joinButton": "Join free",
       "loginButton": "Log In"
     },
     "guestHero": {
       "title": "Connecting Tamils Around the World",
       "tagline": "Your Tamil Community, Wherever You Are",
-      "joinButton": "Join Tamilya – Free",
+      "joinButton": "Join free",
       "orExplore": "or explore without an account"
     },
     "explore": {
@@ -740,7 +741,7 @@
       "signInToApply": "View Details",
       "endOfFeedTitle": "You've reached the end of the free preview",
       "endOfFeedText": "Join Tamilya to unlock the full community feed, connect with your people, and never miss a post.",
-      "endOfFeedButton": "Join Tamilya – It's Free"
+      "endOfFeedButton": "Join free"
     },
     "footer": {
       "rights": "All rights reserved."
@@ -901,7 +902,7 @@
     "hero_support_line": "Jobs, friends, housing, guidance, and emergency support — everything you need abroad, all in one place.",
     "hero_join_community": "Join Tamilya",
     "hero_explore_btn": "Explore Tamilya",
-    "hero_joined_label": "Tamils joined recently",
+    "hero_joined_label": "Tamils on Tamilya",
     "hero_stage_badge": "One platform, every page",
     "heroChips": [
       {
@@ -1013,8 +1014,8 @@
       }
     ],
     "hero_how_it_works": "How it works",
-    "trust_secure": "Secure & Private",
-    "trust_free": "Free for everyone",
+    "trust_secure": "Secure & private",
+    "trust_free": "Free to join",
     "trust_worldwide": "Available worldwide",
     "categories_pill": "Explore everything",
     "categories_title1": "Explore",
@@ -1066,7 +1067,7 @@
       }
     ],
     "who_pill": "For Everyone",
-    "who_title": "Who Is This Platform For?",
+    "who_title": "Who is this platform for?",
     "who_sub": "No matter your background or profession — if you are Tamil and living abroad, this platform is for you.",
     "whoIsThisFor": [
       {
@@ -1119,16 +1120,16 @@
       }
     ],
     "feat_pill": "Platform Features",
-    "feat_title1": "Everything You Need Abroad,",
-    "feat_title2": "All in One Place.",
+    "feat_title1": "Everything you need abroad,",
+    "feat_title2": "All in one place.",
     "feat_sub": "Jobs, education, support, events, and a community of friends — everything you need, all in one platform.",
     "comm_pill": "Country Communities",
     "comm_title1": "No Matter Where You Are — ",
-    "comm_title2": "Your Tamil Community Is There.",
+    "comm_title2": "Your Tamil community is there.",
     "comm_sub": "Connect with Tamils living in your country. Whether you are a student, job seeker, newcomer, or business owner, you can receive local guidance, ask questions, and build meaningful connections with people who understand your situation.",
-    "comm_group_chat_title": "Group Chat",
+    "comm_group_chat_title": "Group chat",
     "comm_group_chat_desc": "Members can participate in country-specific discussions, ask questions, and help each other with local information.",
-    "comm_local_help_title": "Local Help",
+    "comm_local_help_title": "Local help",
     "comm_local_help_desc": "New members can receive assistance regarding accommodation, transportation, banking, healthcare, job searching, and settling in.",
     "comm_guidance_title": "Guidance",
     "comm_guidance_desc": "Experienced community members provide practical advice about visas, universities, careers, business opportunities, and daily life.",
@@ -1141,24 +1142,24 @@
     "comm_chat_member_name": "Community Member",
     "comm_chat_reply_msg": "Welcome! You can start with Indeed, Reed, and Gumtree. Let us know which city you are in and we can provide more specific recommendations.",
     "comm_browse_all": "Browse All Communities",
-    "timeline_pill": "How It Works",
-    "timeline_title1": "Your Journey in",
-    "timeline_title2": "Four Simple Steps",
+    "timeline_pill": "How it works",
+    "timeline_title1": "Your journey in",
+    "timeline_title2": "four simple steps",
     "timeline_sub": "Takes only a few minutes to join.",
     "testi_pill": "Real Stories",
     "testi_title_pre": "Real",
     "testi_title_accent": "Stories",
     "testi_sub": "Hear how Tamil people connect, support each other, and build opportunities through Tamilya (Illustrative Member Story)",
-    "about_pill": "About Us",
+    "about_pill": "About us",
     "about_title1": "Our mission is",
     "about_title2": "your community",
     "about_sub": "For Tamils from Tamil Nadu, Sri Lanka and beyond.",
-    "about_mission_title": "Why We Built This",
+    "about_mission_title": "Why we built this",
     "about_mission_text": "Tamilya was born from a simple truth — Tamils abroad often feel alone. We built this platform so that wherever you go in the world, your Tamil community is already there waiting for you. Whether you are a student, a worker, a professional, or a business owner, you never have to face a new country alone. Tamilya exists to connect, support, and empower Tamils living across the globe. Tamils from both Tamil Nadu and Sri Lanka are equally welcome here — Tamilya belongs to all of us.",
     "about_mission_closing": "For every Tamil living abroad — Tamilya is your digital family.",
-    "about_location": "Available Worldwide",
-    "about_join_now": "Join Now",
-    "about_log_in": "Log In",
+    "about_location": "Available worldwide",
+    "about_join_now": "Join now",
+    "about_log_in": "Log in",
     "trust_badge": "Trust & safety",
     "trust_title1": "Your safety comes",
     "trust_title2": "first.",
@@ -1168,9 +1169,9 @@
     "emergency_text": "Facing a legal problem, medical emergency, or been cheated in a foreign country? Post an emergency request to your community for guidance and support.",
     "emergency_btn": "Get help now",
     "first30_pill": "Quick Start Guide",
-    "first30_title": "Your First 30 Days in Any New Country",
+    "first30_title": "Your first 30 days in any new country",
     "first30_sub": "No matter which country you move to — here is how Tamilya helps from day one.",
-    "discover_pill": "Explore More",
+    "discover_pill": "Explore more",
     "discover_title1": "More from",
     "discover_title2": "Tamilya",
     "discover_sub": "Guidance, stories and extra features from across Tamilya.",
@@ -1186,39 +1187,39 @@
         "icon": "bi-map-fill",
         "color": "yellow",
         "fragment": "first30",
-        "title": "Quick Start Guide",
+        "title": "Quick start guide",
         "blurb": "A simple roadmap for settling in fast."
       },
       {
         "icon": "bi-journal-richtext",
         "color": "violet",
         "fragment": "blog",
-        "title": "Blog & Updates",
+        "title": "Blog & updates",
         "blurb": "Guides and stories from the community."
       },
       {
         "icon": "bi-people-fill",
         "color": "accent",
         "fragment": "everyone",
-        "title": "Who It's For",
+        "title": "Who it's for",
         "blurb": "Students, professionals, families — see if this platform fits you."
       },
       {
         "icon": "bi-stars",
         "color": "teal",
         "fragment": "features",
-        "title": "Platform Features",
+        "title": "Platform features",
         "blurb": "Everything you need abroad, all in one place."
       },
       {
         "icon": "bi-chat-quote-fill",
         "color": "pink",
         "fragment": "testimonials",
-        "title": "Real Stories",
+        "title": "Real stories",
         "blurb": "Hear how Tamils abroad connect and support each other."
       }
     ],
-    "why_pill": "Why Us",
+    "why_pill": "Why us",
     "why_title1": "Why",
     "why_title2": "Tamilya?",
     "why_chat_1": "anyone up for Pongal in London? 🌾",
@@ -1243,7 +1244,7 @@
         "c1": "#059669",
         "c2": "#34D399",
         "title": "Free to join",
-        "desc": "Sign up in minutes — free to join."
+        "desc": "Sign up in a few minutes and start connecting."
       },
       {
         "icon": "bi-globe2",
@@ -1263,12 +1264,12 @@
       }
     ],
     "country_pill": "Global community",
-    "country_title1": "Find Your",
-    "country_title2": "Country",
+    "country_title1": "Find your",
+    "country_title2": "country",
     "country_sub": "A growing Tamil community around the world — find your country and join them.",
-    "country_cta": "View All Countries",
+    "country_cta": "View all countries",
     "opportunities_pill": "Jobs Available Now",
-    "opportunities_heading": "Opportunities Available Today",
+    "opportunities_heading": "Opportunities available today",
     "opportunities_sub": "Browse job types shared directly by Tamils — find the right opportunity for you.",
     "opportunities": [
       {
@@ -1303,7 +1304,7 @@
       }
     ],
     "events_pill": "Community Events",
-    "events_heading": "Events Happening Near You",
+    "events_heading": "Events happening near you",
     "events_sub": "From casual meetups to cultural festivals — find and join events hosted by the Tamil community.",
     "events": [
       {
@@ -1372,7 +1373,7 @@
       }
     ],
     "ask_pill": "Community Q&A",
-    "ask_heading": "Ask the Community",
+    "ask_heading": "Ask the community",
     "ask_subtitle": "Get answers from Tamils who have been through the same journey — no question is too small",
     "ask_answer_badge": "Community Answer",
     "ask_questions": [
@@ -1409,7 +1410,7 @@
     ],
     "ask_btn": "Post Your Question",
     "bizdir_pill": "Tamil Business Directory",
-    "bizdir_heading": "Find Tamil Services Near You",
+    "bizdir_heading": "Find Tamil services near you",
     "businessCategories": [
       {
         "icon": "bi-person-badge-fill",
@@ -1456,15 +1457,15 @@
     "contact_title1": "We're here",
     "contact_title2": "for you",
     "contact_sub": "Have a question or need help settling in? The Tamilya team is ready to support you wherever you are.",
-    "contact_badge": "Here to support every Tamil abroad.",
+    "contact_badge": "Get in touch",
     "contact_panel_title": "We're here to help every Tamil abroad.",
     "contact_panel_desc": "Whether you have a question about the platform, need support, or want to share feedback, reach out and our team will get back to you.",
-    "contact_email_label": "Email Us",
+    "contact_email_label": "Email us",
     "contact_email_note": "We aim to reply within 2 working days",
-    "contact_whatsapp_label": "WhatsApp Support",
+    "contact_whatsapp_label": "WhatsApp support",
     "contact_whatsapp_value": "Community Help Channel",
     "contact_whatsapp_note": "For general questions",
-    "contact_worldwide_label": "Available Worldwide",
+    "contact_worldwide_label": "Available worldwide",
     "contact_worldwide_value": "Tamils helping Tamils",
     "contact_worldwide_note": "Wherever you live",
     "contact_form_title": "Send us a message",
@@ -1486,7 +1487,7 @@
     "err_message": "Message must be at least 10 characters.",
     "cta_badge": "Wherever you are in the world, your Tamil community is with you.",
     "cta_title1": "You're not alone",
-    "cta_title2": "Abroad",
+    "cta_title2": "abroad",
     "cta_desc": "A growing Tamil community lives across the world. Whether you are studying, working, running a business, or starting a new life in another country, Tamilya helps you connect with people who understand your journey.",
     "cta_join_free": "Join free",
     "cta_already_member": "Already a member? Log in",
@@ -1499,18 +1500,18 @@
     "app_soon_googleplay_label": "Get it on",
     "app_soon_googleplay_name": "Google Play",
     "app_soon_waitlist_cta": "Join waitlist",
-    "app_soon_waitlist_note": "Be the first to use the app when we launch — Join the Waitlist above",
+    "app_soon_waitlist_note": "Be the first to use the app when we launch — join the waitlist above",
     "footer_desc": "Connecting Tamils living abroad through community, support, opportunities, and meaningful relationships.",
-    "footer_tagline": "Your Digital Home for the Global Tamil Community.",
+    "footer_tagline": "Your digital home for the global Tamil community.",
     "footer_platform": "Platform",
-    "footer_platform_communities": "Country Communities",
-    "footer_platform_jobs": "Jobs & Career",
+    "footer_platform_communities": "Country communities",
+    "footer_platform_jobs": "Jobs & career",
     "footer_platform_students": "Students Section",
-    "footer_platform_help": "Help Centre",
-    "footer_platform_events": "Events & Festivals",
-    "footer_platform_share": "Share Items",
-    "footer_platform_chat": "Direct Chat",
-    "footer_platform_business": "Tamil Business Directory",
+    "footer_platform_help": "Help centre",
+    "footer_platform_events": "Events & festivals",
+    "footer_platform_share": "Share items",
+    "footer_platform_chat": "Direct chat",
+    "footer_platform_business": "Tamil business directory",
     "footer_community": "Community",
     "footer_comm_uk": "UK Tamils",
     "footer_comm_de": "Germany Tamils",
@@ -1520,17 +1521,17 @@
     "footer_comm_uae": "UAE Tamils",
     "footer_comm_nz": "New Zealand Tamils",
     "footer_comm_ie": "Ireland Tamils",
-    "footer_comm_all": "All Countries",
+    "footer_comm_all": "All countries",
     "footer_support": "Support",
-    "footer_about_us": "About Us",
-    "footer_contact_us": "Contact Us",
-    "footer_privacy": "Privacy Policy",
-    "footer_terms": "Terms & Conditions",
-    "footer_safety": "Safety Tips",
-    "footer_report": "Report an Issue",
-    "footer_copyright": "Built for Tamils Around the World — Tamil Nadu & Sri Lanka.",
+    "footer_about_us": "About us",
+    "footer_contact_us": "Contact us",
+    "footer_privacy": "Privacy policy",
+    "footer_terms": "Terms & conditions",
+    "footer_safety": "Safety tips",
+    "footer_report": "Report an issue",
+    "footer_copyright": "Built for Tamils around the world — Tamil Nadu & Sri Lanka.",
     "footer_made_with": "Made with",
-    "footer_made_for": "for the Global Tamil Diaspora.",
+    "footer_made_for": "for the global Tamil diaspora.",
     "footer_privacy_link": "Privacy",
     "footer_terms_link": "Terms",
     "footer_cookies_link": "Cookies",
@@ -1574,9 +1575,9 @@
       {
         "icon": "bi-shield-fill-check",
         "title": "Help & Support",
-        "desc": "Facing a legal issue, emergency, or been cheated abroad? Trusted Tamil community members are always here to guide and support you — in any country.",
+        "desc": "Facing a difficulty, an emergency, or been cheated abroad? Ask the community for guidance and support.",
         "tags": [
-          "Legal Help",
+          "Guidance",
           "Emergency",
           "Advice"
         ],
@@ -1670,7 +1671,7 @@
       {
         "icon": "bi-person-video3",
         "title": "Mentor Connect",
-        "desc": "Experienced Tamils abroad will guide newcomers directly. Whether it is studies, career, or settling in — your mentor is always there for you.",
+        "desc": "Experienced Tamils abroad can guide newcomers on studies, careers and settling in.",
         "tags": [
           "Career Mentor",
           "Student Mentor",
@@ -1684,8 +1685,8 @@
       {
         "num": "01",
         "icon": "bi-person-plus-fill",
-        "title": "Sign Up",
-        "desc": "Create your profile easily by adding your name, country, city, and profession or field of study. It's completely free.",
+        "title": "Sign up",
+        "desc": "Create your profile easily by adding your name, country, city, and profession or field of study. It's free to join.",
         "color": "primary",
         "c1": "#F59E0B",
         "c2": "#FBBF24"
@@ -1693,7 +1694,7 @@
       {
         "num": "02",
         "icon": "bi-geo-alt-fill",
-        "title": "Choose Your Country",
+        "title": "Choose your country",
         "desc": "Join the Tamil community in the country where you live and connect with local members.",
         "color": "violet",
         "c1": "#7C3AED",
@@ -1702,7 +1703,7 @@
       {
         "num": "03",
         "icon": "bi-life-preserver",
-        "title": "Get Help or Offer Support",
+        "title": "Get help or offer support",
         "desc": "Find jobs, get guidance from the community, share items, or support others — everything your community needs, all in one place.",
         "color": "green",
         "c1": "#059669",
@@ -1711,7 +1712,7 @@
       {
         "num": "04",
         "icon": "bi-people-fill",
-        "title": "Grow Your Network",
+        "title": "Grow your network",
         "desc": "Make new friends, join events, and build meaningful connections with the Tamil community wherever you are.",
         "color": "pink",
         "c1": "#E11D48",
@@ -1757,7 +1758,7 @@
       }
     ],
     "aboutChips": [
-      "By Tamils, For Tamils",
+      "By Tamils, for Tamils",
       "A trusted platform",
       "Everyone is welcome",
       "A global community"
@@ -1817,19 +1818,19 @@
     "contactSubjectOptions": [
       {
         "value": "general",
-        "label": "General Enquiry"
+        "label": "General enquiry"
       },
       {
         "value": "question",
-        "label": "Questions About the Platform"
+        "label": "Questions about the platform"
       },
       {
         "value": "feedback",
-        "label": "Feedback & Suggestions"
+        "label": "Feedback & suggestions"
       },
       {
         "value": "partnership",
-        "label": "Partnership / Collaboration"
+        "label": "Partnership / collaboration"
       },
       {
         "value": "other",
@@ -1916,17 +1917,17 @@
         "stepCards": [
           {
             "icon": "bi-geo-alt-fill",
-            "title": "Find Your Country Group",
+            "title": "Find your country group",
             "desc": "Connect with Tamils in your city"
           },
           {
             "icon": "bi-chat-dots-fill",
-            "title": "Ask & Get Real Answers",
+            "title": "Ask & get real answers",
             "desc": "Post questions, get help fast"
           },
           {
             "icon": "bi-megaphone-fill",
-            "title": "Share Events & Jobs",
+            "title": "Share events & jobs",
             "desc": "Keep your community in the loop"
           }
         ]
@@ -1949,17 +1950,17 @@
         "stepCards": [
           {
             "icon": "bi-calendar2-week-fill",
-            "title": "Discover Meetups",
+            "title": "Discover meetups",
             "desc": "Festivals, meetups and gatherings"
           },
           {
             "icon": "bi-check2-circle",
-            "title": "RSVP In One Tap",
+            "title": "RSVP in one tap",
             "desc": "Save your spot instantly"
           },
           {
             "icon": "bi-camera-fill",
-            "title": "Relive The Moments",
+            "title": "Relive the moments",
             "desc": "Photos shared after every event"
           }
         ]
@@ -1982,17 +1983,17 @@
         "stepCards": [
           {
             "icon": "bi-briefcase-fill",
-            "title": "Postings From The Community",
+            "title": "Postings from the community",
             "desc": "Real openings shared by members"
           },
           {
             "icon": "bi-funnel-fill",
-            "title": "Filter By City & Type",
+            "title": "Filter by city & type",
             "desc": "Find roles that fit you"
           },
           {
             "icon": "bi-send-fill",
-            "title": "Apply Directly",
+            "title": "Apply directly",
             "desc": "Reach out to the poster right away"
           }
         ]
@@ -2015,17 +2016,17 @@
         "stepCards": [
           {
             "icon": "bi-shop",
-            "title": "Tamil-Owned Shops & Services",
+            "title": "Tamil-owned shops & services",
             "desc": "Discover businesses run by the community"
           },
           {
             "icon": "bi-telephone-fill",
-            "title": "Verified Contact Details",
+            "title": "Verified contact details",
             "desc": "Reach owners directly"
           },
           {
             "icon": "bi-star-fill",
-            "title": "Member Reviews",
+            "title": "Member reviews",
             "desc": "Hear from other Tamils first"
           }
         ]
@@ -2048,17 +2049,17 @@
         "stepCards": [
           {
             "icon": "bi-signpost-split-fill",
-            "title": "Country To University Guidance",
+            "title": "Country to university guidance",
             "desc": "A step-by-step study-abroad journey"
           },
           {
             "icon": "bi-person-check-fill",
-            "title": "Connect With Mentors",
+            "title": "Connect with mentors",
             "desc": "Verified students who've been there"
           },
           {
             "icon": "bi-question-circle-fill",
-            "title": "Ask Before You Apply",
+            "title": "Ask before you apply",
             "desc": "Real answers from real students"
           }
         ]
@@ -2169,7 +2170,8 @@
       "admin": "Admin",
       "member": "Member",
       "trusted": "Trusted",
-      "joined": "Joined"
+      "joined": "Joined",
+      "superAdmin": "Super Admin"
     },
     "tagInput": {
       "placeholder": "Type a skill and press Enter…",
@@ -2592,7 +2594,8 @@
         "inappropriateContent": "Inappropriate Content",
         "harassment": "Harassment",
         "copyright": "Copyright",
-        "other": "Other"
+        "other": "Other",
+        "unspecified": "Reason not recorded"
       },
       "detailsRequired": "Required when you choose “Other”."
     },
@@ -2977,7 +2980,8 @@
           "saveDraft": "Save draft",
           "publish": "Publish",
           "publishing": "Publishing…",
-          "waitUpload": "You can publish as soon as the upload finishes."
+          "waitUpload": "You can publish as soon as the upload finishes.",
+          "categoryRequired": "Choose a category to publish a public reel."
         },
         "error": {
           "type": "Please choose an MP4, MOV or WebM video.",
@@ -4141,7 +4145,9 @@
       "degreesCertifications": "Degrees, certifications…",
       "mustHaveSkillsExperience": "Must-have skills, experience…",
       "perksInsuranceBonuses": "Perks, insurance, bonuses…",
-      "subtitle": "{{count}} jobs · Discover opportunities and connect with employers in your community."
+      "subtitle": "{{count}} jobs · Discover opportunities and connect with employers in your community.",
+      "cardView": "Card view",
+      "listView": "List view"
     },
     "profile": {
       "phoneNumber": "Phone number",
@@ -4448,7 +4454,8 @@
         "needsLicenceInfo": "Needs licence info",
         "filterNeedsLicence": "Needs licence info",
         "addedBy": "Added by {{name}}",
-        "dateAdded": "Date added"
+        "dateAdded": "Date added",
+        "artistPlaceholder": "Enter the real artist or creator. Placeholders such as \"Unknown\" are not accepted."
       },
       "categories": {
         "statTotal": "Categories",

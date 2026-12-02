@@ -247,6 +247,8 @@ export class ReelService {
     switch (err?.error?.code) {
       case 'REEL_DAILY_LIMIT':
         return 'user.reels.create.error.dailyLimit';
+      case 'REEL_CATEGORY_REQUIRED':
+        return 'user.reels.create.details.categoryRequired';
       case 'REELS_PUBLISHING_DISABLED':
       case 'REELS_PROCESSING_UNAVAILABLE':
         return 'user.reels.create.error.unavailable';

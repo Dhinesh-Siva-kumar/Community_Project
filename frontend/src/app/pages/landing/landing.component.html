@@ -428,11 +428,7 @@
 
             <!-- Card 3 — Join Free -->
             <article class="wyb-card wyb-card--free">
-              <!-- Stamp floats so the heading text wraps around it instead of
-                   sitting at a fixed position — needed because translations
-                   (e.g. Tamil) wrap to more lines than the English original. -->
               <div class="wyb-free-head">
-                <span class="wyb-free-stamp">{{ 'landing.why_free_stamp' | translate }}</span>
                 <h3>{{ wb[1].title }}</h3>
               </div>
               <p>{{ wb[1].desc }}</p>
@@ -850,7 +846,7 @@
         @for (c of ('landing.trustCards' | translate); track c.title; let i = $index) {
           <div class="sf-item glass-card" [attr.data-color]="c.color" [style.transition-delay]="(i * 0.06) + 's'">
             <div class="sf-icon" [attr.data-color]="c.color"><i class="bi" [ngClass]="c.icon"></i></div>
-            <h4>{{ c.title }}</h4>
+            <h3>{{ c.title }}</h3>
             <p>{{ c.desc }}</p>
           </div>
         }
@@ -972,27 +968,22 @@
 
         </div>
 
-        <div class="lp-cp-social">
-          <a href="#" aria-label="Twitter"><i class="bi bi-twitter-x"></i></a>
-          <a href="#" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
-          <a href="#" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
-          <a href="#" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
-          <a href="#" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
-        </div>
+        <!-- Social icons are left out until Tamilya's real profile URLs exist
+             (add them here and in the footer; they used to link nowhere). -->
 
       </div>
 
       <!-- ── Right: Contact form ── -->
       <div class="lp-contact-form-card rvr">
 
-        <h4 class="lp-form-title">{{ 'landing.contact_form_title' | translate }}</h4>
+        <h3 class="lp-form-title">{{ 'landing.contact_form_title' | translate }}</h3>
 
         @if (contactSubmitted) {
           <div class="lp-contact-success">
             <div class="lp-success-icon">
               <i class="bi bi-check-circle-fill"></i>
             </div>
-            <h4>{{ 'landing.contact_success_title' | translate }}</h4>
+            <h3>{{ 'landing.contact_success_title' | translate }}</h3>
             <p>{{ 'landing.contact_success_desc' | translate }}</p>
             <button class="lp-btn lp-btn-ghost" (click)="resetContactForm()">
               {{ 'landing.contact_send_another' | translate }}
@@ -1117,7 +1108,7 @@
             <div class="lp-wj-icon" [attr.data-color]="item.color">
               <i class="bi" [ngClass]="item.icon"></i>
             </div>
-            <h4 class="lp-wj-label">{{ item.label }}</h4>
+            <h3 class="lp-wj-label">{{ item.label }}</h3>
             <p class="lp-wj-desc">{{ item.desc }}</p>
           </div>
         }
@@ -1307,18 +1298,11 @@
         </a>
         <p class="lp-footer-desc">{{ 'landing.footer_desc' | translate }}</p>
         <p class="lp-footer-tagline">{{ 'landing.footer_tagline' | translate }}</p>
-        <div class="lp-social">
-          <a href="#" aria-label="Twitter"><i class="bi bi-twitter-x"></i></a>
-          <a href="#" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
-          <a href="#" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
-          <a href="#" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
-          <a href="#" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
-        </div>
       </div>
 
       <!-- Platform -->
       <div class="lp-fcol">
-        <h4>{{ 'landing.footer_platform' | translate }}</h4>
+        <h3>{{ 'landing.footer_platform' | translate }}</h3>
         <ul>
           <li><a routerLink="/discover/communities">{{ 'landing.footer_platform_communities' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_platform_jobs' | translate }}</a></li>
@@ -1332,7 +1316,7 @@
 
       <!-- Community -->
       <div class="lp-fcol">
-        <h4>{{ 'landing.footer_community' | translate }}</h4>
+        <h3>{{ 'landing.footer_community' | translate }}</h3>
         <ul>
           <li><a routerLink="/auth/login">{{ 'landing.footer_comm_uk' | translate }}</a></li>
           <li><a routerLink="/auth/login">{{ 'landing.footer_comm_de' | translate }}</a></li>
@@ -1348,14 +1332,14 @@
 
       <!-- Support -->
       <div class="lp-fcol">
-        <h4>{{ 'landing.footer_support' | translate }}</h4>
+        <h3>{{ 'landing.footer_support' | translate }}</h3>
         <ul>
           <li><a href="landing#about">{{ 'landing.footer_about_us' | translate }}</a></li>
           <li><a href="landing#contact">{{ 'landing.footer_contact_us' | translate }}</a></li>
           <li><a routerLink="/privacy">{{ 'landing.footer_privacy' | translate }}</a></li>
           <li><a routerLink="/terms">{{ 'landing.footer_terms' | translate }}</a></li>
           <li><a href="landing#trust">{{ 'landing.footer_safety' | translate }}</a></li>
-          <li><a href="#">{{ 'landing.footer_report' | translate }}</a></li>
+          <li><a href="landing#contact">{{ 'landing.footer_report' | translate }}</a></li>
         </ul>
       </div>
 
@@ -1369,7 +1353,6 @@
       <div class="lp-footer-links">
         <a routerLink="/privacy">{{ 'landing.footer_privacy_link' | translate }}</a>
         <a routerLink="/terms">{{ 'landing.footer_terms_link' | translate }}</a>
-        <a href="#">{{ 'landing.footer_cookies_link' | translate }}</a>
       </div>
     </div>
   </div>

@@ -722,14 +722,45 @@ $lp-cat-colors: (
   // legible over the hero photo in both themes, not just light.
   padding: 8px 18px;
   border-radius: $radius-full;
+  // "Liquid glass": a see-through gradient fill, a strong blur of the photo behind it,
+  // a bright rim, and a soft specular sheen (::before). Falls back to the solid chip
+  // where backdrop-filter is unsupported.
+  position: relative;
+  isolation: isolate;
   background: var(--lp-chip-bg);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--lp-chip-shadow);
+  border: 0;
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--lp-glass-fill);
+    -webkit-backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+    backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+  }
+  box-shadow: var(--lp-glass-shadow);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--lp-glass-sheen);
+  }
   // One line only once there's enough width for it; wraps below that instead
   // of forcing an overflow/ellipsis on narrower desktop/tablet widths.
   @media (min-width: 1200px) { white-space: nowrap; }
-  @media (max-width: 640px) { max-width: 34em; }
+  @media (max-width: 640px) { max-width: 34em; font-size: 11px; line-height: 1.5; padding: 8px 16px; }
+}
+:host[data-theme="light"] .hero-motto,
+:host:not([data-theme="dark"]) .hero-motto {
+  --lp-glass-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.26) 100%);
+  --lp-glass-rim: rgba(255, 255, 255, 0.70);
+  --lp-glass-sheen: none;
+  --lp-glass-shadow: none;
+}
+:host[data-theme="dark"] .hero-motto {
+  --lp-glass-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.08) 100%);
+  --lp-glass-rim: rgba(255, 255, 255, 0.30);
+  --lp-glass-sheen: none;
+  --lp-glass-shadow: none;
 }
 // Extra insurance for light theme only — the hero backdrop here is a photo
 // + warm gradient, not a flat color, so a soft light halo keeps the text
@@ -1265,7 +1296,7 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
 .lp-contact-success {
   text-align: center;
   padding: $spacing-2xl 0;
-  h4 { font-family: $lp-font; color: var(--lp-text); margin: $spacing-md 0 $spacing-sm; }
+  h3 { font-family: $lp-font; color: var(--lp-text); margin: $spacing-md 0 $spacing-sm; }
   p { color: var(--lp-muted); margin: 0 0 $spacing-lg; }
 }
 .lp-success-icon { font-size: 40px; color: $color-success; }
@@ -1305,7 +1336,7 @@ textarea.lp-form-control { height: auto; padding: $spacing-sm $spacing-md; resiz
   &:hover { border-color: $color-primary; color: $color-primary; }
 }
 .lp-fcol {
-  h4 { font-family: $lp-font; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-md; }
+  h3 { font-family: $lp-font; font-size: $font-size-sm; font-weight: $font-weight-semibold; color: var(--lp-text); margin: 0 0 $spacing-md; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: $spacing-sm; }
   a { font-size: $font-size-sm; color: var(--lp-footer-text); text-decoration: none; &:hover { color: $color-primary; } }
 }

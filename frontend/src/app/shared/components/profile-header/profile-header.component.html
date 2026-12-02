@@ -26,7 +26,7 @@
         <div class="name-row">
           <h4 class="user-name">{{ displayName }}</h4>
           @if (isAdmin) {
-            <span class="role-badge admin"><i class="bi bi-shield-fill-check"></i> {{ 'components.profileHeader.admin' | translate }}</span>
+            <span class="role-badge admin"><i class="bi bi-shield-fill-check"></i> {{ (isSuperAdminUser ? 'components.profileHeader.superAdmin' : 'components.profileHeader.admin') | translate }}</span>
           } @else {
             <span class="role-badge user"><i class="bi bi-person-fill"></i> {{ 'components.profileHeader.member' | translate }}</span>
           }

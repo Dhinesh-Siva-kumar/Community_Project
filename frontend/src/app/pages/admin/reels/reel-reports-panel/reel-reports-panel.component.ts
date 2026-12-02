@@ -61,7 +61,7 @@ export class ReelReportsPanelComponent implements OnInit {
   }
 
   reasonLabelKey(reason: Report['reason']): string {
-    return REPORT_REASON_OPTIONS.find((o) => o.value === reason)?.labelKey ?? '';
+    return REPORT_REASON_OPTIONS.find((o) => o.value === reason)?.labelKey ?? 'shared.report.reasons.unspecified';
   }
 
   statusClass(status: string): string {

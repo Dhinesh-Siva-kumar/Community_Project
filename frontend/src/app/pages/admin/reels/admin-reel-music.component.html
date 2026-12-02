@@ -91,6 +91,9 @@
                   <label class="mus-field">
                     <span>{{ 'admin.reels.music.artist' | translate }}</span>
                     <input class="adr__input" name="editArtist" maxlength="120" [ngModel]="editing()!.artist" (ngModelChange)="editField('artist', $event)" />
+                    @if (isPlaceholderArtist(editing()!.artist)) {
+                      <small class="mus-field__hint" role="alert">{{ 'admin.reels.music.artistPlaceholder' | translate }}</small>
+                    }
                   </label>
                   <label class="mus-field">
                     <span>{{ 'admin.reels.music.mood' | translate }}</span>
@@ -216,6 +219,9 @@
             <label class="mus-field">
               <span>{{ 'admin.reels.music.artist' | translate }} *</span>
               <input class="adr__input" type="text" name="artist" maxlength="120" [ngModel]="artist()" (ngModelChange)="artist.set($event)" />
+              @if (isPlaceholderArtist(artist())) {
+                <small class="mus-field__hint" role="alert">{{ 'admin.reels.music.artistPlaceholder' | translate }}</small>
+              }
             </label>
             <label class="mus-field">
               <span>{{ 'admin.reels.music.mood' | translate }}</span>

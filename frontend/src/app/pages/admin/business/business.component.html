@@ -143,7 +143,7 @@
     @else if (filteredCategories().length === 0) {
       <div class="biz-empty">
         <div class="biz-empty__icon"><i class="bi bi-tags"></i></div>
-        <h5 class="biz-empty__title">{{ catSearch() ? 'No matching categories' : 'No Business Categories' }}</h5>
+        <h3 class="biz-empty__title">{{ catSearch() ? 'No matching categories' : 'No Business Categories' }}</h3>
         <p class="biz-empty__sub">{{ catSearch() ? 'Try a different search term.' : 'Create your first category to organise businesses.' }}</p>
         @if (!catSearch()) {
           <button class="jb-btn jb-btn--neon jb-btn--sm" (click)="openAddCategory()">
@@ -904,7 +904,7 @@
     } @else if (businesses().length === 0) {
       <div class="biz-empty">
         <div class="biz-empty__icon"><i class="bi bi-shop-window"></i></div>
-        <h5 class="biz-empty__title">{{ filterSearch() ? 'No matching businesses' : 'No Businesses Yet' }}</h5>
+        <h3 class="biz-empty__title">{{ filterSearch() ? 'No matching businesses' : 'No Businesses Yet' }}</h3>
         <p class="biz-empty__sub">{{ filterSearch() ? 'Try a different search term.' : (selectedCategory() ? 'Be the first to add a business in this category.' : 'No businesses have been added yet.') }}</p>
         @if (!filterSearch()) {
           <button class="jb-btn jb-btn--neon jb-btn--sm" (click)="openAddBusiness()">
@@ -1135,11 +1135,11 @@
                   <td class="um-td d-none d-md-table-cell"><span class="um-td-text">{{ formatDate(getCreatedAt(biz)) }}</span></td>
                   <td class="um-td um-td--actions" (click)="$event.stopPropagation()">
                     <div class="um-actions-row">
-                      <button class="um-iab um-iab--edit" data-tip="Edit"
+                      <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit"
                         [disabled]="deletingId() === biz.id" (click)="openEditBusiness($event, biz)">
                         <i class="bi bi-pencil"></i>
                       </button>
-                      <button class="um-iab um-iab--delete" data-tip="Delete"
+                      <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete"
                         [disabled]="deletingId() === biz.id" (click)="openDeleteBusiness($event, biz)">
                         @if (deletingId() === biz.id) { <span class="spinner-border spinner-border-sm"></span> }
                         @else { <i class="bi bi-trash3"></i> }

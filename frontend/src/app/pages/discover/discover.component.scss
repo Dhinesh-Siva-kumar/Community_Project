@@ -256,6 +256,7 @@
   font-weight: 900;
   color: var(--lp-text);
   line-height: 1.1;
+  margin-top: .83em;
   margin-bottom: 14px;
   letter-spacing: -.5px;
 }
@@ -1311,7 +1312,7 @@
   display: block;
 }
 
-.lp-comm-card h4 {
+.lp-comm-card h3 {
   font-family: $font-family-header;
   font-size: .92rem;
   font-weight: $font-weight-extrabold;
@@ -1335,7 +1336,7 @@
   flex-direction: column;
   gap: 10px;
 
-  h4 {
+  h3 {
     font-family: $font-family-header;
     font-size: 1rem;
     font-weight: $font-weight-extrabold;
@@ -1587,7 +1588,7 @@
 }
 
 .lp-fcol {
-  h4 {
+  h2 {
     font-size: .68rem; font-weight: $font-weight-extrabold;
     letter-spacing: 2px; text-transform: uppercase;
     color: #{$color-primary}; margin-bottom: 16px;
@@ -1703,7 +1704,7 @@
   .lp-blog-card p  { font-size: .81rem; line-height: 1.75; }
   .lp-blog-time    { font-size: .68rem; }
 
-  .lp-fcol h4 {
+  .lp-fcol h2 {
     text-transform: none;
     letter-spacing: .3px;
     font-size: .73rem;
@@ -1739,7 +1740,7 @@
   }
 
   // ── Country Communities ──
-  .lp-comm-feat-card h4 {
+  .lp-comm-feat-card h3 {
     font-size: .95rem;
     letter-spacing: 0;
   }

@@ -150,3 +150,15 @@ export function imageServeWithCache(
 
   next();
 }
+
+/**
+ * `setHeaders` hook for the /uploads express.static (use with `cacheControl: false`).
+ * It only runs for a file that exists, so a 404 is never cached: a missing file that
+ * is restored later shows up straight away instead of after 30 days.
+ */
+export function setUploadCacheHeaders(res: Pick<Response, 'setHeader'>, filePath: string): void {
+  const cacheConfig = CACHE_CONFIG[path.extname(filePath).toLowerCase()] ?? { maxAge: 2592000, immutable: false };
+  res.setHeader('Cache-Control', `public, max-age=${cacheConfig.maxAge}${cacheConfig.immutable ? ', immutable' : ''}`);
+  res.setHeader('Expires', new Date(Date.now() + cacheConfig.maxAge * 1000).toUTCString());
+  res.setHeader('Vary', 'Accept-Encoding');
+}

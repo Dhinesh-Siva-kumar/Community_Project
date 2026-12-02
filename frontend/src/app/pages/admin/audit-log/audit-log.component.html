@@ -143,13 +143,13 @@
           }
         </div>
         @if (activeFilterCount() > 0) {
-          <h5 class="al-empty__title">{{ 'common.noResults' | translate }}</h5>
+          <h3 class="al-empty__title">{{ 'common.noResults' | translate }}</h3>
           <p class="al-empty__desc">{{ 'admin.auditLog.tryAdjustingFilters' | translate }}</p>
           <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="clearFilters()">
             <i class="bi bi-x-circle"></i> {{ 'admin.auditLog.clearAllFilters' | translate }}
           </button>
         } @else {
-          <h5 class="al-empty__title">{{ 'admin.auditLog.noActivityYet' | translate }}</h5>
+          <h3 class="al-empty__title">{{ 'admin.auditLog.noActivityYet' | translate }}</h3>
           <p class="al-empty__desc">{{ 'admin.auditLog.actionsTakenAcrossPlatformWill' | translate }}</p>
         }
       </div>

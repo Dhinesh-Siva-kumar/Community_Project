@@ -244,13 +244,13 @@
         }
       </div>
       @if (activeFilterCount() > 0 || appliedSearch()) {
-        <h5 class="um-empty__title">{{ 'common.noResults' | translate }}</h5>
+        <h3 class="um-empty__title">{{ 'common.noResults' | translate }}</h3>
         <p class="um-empty__desc">{{ 'admin.userManagement.tryAdjustingSearchFilters' | translate }}</p>
         <button class="jb-btn jb-btn--ghost jb-btn--sm um-empty__action" (click)="clearFilters()">
           <i class="bi bi-x-circle"></i> {{ 'admin.userManagement.clearAllFilters' | translate }}
         </button>
       } @else {
-        <h5 class="um-empty__title">{{ 'admin.userManagement.noUsersYet' | translate }}</h5>
+        <h3 class="um-empty__title">{{ 'admin.userManagement.noUsersYet' | translate }}</h3>
         <p class="um-empty__desc">{{ 'admin.userManagement.usersWhoJoinPlatformWill' | translate }}</p>
       }
     </div>
@@ -370,6 +370,7 @@
 
                       <button class="um-iab um-iab--view"
                         data-tip="View Details"
+                        aria-label="View Details"
                         (click)="viewUser(user.id)">
                         <i class="bi bi-eye-fill"></i>
                       </button>
@@ -379,6 +380,7 @@
                         [class.um-iab--unblock]="user.isBlocked"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
+                        [attr.aria-label]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi"
                           [class.bi-lock-fill]="!user.isBlocked"
@@ -388,6 +390,7 @@
                       <button class="um-iab um-iab--trust"
                         [disabled]="!canTrust(user)"
                         [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
+                        [attr.aria-label]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi"
                           [class.bi-star-fill]="user.isTrusted"
@@ -397,6 +400,7 @@
                       <button class="um-iab um-iab--delete"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        [attr.aria-label]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
@@ -474,7 +478,7 @@
                     </div>
                   } @else {
                     <div class="um-actions-row">
-                      <button class="um-iab um-iab--view" data-tip="View Details" (click)="viewUser(user.id)">
+                      <button class="um-iab um-iab--view" data-tip="View Details" aria-label="View Details" (click)="viewUser(user.id)">
                         <i class="bi bi-eye-fill"></i>
                       </button>
                       <button class="um-iab"
@@ -482,18 +486,21 @@
                         [class.um-iab--unblock]="user.isBlocked"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
+                        [attr.aria-label]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi" [class.bi-lock-fill]="!user.isBlocked" [class.bi-unlock-fill]="user.isBlocked"></i>
                       </button>
                       <button class="um-iab um-iab--trust"
                         [disabled]="!canTrust(user)"
                         [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
+                        [attr.aria-label]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi" [class.bi-star-fill]="user.isTrusted" [class.bi-star]="!user.isTrusted"></i>
                       </button>
                       <button class="um-iab um-iab--delete"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        [attr.aria-label]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>

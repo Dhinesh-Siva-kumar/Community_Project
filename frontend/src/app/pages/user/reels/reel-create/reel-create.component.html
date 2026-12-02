@@ -486,9 +486,15 @@
 
             <div class="rcr__row">
               <div class="rcr__field">
-                <label>{{ 'user.reels.create.details.category' | translate }}</label>
+                <label>
+                  {{ 'user.reels.create.details.category' | translate }}
+                  @if (visibility() === 'PUBLIC') { <span aria-hidden="true">*</span> }
+                </label>
                 <app-searchable-select name="category" [ngModel]="categoryId() ?? ''" [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="onCategory($any($event))" [options]="categoryOptions()"></app-searchable-select>
+                @if (triedPublish() && categoryMissing()) {
+                  <small class="rcr__error" role="alert">{{ 'user.reels.create.details.categoryRequired' | translate }}</small>
+                }
               </div>
               <div class="rcr__field">
                 <label for="reelLocation">
