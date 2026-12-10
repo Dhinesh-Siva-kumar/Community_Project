@@ -315,7 +315,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
   handleGoogleCredential(credential: string): void {
     this.googleLoading.set(true);
     this.authService.googleInitiate({ credential }).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res: any) => {
+      next: (res) => {
         this.googleLoading.set(false);
         if (res.needsUsername) {
           this.googleCredential.set(credential);
@@ -323,7 +323,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
           this.usernameModalTaken.set(false);
           this.googleNeedsUsername.set(true);
         } else {
-          if (res.user?.roleLevel >= 50) {
+          if ((res.user?.roleLevel ?? 0) >= 50) {
             this.navigateAfterAuth(true);
             this.toastService.success('auth.login.toastGoogleAdminSuccess');
           } else {
@@ -362,10 +362,10 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
     this.authService.googleComplete({ credential: this.googleCredential(), username })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (res: any) => {
+        next: (res) => {
           this.googleLoading.set(false);
           this.googleNeedsUsername.set(false);
-          if (res.user?.roleLevel >= 50) {
+          if ((res.user?.roleLevel ?? 0) >= 50) {
             this.navigateAfterAuth(true);
             this.toastService.success('auth.login.toastGoogleAdminSuccess');
           } else {

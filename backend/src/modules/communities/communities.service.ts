@@ -1,3 +1,4 @@
+import { getActorName } from '../../common/user-lookup';
 import db from '../../config/db';
 import { evictFromCommunity } from '../posts/community.realtime';
 import { evictFromRoom } from '../chat/chat.gateway';
@@ -1030,9 +1031,7 @@ export async function join(communityId: string, userId: string) {
 
   const ownerId = community['created_by_id'] as string;
   if (ownerId !== userId) {
-    const actor = await db('users').where({ id: userId }).select('display_name', 'user_name').first() as
-      { display_name: string; user_name: string } | undefined;
-    const actorName = actor?.display_name || actor?.user_name || 'Someone';
+    const actorName = await getActorName(userId);
     const communityName = community['name'] as string;
     await notificationsService.create(
       ownerId, 'COMMUNITY_MEMBER_JOINED', `${actorName} joined your community "${communityName}"`, communityId,

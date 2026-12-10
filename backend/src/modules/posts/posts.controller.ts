@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { CreatePostDto, UpdatePostBodyDto, ListPostsQueryDto, AddCommentDto, PaginationQueryDto, ListPendingPostsQueryDto, ListMyPostsQueryDto, RejectPostDto, RequestMoreInfoPostDto } from './posts.dto';
 import * as postsService from './posts.service';
@@ -97,7 +98,7 @@ export async function findAll(req: Request, res: Response, next: NextFunction): 
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.findOne(req.params['id'] as string, req.user?.sub, isAdminRole(req.user?.role));
+    const result = await postsService.findOne(paramId(req), req.user?.sub, isAdminRole(req.user?.role));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -135,7 +136,7 @@ export async function getPendingCount(req: Request, res: Response, next: NextFun
 
 export async function approve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.approve(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.approve(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -143,7 +144,7 @@ export async function approve(req: Request, res: Response, next: NextFunction): 
 export async function reject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RejectPostDto.parse(req.body ?? {});
-    const result = await postsService.reject(req.params['id'] as string, req.user!.sub, reason);
+    const result = await postsService.reject(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -151,14 +152,14 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 export async function requestMoreInfo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RequestMoreInfoPostDto.parse(req.body ?? {});
-    const result = await postsService.requestMoreInfo(req.params['id'] as string, req.user!.sub, reason);
+    const result = await postsService.requestMoreInfo(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deletePost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.deletePost(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.deletePost(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -185,35 +186,35 @@ export async function updatePost(req: Request, res: Response, next: NextFunction
     if (videoPath) rawBody['video'] = videoPath;
 
     const body = UpdatePostBodyDto.parse(rawBody);
-    const result = await postsService.updatePost(req.params['id'] as string, req.user!.sub, body);
+    const result = await postsService.updatePost(paramId(req), req.user!.sub, body);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function like(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.like(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.like(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function unlike(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.unlike(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.unlike(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function savePost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.savePost(req.params['id'] as string, req.user!.sub, isAdminRole(req.user!.role));
+    const result = await postsService.savePost(paramId(req), req.user!.sub, isAdminRole(req.user!.role));
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function unsavePost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await postsService.unsavePost(req.params['id'] as string, req.user!.sub);
+    const result = await postsService.unsavePost(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -221,7 +222,7 @@ export async function unsavePost(req: Request, res: Response, next: NextFunction
 export async function getComments(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await postsService.getComments(req.params['id'] as string, page, limit, { id: req.user?.sub, isAdmin: isAdminRole(req.user?.role) });
+    const result = await postsService.getComments(paramId(req), page, limit, { id: req.user?.sub, isAdmin: isAdminRole(req.user?.role) });
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -229,7 +230,7 @@ export async function getComments(req: Request, res: Response, next: NextFunctio
 export async function addComment(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { content } = AddCommentDto.parse(req.body);
-    const result = await postsService.addComment(req.params['id'] as string, req.user!.sub, content);
+    const result = await postsService.addComment(paramId(req), req.user!.sub, content);
     res.status(201).json(result);
   } catch (err) { next(err); }
 }

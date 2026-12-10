@@ -83,7 +83,6 @@ export class NotificationService implements OnDestroy {
     });
 
     this.socket.on('connect', () => {
-      console.log('Notification socket connected');
       // Fires on the FIRST connect and on every reconnect after a drop —
       // this is the actual fix for the unread count going stale: without
       // it, anything created server-side while the socket was disconnected
@@ -115,9 +114,7 @@ export class NotificationService implements OnDestroy {
       console.warn('Notification socket connect error:', err.message);
     });
 
-    this.socket.on('disconnect', () => {
-      console.log('Notification socket disconnected');
-    });
+    this.socket.on('disconnect', () => {});
   }
 
   disconnect(): void {

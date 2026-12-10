@@ -24,6 +24,12 @@ export class ToastService {
     this.show(message, 'error', params);
   }
 
+  /** Shows the server's error message when it sent one, otherwise `fallback` (a catalog key or text). */
+  errorFrom(err: unknown, fallback: string): void {
+    const serverMessage = (err as { error?: { message?: unknown } } | null)?.error?.message;
+    this.error(typeof serverMessage === 'string' && serverMessage ? serverMessage : fallback);
+  }
+
   warning(message: string, params?: InterpolationParameters): void {
     this.show(message, 'warning', params);
   }

@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../../middleware/errorHandler';
 import { isAdminRole } from '../../common/roles';
@@ -25,7 +26,7 @@ import {
 } from './reels.dto';
 
 const viewerOf = (req: Request): reelsService.Viewer => ({ id: req.user?.sub, isAdmin: isAdminRole(req.user?.role) });
-const idOf = (req: Request): string => req.params['id'] as string;
+const idOf = (req: Request): string => paramId(req);
 
 // ── Config / reference data ─────────────────────────────────────────────────
 

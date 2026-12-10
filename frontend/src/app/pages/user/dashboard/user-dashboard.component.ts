@@ -561,7 +561,6 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
     this.communityService.getJoinedCommunities().subscribe({
       next: (communities) => {
         clearTimeout(timeout);
-        console.log('[Dashboard] communities loaded:', communities.length, communities);
         this.joinedCommunities.set(communities);
         this.loadPostsFromCommunities(communities);
         this.loadingCommunities.set(false);

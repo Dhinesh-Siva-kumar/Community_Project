@@ -1,3 +1,4 @@
+import { isSuperAdmin } from '../../../../../shared/utils/roles';
 import { Component, Output, EventEmitter, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -64,7 +65,7 @@ export class AddUserDrawerComponent implements OnInit {
 
   // Only a super admin may grant the ADMIN role when creating a user —
   // mirrors the backend check in users.service.ts::adminCreateUser.
-  isSuperAdmin = computed(() => this.authService.currentUser()?.role === 'SUPER_ADMIN');
+  isSuperAdmin = computed(() => isSuperAdmin(this.authService.currentUser()?.role));
 
   ngOnInit(): void {
     this.form = this.fb.group({
@@ -153,7 +154,7 @@ export class AddUserDrawerComponent implements OnInit {
         this.userCreated.emit();
       },
       error: (err) => {
-        this.toast.error(err?.error?.message || 'Failed to create user');
+        this.toast.errorFrom(err, 'Failed to create user');
         this.submitting.set(false);
       },
     });

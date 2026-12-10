@@ -1,3 +1,4 @@
+import { getActorName } from '../../common/user-lookup';
 import type { Knex } from 'knex';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
@@ -598,9 +599,7 @@ export async function expressInterest(jobId: string, userId: string) {
 
   const ownerId = job['user_id'] as string;
   if (ownerId !== userId) {
-    const actor = await db('users').where({ id: userId }).select('display_name', 'user_name').first() as
-      { display_name: string; user_name: string } | undefined;
-    const actorName = actor?.display_name || actor?.user_name || 'Someone';
+    const actorName = await getActorName(userId);
     await notificationsService.create(
       ownerId, 'JOB_INTEREST', `${actorName} is interested in your job posting "${job['title']}"`, jobId,
       { actorName, aggregateLabel: 'is interested in your job posting' },

@@ -14,7 +14,7 @@ import { ScrollLockDirective } from '../../../../../shared/directives/scroll-loc
 import { LanguageService } from '../../../../../core/services/language.service';
 import { TranslationService } from '../../../../../core/services/translation.service';
 import { InlineSpinnerComponent } from '../../../../../shared/components/inline-spinner/inline-spinner.component';
-import { isAdminRole } from '../../../../../shared/utils/roles';
+import { isAdminRole, isSuperAdmin } from '../../../../../shared/utils/roles';
 import { heardAboutLabelKey } from '../../../../../shared/constants/heard-about';
 
 type DrawerTab = 'overview' | 'activity' | 'actions';
@@ -101,7 +101,7 @@ export class UserDetailDrawerComponent implements OnInit {
   canActOnTarget = computed(() => {
     const targetRole = this.user()?.role;
     if (targetRole === 'SUPER_ADMIN') return false;
-    if (targetRole === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
+    if (targetRole === 'ADMIN') return isSuperAdmin(this.authService.currentUser()?.role);
     return true;
   });
 
@@ -117,14 +117,14 @@ export class UserDetailDrawerComponent implements OnInit {
       'admin.permissions.label.viewReports',
       'admin.permissions.label.viewAnalytics',
     ];
-    return this.user()?.role === 'SUPER_ADMIN'
+    return isSuperAdmin(this.user()?.role)
       ? [...base, 'admin.permissions.label.manageAdmins', 'admin.permissions.label.viewAuditLog', 'admin.permissions.label.exportUserData']
       : base;
   });
 
   /** Only a super admin may promote/demote, and a super admin is never a valid target. */
   canChangeRole = computed(() =>
-    this.authService.currentUser()?.role === 'SUPER_ADMIN' && this.user()?.role !== 'SUPER_ADMIN',
+    isSuperAdmin(this.authService.currentUser()?.role) && !isSuperAdmin(this.user()?.role),
   );
 
   /** Posts / comments / communities — returned by the API, shown as a stat strip. */

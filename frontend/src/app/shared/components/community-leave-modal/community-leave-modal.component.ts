@@ -51,7 +51,7 @@ export class CommunityLeaveModalComponent {
         this.closed.emit();
       },
       error: (err) => {
-        this.toast.error(err?.error?.message || 'components.communityLeave.toastFailed');
+        this.toast.errorFrom(err, 'components.communityLeave.toastFailed');
         this.leaving.set(false);
       },
     });

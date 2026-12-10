@@ -1,18 +1,11 @@
+import { escapeHtml } from '../../common/text';
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import * as shareService from './share.service';
 import type { ShareData } from './share.service';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/errorHandler';
 import { storage, publicRefFromPath } from '../../services/storage';
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function resolveAssetUrl(pathOrUrl: string | null, assetBaseOrigin: string): string | null {
   if (!pathOrUrl) return null;
@@ -125,35 +118,35 @@ function renderSharePage(req: Request, res: Response, sharePathPrefix: string, s
 
 export async function postSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getPostShareData(req.params['id'] as string);
+    const shared = await shareService.getPostShareData(paramId(req));
     renderSharePage(req, res, '/share/post', shared);
   } catch (err) { next(err); }
 }
 
 export async function jobSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getJobShareData(req.params['id'] as string);
+    const shared = await shareService.getJobShareData(paramId(req));
     renderSharePage(req, res, '/share/job', shared);
   } catch (err) { next(err); }
 }
 
 export async function businessSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getBusinessShareData(req.params['id'] as string);
+    const shared = await shareService.getBusinessShareData(paramId(req));
     renderSharePage(req, res, '/share/business', shared);
   } catch (err) { next(err); }
 }
 
 export async function communitySharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getCommunityShareData(req.params['id'] as string);
+    const shared = await shareService.getCommunityShareData(paramId(req));
     renderSharePage(req, res, '/share/community', shared);
   } catch (err) { next(err); }
 }
 
 export async function eventSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getEventShareData(req.params['id'] as string);
+    const shared = await shareService.getEventShareData(paramId(req));
     renderSharePage(req, res, '/share/event', shared);
   } catch (err) { next(err); }
 }
@@ -184,7 +177,7 @@ function renderReelUnavailablePage(req: Request, res: Response): void {
 
 export async function reelSharePage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const shared = await shareService.getReelShareData(req.params['id'] as string);
+    const shared = await shareService.getReelShareData(paramId(req));
     renderSharePage(req, res, '/share/reel', shared);
   } catch (err) {
     if (err instanceof AppError && err.code === 'REEL_NOT_FOUND') {

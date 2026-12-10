@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
+import db from '../config/db';
 
 /**
  * Usernames and emails are matched case-insensitively (no unique index: existing
@@ -31,3 +32,11 @@ export const usernameSchema = () =>
     .min(3, 'Username must be at least 3 characters')
     .max(20, 'Username must not exceed 20 characters')
     .regex(USERNAME_RE, 'Username may only contain letters, numbers and underscores');
+
+/** Display name (falling back to username, then `fallback`) used in notification and push texts. */
+export async function getActorName(userId: string, fallback = 'Someone'): Promise<string> {
+  const row = (await db('users').where({ id: userId }).select('display_name', 'user_name').first()) as
+    | { display_name: string | null; user_name: string }
+    | undefined;
+  return row?.display_name || row?.user_name || fallback;
+}

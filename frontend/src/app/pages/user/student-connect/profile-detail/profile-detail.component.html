@@ -31,7 +31,7 @@
             <span class="sc-profile-header__ref">{{ 'user.studentConnect.profile.studentId' | translate }} · {{ p.userId.slice(0, 8).toUpperCase() }}</span>
             <h3>{{ p.firstName }}</h3>
             <div class="sc-profile-header__meta">@if (p.graduateStatus === 'prospective') { {{ 'user.studentConnect.mentor.planning' | translate }}: }{{ p.course }} · {{ p.universityName || p.universityFreeText }}</div>
-            <div class="sc-profile-header__meta">{{ p.cityName || p.cityFreeText }}<span *ngIf="(p.cityName || p.cityFreeText) && p.countryName">, </span>{{ p.countryName }}</div>
+            <div class="sc-profile-header__meta">{{ p.cityName || p.cityFreeText }}@if ((p.cityName || p.cityFreeText) && p.countryName) {<span>, </span>}{{ p.countryName }}</div>
             @if (p.mentorStatus === 'verified') {
               <span class="sc-badge sc-badge--verified sc-badge--mentor">
                 <i class="bi bi-award-fill"></i> {{ 'user.studentConnect.mentor.verifiedBadge' | translate }}
@@ -74,7 +74,7 @@
         <div class="sc-profile-block">
           <h4>{{ 'user.studentConnect.profile.languages' | translate }}</h4>
           <div class="sc-chip-row">
-            <span class="sc-chip" *ngFor="let lang of p.languages">{{ lang }}</span>
+            @for (lang of p.languages; track lang) {<span class="sc-chip">{{ lang }}</span>}
           </div>
         </div>
 
@@ -101,7 +101,7 @@
           @if (p.guidanceAreas.length) {
             <h5 class="sc-mentor-sub">{{ 'user.studentConnect.mentor.canHelpWith' | translate }}</h5>
             <div class="sc-chip-row" style="margin-bottom:16px;">
-              <span class="sc-chip" *ngFor="let key of p.guidanceAreas">{{ 'user.studentConnect.guidanceArea.' + key | translate }}</span>
+              @for (key of p.guidanceAreas; track key) {<span class="sc-chip">{{ 'user.studentConnect.guidanceArea.' + key | translate }}</span>}
             </div>
           }
           <button type="button" class="sc-btn sc-btn--primary" (click)="openConnect()"

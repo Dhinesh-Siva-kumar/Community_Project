@@ -781,7 +781,7 @@ export class EventFormModalComponent implements OnChanges, OnDestroy {
         if (invalidFiles?.length) {
           this.imageUploadError.set(invalidFiles.map((f) => `${f.filename}: ${f.error}`).join('; '));
         }
-        this.toast.error(err?.error?.message ?? 'Failed to save event');
+        this.toast.errorFrom(err, 'Failed to save event');
         this.submitting.set(false);
       },
     });

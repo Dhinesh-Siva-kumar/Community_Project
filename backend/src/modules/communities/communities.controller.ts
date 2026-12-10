@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { CreateCommunityDto, UpdateCommunityDto, ListCommunitiesQueryDto, PaginationQueryDto, ListPendingCommunitiesQueryDto, RejectCommunityDto, RequestMoreInfoCommunityDto, SuggestedCommunitiesQueryDto } from './communities.dto';
 import * as communitiesService from './communities.service';
@@ -53,7 +54,7 @@ export async function getSuggested(req: Request, res: Response, next: NextFuncti
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.findOne(req.params['id'] as string, isAdminRole(req.user?.role), req.user?.sub);
+    const result = await communitiesService.findOne(paramId(req), isAdminRole(req.user?.role), req.user?.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -61,28 +62,28 @@ export async function findOne(req: Request, res: Response, next: NextFunction): 
 export async function update(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = UpdateCommunityDto.parse(req.body);
-    const result = await communitiesService.update(req.params['id'] as string, body, req.user!.sub, isAdminRole(req.user!.role));
+    const result = await communitiesService.update(paramId(req), body, req.user!.sub, isAdminRole(req.user!.role));
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deleteCommunity(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.deleteCommunity(req.params['id'] as string, req.user!.sub);
+    const result = await communitiesService.deleteCommunity(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function join(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.join(req.params['id'] as string, req.user!.sub);
+    const result = await communitiesService.join(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function leave(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.leave(req.params['id'] as string, req.user!.sub);
+    const result = await communitiesService.leave(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -90,7 +91,7 @@ export async function leave(req: Request, res: Response, next: NextFunction): Pr
 export async function getMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { page, limit } = PaginationQueryDto.parse(req.query);
-    const result = await communitiesService.getMembers(req.params['id'] as string, page, limit, { id: req.user!.sub, isAdmin: isAdminRole(req.user!.role) });
+    const result = await communitiesService.getMembers(paramId(req), page, limit, { id: req.user!.sub, isAdmin: isAdminRole(req.user!.role) });
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -131,7 +132,7 @@ export async function getPendingCount(_req: Request, res: Response, next: NextFu
 
 export async function approve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await communitiesService.approve(req.params['id'] as string, req.user!.sub);
+    const result = await communitiesService.approve(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -139,7 +140,7 @@ export async function approve(req: Request, res: Response, next: NextFunction): 
 export async function reject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RejectCommunityDto.parse(req.body ?? {});
-    const result = await communitiesService.reject(req.params['id'] as string, req.user!.sub, reason);
+    const result = await communitiesService.reject(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -147,7 +148,7 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 export async function requestMoreInfo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RequestMoreInfoCommunityDto.parse(req.body ?? {});
-    const result = await communitiesService.requestMoreInfo(req.params['id'] as string, req.user!.sub, reason);
+    const result = await communitiesService.requestMoreInfo(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }

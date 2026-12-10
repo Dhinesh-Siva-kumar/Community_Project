@@ -592,7 +592,7 @@ export class UserManagementComponent implements OnInit {
    */
   canActOnUser(user: User): boolean {
     if (user.role === 'SUPER_ADMIN') return false;
-    if (user.role === 'ADMIN') return this.authService.currentUser()?.role === 'SUPER_ADMIN';
+    if (user.role === 'ADMIN') return isSuperAdmin(this.authService.currentUser()?.role);
     return true;
   }
 

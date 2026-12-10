@@ -1183,7 +1183,7 @@ getCategoryAccent(icon?: string): string {
         this.togglingCategoryId.set(null);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to update category');
+        this.toast.errorFrom(err, 'Failed to update category');
         this.togglingCategoryId.set(null);
       },
     });
@@ -1290,7 +1290,7 @@ getCategoryAccent(icon?: string): string {
         this.submitting.set(false);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to save category');
+        this.toast.errorFrom(err, 'Failed to save category');
         this.submitting.set(false);
       },
     });
@@ -1319,7 +1319,7 @@ getCategoryAccent(icon?: string): string {
         this.deletingCategoryId.set(null);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to delete category');
+        this.toast.errorFrom(err, 'Failed to delete category');
         this.deletingCategoryId.set(null);
       },
     });
@@ -1394,7 +1394,7 @@ getCategoryAccent(icon?: string): string {
         this.loadCategories(true);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to delete business');
+        this.toast.errorFrom(err, 'Failed to delete business');
         this.deletingId.set(null);
       },
     });

@@ -118,8 +118,6 @@ export function imageServeWithCache(
   next: NextFunction,
 ) {
   const fileExt = path.extname(req.path).toLowerCase();
-  const cacheConfig = CACHE_CONFIG[fileExt];
-
   // Uploaded files are untrusted: never let the browser sniff or execute them
   // in the app origin, whatever their extension. Only known-safe media types
   // render inline; anything else (html, svg, js, ...) is forced to download.
@@ -129,24 +127,8 @@ export function imageServeWithCache(
     res.set('Content-Disposition', 'attachment');
   }
 
-  if (cacheConfig) {
-    // Set Cache-Control header based on file type
-    let cacheControl = `public, max-age=${cacheConfig.maxAge}`;
-    if (cacheConfig.immutable) {
-      cacheControl += ', immutable';
-    }
-    res.set('Cache-Control', cacheControl);
-
-    // Set Expires header for older clients
-    const expiresDate = new Date(Date.now() + cacheConfig.maxAge * 1000);
-    res.set('Expires', expiresDate.toUTCString());
-
-    // Set Vary header
-    res.set('Vary', 'Accept-Encoding');
-
-    // Add security headers
-    res.set('X-Content-Type-Options', 'nosniff');
-  }
+  // Cache headers are NOT set here: this runs before the file lookup, so a 404 would be
+  // cached too. express.static adds them per existing file via setUploadCacheHeaders().
 
   next();
 }
@@ -157,7 +139,12 @@ export function imageServeWithCache(
  * is restored later shows up straight away instead of after 30 days.
  */
 export function setUploadCacheHeaders(res: Pick<Response, 'setHeader'>, filePath: string): void {
-  const cacheConfig = CACHE_CONFIG[path.extname(filePath).toLowerCase()] ?? { maxAge: 2592000, immutable: false };
+  // Reels use a short lifetime (a reel's file can move or be replaced), same as the R2
+  // object metadata in services/storage/keys.ts.
+  const isReel = /[\\/]reels[\\/]/.test(filePath);
+  const cacheConfig = isReel
+    ? { maxAge: 3600, immutable: false }
+    : CACHE_CONFIG[path.extname(filePath).toLowerCase()] ?? { maxAge: 2592000, immutable: false };
   res.setHeader('Cache-Control', `public, max-age=${cacheConfig.maxAge}${cacheConfig.immutable ? ', immutable' : ''}`);
   res.setHeader('Expires', new Date(Date.now() + cacheConfig.maxAge * 1000).toUTCString());
   res.setHeader('Vary', 'Accept-Encoding');

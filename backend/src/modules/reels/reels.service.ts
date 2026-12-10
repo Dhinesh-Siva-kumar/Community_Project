@@ -1,3 +1,5 @@
+import { slugify } from '../../common/text';
+import { getActorName } from '../../common/user-lookup';
 import type { Knex } from 'knex';
 import db from '../../config/db';
 import { env } from '../../config/env';
@@ -457,15 +459,6 @@ export async function listCategories(includeInactive = false) {
 async function assertUsableCategory(categoryId: number): Promise<void> {
   const category = await db('reel_categories').where({ id: categoryId, is_active: true }).first();
   if (!category) throw new AppError(400, 'Category not found', 'REEL_CATEGORY_NOT_FOUND');
-}
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
 }
 
 export async function createCategory(data: CreateReelCategoryDtoType, adminId: string) {
@@ -1136,12 +1129,7 @@ async function loadEngageableRow(reelId: string, viewer: Viewer): Promise<Row> {
   return row;
 }
 
-async function actorName(userId: string): Promise<string> {
-  const actor = (await db('users').where({ id: userId }).select('display_name', 'user_name').first()) as
-    | { display_name: string; user_name: string }
-    | undefined;
-  return actor?.display_name || actor?.user_name || 'Someone';
-}
+const actorName = (userId: string): Promise<string> => getActorName(userId);
 
 async function counter(reelId: string, column: string): Promise<number> {
   const row = (await db('reels').where({ id: reelId }).select(column).first()) as Row | undefined;

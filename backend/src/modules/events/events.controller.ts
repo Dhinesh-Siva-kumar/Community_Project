@@ -1,3 +1,4 @@
+import { paramId, queryFlag } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import {
   CreateEventDto, UpdateEventDto, EventFieldsShape, ListEventsQueryDto, ListPendingEventsQueryDto, RejectEventDto, RequestMoreInfoEventDto,
@@ -18,7 +19,7 @@ export async function createCategory(req: Request, res: Response, next: NextFunc
 
 export async function getCategories(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.getEventCategories(req.query['activeOnly'] === 'true');
+    const result = await eventsService.getEventCategories(queryFlag(req, 'activeOnly'));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -26,7 +27,7 @@ export async function getCategories(req: Request, res: Response, next: NextFunct
 export async function updateCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = UpdateEventCategoryDto.parse(req.body);
-    const result = await eventsService.updateEventCategory(req.params['id'] as string, body, req.user!.sub);
+    const result = await eventsService.updateEventCategory(paramId(req), body, req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -96,14 +97,14 @@ export async function getSavedEvents(req: Request, res: Response, next: NextFunc
 
 export async function saveEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.saveEvent(req.params['id'] as string, req.user!.sub);
+    const result = await eventsService.saveEvent(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function unsaveEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.unsaveEvent(req.params['id'] as string, req.user!.sub);
+    const result = await eventsService.unsaveEvent(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -125,7 +126,7 @@ export async function getPendingCount(_req: Request, res: Response, next: NextFu
 
 export async function approve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.approve(req.params['id'] as string, req.user!.sub);
+    const result = await eventsService.approve(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -133,7 +134,7 @@ export async function approve(req: Request, res: Response, next: NextFunction): 
 export async function reject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RejectEventDto.parse(req.body ?? {});
-    const result = await eventsService.reject(req.params['id'] as string, req.user!.sub, reason);
+    const result = await eventsService.reject(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -141,14 +142,14 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 export async function requestMoreInfo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RequestMoreInfoEventDto.parse(req.body ?? {});
-    const result = await eventsService.requestMoreInfo(req.params['id'] as string, req.user!.sub, reason);
+    const result = await eventsService.requestMoreInfo(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role);
+    const result = await eventsService.findOne(paramId(req), req.user?.sub, req.user?.role);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -157,7 +158,7 @@ export async function findRelated(req: Request, res: Response, next: NextFunctio
   try {
     const limitParam = Number(req.query['limit']);
     const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 20) : undefined;
-    const result = await eventsService.findRelated(req.params['id'] as string, req.user?.sub, limit);
+    const result = await eventsService.findRelated(paramId(req), req.user?.sub, limit);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -195,14 +196,14 @@ export async function update(req: Request, res: Response, next: NextFunction): P
     });
 
     const body = UpdateEventDto.parse(rawBody);
-    const result = await eventsService.update(req.params['id'] as string, body, req.user!.sub);
+    const result = await eventsService.update(paramId(req), body, req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deleteEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await eventsService.deleteEvent(req.params['id'] as string, req.user!.sub);
+    const result = await eventsService.deleteEvent(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }

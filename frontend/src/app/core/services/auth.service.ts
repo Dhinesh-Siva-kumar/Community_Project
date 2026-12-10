@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { BehaviorSubject, Observable, tap, catchError, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { User, AuthResponse, UserRegister } from '../models';
+import { User, AuthResponse, GoogleAuthResponse, GoogleCompleteResponse, UsernameCheckResponse, UserRegister } from '../models';
 import { SKIP_AUTH_REDIRECT } from '../interceptors/http-context-tokens';
 
 @Injectable({ providedIn: 'root' })
@@ -45,8 +45,8 @@ export class AuthService {
     return this.http.get<any>(`${this.baseUrl}/master-data/interests`);
   }
 
-  checkUsername(username: string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/auth/check-username/${encodeURIComponent(username)}`);
+  checkUsername(username: string): Observable<UsernameCheckResponse> {
+    return this.http.get<UsernameCheckResponse>(`${this.baseUrl}/auth/check-username/${encodeURIComponent(username)}`);
   }
 
   sendOtp(data: { mobile: string }): Observable<any> {
@@ -77,13 +77,13 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password/verify`, data);
   }
 
-  googleInitiate(data: { credential: string; countryId?: number; allowExistingLogin?: boolean }): Observable<any> {
+  googleInitiate(data: { credential: string; countryId?: number; allowExistingLogin?: boolean }): Observable<GoogleAuthResponse> {
     const { credential, countryId, allowExistingLogin = true } = data;
-    return this.http.post<any>(`${this.baseUrl}/auth/google/initiate`, {
+    return this.http.post<GoogleAuthResponse>(`${this.baseUrl}/auth/google/initiate`, {
       credential,
       ...(countryId != null ? { country_id: countryId } : {}),
     }).pipe(
-      tap((response: any) => {
+      tap((response) => {
         if (!response.needsUsername && response.accessToken) {
           // When allowExistingLogin is false (register page), skip storing tokens
           // for an account that already exists — the component will show an error
@@ -97,9 +97,9 @@ export class AuthService {
     );
   }
 
-  googleComplete(data: { credential: string; username: string; countryId?: number }): Observable<any> {
+  googleComplete(data: { credential: string; username: string; countryId?: number }): Observable<GoogleCompleteResponse> {
     const { credential, username, countryId } = data;
-    return this.http.post<any>(`${this.baseUrl}/auth/google/complete`, {
+    return this.http.post<GoogleCompleteResponse>(`${this.baseUrl}/auth/google/complete`, {
       credential,
       username,
       ...(countryId != null ? { country_id: countryId } : {}),

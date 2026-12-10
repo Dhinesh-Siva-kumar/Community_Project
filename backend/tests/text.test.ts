@@ -28,3 +28,17 @@ test('truncateText keeps the ellipsis inside the limit', () => {
   assert.equal(out, `${'a'.repeat(117)}...`);
   assert.ok(out.length <= 120);
 });
+
+import { escapeHtml, slugify } from '../src/common/text';
+
+test('escapeHtml escapes markup and quotes', () => {
+  assert.equal(escapeHtml(`<a href="x">Tom & 'Jerry'</a>`), '&lt;a href=&quot;x&quot;&gt;Tom &amp; &#39;Jerry&#39;&lt;/a&gt;');
+  assert.equal(escapeHtml('plain'), 'plain');
+});
+
+test('slugify makes a trimmed ascii slug capped at 80 chars', () => {
+  assert.equal(slugify('  Hello, World!  '), 'hello-world');
+  assert.equal(slugify('Tamil  Music & Dance'), 'tamil-music-dance');
+  assert.equal(slugify('a'.repeat(120)).length, 80);
+  assert.equal(slugify('!!!'), '');
+});
