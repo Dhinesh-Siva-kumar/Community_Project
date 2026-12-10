@@ -1,3 +1,4 @@
+import { getActorName } from '../../common/user-lookup';
 import db from '../../config/db';
 import type { Knex } from 'knex';
 import { AppError } from '../../middleware/errorHandler';
@@ -709,9 +710,7 @@ export async function like(postId: string, userId: string) {
 
   const ownerId = post['user_id'] as string;
   if (ownerId !== userId) {
-    const actor = await db('users').where({ id: userId }).select('display_name', 'user_name').first() as
-      { display_name: string; user_name: string } | undefined;
-    const actorName = actor?.display_name || actor?.user_name || 'Someone';
+    const actorName = await getActorName(userId);
     await notificationsService.create(
       ownerId, 'NEW_LIKE', `${actorName} liked your post`, postId,
       { actorName, aggregateLabel: 'liked your post' },

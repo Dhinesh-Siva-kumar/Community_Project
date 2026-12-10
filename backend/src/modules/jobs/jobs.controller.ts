@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { CreateJobDto, UpdateJobDto, ListJobsQueryDto, ListPendingJobsQueryDto, RejectJobDto, RequestMoreInfoJobDto } from './jobs.dto';
 import * as jobsService from './jobs.service';
@@ -84,28 +85,28 @@ export async function getSavedJobs(req: Request, res: Response, next: NextFuncti
 
 export async function saveJob(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.saveJob(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.saveJob(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function unsaveJob(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.unsaveJob(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.unsaveJob(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function expressInterest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.expressInterest(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.expressInterest(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function withdrawInterest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.withdrawInterest(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.withdrawInterest(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -127,7 +128,7 @@ export async function getPendingCount(_req: Request, res: Response, next: NextFu
 
 export async function approve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.approve(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.approve(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -135,7 +136,7 @@ export async function approve(req: Request, res: Response, next: NextFunction): 
 export async function reject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RejectJobDto.parse(req.body ?? {});
-    const result = await jobsService.reject(req.params['id'] as string, req.user!.sub, reason);
+    const result = await jobsService.reject(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -143,14 +144,14 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 export async function requestMoreInfo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RequestMoreInfoJobDto.parse(req.body ?? {});
-    const result = await jobsService.requestMoreInfo(req.params['id'] as string, req.user!.sub, reason);
+    const result = await jobsService.requestMoreInfo(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role);
+    const result = await jobsService.findOne(paramId(req), req.user?.sub, req.user?.role);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -202,14 +203,14 @@ export async function update(req: Request, res: Response, next: NextFunction): P
     }
 
     const body = UpdateJobDto.parse(rawBody);
-    const result = await jobsService.update(req.params['id'] as string, body, req.user!.sub);
+    const result = await jobsService.update(paramId(req), body, req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deleteJob(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await jobsService.deleteJob(req.params['id'] as string, req.user!.sub);
+    const result = await jobsService.deleteJob(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { PaginationQueryDto, UpdatePreferencesDto } from './notifications.dto';
 import * as notificationsService from './notifications.service';
@@ -13,7 +14,7 @@ export async function findAll(req: Request, res: Response, next: NextFunction): 
 
 export async function markAsRead(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await notificationsService.markAsRead(req.params['id'] as string, req.user!.sub);
+    const result = await notificationsService.markAsRead(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }

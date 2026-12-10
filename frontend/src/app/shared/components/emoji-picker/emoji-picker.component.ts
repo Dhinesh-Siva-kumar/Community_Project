@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EmojiDataService } from '../../services/emoji-data.service';
+import { EmojiDataService } from '../../../core/services/emoji-data.service';
 import { EmojiItem, searchEmojis } from '../../utils/emoji-search';
 import { AutofocusDirective } from '../../directives/autofocus.directive';
 

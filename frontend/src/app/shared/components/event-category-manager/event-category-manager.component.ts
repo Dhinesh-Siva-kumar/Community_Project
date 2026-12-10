@@ -128,7 +128,7 @@ export class EventCategoryManagerComponent implements OnChanges {
         this.showForm.set(false);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to save category');
+        this.toast.errorFrom(err, 'Failed to save category');
         this.submitting.set(false);
       },
     });
@@ -145,7 +145,7 @@ export class EventCategoryManagerComponent implements OnChanges {
         this.togglingId.set(null);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message ?? 'Failed to update category');
+        this.toast.errorFrom(err, 'Failed to update category');
         this.togglingId.set(null);
       },
     });

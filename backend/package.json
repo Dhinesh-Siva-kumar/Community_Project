@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon --watch src --ext ts --exec \"ts-node --project tsconfig.json -r dotenv/config\" src/server.ts",
     "build": "tsc",
-    "test": "node --require ts-node/register --test tests/security.test.ts tests/text.test.ts tests/storage.test.ts",
+    "test": "node --require ts-node/register --test tests/security.test.ts tests/text.test.ts tests/params.test.ts tests/storage.test.ts",
     "storage:migrate": "ts-node --project tsconfig.json -r dotenv/config scripts/migrate-storage-to-r2.ts",
     "test:integration": "node --require ts-node/register --test --test-concurrency=1 tests/integration.test.ts",
     "test:reels": "node --require ts-node/register --test --test-concurrency=1 tests/reels.integration.test.ts",

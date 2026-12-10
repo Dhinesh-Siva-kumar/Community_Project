@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import * as studentConnectService from './student-connect.service';
 import { storage } from '../../services/storage';
@@ -79,14 +80,14 @@ export async function listConnectionRequests(req: Request, res: Response, next: 
 
 export async function acceptConnectionRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await studentConnectService.acceptConnectionRequest(req.user!.sub, req.params['id'] as string);
+    const result = await studentConnectService.acceptConnectionRequest(req.user!.sub, paramId(req));
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function declineConnectionRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await studentConnectService.declineConnectionRequest(req.user!.sub, req.params['id'] as string);
+    const result = await studentConnectService.declineConnectionRequest(req.user!.sub, paramId(req));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -193,7 +194,7 @@ export async function adminRevokeMentor(req: Request, res: Response, next: NextF
 
 export async function getThreadForModeration(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await studentConnectService.getThreadForModeration(req.user!.sub, req.params['id'] as string);
+    const result = await studentConnectService.getThreadForModeration(req.user!.sub, paramId(req));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -248,7 +249,7 @@ export async function adminListReports(req: Request, res: Response, next: NextFu
 export async function adminResolveReport(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = AdminResolveReportDto.parse(req.body);
-    const result = await studentConnectService.adminResolveReport(req.params['id'] as string, req.user!.sub, body);
+    const result = await studentConnectService.adminResolveReport(paramId(req), req.user!.sub, body);
     res.json(result);
   } catch (err) { next(err); }
 }

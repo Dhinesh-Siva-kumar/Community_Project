@@ -232,7 +232,7 @@ export class RegisterComponent {
         );
       }),
       takeUntil(this.destroy$),
-    ).subscribe((res: any) => {
+    ).subscribe((res) => {
       this.usernameChecking.set(false);
       const control = this.registerForm.get('userName');
       if (!control) return;
@@ -255,7 +255,7 @@ export class RegisterComponent {
         return this.authService.checkUsername(username).pipe(catchError(() => of(null)));
       }),
       takeUntil(this.destroy$),
-    ).subscribe((res: any) => {
+    ).subscribe((res) => {
       this.usernameModalChecking.set(false);
       this.usernameModalTaken.set(!!res?.exists);
     });
@@ -347,20 +347,22 @@ export class RegisterComponent {
 
   // ── Input helpers ──────────────────────────────────────────────────────────
 
-  sanitizeUsername(event: any) {
+  sanitizeUsername(event: Event) {
     // While an IME composition is in progress (e.g. typing Tamil via a
     // transliteration keyboard), the browser owns the input's value —
     // overwriting it mid-composition fights the IME and can freeze the page.
     // Let composition finish; `compositionend` re-fires this to sanitize.
-    if (event.isComposing) return;
-    const value = (event.target.value as string).replace(/[^a-zA-Z0-9_஀-௿]/g, '');
-    event.target.value = value;
+    if ((event as InputEvent).isComposing) return;
+    const input = event.target as HTMLInputElement;
+    const value = input.value.replace(/[^a-zA-Z0-9_஀-௿]/g, '');
+    input.value = value;
     this.registerForm.get('userName')?.setValue(value, { emitEvent: false });
   }
 
-  sanitizeMobile(event: any) {
-    const value = (event.target.value as string).replace(/[^0-9]/g, '');
-    event.target.value = value;
+  sanitizeMobile(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const value = input.value.replace(/[^0-9]/g, '');
+    input.value = value;
     this.registerForm.get('mobile')?.setValue(value, { emitEvent: false });
   }
 

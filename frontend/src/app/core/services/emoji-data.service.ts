@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpBackend, HttpClient } from '@angular/common/http';
-import { EmojiGroup, EmojiItem } from '../utils/emoji-search';
+import { EmojiGroup, EmojiItem } from '../../shared/utils/emoji-search';
 
 interface EmojiFile { v: number; groups: EmojiGroup[] }
 

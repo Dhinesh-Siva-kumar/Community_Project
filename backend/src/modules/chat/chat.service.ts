@@ -1,3 +1,4 @@
+import { getActorName } from '../../common/user-lookup';
 import db from '../../config/db';
 import { AppError } from '../../middleware/errorHandler';
 import { truncateText } from '../../common/text';
@@ -792,10 +793,9 @@ async function pushIncoming(senderId: string, recipientId: string, conversationI
     .where({ conversation_id: conversationId, user_id: recipientId }).first('muted') as { muted: boolean } | undefined;
   if (convSettings?.muted) return;
 
-  const sender = await db('users').where({ id: senderId }).select('display_name', 'user_name').first() as
-    { display_name: string | null; user_name: string } | undefined;
+  const senderName = await getActorName(senderId, 'New message');
   await sendPushToUser(recipientId, {
-    title: sender?.display_name ?? sender?.user_name ?? 'New message',
+    title: senderName,
     body: truncateText(text, 120, '...'),
     data: { type: 'CHAT_MESSAGE', conversationId, senderId },
   });

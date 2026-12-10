@@ -661,6 +661,21 @@ export interface AuthResponse {
   user: User;
 }
 
+/** `/auth/google/initiate`: either asks for a username (new account) or carries the session. */
+export interface GoogleAuthResponse extends Partial<AuthResponse> {
+  needsUsername?: boolean;
+  suggestedUsername?: string;
+  isNewUser?: boolean;
+}
+
+/** `/auth/google/complete` */
+export type GoogleCompleteResponse = AuthResponse & { isNewUser?: boolean };
+
+/** `/auth/check-username/:username` */
+export interface UsernameCheckResponse {
+  exists: boolean;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   total: number;

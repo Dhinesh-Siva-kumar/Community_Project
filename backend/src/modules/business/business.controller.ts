@@ -1,3 +1,4 @@
+import { paramId, queryFlag } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { CreateBusinessDto, UpdateBusinessDto, CreateBusinessCategoryDto, UpdateBusinessCategoryDto, ListBusinessQueryDto, ListPendingBusinessQueryDto, RejectBusinessDto, RequestMoreInfoBusinessDto } from './business.dto';
 import * as businessService from './business.service';
@@ -15,7 +16,7 @@ export async function createCategory(req: Request, res: Response, next: NextFunc
 
 export async function getCategories(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.getCategories(req.query['activeOnly'] === 'true');
+    const result = await businessService.getCategories(queryFlag(req, 'activeOnly'));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -23,14 +24,14 @@ export async function getCategories(req: Request, res: Response, next: NextFunct
 export async function updateCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = UpdateBusinessCategoryDto.parse(req.body);
-    const result = await businessService.updateCategory(req.params['id'] as string, body, req.user!.sub);
+    const result = await businessService.updateCategory(paramId(req), body, req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deleteCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.deleteCategory(req.params['id'] as string, req.user!.sub);
+    const result = await businessService.deleteCategory(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -127,14 +128,14 @@ export async function getSavedBusinesses(req: Request, res: Response, next: Next
 
 export async function saveBusiness(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.saveBusiness(req.params['id'] as string, req.user!.sub);
+    const result = await businessService.saveBusiness(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function unsaveBusiness(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.unsaveBusiness(req.params['id'] as string, req.user!.sub);
+    const result = await businessService.unsaveBusiness(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -156,7 +157,7 @@ export async function getPendingCount(_req: Request, res: Response, next: NextFu
 
 export async function approve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.approve(req.params['id'] as string, req.user!.sub);
+    const result = await businessService.approve(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -164,7 +165,7 @@ export async function approve(req: Request, res: Response, next: NextFunction): 
 export async function reject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RejectBusinessDto.parse(req.body ?? {});
-    const result = await businessService.reject(req.params['id'] as string, req.user!.sub, reason);
+    const result = await businessService.reject(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -172,14 +173,14 @@ export async function reject(req: Request, res: Response, next: NextFunction): P
 export async function requestMoreInfo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { reason } = RequestMoreInfoBusinessDto.parse(req.body ?? {});
-    const result = await businessService.requestMoreInfo(req.params['id'] as string, req.user!.sub, reason);
+    const result = await businessService.requestMoreInfo(paramId(req), req.user!.sub, reason);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function findOne(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.findOne(req.params['id'] as string, req.user?.sub, req.user?.role);
+    const result = await businessService.findOne(paramId(req), req.user?.sub, req.user?.role);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -233,14 +234,14 @@ export async function update(req: Request, res: Response, next: NextFunction): P
     }
 
     const body = UpdateBusinessDto.parse(rawBody);
-    const result = await businessService.update(req.params['id'] as string, body, req.user!.sub);
+    const result = await businessService.update(paramId(req), body, req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }
 
 export async function deleteBusiness(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await businessService.deleteBusiness(req.params['id'] as string, req.user!.sub);
+    const result = await businessService.deleteBusiness(paramId(req), req.user!.sub);
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -61,7 +61,7 @@ export class CommunityJoinModalComponent {
         this.closed.emit();
       },
       error: (err) => {
-        this.toast.error(err?.error?.message || 'components.communityJoin.toastFailed');
+        this.toast.errorFrom(err, 'components.communityJoin.toastFailed');
         this.joining.set(false);
       },
     });

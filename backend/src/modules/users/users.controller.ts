@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import {
@@ -189,7 +190,7 @@ export async function getDashboard(req: Request, res: Response, next: NextFuncti
 }
 
 export async function getUserById(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.getUserById(req.params['id'] as string)); } catch (e) { next(e); }
+  try { res.json(await usersService.getUserById(paramId(req))); } catch (e) { next(e); }
 }
 
 export async function adminCreateUser(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -200,20 +201,20 @@ export async function adminCreateUser(req: Request, res: Response, next: NextFun
 }
 
 export async function softDeleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.softDeleteUser(req.user!.sub, req.params['id'] as string, req.user!.role)); } catch (e) { next(e); }
+  try { res.json(await usersService.softDeleteUser(req.user!.sub, paramId(req), req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function adminResetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminResetPasswordDto.parse(req.body);
-    res.json(await usersService.adminResetPassword(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
+    res.json(await usersService.adminResetPassword(req.user!.sub, paramId(req), dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
 export async function changeUserRole(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = ChangeUserRoleDto.parse(req.body);
-    res.json(await usersService.changeUserRole(req.user!.sub, req.params['id'] as string, dto, req.user!.role));
+    res.json(await usersService.changeUserRole(req.user!.sub, paramId(req), dto, req.user!.role));
   } catch (e) { next(e); }
 }
 
@@ -239,19 +240,19 @@ export async function exportUsers(req: Request, res: Response, next: NextFunctio
 }
 
 export async function blockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.blockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
+  try { res.json(await usersService.blockUser(paramId(req), req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function unblockUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.unblockUser(req.params['id'] as string, req.user!.sub, req.user!.role)); } catch (e) { next(e); }
+  try { res.json(await usersService.unblockUser(paramId(req), req.user!.sub, req.user!.role)); } catch (e) { next(e); }
 }
 
 export async function trustUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.trustUser(req.params['id'] as string, req.user!.sub)); } catch (e) { next(e); }
+  try { res.json(await usersService.trustUser(paramId(req), req.user!.sub)); } catch (e) { next(e); }
 }
 
 export async function untrustUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.json(await usersService.untrustUser(req.params['id'] as string, req.user!.sub)); } catch (e) { next(e); }
+  try { res.json(await usersService.untrustUser(paramId(req), req.user!.sub)); } catch (e) { next(e); }
 }
 
 export async function getCharts(req: Request, res: Response, next: NextFunction): Promise<void> {

@@ -25,3 +25,23 @@ export function truncateText(text: string, max: number, ellipsis = ''): string {
   }
   return out + ellipsis;
 }
+
+/** Escapes text for safe insertion into HTML (element content and quoted attributes). */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Lower-case ASCII URL slug, max 80 chars. */
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}

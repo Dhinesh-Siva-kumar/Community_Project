@@ -10,7 +10,7 @@
       <app-avatar-ring class="cn-modal-avatar" [initial]="targetInitial" [status]="targetVerified ? 'verified' : 'pending'" [size]="44"></app-avatar-ring>
       <div class="au-header__text cn-modal-header-inner">
         <h5 class="au-header__title cn-modal-title" id="connectModalTitle">{{ 'user.studentConnect.connectModal.title' | translate: { name: targetName } }}</h5>
-        <p class="au-header__sub cn-modal-subtitle">{{ targetCourse }}<span *ngIf="targetUniversity"> · {{ targetUniversity }}</span></p>
+        <p class="au-header__sub cn-modal-subtitle">{{ targetCourse }}@if (targetUniversity) {<span> · {{ targetUniversity }}</span>}</p>
       </div>
       <button type="button" class="au-close cn-close-btn" (click)="requestClose()" [disabled]="sending()" [attr.aria-label]="'common.close' | translate">
         <i class="bi bi-x-lg"></i>

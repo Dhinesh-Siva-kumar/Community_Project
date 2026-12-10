@@ -1,3 +1,4 @@
+import { paramId } from '../../common/dto/params';
 import { Request, Response, NextFunction } from 'express';
 import { CreateReportDto, AdminListReportsQueryDto, AdminResolveReportDto } from './reports.dto';
 import * as reportsService from './reports.service';
@@ -28,7 +29,7 @@ export async function list(req: Request, res: Response, next: NextFunction): Pro
 export async function resolve(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const dto = AdminResolveReportDto.parse(req.body);
-    const result = await reportsService.adminResolveReport(req.params['id'] as string, req.user!.sub, dto, req.user!.role);
+    const result = await reportsService.adminResolveReport(paramId(req), req.user!.sub, dto, req.user!.role);
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -13,6 +13,7 @@ import { invalidateAccountState } from '../../middleware/authenticate';
 import { disconnectUser } from '../../services/notifications.gateway';
 import { disconnectChatUser } from '../chat/chat.gateway';
 import { disconnectCommunityUser } from '../posts/community.realtime';
+import { isAdminRole } from '../../common/roles';
 import type {
   RegisterDtoType,
   LoginDtoType,
@@ -236,7 +237,7 @@ export async function adminLogin(dto: LoginDtoType) {
   const isPasswordValid = await bcrypt.compare(dto.password, user.password);
   if (!isPasswordValid) throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
 
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
+  if (!isAdminRole(user.role)) throw new AppError(403, 'Access denied. Admin only.', 'ACCESS_DENIED_ADMIN_ONLY');
   assertCanSignIn(user);
 
   const tokens = generateTokenPair(toJwtPayload(user));

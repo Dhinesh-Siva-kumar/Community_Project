@@ -85,7 +85,7 @@ export class NotificationModalComponent {
         this.sending.set(false);
       },
       error: (err) => {
-        this.toast.error(err?.error?.message || 'Failed to send notification');
+        this.toast.errorFrom(err, 'Failed to send notification');
         this.sending.set(false);
       },
     });

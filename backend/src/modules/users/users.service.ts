@@ -21,7 +21,7 @@ import type {
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
-import { whereUserName, whereEmail } from '../../common/user-lookup';
+import { whereUserName, whereEmail, getActorName } from '../../common/user-lookup';
 import { toCsv } from '../../common/csv';
 import { eventStartInstantSql } from '../events/event-time';
 import { getUserCountry, applyNonAdminVisibilityRestriction } from '../../services/community-visibility.service';
@@ -731,7 +731,7 @@ export async function blockMember(userId: string, targetId: string) {
   if (userId === targetId) throw new AppError(400, 'You cannot block yourself', 'BLOCK_SELF');
   const target = await db('users').where({ id: targetId }).first('role') as Pick<UserRow, 'role'> | undefined;
   if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
+  if (isAdminRole(target.role)) throw new AppError(400, 'Administrators cannot be blocked', 'BLOCK_ADMIN');
 
   await db('user_blocks').insert({ blocker_id: userId, blocked_id: targetId }).onConflict(['blocker_id', 'blocked_id']).ignore();
   // A block tears down any follow relationship between the pair, in both directions.
@@ -787,9 +787,7 @@ async function assertCanViewFollowLists(viewer: ProfileViewer, targetId: string,
 async function sendFollowNotification(
   recipientId: string, actorId: string, type: 'FOLLOW_REQUEST' | 'FOLLOW_ACCEPTED' | 'NEW_FOLLOWER', verb: string,
 ): Promise<void> {
-  const actor = await db('users').where({ id: actorId }).select('display_name', 'user_name').first() as
-    { display_name: string | null; user_name: string } | undefined;
-  const actorName = actor?.display_name ?? actor?.user_name ?? 'Someone';
+  const actorName = await getActorName(actorId);
   await notificationsService.create(recipientId, type, `${actorName} ${verb}`, actorId, undefined, { actorName });
   if (!isUserOnline(recipientId)) {
     await sendPushToUser(recipientId, { title: actorName, body: verb, data: { type, userId: actorId } }).catch(() => undefined);
@@ -802,7 +800,7 @@ export async function followUser(followerId: string, targetId: string) {
   const target = await db('users').where({ id: targetId, is_active: true, is_blocked: false })
     .first('role', 'is_private') as (Pick<UserRow, 'role'> & { is_private: boolean }) | undefined;
   if (!target) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') throw new AppError(400, 'Administrators cannot be followed', 'FOLLOW_ADMIN');
+  if (isAdminRole(target.role)) throw new AppError(400, 'Administrators cannot be followed', 'FOLLOW_ADMIN');
 
   const blocked = await db('user_blocks')
     .where((b) => b.where({ blocker_id: followerId, blocked_id: targetId }).orWhere({ blocker_id: targetId, blocked_id: followerId }))
@@ -943,7 +941,7 @@ export async function deleteUserPermanently(userId: string): Promise<void> {
   const user = await db('users').where({ id: userId }).first('id', 'role', 'avatar') as
     Pick<UserRow, 'id' | 'role' | 'avatar'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
+  if (isAdminRole(user.role)) throw new AppError(403, 'Cannot delete an admin account', 'DELETE_ADMIN_ACCOUNT');
 
   const student = await db('student_profiles').where({ user_id: userId }).first('photo_url').catch(() => undefined);
   const files = [toUploadRef(user.avatar), toUploadRef(student?.photo_url)]
@@ -970,7 +968,7 @@ export async function deleteOwnAccount(userId: string) {
   const user = await db('users').where({ id: userId }).first('user_name', 'role') as
     Pick<UserRow, 'user_name' | 'role'> | undefined;
   if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
-  if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
+  if (isAdminRole(user.role)) throw new AppError(403, 'Admin accounts cannot be deleted from the app', 'DELETE_ADMIN_ACCOUNT');
 
   await deleteUserPermanently(userId);
   await logAudit(userId, 'ACCOUNT_SELF_DELETED', { deletedUser: user.user_name }, 'users', userId);
@@ -1200,7 +1198,7 @@ export async function untrustUser(userId: string, adminId?: string) {
 // Dashboard stats
 // ---------------------------------------------------------------------------
 export async function getDashboardStats(userId: string, role: string) {
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+  if (isAdminRole(role)) {
     const [
       [{ total: totalUsers }], [{ total: totalCommunities }], [{ total: totalPosts }],
       [{ total: pendingPosts }], [{ total: totalBusinesses }], [{ total: totalEvents }],
