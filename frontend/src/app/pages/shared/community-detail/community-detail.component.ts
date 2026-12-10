@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
 import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { CommunityChatService } from '../../../core/services/community-chat.service';
+import { CommunityAboutComponent } from '../../../shared/components/community-about/community-about.component';
 import { CommunityMembersComponent } from '../../../shared/components/community-members/community-members.component';
 import { CommunityChatComponent } from '../../../shared/components/community-chat/community-chat.component';
 import { finalize } from 'rxjs/operators';
@@ -42,6 +43,7 @@ import { GuestPreviewBannerComponent } from '../../../shared/components/guest-pr
 import { ShareService } from '../../../core/services/share.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RelativeTimeService } from '../../../core/services/relative-time.service';
+import { communityStatusInfo, communityApprovalInfo, communityVisibilityInfo, CommunityStatusInfo, CommunityApprovalInfo, CommunityVisibilityInfo } from '../../../shared/utils/community-info';
 import { getCategoryIcon } from '../../../shared/utils/category-icons';
 
 type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members' | 'about' | 'chat';
@@ -50,7 +52,7 @@ type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent, CommunityChatComponent, CommunityMembersComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent, CommunityChatComponent, CommunityMembersComponent, CommunityAboutComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -541,6 +543,18 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
 
     return { id: creatorId, userName: '', displayName: 'Community Admin' };
   });
+
+  aboutStats = computed(() => ({
+    members: this.memberCount(),
+    posts: this.postCount(),
+    help: this.helpCount(),
+    emergency: this.emergencyCount(),
+    enquiry: this.enquiryCount(),
+    daysActive: this.daysActive(),
+  }));
+
+  /** Community rules in display order (translated when the UI is Tamil), for the About tab. */
+  aboutRules = computed(() => (this.community()?.rules ?? []).map((rule, i) => this.displayRule(rule, i)));
 
   displayMembers = computed(() => {
     const list = this.members();
@@ -1685,22 +1699,12 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  getCommunityStatus(): { label: string; cls: string } {
-    const c = this.community();
-    if (!c) return { label: 'shared.communityDetail.status.unknown', cls: '' };
-    const active = c.is_active ?? c.isActive;
-    return active
-      ? { label: 'shared.communityDetail.status.active',   cls: 'cd-status-active'   }
-      : { label: 'shared.communityDetail.status.inactive', cls: 'cd-status-inactive' };
+  getCommunityStatus(): CommunityStatusInfo {
+    return communityStatusInfo(this.community());
   }
 
-  getApprovalStatus(): { label: string; cls: string; icon: string } | null {
-    const c = this.community();
-    if (!c) return null;
-    if (c.status === 'PENDING')  return { label: 'shared.communityDetail.status.pending', cls: 'cd-status-pending',  icon: 'bi-hourglass-split' };
-    if (c.status === 'REJECTED') return { label: 'shared.communityDetail.status.rejected', cls: 'cd-status-rejected', icon: 'bi-x-circle-fill' };
-    if (c.status === 'NEEDS_INFO') return { label: 'shared.communityDetail.status.needsInfo', cls: 'cd-status-needs-info', icon: 'bi-question-circle-fill' };
-    return null;
+  getApprovalStatus(): CommunityApprovalInfo | null {
+    return communityApprovalInfo(this.community());
   }
 
   canPostInCommunity(): boolean {
@@ -1761,12 +1765,8 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
     return false;
   }
 
-  getVisibilityInfo(): { label: string; icon: string; cls: string } {
-    const c = this.community();
-    if (!c) return { label: 'shared.communityDetail.visibilityLabel.default', icon: 'bi-eye',        cls: 'cd-vis--default' };
-    if (c.is_private) return { label: 'shared.communityDetail.visibilityLabel.private', icon: 'bi-lock-fill', cls: 'cd-vis--private' };
-    if (c.is_global)  return { label: 'shared.communityDetail.visibilityLabel.global',  icon: 'bi-globe2',    cls: 'cd-vis--global'  };
-    return { label: 'shared.communityDetail.visibilityLabel.default', icon: 'bi-eye', cls: 'cd-vis--default' };
+  getVisibilityInfo(): CommunityVisibilityInfo {
+    return communityVisibilityInfo(this.community());
   }
 
   // ── Utility ───────────────────────────────────────────────
