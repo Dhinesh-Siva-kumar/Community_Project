@@ -135,9 +135,9 @@
   <!-- ── EMPTY STATE ────────────────────────────────────────── -->
   <div class="jb-empty">
     <div class="jb-empty__icon" aria-hidden="true"><i class="bi bi-check2-circle" style="font-size:2.4rem;color:#d6d3d1"></i></div>
-    <h5 class="jb-empty__title">
+    <h3 class="jb-empty__title">
       {{ hasActiveFilters() ? 'No matching submissions' : 'Nothing pending' }}
-    </h5>
+    </h3>
     <p class="jb-empty__text">
       @if (hasActiveFilters()) {
         Try adjusting or clearing some filters.
@@ -238,7 +238,7 @@
               <td class="um-td"><span class="um-td-text">{{ item['createdAt'] | date:'d MMM, h:mm a' }}</span></td>
               <td class="um-td um-td--actions" (click)="$event.stopPropagation()">
                 <div class="um-actions-row">
-                  <button class="um-iab um-iab--view um-iab--tip-top" [attr.data-tip]="'admin.approval.viewDetails' | translate" (click)="viewItem(item)">
+                  <button class="um-iab um-iab--view um-iab--tip-top" [attr.data-tip]="'admin.approval.viewDetails' | translate" [attr.aria-label]="'admin.approval.viewDetails' | translate" (click)="viewItem(item)">
                     <i class="bi bi-eye-fill"></i>
                   </button>
                   @if (isNeedsInfo(item)) {
@@ -248,16 +248,16 @@
                   } @else if (approvingId() === item.id || rejectingId() === item.id || requestingInfoId() === item.id) {
                     <span class="spinner-border spinner-border-sm text-primary mx-2"></span>
                   } @else {
-                    <button class="um-iab um-iab--approve um-iab--tip-top" data-tip="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
+                    <button class="um-iab um-iab--approve um-iab--tip-top" data-tip="Approve" aria-label="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
                       <i class="bi bi-check-lg"></i>
                     </button>
                     @if (canRequestInfo()) {
-<button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
+<button class="um-iab um-iab--info um-iab--tip-top" data-tip="Request More Info" aria-label="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                       <i class="bi bi-question-circle"></i>
                     </button>
 }
                     @if (canReject()) {
-                      <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                      <button class="um-iab um-iab--reject um-iab--tip-top" data-tip="Reject" aria-label="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
                         <i class="bi bi-x-lg"></i>
                       </button>
                     }
@@ -330,20 +330,20 @@
                   </div>
                 } @else {
                   <div class="um-actions-row">
-                    <button class="um-iab um-iab--view" data-tip="View Details" (click)="viewItem(item)">
+                    <button class="um-iab um-iab--view" data-tip="View Details" aria-label="View Details" (click)="viewItem(item)">
                       <i class="bi bi-eye-fill"></i>
                     </button>
                     @if (!isNeedsInfo(item)) {
-                      <button class="um-iab um-iab--approve" data-tip="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
+                      <button class="um-iab um-iab--approve" data-tip="Approve" aria-label="Approve" [disabled]="bulkProcessing()" (click)="requestApprove(item)">
                         <i class="bi bi-check-lg"></i>
                       </button>
                       @if (canRequestInfo()) {
-<button class="um-iab um-iab--info" data-tip="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
+<button class="um-iab um-iab--info" data-tip="Request More Info" aria-label="Request More Info" [disabled]="bulkProcessing()" (click)="requestRequestInfo(item)">
                         <i class="bi bi-question-circle"></i>
                       </button>
 }
                       @if (canReject()) {
-                        <button class="um-iab um-iab--reject" data-tip="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
+                        <button class="um-iab um-iab--reject" data-tip="Reject" aria-label="Reject" [disabled]="bulkProcessing()" (click)="requestReject(item)">
                           <i class="bi bi-x-lg"></i>
                         </button>
                       }

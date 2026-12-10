@@ -514,7 +514,7 @@
   } @else if (businesses().length === 0) {
     <div class="biz-empty">
       <div class="biz-empty__icon"><i class="bi {{ pageTab() === 'pending' ? 'bi-hourglass-split' : 'bi-shop-window' }}"></i></div>
-      <h5 class="biz-empty__title">{{ pageTab() === 'pending' ? 'No submissions yet' : 'No businesses found' }}</h5>
+      <h3 class="biz-empty__title">{{ pageTab() === 'pending' ? 'No submissions yet' : 'No businesses found' }}</h3>
       <p class="biz-empty__sub">
         @if (pageTab() === 'pending') {
           Businesses you create will show up here with their approval status.

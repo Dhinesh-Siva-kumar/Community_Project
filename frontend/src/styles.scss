@@ -34,6 +34,19 @@ body {
   color: $color-text-primary;
 }
 
+// ── Mobile typography guard ──────────────────────────────────
+// iOS Safari zooms the whole page when a field under 16px gets focus. Keep
+// text-entry controls at 16px on phones/tablets (OTP boxes are already larger).
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 1023.98px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.otp-box),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
 // ── Tamil script adjustments ─────────────────────────────────
 // Tamil has no letter case, so `text-transform: uppercase` is a no-op that
 // only leaves the oversized tracking that usually accompanies it. Tamil also

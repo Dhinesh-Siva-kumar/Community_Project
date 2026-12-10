@@ -113,12 +113,16 @@
     <button type="button" class="jb-view-toggle__btn"
       [class.jb-view-toggle__btn--active]="jobViewMode() === 'card'"
       data-tooltip="Card view"
+      [attr.aria-label]="'user.jobs.cardView' | translate"
+      [attr.aria-pressed]="jobViewMode() === 'card'"
       (click)="setJobViewMode('card')">
       <i class="bi bi-grid-3x2-gap"></i>
     </button>
     <button type="button" class="jb-view-toggle__btn"
       [class.jb-view-toggle__btn--active]="jobViewMode() === 'list'"
       data-tooltip="List view"
+      [attr.aria-label]="'user.jobs.listView' | translate"
+      [attr.aria-pressed]="jobViewMode() === 'list'"
       (click)="setJobViewMode('list')">
       <i class="bi bi-list-ul"></i>
     </button>
@@ -1023,16 +1027,16 @@
         <i class="bi bi-briefcase"></i>
       </div>
       @if (pageTab() === 'pending') {
-        <h5 class="jb-empty__title">{{ 'user.jobs.noSubmissionsYet' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'user.jobs.noSubmissionsYet' | translate }}</h3>
         <p class="jb-empty__text">{{ 'user.jobs.jobsPostWillShowUp' | translate }}</p>
       } @else if (activeFilterCount() > 0) {
-        <h5 class="jb-empty__title">{{ 'user.jobs.noJobsMatchFilters' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'user.jobs.noJobsMatchFilters' | translate }}</h3>
         <p class="jb-empty__text">{{ 'user.jobs.tryAdjustingClearingSomeFilters' | translate }}</p>
         <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="clearAllFilters()">
           <i class="bi bi-arrow-counterclockwise me-1"></i> {{ 'user.jobs.clearAllFilters' | translate }}
         </button>
       } @else {
-        <h5 class="jb-empty__title">{{ 'user.jobs.noJobsPostedYet' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'user.jobs.noJobsPostedYet' | translate }}</h3>
         <p class="jb-empty__text">{{ 'user.jobs.firstPostJobListing' | translate }}</p>
         <div class="d-flex gap-2 justify-content-center flex-wrap">
           <button class="jb-btn jb-btn--neon jb-btn--sm" (click)="openAddModal()">
@@ -1067,12 +1071,12 @@
               <!-- Owner / Admin quick-actions on the card header -->
               @if (canEditJob(job)) {
                 <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
-                  <button class="um-iab um-iab--edit" data-tip="Edit"
+                  <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit"
                     (click)="openEditModal(job, $event)"
                     type="button">
                     <i class="bi bi-pencil"></i>
                   </button>
-                  <button class="um-iab um-iab--delete" data-tip="Delete"
+                  <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete"
                     (click)="openDeleteConfirm(job, $event)"
                     type="button">
                     <i class="bi bi-trash3"></i>
@@ -1173,12 +1177,12 @@
                 <app-save-button entityType="job" [entityId]="job.id" [isSaved]="!!job.isSaved"
                   (savedChange)="onJobSavedChange(job, $event)"></app-save-button>
                 @if (canEditJob(job)) {
-                  <button class="um-iab um-iab--edit" data-tip="Edit"
+                  <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit"
                     (click)="openEditModal(job, $event)"
                     type="button">
                     <i class="bi bi-pencil"></i>
                   </button>
-                  <button class="um-iab um-iab--delete" data-tip="Delete"
+                  <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete"
                     (click)="openDeleteConfirm(job, $event)"
                     type="button">
                     <i class="bi bi-trash3"></i>

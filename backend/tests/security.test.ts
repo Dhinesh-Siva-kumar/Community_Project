@@ -9,7 +9,9 @@ import { hashRefreshToken, refreshTokenMatches, verifyAccessToken, generateAcces
 import { httpUrl } from '../src/common/dto/url';
 import * as otp from '../src/services/otp.service';
 import { authenticate } from '../src/middleware/authenticate';
-import { imageServeWithCache } from '../src/middleware/cacheHeaders';
+import { imageServeWithCache, setUploadCacheHeaders } from '../src/middleware/cacheHeaders';
+import { RegisterDto } from '../src/modules/auth/auth.dto';
+import { HEARD_ABOUT_OPTIONS, heardAboutLabel } from '../src/common/dto/heard-about';
 import { errorHandler, AppError } from '../src/middleware/errorHandler';
 import { saveBufferToFile } from '../src/services/upload-storage.service';
 import { escapeLike } from '../src/common/like';
@@ -89,6 +91,19 @@ test('/uploads: html is forced to download, images render inline, everything is 
   assert.match(html['content-security-policy'] ?? '', /sandbox/);
   assert.equal(serve('/posts/x.svg')['content-disposition'], 'attachment');
   assert.equal(serve('/posts/x.png')['content-disposition'], undefined);
+});
+
+test('/uploads: cache headers are added only for files that exist, never up front', () => {
+  assert.equal(serve('/posts/missing.png')['cache-control'], undefined);
+  const headers: Record<string, string> = {};
+  setUploadCacheHeaders({ setHeader: (k: string, v: string) => { headers[k.toLowerCase()] = v; } } as unknown as Response, '/x/posts/a.png');
+  assert.equal(headers['cache-control'], 'public, max-age=2592000, immutable');
+});
+
+test('/uploads: reels get a short cache lifetime, matching the R2 metadata', () => {
+  const headers: Record<string, string> = {};
+  setUploadCacheHeaders({ setHeader: (k: string, v: string) => { headers[k.toLowerCase()] = v; } } as unknown as Response, '/x/uploads/reels/a.mp4');
+  assert.equal(headers['cache-control'], 'public, max-age=3600');
 });
 
 // ── upload extension comes from content, never the client filename ───────
@@ -174,4 +189,20 @@ test('shouldEchoOtp: off by default, on in development, opt-in bridge only while
   } finally {
     Object.assign(env, saved);
   }
+});
+
+// ── registration source ──────────────────────────────────────────────────
+const baseRegister = { user_name: 'new_user1', display_name: 'New User', phone_no: '+15550001111', password: 'Str0ng!Passw0rd#', country_id: 1 };
+
+test('RegisterDto: heard_about accepts every listed option, rejects others, and may be omitted', () => {
+  for (const code of HEARD_ABOUT_OPTIONS) {
+    assert.equal(RegisterDto.safeParse({ ...baseRegister, heard_about: code }).success, true, code);
+  }
+  assert.equal(RegisterDto.safeParse({ ...baseRegister, heard_about: 'tiktok' }).success, false);
+  assert.equal(RegisterDto.safeParse(baseRegister).success, true); // mobile app / Google don't send it
+});
+
+test('heardAboutLabel gives the English label for the CSV export', () => {
+  assert.equal(heardAboutLabel('friend_family'), 'Friend / Family');
+  assert.equal(heardAboutLabel(null), '');
 });

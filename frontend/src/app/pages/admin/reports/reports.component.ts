@@ -146,7 +146,8 @@ export class AdminReportsComponent implements OnInit, OnDestroy {
   }
 
   reasonLabelKey(reason: ReportReason): string {
-    return REPORT_REASON_OPTIONS.find((o) => o.value === reason)?.labelKey ?? '';
+    // Some older reports carry no recognised reason; say so instead of showing a blank cell.
+    return REPORT_REASON_OPTIONS.find((o) => o.value === reason)?.labelKey ?? 'shared.report.reasons.unspecified';
   }
 
   viewRoute(report: Report): string | null {

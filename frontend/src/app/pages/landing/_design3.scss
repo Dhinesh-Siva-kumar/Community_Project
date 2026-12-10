@@ -217,10 +217,13 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
 }
 @keyframes shdot { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .sh-title {
-  font-size: clamp(32px, 2rem + 2.2vw, 52px);
+  font-size: clamp(27px, 1.5rem + 2.2vw, 52px);
   line-height: 1.12; letter-spacing: -0.02em;
 }
 .sh-mark { position: relative; isolation: isolate; display: inline-block; white-space: nowrap; padding: 0 0.08em; }
+// A long highlighted phrase is wider than a phone screen; let it wrap there so the
+// page never scrolls sideways (which pushed the menu button off screen).
+@media (max-width: 575.98px) { .sh-mark { white-space: normal; } }
 // highlighter swash: a rough-edged marker band just under the baseline, only
 // lightly touching the bottom of the letters
 .sh-underline {
@@ -716,6 +719,9 @@ $lp-font: Poppins, 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, 'Segoe 
   // stretched link: the whole card is clickable
   &::after { content: ''; position: absolute; inset: -600px; }
 }
+// The deep amber is unreadable on the dark card, so dark mode uses a light one.
+// Set as a variable so the hover/focus colour below still wins.
+:host[data-theme="dark"] .bc-cta { --cta-ink: #FCD34D; }
 .bc-cta span { display: inline-block; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .bc:hover .bc-cta, .bc-cta:focus-visible { background-color: var(--ac2); color: #3B1A03; border-color: var(--ac2); box-shadow: 0 6px 16px color-mix(in srgb, var(--ac2) 35%, transparent); }
 .bc:hover .bc-cta span { transform: translateX(3px); }
@@ -2092,7 +2098,7 @@ $ab-ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: $spacing-lg $spacing-xl;
   display: flex; flex-direction: column;
 
-  h4 { font-family: $lp-font; font-size: $font-size-md; font-weight: $font-weight-semibold; color: var(--lp-text); margin: $spacing-sm 0 $spacing-xs; }
+  h3 { font-family: $lp-font; font-size: $font-size-md; font-weight: $font-weight-semibold; color: var(--lp-text); margin: $spacing-sm 0 $spacing-xs; }
   // No fixed line clamp: longer descriptions were being cut off mid-sentence.
   // `grid-auto-rows: 1fr` on .sf-list now stretches every card in a row to
   // match its tallest sibling, so the rows still line up evenly without

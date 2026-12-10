@@ -454,3 +454,10 @@
   .an-panel { padding: $spacing-md; }
   .an-panel__head { margin-bottom: $spacing-sm; }
 }
+
+// Chart text defaults to dark grey, which is unreadable (about 1.6:1) on the dark theme's panels.
+:host-context([data-theme='dark']) ::ng-deep {
+  .apexcharts-legend-text { color: #d6d3d1 !important; }
+  .apexcharts-text, .apexcharts-xaxis-label, .apexcharts-yaxis-label { fill: #d6d3d1; }
+  .apexcharts-gridline { stroke: rgba(255, 255, 255, 0.12); }
+}

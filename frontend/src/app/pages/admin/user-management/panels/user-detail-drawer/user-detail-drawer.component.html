@@ -258,6 +258,10 @@
                 <dd>@if (u.country) { <span>{{ u.country }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
               </div>
               <div class="ud-row">
+                <dt><span class="ud-ico ud-ico--amber"><i class="bi bi-megaphone"></i></span>{{ 'admin.userDetail.heardAbout' | translate }}</dt>
+                <dd>@if (heardAboutKey(u.heardAbout); as key) { <span>{{ key | translate }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
+              </div>
+              <div class="ud-row">
                 <dt><span class="ud-ico ud-ico--amber"><i class="bi bi-map"></i></span>{{ 'profileCompletion.fields.state' | translate }}</dt>
                 <dd>@if (u.state) { <span>{{ u.state }}</span> } @else { <span class="ud-row__empty">{{ 'admin.userDetail.notProvided' | translate }}</span> }</dd>
               </div>

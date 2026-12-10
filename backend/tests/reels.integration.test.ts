@@ -83,8 +83,15 @@ async function uploadReel(user: TestUser, file: string, fields: Record<string, s
     if (Array.isArray(v)) for (const item of v) form.append(`${k}[]`, item);
     else form.append(k, v);
   }
+  // Public is the default visibility, and a public reel needs a category.
+  if (fields['visibility'] !== 'PRIVATE' && !('categoryId' in fields)) form.append('categoryId', await anyCategoryId());
   form.append('video', new Blob([fs.readFileSync(file)], { type }), 'clip.mp4');
   return api('POST', '/reels/uploads', user.token, undefined, form);
+}
+
+async function anyCategoryId(): Promise<string> {
+  const category = await db('reel_categories').where({ is_active: true }).first();
+  return String(category.id);
 }
 
 /** Polls until the worker has moved the reel out of PROCESSING. */
@@ -374,7 +381,7 @@ needsFfmpeg('a public reel is invisible until an admin approves it, then appears
   const rejected = await api('PUT', `/reels/${id}/reject`, admin.token, { reason: 'Off topic' });
   assert.equal(rejected.json['status'], 'REJECTED');
   assert.equal((await api('GET', `/reels/${id}`, owner.token)).json['rejectionReason'], 'Off topic');
-  assert.equal((await api('PUT', `/reels/${id}/hide`, admin.token)).status, 409);
+  assert.equal((await api('PUT', `/reels/${id}/hide`, admin.token, { reason: 'Under review' })).status, 409);
   await api('PUT', `/reels/${id}/approve`, admin.token);
   assert.equal((await api('PUT', `/reels/${id}/hide`, admin.token, { reason: 'Under review' })).json['status'], 'HIDDEN');
   assert.equal((await feedIds('latest')).includes(id), false);
@@ -408,7 +415,7 @@ needsFfmpeg('a private reel never leaves its owner: not in feeds, search, share 
   assert.ok(((await api('GET', '/reels/me', owner.token)).json['data'] as Json[]).some((r) => r['id'] === id));
 
   // Making it public needs review first.
-  assert.equal((await api('PATCH', `/reels/${id}`, owner.token, { visibility: 'PUBLIC' })).json['status'], 'PENDING');
+  assert.equal((await api('PATCH', `/reels/${id}`, owner.token, { visibility: 'PUBLIC', categoryId: Number(await anyCategoryId()) })).json['status'], 'PENDING');
 });
 
 // ── engagement ────────────────────────────────────────────────────────────
@@ -514,6 +521,8 @@ needsFfmpeg('the upload quota is enforced before the file is accepted', async ()
 
 // ── background music ──────────────────────────────────────────────────────
 async function uploadTrack(admin: TestUser, file: string, fields: Record<string, string>, type = 'audio/mpeg') {
+  // Every track needs a source and a licence type.
+  fields = { source: 'Test fixture', licenceType: 'ORIGINAL', ...fields };
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   form.append('audio', new Blob([fs.readFileSync(file)], { type }), 'song.mp3');

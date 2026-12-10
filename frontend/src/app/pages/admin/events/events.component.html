@@ -669,8 +669,8 @@
               <td class="um-td d-none d-md-table-cell"><span class="um-td-text">{{ evt.createdAt | date:'d MMM y' }}</span></td>
               <td class="um-td um-td--actions">
                 <div class="um-actions-row">
-                  <button class="um-iab um-iab--edit" data-tip="Edit" (click)="openEditModal(evt, $event)"><i class="bi bi-pencil"></i></button>
-                  <button class="um-iab um-iab--delete" data-tip="Delete" [disabled]="deleting()" (click)="openDeleteConfirm(evt, $event)"><i class="bi bi-trash3"></i></button>
+                  <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit" (click)="openEditModal(evt, $event)"><i class="bi bi-pencil"></i></button>
+                  <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete" [disabled]="deleting()" (click)="openDeleteConfirm(evt, $event)"><i class="bi bi-trash3"></i></button>
                 </div>
               </td>
             </tr>

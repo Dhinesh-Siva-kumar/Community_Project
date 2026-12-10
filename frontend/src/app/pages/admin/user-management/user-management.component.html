@@ -176,6 +176,13 @@
       </app-searchable-select>
     </div>
 
+    <div class="jb-select-wrap">
+      <app-searchable-select [options]="heardAboutFilterOptions" [ngModel]="filterHeardAbout()"
+        (ngModelChange)="setHeardAboutFilter($event)" [placeholder]="'admin.userManagement.allHeardAbout' | translate"
+        [attr.aria-label]="'admin.userManagement.filterByHeardAbout' | translate">
+      </app-searchable-select>
+    </div>
+
     <!-- View mode toggle (table / grid) -->
     <div class="um-view-toggle" role="group" [attr.aria-label]="'admin.userManagement.switchViewMode' | translate">
       <button class="um-view-btn" type="button" [class.active]="viewMode() === 'table'"
@@ -244,13 +251,13 @@
         }
       </div>
       @if (activeFilterCount() > 0 || appliedSearch()) {
-        <h5 class="um-empty__title">{{ 'common.noResults' | translate }}</h5>
+        <h3 class="um-empty__title">{{ 'common.noResults' | translate }}</h3>
         <p class="um-empty__desc">{{ 'admin.userManagement.tryAdjustingSearchFilters' | translate }}</p>
         <button class="jb-btn jb-btn--ghost jb-btn--sm um-empty__action" (click)="clearFilters()">
           <i class="bi bi-x-circle"></i> {{ 'admin.userManagement.clearAllFilters' | translate }}
         </button>
       } @else {
-        <h5 class="um-empty__title">{{ 'admin.userManagement.noUsersYet' | translate }}</h5>
+        <h3 class="um-empty__title">{{ 'admin.userManagement.noUsersYet' | translate }}</h3>
         <p class="um-empty__desc">{{ 'admin.userManagement.usersWhoJoinPlatformWill' | translate }}</p>
       }
     </div>
@@ -287,6 +294,7 @@
                 ></i>
               </th>
               <th class="um-th">{{ 'common.status' | translate }}</th>
+              <th class="um-th d-none d-lg-table-cell">{{ 'admin.userManagement.heardAbout' | translate }}</th>
               <th class="um-th um-th--sortable d-none d-xl-table-cell" (click)="toggleSort('joined')">
                 {{ 'admin.userManagement.joined' | translate }}
                 <i class="bi um-th__sort-icon"
@@ -354,6 +362,11 @@
                   </span>
                 </td>
 
+                <!-- How they heard about Tamilya -->
+                <td class="um-td d-none d-lg-table-cell">
+                  <span class="um-td-text">{{ heardAboutKey(user.heardAbout) ? (heardAboutKey(user.heardAbout)! | translate) : '—' }}</span>
+                </td>
+
                 <!-- Joined -->
                 <td class="um-td d-none d-xl-table-cell">
                   <span class="um-td-text">{{ user.createdAt | date:'d MMM yyyy' }}</span>
@@ -370,6 +383,7 @@
 
                       <button class="um-iab um-iab--view"
                         data-tip="View Details"
+                        aria-label="View Details"
                         (click)="viewUser(user.id)">
                         <i class="bi bi-eye-fill"></i>
                       </button>
@@ -379,6 +393,7 @@
                         [class.um-iab--unblock]="user.isBlocked"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
+                        [attr.aria-label]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi"
                           [class.bi-lock-fill]="!user.isBlocked"
@@ -388,6 +403,7 @@
                       <button class="um-iab um-iab--trust"
                         [disabled]="!canTrust(user)"
                         [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
+                        [attr.aria-label]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi"
                           [class.bi-star-fill]="user.isTrusted"
@@ -397,6 +413,7 @@
                       <button class="um-iab um-iab--delete"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        [attr.aria-label]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>
@@ -463,6 +480,9 @@
                     </div>
                   }
                   <div class="um-g-meta-row">
+                    <i class="bi bi-megaphone-fill"></i><span>{{ heardAboutKey(user.heardAbout) ? (heardAboutKey(user.heardAbout)! | translate) : ('admin.userDetail.notProvided' | translate) }}</span>
+                  </div>
+                  <div class="um-g-meta-row">
                     <i class="bi bi-calendar-check-fill"></i><span>{{ 'common.joinedDate' | translate: { date: (user.createdAt | date:'d MMM yyyy') } }}</span>
                   </div>
                 </div>
@@ -474,7 +494,7 @@
                     </div>
                   } @else {
                     <div class="um-actions-row">
-                      <button class="um-iab um-iab--view" data-tip="View Details" (click)="viewUser(user.id)">
+                      <button class="um-iab um-iab--view" data-tip="View Details" aria-label="View Details" (click)="viewUser(user.id)">
                         <i class="bi bi-eye-fill"></i>
                       </button>
                       <button class="um-iab"
@@ -482,18 +502,21 @@
                         [class.um-iab--unblock]="user.isBlocked"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
+                        [attr.aria-label]="!canActOnUser(user) ? 'Protected account' : (user.isBlocked ? 'Unblock User' : 'Block User')"
                         (click)="requestBlockToggle(user)">
                         <i class="bi" [class.bi-lock-fill]="!user.isBlocked" [class.bi-unlock-fill]="user.isBlocked"></i>
                       </button>
                       <button class="um-iab um-iab--trust"
                         [disabled]="!canTrust(user)"
                         [attr.data-tip]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
+                        [attr.aria-label]="!canTrust(user) ? 'Staff accounts can\'t be trusted' : (user.isTrusted ? 'Remove Trust' : 'Mark Trusted')"
                         (click)="requestTrustToggle(user)">
                         <i class="bi" [class.bi-star-fill]="user.isTrusted" [class.bi-star]="!user.isTrusted"></i>
                       </button>
                       <button class="um-iab um-iab--delete"
                         [disabled]="!canActOnUser(user)"
                         [attr.data-tip]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
+                        [attr.aria-label]="canActOnUser(user) ? 'Delete User' : 'Protected account'"
                         (click)="requestDelete(user)">
                         <i class="bi bi-trash3-fill"></i>
                       </button>

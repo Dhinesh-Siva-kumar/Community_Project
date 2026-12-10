@@ -20,6 +20,7 @@ import { LayoutService } from '../../../core/services/layout.service';
 import { ImageUrlPipe } from '../../../shared/pipes/image-url.pipe';
 import { PermissionsModalComponent } from './panels/permissions-modal/permissions-modal.component';
 import { isAdminRole, isSuperAdmin } from '../../../shared/utils/roles';
+import { HEARD_ABOUT_OPTIONS, heardAboutLabelKey } from '../../../shared/constants/heard-about';
 import { parseCsv, csvRowsToExcelHtml, downloadText } from '../../../shared/utils/csv';
 
 type ConfirmActionType = 'block' | 'unblock' | 'trust' | 'untrust' | 'delete';
@@ -84,13 +85,14 @@ export class UserManagementComponent implements OnInit {
   filterStatus = signal<'active' | 'blocked' | 'deactivated' | 'trusted' | ''>('');
   filterJoined = signal<'today' | '7d' | '30d' | '90d' | ''>('');
   filterCountry = signal<string>('');
+  filterHeardAbout = signal<string>('');
 
   // ── Sort state — driven by clicking a table column header ──────────────────
   sortBy  = signal<'name' | 'email' | 'joined' | 'role'>('joined');
   sortDir = signal<'asc' | 'desc'>('desc');
 
   activeFilterCount = computed(() =>
-    [this.appliedSearch(), this.filterRole(), this.filterStatus(), this.filterJoined(), this.filterCountry()]
+    [this.appliedSearch(), this.filterRole(), this.filterStatus(), this.filterJoined(), this.filterCountry(), this.filterHeardAbout()]
       .filter(Boolean).length,
   );
 
@@ -117,6 +119,10 @@ export class UserManagementComponent implements OnInit {
     { value: '30d',   label: 'admin.userManagement.label.last30Days' },
     { value: '90d',   label: 'admin.userManagement.label.last3Months' },
   ];
+  readonly heardAboutFilterOptions: SelectOption[] = [
+    { value: '', label: 'admin.userManagement.allHeardAbout' },
+    ...HEARD_ABOUT_OPTIONS.map((o) => ({ value: o.value, label: o.labelKey })),
+  ];
   readonly pageSizeOptions: SelectOption[] = [
     { value: 20,  label: '20' },
     { value: 50,  label: '50' },
@@ -135,6 +141,7 @@ export class UserManagementComponent implements OnInit {
     if (this.filterStatus()) chips.push({ key: 'status', label: this.translate.instant(enumLabelKey('activeStatus', this.filterStatus())), value: this.filterStatus() });
     if (this.filterJoined()) chips.push({ key: 'joined', label: this.translate.instant('filters.joinedLast', { period: this.filterJoined() }), value: this.filterJoined() });
     if (this.filterCountry()) chips.push({ key: 'country', label: this.filterCountry(), value: this.filterCountry() });
+    if (this.filterHeardAbout()) chips.push({ key: 'heardAbout', label: this.translate.instant(heardAboutLabelKey(this.filterHeardAbout()) ?? this.filterHeardAbout()), value: this.filterHeardAbout() });
     return chips;
   });
 
@@ -206,6 +213,7 @@ export class UserManagementComponent implements OnInit {
       status:  this.filterStatus() || undefined,
       joined:  this.filterJoined() || undefined,
       country: this.filterCountry() || undefined,
+      heardAbout: this.filterHeardAbout() || undefined,
       sortBy:  this.sortBy(),
       sortDir: this.sortDir(),
     };
@@ -263,6 +271,15 @@ export class UserManagementComponent implements OnInit {
     this.onFilterChange();
   }
 
+  setHeardAboutFilter(v: string | number): void {
+    this.filterHeardAbout.set(v as string);
+    this.onFilterChange();
+  }
+
+  heardAboutKey(code: string | null | undefined): string | null {
+    return heardAboutLabelKey(code);
+  }
+
   // Clicking a sortable column header: same field toggles asc/desc,
   // a different field starts at desc — matches app-sort-bar's behavior.
   toggleSort(field: 'name' | 'email' | 'joined' | 'role'): void {
@@ -283,6 +300,7 @@ export class UserManagementComponent implements OnInit {
     this.filterStatus.set('');
     this.filterJoined.set('');
     this.filterCountry.set('');
+    this.filterHeardAbout.set('');
     this.currentPage.set(1);
     this.loadUsers();
   }
@@ -304,6 +322,9 @@ export class UserManagementComponent implements OnInit {
         break;
       case 'country':
         this.filterCountry.set('');
+        break;
+      case 'heardAbout':
+        this.filterHeardAbout.set('');
         break;
     }
     this.currentPage.set(1);

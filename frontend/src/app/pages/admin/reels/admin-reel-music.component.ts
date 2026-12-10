@@ -13,6 +13,9 @@ type TrackSort = 'title' | 'newest' | 'length';
 
 export const REEL_TRACK_LICENCE_TYPES: ReelTrackLicenceType[] = ['ORIGINAL', 'ROYALTY_FREE', 'CC_BY', 'PURCHASED'];
 
+/** Mirrors the server's REEL_TRACK_ARTIST_PLACEHOLDERS (reels.constants.ts). */
+const ARTIST_PLACEHOLDERS = ['unknown', 'n/a', 'na', 'none', '-', 'tbd', 'test', 'artist', 'various'];
+
 interface TrackDraft {
   id: string;
   title: string;
@@ -179,6 +182,10 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
     this.licenceType.set('');
   }
 
+  isPlaceholderArtist(artist: string): boolean {
+    return ARTIST_PLACEHOLDERS.includes(artist.trim().toLowerCase());
+  }
+
   /** Create requires source + licence type; CC BY also requires a credit. */
   canAdd(): boolean {
     const licenceType = this.licenceType();
@@ -186,6 +193,7 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
       !!this.file() &&
       !!this.title().trim() &&
       !!this.artist().trim() &&
+      !this.isPlaceholderArtist(this.artist()) &&
       !!this.source().trim() &&
       !!licenceType &&
       (licenceType !== 'CC_BY' || !!this.credit().trim())
@@ -269,6 +277,7 @@ export class AdminReelMusicComponent implements OnInit, OnDestroy {
     return (
       !!draft.title.trim() &&
       !!draft.artist.trim() &&
+      !this.isPlaceholderArtist(draft.artist) &&
       !!draft.source.trim() &&
       !!draft.licenceType &&
       (draft.licenceType !== 'CC_BY' || !!draft.credit.trim())

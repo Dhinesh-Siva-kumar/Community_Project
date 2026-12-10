@@ -441,10 +441,10 @@
 } @else if (events().length === 0) {
   <div class="ev-empty">
     <div class="ev-empty__icon"><i class="bi {{ pageTab() === 'pending' ? 'bi-hourglass-split' : 'bi-calendar-x' }}"></i></div>
-    <h5 class="ev-empty__title">
+    <h3 class="ev-empty__title">
       @if (pageTab() === 'pending') { No submissions yet }
       @else { {{ searchQuery() || activeFilterCount() > 0 ? 'No matching events' : 'No Events Yet' }} }
-    </h5>
+    </h3>
     <p class="ev-empty__sub">
       @if (pageTab() === 'pending') { Events you create will show up here with their approval status. }
       @else { {{ searchQuery() || activeFilterCount() > 0 ? 'Try a different search term or filter.' : 'Be the first to create a community event!' }} }

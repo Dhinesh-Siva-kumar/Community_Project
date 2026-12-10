@@ -102,7 +102,8 @@ export class MessagesComponent {
   });
 
   onlineNow = computed(() => this.chat.conversations().filter((c) => this.chat.isOnline(c.otherUser.id)));
-  shownSuggestions = computed(() => this.suggestions());
+  /** Collapsed shows the first page only, even after the longer list has been fetched. */
+  shownSuggestions = computed(() => (this.suggestionsExpanded() ? this.suggestions() : this.suggestions().slice(0, SUGGEST_PAGE)));
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((p) => this.conversationId.set(p.get('conversationId')));

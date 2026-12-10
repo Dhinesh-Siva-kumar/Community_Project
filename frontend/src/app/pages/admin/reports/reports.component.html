@@ -47,7 +47,7 @@
     } @else if (rows().length === 0) {
       <div class="ar-empty">
         <div class="ar-empty__icon"><i class="bi bi-flag"></i></div>
-        <h5 class="ar-empty__title">{{ 'admin.reports.empty' | translate }}</h5>
+        <h3 class="ar-empty__title">{{ 'admin.reports.empty' | translate }}</h3>
       </div>
     } @else {
       <div class="ar-table-card" [class.ar-table-card--busy]="loading()">

@@ -160,6 +160,7 @@ export async function register(dto: RegisterDtoType) {
       country_id:   dto.country_id,
       country:      countryName,
       email:        dto.email ?? null,
+      heard_about:  dto.heard_about ?? null,
       role_level:   1,
     })
     .returning('*');

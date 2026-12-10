@@ -183,6 +183,8 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   /** Only meaningful for the editing() flow's PATCH+publish round trip. */
   busyPublishing = computed(() => this.submitting() === 'publish');
   publishDisabled = computed(() => !this.reel() || !!this.submitting() || this.status() === 'FAILED');
+  /** The server refuses a public reel without a category; private reels don't need one. */
+  categoryMissing = computed(() => this.visibility() === 'PUBLIC' && this.categoryId() === null);
 
   private frameTokens: Record<'trim' | 'cover', number> = { trim: 0, cover: 0 };
   private coverRangeKey = '';
@@ -834,7 +836,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
   publishNew(): void {
     this.commitTag();
     this.triedPublish.set(true);
-    if (this.tagError() || !this.rightsConfirmed()) return;
+    if (this.tagError() || this.categoryMissing() || !this.rightsConfirmed()) return;
     const file = this.file();
     if (!file) return;
     this.reelService.startBackgroundUpload(file, {
@@ -943,6 +945,10 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
     this.commitTag();
     const reel = this.reel();
     if (!reel || this.submitting() || this.tagError()) return;
+    if (this.categoryMissing()) {
+      this.triedPublish.set(true);
+      return;
+    }
     this.submitting.set('draft');
     this.reelService.update(reel.id, this.details()).subscribe({
       next: (updated) => {
@@ -963,7 +969,7 @@ export class ReelCreateComponent implements OnInit, OnDestroy {
     this.commitTag();
     this.triedPublish.set(true);
     const reel = this.reel();
-    if (!reel || this.submitting() || this.tagError() || !this.rightsConfirmed()) return;
+    if (!reel || this.submitting() || this.tagError() || this.categoryMissing() || !this.rightsConfirmed()) return;
 
     this.submitting.set('publish');
     this.reelService.update(reel.id, this.details()).subscribe({

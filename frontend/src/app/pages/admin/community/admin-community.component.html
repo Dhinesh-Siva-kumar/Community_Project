@@ -334,13 +334,13 @@
         </svg>
       </div>
       @if (activeFilterCount() > 0) {
-        <h5 class="jb-empty__title">{{ 'admin.community.noMatchingCommunities' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'admin.community.noMatchingCommunities' | translate }}</h3>
         <p class="jb-empty__text">{{ 'admin.community.noCommunitiesMatchCurrentSearch' | translate }}</p>
         <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="clearFilters()">
           <i class="bi bi-arrow-counterclockwise me-1"></i>{{ 'admin.community.clearAllFilters' | translate }}
         </button>
       } @else {
-        <h5 class="jb-empty__title">{{ 'admin.community.noCommunitiesCreatedYet' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'admin.community.noCommunitiesCreatedYet' | translate }}</h3>
         <p class="jb-empty__text">{{ 'admin.community.noCommunitiesExistCreateFirst' | translate }}</p>
         <button class="jb-btn jb-btn--neon jb-btn--sm" (click)="openCreateModal()">
           <i class="bi bi-plus-lg me-1"></i>{{ 'admin.community.createCommunity2' | translate }}
@@ -710,9 +710,9 @@
                 <td class="um-td um-td--actions" (click)="$event.stopPropagation()">
                   <div class="um-actions-row">
                     <a [routerLink]="['/admin/community', community.id]" class="um-iab um-iab--view" data-tip="View"><i class="bi bi-eye"></i></a>
-                    <button class="um-iab um-iab--edit" data-tip="Edit" (click)="openEditModal(community)"><i class="bi bi-pencil"></i></button>
+                    <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit" (click)="openEditModal(community)"><i class="bi bi-pencil"></i></button>
                     @if (!community.is_readonly) {
-                      <button class="um-iab um-iab--delete" data-tip="Delete" (click)="confirmDelete(community)"><i class="bi bi-trash3"></i></button>
+                      <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete" (click)="confirmDelete(community)"><i class="bi bi-trash3"></i></button>
                     }
                   </div>
                 </td>

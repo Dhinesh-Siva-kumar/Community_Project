@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 import { AppError } from '../../middleware/errorHandler';
 import { isAdminRole } from '../../common/roles';
 import { logAudit, listAuditLogs } from '../../services/audit.service';
+import { HeardAbout, heardAboutLabel } from '../../common/dto/heard-about';
 import { deleteUploadedFile } from '../../services/upload-storage.service';
 import { storage, publicRefFromPath, ObjectRef } from '../../services/storage';
 import { validateAddressHierarchy, getDivisionChain } from '../geography/geography.service';
@@ -42,6 +43,7 @@ interface UserRow {
   role_level: number;
   country_id: number | null;
   country: string;
+  heard_about?: string | null;
   state_id: number | null;
   state: string | null;
   city_id: number | null;
@@ -95,6 +97,7 @@ function toClientUser(user: UserRow) {
     roleLevel:            user.role_level,
     countryId:            user.country_id,
     country:              user.country,
+    heardAbout:           user.heard_about ?? null,
     stateId:              user.state_id,
     state:                user.state,
     cityId:               user.city_id,
@@ -259,6 +262,7 @@ export interface GetUsersOptions {
   status?:  'active' | 'blocked' | 'deactivated' | 'trusted';
   joined?:  'today' | '7d' | '30d' | '90d';
   country?: string;
+  heardAbout?: HeardAbout;
   sortBy?:  'name' | 'email' | 'joined' | 'role';
   sortDir?: 'asc' | 'desc';
 }
@@ -271,7 +275,7 @@ const USER_SORT_COLUMNS: Record<NonNullable<GetUsersOptions['sortBy']>, string> 
 };
 
 export async function getUsers(options: GetUsersOptions) {
-  const { page, limit, search, role, status, joined, country, sortBy = 'joined', sortDir = 'desc' } = options;
+  const { page, limit, search, role, status, joined, country, heardAbout, sortBy = 'joined', sortDir = 'desc' } = options;
   const offset = (page - 1) * limit;
 
   function applyFilters(q: ReturnType<typeof db>) {
@@ -290,6 +294,7 @@ export async function getUsers(options: GetUsersOptions) {
     else if (status === 'deactivated') q.where({ is_active: false });
     else if (status === 'trusted') q.where({ is_trusted: true });
     if (country) q.where({ country });
+    if (heardAbout) q.where({ heard_about: heardAbout });
     if (joined) {
       const now = new Date();
       const since = new Date(now);
@@ -303,7 +308,7 @@ export async function getUsers(options: GetUsersOptions) {
 
   const query = db('users').select(
     'id', 'email', 'user_name', 'display_name', 'phone_no', 'avatar',
-    'role', 'role_level', 'country_id', 'country', 'state_id', 'state', 'city_id', 'location', 'pincode',
+    'role', 'role_level', 'country_id', 'country', 'heard_about', 'state_id', 'state', 'city_id', 'location', 'pincode',
     'interests', 'professional_category', 'occupation', 'company', 'website', 'linkedin_url', 'bio', 'is_trusted', 'is_blocked',
     'is_active', 'profile_completion', 'created_at', 'updated_at',
   );
@@ -1074,10 +1079,10 @@ export async function exportUsers(adminId: string, options: Omit<GetUsersOptions
   const rows = data as any[];
   const status = (u: any) => (u.isActive === false ? 'Deactivated' : u.isBlocked ? 'Blocked' : 'Active');
   const csv = toCsv(
-    ['ID', 'Display name', 'Username', 'Email', 'Phone', 'Role', 'Status', 'Trusted', 'Country', 'Profile completion %', 'Joined (UTC)'],
+    ['ID', 'Display name', 'Username', 'Email', 'Phone', 'Role', 'Status', 'Trusted', 'Country', 'Heard about', 'Profile completion %', 'Joined (UTC)'],
     rows.map((u) => [
       u.id, u.displayName, u.userName, u.email ?? '', u.phoneNo ?? '', u.role, status(u),
-      u.isTrusted ? 'Yes' : 'No', u.country ?? '', u.profileCompletion,
+      u.isTrusted ? 'Yes' : 'No', u.country ?? '', heardAboutLabel(u.heardAbout), u.profileCompletion,
       u.createdAt ? new Date(u.createdAt).toISOString() : '',
     ]),
   );

@@ -7,7 +7,7 @@ import fs from 'fs';
 import { env } from './config/env';
 import { apiLimiter } from './middleware/rateLimiter';
 import { errorHandler } from './middleware/errorHandler';
-import { imageServeWithCache } from './middleware/cacheHeaders';
+import { imageServeWithCache, setUploadCacheHeaders } from './middleware/cacheHeaders';
 import { requestContext } from './middleware/requestContext';
 import { storage, UPLOADS_BASE } from './services/storage';
 import { redirectToMedia } from './middleware/mediaRedirect';
@@ -103,7 +103,10 @@ if (storage.name === 'r2') {
       maxAge: '30d',
       index: false,
       dotfiles: 'deny',
-    }),
+      // Cache headers are added per file found, never on a 404.
+      cacheControl: false,
+      setHeaders: setUploadCacheHeaders,
+  }),
   );
 }
 

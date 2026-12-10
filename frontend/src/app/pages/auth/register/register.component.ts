@@ -31,6 +31,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { LanguageToggleComponent } from '../../../shared/components/language-toggle/language-toggle.component';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { Country, UserRegister } from '../../../core/models';
+import { HEARD_ABOUT_OPTIONS } from '../../../shared/constants/heard-about';
 import { environment } from '../../../../environments/environment';
 import { getPhoneRule } from '../../../shared/utils/phone';
 import {
@@ -116,6 +117,8 @@ export class RegisterComponent {
 
   countries: Country[] = [];
   countryOptions: SelectOption[] = [];
+  // Labels are i18n keys; app-searchable-select translates them (same as the admin filters).
+  readonly heardAboutOptions: SelectOption[] = HEARD_ABOUT_OPTIONS.map((o) => ({ value: o.value, label: o.labelKey }));
   step = signal<'form' | 'otp'>('form');
 
   private destroy$  = new Subject<void>();
@@ -284,6 +287,7 @@ export class RegisterComponent {
         userName:        ['', [Validators.required, Validators.minLength(3), Validators.maxLength(20), Validators.pattern(/^[a-zA-Z0-9_஀-௿]+$/)]],
         displayName:     ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50), Validators.pattern(/^[A-Za-z஀-௿][A-Za-z஀-௿ '\-]*$/)]],
         countryID:       [null, Validators.required],
+        heardAbout:      ['', Validators.required],
         mobile:          ['', [Validators.required, Validators.maxLength(15), this.mobileValidator()]],
         password:        ['', [Validators.required, Validators.minLength(8), Validators.maxLength(64), this.strongPasswordValidator()]],
         confirmPassword: ['', [Validators.required, Validators.maxLength(64)]],
@@ -542,6 +546,7 @@ export class RegisterComponent {
       phone_no:     this.getFullPhoneNumber(),
       password:     raw.password,
       country_id:   raw.countryID,
+      heard_about:  raw.heardAbout,
     };
   }
 

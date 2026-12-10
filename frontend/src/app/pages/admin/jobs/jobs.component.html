@@ -660,13 +660,13 @@
         </svg>
       </div>
       @if (activeFilterCount() > 0) {
-        <h5 class="jb-empty__title">{{ 'admin.jobs.noMatchingJobs' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'admin.jobs.noMatchingJobs' | translate }}</h3>
         <p class="jb-empty__text">{{ 'admin.jobs.noJobsMatchCurrentSearch' | translate }}</p>
         <button class="jb-btn jb-btn--ghost jb-btn--sm" (click)="clearAllFilters()">
           <i class="bi bi-arrow-counterclockwise me-1"></i>{{ 'admin.jobs.clearAllFilters' | translate }}
         </button>
       } @else {
-        <h5 class="jb-empty__title">{{ 'admin.jobs.noJobsPostedYet' | translate }}</h5>
+        <h3 class="jb-empty__title">{{ 'admin.jobs.noJobsPostedYet' | translate }}</h3>
         <p class="jb-empty__text">{{ 'admin.jobs.noListingsExistPostFirst' | translate }}</p>
         <button class="jb-btn jb-btn--neon jb-btn--sm" (click)="openAddModal()">
           <i class="bi bi-plus-lg me-1"></i>{{ 'admin.jobs.postJob2' | translate }}
@@ -772,11 +772,11 @@
             <div class="jb-card__actions-row">
               <!-- Admin quick-actions on card (icon only) — same .um-iab style as the Community/Business admin tables -->
               <div class="jb-card__quick-actions" (click)="$event.stopPropagation()">
-                <button class="um-iab um-iab--edit" data-tip="Edit"
+                <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit"
                   (click)="openEditModal(job, $event)" type="button">
                   <i class="bi bi-pencil"></i>
                 </button>
-                <button class="um-iab um-iab--delete" data-tip="Delete"
+                <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete"
                   (click)="openDeleteConfirm(job, $event)" type="button">
                   <i class="bi bi-trash3"></i>
                 </button>
@@ -968,9 +968,9 @@
                 <td class="um-td d-none d-md-table-cell">{{ job.createdAt | date:'mediumDate' }}</td>
                 <td class="um-td um-td--actions">
                   <div class="um-actions-row">
-                    <button class="um-iab um-iab--view" data-tip="View" (click)="openDetail(job)" type="button"><i class="bi bi-eye"></i></button>
-                    <button class="um-iab um-iab--edit" data-tip="Edit" (click)="openEditModal(job, $event)" type="button"><i class="bi bi-pencil"></i></button>
-                    <button class="um-iab um-iab--delete" data-tip="Delete" (click)="openDeleteConfirm(job, $event)" type="button"><i class="bi bi-trash3"></i></button>
+                    <button class="um-iab um-iab--view" data-tip="View" aria-label="View" (click)="openDetail(job)" type="button"><i class="bi bi-eye"></i></button>
+                    <button class="um-iab um-iab--edit" data-tip="Edit" aria-label="Edit" (click)="openEditModal(job, $event)" type="button"><i class="bi bi-pencil"></i></button>
+                    <button class="um-iab um-iab--delete" data-tip="Delete" aria-label="Delete" (click)="openDeleteConfirm(job, $event)" type="button"><i class="bi bi-trash3"></i></button>
                   </div>
                 </td>
               </tr>

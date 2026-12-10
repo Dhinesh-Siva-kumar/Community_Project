@@ -14,7 +14,7 @@ import { isAdminRole } from '../../common/roles';
 import { emitToCommunity, emitToPost, emitToAdmins, emitToCommunityUser } from './community.realtime';
 
 const POST_USER_SELECT = [
-  'u.id as user_id', 'u.user_name', 'u.display_name', 'u.avatar', 'u.is_trusted', 'u.is_blocked',
+  'u.id as user_id', 'u.user_name', 'u.display_name', 'u.avatar', 'u.is_trusted',
 ];
 // Was previously `'c.id as community_id'` — a dead alias that would've
 // collided with `p.community_id` (already present via `p.*`), which is why
@@ -41,7 +41,8 @@ function formatPost(row: Record<string, unknown>, commentCount: number, likeCoun
     updatedAt: row['updated_at'],
     user: {
       id: row['user_id'], userName: row['user_name'], displayName: row['display_name'], avatar: row['avatar'],
-      isTrusted: row['is_trusted'], isBlocked: row['is_blocked'],
+      // No moderation flags here: this card is served to guests too.
+      isTrusted: row['is_trusted'],
     },
     community: { id: row['c_community_id'] ?? row['community_id'], name: row['community_name'], image: row['community_image'] ?? null },
     _count: { comments: commentCount, likes: likeCount },

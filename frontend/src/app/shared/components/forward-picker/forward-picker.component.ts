@@ -84,7 +84,7 @@ export class ForwardPickerComponent implements OnChanges {
         this.sending.set(false);
         const sent = res.results.filter((r) => r.status === 'sent').length;
         const failed = res.results.length - sent;
-        if (failed === 0) this.toast.success('messages.forwardPicker.successAll', { count: sent });
+        if (failed === 0) this.toast.success(sent === 1 ? 'messages.forwardPicker.successOne' : 'messages.forwardPicker.successAll', { count: sent });
         else if (sent === 0) this.toast.error('messages.forwardPicker.failedAll');
         else this.toast.warning('messages.forwardPicker.successSome', { sent, failed });
         this.closed.emit();

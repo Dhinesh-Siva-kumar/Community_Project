@@ -274,6 +274,22 @@
                 <div class="mobile-preview">{{ phonePreview }}</div>
               }
 
+              <!-- How did you hear about Tamilya -->
+              <div class="field-group">
+                <label class="field-label">{{ 'auth.register.heardAboutLabel' | translate }}</label>
+                <app-searchable-select
+                  formControlName="heardAbout"
+                  [options]="heardAboutOptions"
+                  [placeholder]="('auth.register.heardAboutPlaceholder' | translate)"
+                ></app-searchable-select>
+                @if (f1['heardAbout'].touched && f1['heardAbout'].invalid) {
+                  <div class="field-error">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    {{ 'auth.register.errHeardAboutRequired' | translate }}
+                  </div>
+                }
+              </div>
+
               <!-- Password -->
               <div class="field-group">
                 <label class="field-label" for="reg-password">{{ 'auth.register.passwordLabel' | translate }}</label>
