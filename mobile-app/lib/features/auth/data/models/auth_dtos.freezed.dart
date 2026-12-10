@@ -1708,7 +1708,7 @@ as String,
 /// @nodoc
 mixin _$RegisterRequest {
 
-@JsonKey(name: 'user_name') String get userName;@JsonKey(name: 'display_name') String get displayName;@JsonKey(name: 'phone_no') String get phoneNo; String get password;@JsonKey(name: 'country_id') int get countryId; String? get email;
+@JsonKey(name: 'user_name') String get userName;@JsonKey(name: 'display_name') String get displayName;@JsonKey(name: 'phone_no') String get phoneNo; String get password;@JsonKey(name: 'country_id') int get countryId; String? get email;@JsonKey(name: 'heard_about') String? get heardAbout;
 /// Create a copy of RegisterRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1722,20 +1722,20 @@ $RegisterRequestCopyWith<RegisterRequest> get copyWith => _$RegisterRequestCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as RegisterRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegisterRequest&&(identical(other.userName, _this.userName) || other.userName == _this.userName)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.phoneNo, _this.phoneNo) || other.phoneNo == _this.phoneNo)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&(identical(other.email, _this.email) || other.email == _this.email));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegisterRequest&&(identical(other.userName, _this.userName) || other.userName == _this.userName)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.phoneNo, _this.phoneNo) || other.phoneNo == _this.phoneNo)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.heardAbout, _this.heardAbout) || other.heardAbout == _this.heardAbout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as RegisterRequest;
-  return Object.hash(runtimeType,_this.userName,_this.displayName,_this.phoneNo,_this.password,_this.countryId,_this.email);
+  return Object.hash(runtimeType,_this.userName,_this.displayName,_this.phoneNo,_this.password,_this.countryId,_this.email,_this.heardAbout);
 }
 
 @override
 String toString() {
   final _this = this as RegisterRequest;
-  return 'RegisterRequest(userName: ${_this.userName}, displayName: ${_this.displayName}, phoneNo: ${_this.phoneNo}, password: ${_this.password}, countryId: ${_this.countryId}, email: ${_this.email})';
+  return 'RegisterRequest(userName: ${_this.userName}, displayName: ${_this.displayName}, phoneNo: ${_this.phoneNo}, password: ${_this.password}, countryId: ${_this.countryId}, email: ${_this.email}, heardAbout: ${_this.heardAbout})';
 }
 
 
@@ -1746,7 +1746,7 @@ abstract mixin class $RegisterRequestCopyWith<$Res>  {
   factory $RegisterRequestCopyWith(RegisterRequest value, $Res Function(RegisterRequest) _then) = _$RegisterRequestCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'user_name') String userName,@JsonKey(name: 'display_name') String displayName,@JsonKey(name: 'phone_no') String phoneNo, String password,@JsonKey(name: 'country_id') int countryId, String? email
+@JsonKey(name: 'user_name') String userName,@JsonKey(name: 'display_name') String displayName,@JsonKey(name: 'phone_no') String phoneNo, String password,@JsonKey(name: 'country_id') int countryId, String? email,@JsonKey(name: 'heard_about') String? heardAbout
 });
 
 
@@ -1763,7 +1763,7 @@ class _$RegisterRequestCopyWithImpl<$Res>
 
 /// Create a copy of RegisterRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,Object? heardAbout = freezed,}) {
   return _then(RegisterRequest(
 userName: null == userName ? _self.userName : userName // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -1771,6 +1771,7 @@ as String,phoneNo: null == phoneNo ? _self.phoneNo : phoneNo // ignore: cast_nul
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
 as String,countryId: null == countryId ? _self.countryId : countryId // ignore: cast_nullable_to_non_nullable
 as int,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,heardAbout: freezed == heardAbout ? _self.heardAbout : heardAbout // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -1856,10 +1857,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email, @JsonKey(name: 'heard_about')  String? heardAbout)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RegisterRequest() when $default != null:
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   return orElse();
 
 }
@@ -1877,10 +1878,10 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email, @JsonKey(name: 'heard_about')  String? heardAbout)  $default,) {final _that = this;
 switch (_that) {
 case _RegisterRequest():
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1897,10 +1898,10 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'user_name')  String userName, @JsonKey(name: 'display_name')  String displayName, @JsonKey(name: 'phone_no')  String phoneNo,  String password, @JsonKey(name: 'country_id')  int countryId,  String? email, @JsonKey(name: 'heard_about')  String? heardAbout)?  $default,) {final _that = this;
 switch (_that) {
 case _RegisterRequest() when $default != null:
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   return null;
 
 }
@@ -1912,7 +1913,7 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 @JsonSerializable()
 
 class _RegisterRequest implements RegisterRequest {
-  const _RegisterRequest({@JsonKey(name: 'user_name') required this.userName, @JsonKey(name: 'display_name') required this.displayName, @JsonKey(name: 'phone_no') required this.phoneNo, required this.password, @JsonKey(name: 'country_id') required this.countryId, this.email});
+  const _RegisterRequest({@JsonKey(name: 'user_name') required this.userName, @JsonKey(name: 'display_name') required this.displayName, @JsonKey(name: 'phone_no') required this.phoneNo, required this.password, @JsonKey(name: 'country_id') required this.countryId, this.email, @JsonKey(name: 'heard_about') this.heardAbout});
   factory _RegisterRequest.fromJson(Map<String, dynamic> json) => _$RegisterRequestFromJson(json);
 
 @override@JsonKey(name: 'user_name') final  String userName;
@@ -1921,6 +1922,7 @@ class _RegisterRequest implements RegisterRequest {
 @override final  String password;
 @override@JsonKey(name: 'country_id') final  int countryId;
 @override final  String? email;
+@override@JsonKey(name: 'heard_about') final  String? heardAbout;
 
 /// Create a copy of RegisterRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -1935,18 +1937,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegisterRequest&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.phoneNo, phoneNo) || other.phoneNo == phoneNo)&&(identical(other.password, password) || other.password == password)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&(identical(other.email, email) || other.email == email));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegisterRequest&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.phoneNo, phoneNo) || other.phoneNo == phoneNo)&&(identical(other.password, password) || other.password == password)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&(identical(other.email, email) || other.email == email)&&(identical(other.heardAbout, heardAbout) || other.heardAbout == heardAbout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,userName,displayName,phoneNo,password,countryId,email);
+    return Object.hash(runtimeType,userName,displayName,phoneNo,password,countryId,email,heardAbout);
 }
 
 @override
 String toString() {
-    return 'RegisterRequest(userName: $userName, displayName: $displayName, phoneNo: $phoneNo, password: $password, countryId: $countryId, email: $email)';
+    return 'RegisterRequest(userName: $userName, displayName: $displayName, phoneNo: $phoneNo, password: $password, countryId: $countryId, email: $email, heardAbout: $heardAbout)';
 }
 
 
@@ -1957,7 +1959,7 @@ abstract mixin class _$RegisterRequestCopyWith<$Res> implements $RegisterRequest
   factory _$RegisterRequestCopyWith(_RegisterRequest value, $Res Function(_RegisterRequest) _then) = __$RegisterRequestCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'user_name') String userName,@JsonKey(name: 'display_name') String displayName,@JsonKey(name: 'phone_no') String phoneNo, String password,@JsonKey(name: 'country_id') int countryId, String? email
+@JsonKey(name: 'user_name') String userName,@JsonKey(name: 'display_name') String displayName,@JsonKey(name: 'phone_no') String phoneNo, String password,@JsonKey(name: 'country_id') int countryId, String? email,@JsonKey(name: 'heard_about') String? heardAbout
 });
 
 
@@ -1974,7 +1976,7 @@ class __$RegisterRequestCopyWithImpl<$Res>
 
 /// Create a copy of RegisterRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,Object? heardAbout = freezed,}) {
   return _then(_RegisterRequest(
 userName: null == userName ? _self.userName : userName // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -1982,6 +1984,7 @@ as String,phoneNo: null == phoneNo ? _self.phoneNo : phoneNo // ignore: cast_nul
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
 as String,countryId: null == countryId ? _self.countryId : countryId // ignore: cast_nullable_to_non_nullable
 as int,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,heardAbout: freezed == heardAbout ? _self.heardAbout : heardAbout // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

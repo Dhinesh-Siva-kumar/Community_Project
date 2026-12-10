@@ -17,6 +17,12 @@ class FeedRepositoryImpl implements FeedRepository {
   }
 
   @override
+  Future<List<Post>> getMemberPosts(String userId, {bool mediaOnly = false, int page = 1, int limit = 18}) async {
+    final dtos = await _remote.memberPosts(userId, mediaOnly: mediaOnly, page: page, limit: limit);
+    return dtos.map((d) => d.toEntity()).toList();
+  }
+
+  @override
   Future<Post> getPost(String postId) async => (await _remote.post(postId)).toEntity();
 
   @override

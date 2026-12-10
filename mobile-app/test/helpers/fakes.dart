@@ -111,6 +111,10 @@ class FakeFeedRepository implements FeedRepository {
   Future<List<Post>> getJoinedFeed({int limit = 20}) async => posts;
 
   @override
+  Future<List<Post>> getMemberPosts(String userId, {bool mediaOnly = false, int page = 1, int limit = 18}) async =>
+      [for (final p in posts) if (p.author.id == userId) p];
+
+  @override
   Future<Post> getPost(String postId) async => posts.firstWhere((p) => p.id == postId);
 
   @override
@@ -643,6 +647,8 @@ class FakeListingsRepository implements ListingsRepository {
 }
 
 class FakeProfileRepository implements ProfileRepository {
+  ({String current, String next})? lastPasswordChange;
+
   FakeProfileRepository(AppUser user)
       : profile = UserProfile(
           id: user.id,
@@ -658,6 +664,11 @@ class FakeProfileRepository implements ProfileRepository {
 
   UserProfile profile;
   bool? chatAllowedSet;
+  @override
+  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    lastPasswordChange = (current: currentPassword, next: newPassword);
+  }
+
   @override
   Future<void> setChatAllowed(bool value) async => chatAllowedSet = value;
   bool? showPresenceSet;

@@ -23,21 +23,30 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<UserProfile> updateProfile(ProfileUpdate update, {PickedImage? avatar}) =>
       guardApi(() async {
-        final fields = update.toFields();
-        final Object data = avatar == null
-            ? fields
-            : (FormData()
-              ..fields.addAll(fields.entries)
-              ..files.add(MapEntry(
-                'avatar',
-                MultipartFile.fromBytes(
-                  avatar.bytes,
-                  filename: avatar.name,
-                  contentType: DioMediaType('image', avatar.subtype),
-                ),
-              )));
-        final res = await _dio.put<Object?>('/users/profile', data: data);
+        // A photo goes up as multipart on its own: list fields (interests) don't survive
+        // multipart parsing, so every other field is sent as JSON afterwards.
+        if (avatar != null) {
+          final form = FormData()
+            ..files.add(MapEntry(
+              'avatar',
+              MultipartFile.fromBytes(
+                avatar.bytes,
+                filename: avatar.name,
+                contentType: DioMediaType('image', avatar.subtype),
+              ),
+            ));
+          final res = await _dio.put<Object?>('/users/profile', data: form);
+          final fields = update.toFields();
+          if (fields.isEmpty) return parseProfile(jsonObject(res.data));
+        }
+        final res = await _dio.put<Object?>('/users/profile', data: update.toFields());
         return parseProfile(jsonObject(res.data));
+      });
+
+  @override
+  Future<void> changePassword({required String currentPassword, required String newPassword}) =>
+      guardApi(() async {
+        await _dio.put<Object?>('/users/password', data: {'currentPassword': currentPassword, 'newPassword': newPassword});
       });
 
   @override
@@ -138,6 +147,15 @@ UserProfile parseProfile(Map<String, dynamic> j) {
     company: _s(j['company']),
     website: _s(j['website']),
     linkedinUrl: _s(j['linkedinUrl']),
+    stateId: (j['stateId'] as num?)?.toInt(),
+    cityId: (j['cityId'] as num?)?.toInt(),
+    city: _s(j['city']),
+    interests: [for (final i in (j['interests'] as List<dynamic>?) ?? const []) if (i is String && i.isNotEmpty) i],
+    professionalCategory: _s(j['professionalCategory']),
+    occupationType: _s(j['occupationType']),
+    institution: _s(j['institution']),
+    course: _s(j['course']),
+    graduationYear: (j['graduationYear'] as num?)?.toInt(),
     isTrusted: j['isTrusted'] == true,
     chatAllowed: j['chatAllowed'] != false,
     showPresence: j['showPresence'] != false,

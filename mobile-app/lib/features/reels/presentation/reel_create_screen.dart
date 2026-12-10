@@ -71,7 +71,6 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
 
   // Source + preview
   ReelSource? _source;
-  XFile? _picked;
   VideoPlayerController? _video;
   Duration _duration = Duration.zero;
   bool _loadingVideo = false;
@@ -242,7 +241,6 @@ class _ReelCreateScreenState extends ConsumerState<ReelCreateScreen> {
     unawaited(video.setLooping(false));
     video.addListener(_onVideoTick);
     setState(() {
-      _picked = file;
       _source = source;
       _video = video;
       _duration = duration;

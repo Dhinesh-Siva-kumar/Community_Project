@@ -455,7 +455,7 @@ Future<void> showReelReport(BuildContext context, WidgetRef ref, Reel reel) asyn
       title: tr('Tell us more'),
       confirmLabel: tr('Send report'),
       // The server requires a description for "Other".
-      required: reason == ReelReportReason.other,
+      mustProvide: reason == ReelReportReason.other,
     );
     if (details == null || !context.mounted) return;
   }

@@ -832,7 +832,7 @@ as String?,
 /// @nodoc
 mixin _$RegistrationData {
 
- String get userName; String get displayName; String get phoneNo; String get password; int get countryId; String? get email;
+ String get userName; String get displayName; String get phoneNo; String get password; int get countryId; String? get email; String? get heardAbout;
 /// Create a copy of RegistrationData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -844,20 +844,20 @@ $RegistrationDataCopyWith<RegistrationData> get copyWith => _$RegistrationDataCo
 @override
 bool operator ==(Object other) {
   final _this = this as RegistrationData;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegistrationData&&(identical(other.userName, _this.userName) || other.userName == _this.userName)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.phoneNo, _this.phoneNo) || other.phoneNo == _this.phoneNo)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&(identical(other.email, _this.email) || other.email == _this.email));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegistrationData&&(identical(other.userName, _this.userName) || other.userName == _this.userName)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.phoneNo, _this.phoneNo) || other.phoneNo == _this.phoneNo)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.countryId, _this.countryId) || other.countryId == _this.countryId)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.heardAbout, _this.heardAbout) || other.heardAbout == _this.heardAbout));
 }
 
 
 @override
 int get hashCode {
   final _this = this as RegistrationData;
-  return Object.hash(runtimeType,_this.userName,_this.displayName,_this.phoneNo,_this.password,_this.countryId,_this.email);
+  return Object.hash(runtimeType,_this.userName,_this.displayName,_this.phoneNo,_this.password,_this.countryId,_this.email,_this.heardAbout);
 }
 
 @override
 String toString() {
   final _this = this as RegistrationData;
-  return 'RegistrationData(userName: ${_this.userName}, displayName: ${_this.displayName}, phoneNo: ${_this.phoneNo}, password: ${_this.password}, countryId: ${_this.countryId}, email: ${_this.email})';
+  return 'RegistrationData(userName: ${_this.userName}, displayName: ${_this.displayName}, phoneNo: ${_this.phoneNo}, password: ${_this.password}, countryId: ${_this.countryId}, email: ${_this.email}, heardAbout: ${_this.heardAbout})';
 }
 
 
@@ -868,7 +868,7 @@ abstract mixin class $RegistrationDataCopyWith<$Res>  {
   factory $RegistrationDataCopyWith(RegistrationData value, $Res Function(RegistrationData) _then) = _$RegistrationDataCopyWithImpl;
 @useResult
 $Res call({
- String userName, String displayName, String phoneNo, String password, int countryId, String? email
+ String userName, String displayName, String phoneNo, String password, int countryId, String? email, String? heardAbout
 });
 
 
@@ -885,7 +885,7 @@ class _$RegistrationDataCopyWithImpl<$Res>
 
 /// Create a copy of RegistrationData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,Object? heardAbout = freezed,}) {
   return _then(RegistrationData(
 userName: null == userName ? _self.userName : userName // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -893,6 +893,7 @@ as String,phoneNo: null == phoneNo ? _self.phoneNo : phoneNo // ignore: cast_nul
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
 as String,countryId: null == countryId ? _self.countryId : countryId // ignore: cast_nullable_to_non_nullable
 as int,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,heardAbout: freezed == heardAbout ? _self.heardAbout : heardAbout // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -978,10 +979,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email,  String? heardAbout)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RegistrationData() when $default != null:
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   return orElse();
 
 }
@@ -999,10 +1000,10 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email,  String? heardAbout)  $default,) {final _that = this;
 switch (_that) {
 case _RegistrationData():
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1019,10 +1020,10 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userName,  String displayName,  String phoneNo,  String password,  int countryId,  String? email,  String? heardAbout)?  $default,) {final _that = this;
 switch (_that) {
 case _RegistrationData() when $default != null:
-return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email);case _:
+return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_that.countryId,_that.email,_that.heardAbout);case _:
   return null;
 
 }
@@ -1034,7 +1035,7 @@ return $default(_that.userName,_that.displayName,_that.phoneNo,_that.password,_t
 
 
 class _RegistrationData implements RegistrationData {
-  const _RegistrationData({required this.userName, required this.displayName, required this.phoneNo, required this.password, required this.countryId, this.email});
+  const _RegistrationData({required this.userName, required this.displayName, required this.phoneNo, required this.password, required this.countryId, this.email, this.heardAbout});
   
 
 @override final  String userName;
@@ -1043,6 +1044,7 @@ class _RegistrationData implements RegistrationData {
 @override final  String password;
 @override final  int countryId;
 @override final  String? email;
+@override final  String? heardAbout;
 
 /// Create a copy of RegistrationData
 /// with the given fields replaced by the non-null parameter values.
@@ -1054,18 +1056,18 @@ _$RegistrationDataCopyWith<_RegistrationData> get copyWith => __$RegistrationDat
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegistrationData&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.phoneNo, phoneNo) || other.phoneNo == phoneNo)&&(identical(other.password, password) || other.password == password)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&(identical(other.email, email) || other.email == email));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegistrationData&&(identical(other.userName, userName) || other.userName == userName)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.phoneNo, phoneNo) || other.phoneNo == phoneNo)&&(identical(other.password, password) || other.password == password)&&(identical(other.countryId, countryId) || other.countryId == countryId)&&(identical(other.email, email) || other.email == email)&&(identical(other.heardAbout, heardAbout) || other.heardAbout == heardAbout));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,userName,displayName,phoneNo,password,countryId,email);
+    return Object.hash(runtimeType,userName,displayName,phoneNo,password,countryId,email,heardAbout);
 }
 
 @override
 String toString() {
-    return 'RegistrationData(userName: $userName, displayName: $displayName, phoneNo: $phoneNo, password: $password, countryId: $countryId, email: $email)';
+    return 'RegistrationData(userName: $userName, displayName: $displayName, phoneNo: $phoneNo, password: $password, countryId: $countryId, email: $email, heardAbout: $heardAbout)';
 }
 
 
@@ -1076,7 +1078,7 @@ abstract mixin class _$RegistrationDataCopyWith<$Res> implements $RegistrationDa
   factory _$RegistrationDataCopyWith(_RegistrationData value, $Res Function(_RegistrationData) _then) = __$RegistrationDataCopyWithImpl;
 @override @useResult
 $Res call({
- String userName, String displayName, String phoneNo, String password, int countryId, String? email
+ String userName, String displayName, String phoneNo, String password, int countryId, String? email, String? heardAbout
 });
 
 
@@ -1093,7 +1095,7 @@ class __$RegistrationDataCopyWithImpl<$Res>
 
 /// Create a copy of RegistrationData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? userName = null,Object? displayName = null,Object? phoneNo = null,Object? password = null,Object? countryId = null,Object? email = freezed,Object? heardAbout = freezed,}) {
   return _then(_RegistrationData(
 userName: null == userName ? _self.userName : userName // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -1101,6 +1103,7 @@ as String,phoneNo: null == phoneNo ? _self.phoneNo : phoneNo // ignore: cast_nul
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
 as String,countryId: null == countryId ? _self.countryId : countryId // ignore: cast_nullable_to_non_nullable
 as int,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,heardAbout: freezed == heardAbout ? _self.heardAbout : heardAbout // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

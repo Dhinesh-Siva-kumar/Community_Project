@@ -139,7 +139,7 @@ Future<({Reel reel, bool removed})?> runReelAction(
           _ => 'It is deleted for everyone. This cannot be undone from the app.',
         }),
         confirmLabel: reelActionLabel(action),
-        required: reasonRequired,
+        mustProvide: reasonRequired,
         minLength: 3,
         destructive: action != 'hide',
       );

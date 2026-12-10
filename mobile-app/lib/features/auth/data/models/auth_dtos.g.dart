@@ -103,6 +103,7 @@ _RegisterRequest _$RegisterRequestFromJson(Map<String, dynamic> json) =>
       password: json['password'] as String,
       countryId: (json['country_id'] as num).toInt(),
       email: json['email'] as String?,
+      heardAbout: json['heard_about'] as String?,
     );
 
 Map<String, dynamic> _$RegisterRequestToJson(_RegisterRequest instance) =>
@@ -113,6 +114,7 @@ Map<String, dynamic> _$RegisterRequestToJson(_RegisterRequest instance) =>
       'password': instance.password,
       'country_id': instance.countryId,
       'email': ?instance.email,
+      'heard_about': ?instance.heardAbout,
     };
 
 _ResetPasswordRequest _$ResetPasswordRequestFromJson(

@@ -7,6 +7,13 @@ void main() {
   const user = AppUser(id: 'u1', userName: 'jo', displayName: 'Jo', role: 'USER');
   const admin = AppUser(id: 'a1', userName: 'boss', displayName: 'Boss', role: 'ADMIN');
 
+  test('the audit log is for Super Admins only', () {
+    const superAdmin = AppUser(id: 's1', userName: 'root', displayName: 'Root', role: 'SUPER_ADMIN');
+    expect(AppRoutes.redirect(const Authenticated(admin), AppRoutes.adminAuditLog), AppRoutes.adminDashboard);
+    expect(AppRoutes.redirect(const Authenticated(superAdmin), AppRoutes.adminAuditLog), isNull);
+    expect(AppRoutes.redirect(const Authenticated(admin), AppRoutes.adminUsers), isNull);
+  });
+
   test('unknown session always shows the splash', () {
     expect(AppRoutes.redirect(const AuthUnknown(), AppRoutes.home), AppRoutes.splash);
     expect(AppRoutes.redirect(const AuthUnknown(), AppRoutes.splash), isNull);
@@ -67,7 +74,7 @@ void main() {
 
     test('can open admin pages and notifications', () {
       expect(AppRoutes.redirect(auth, AppRoutes.adminDashboard), isNull);
-      expect(AppRoutes.redirect(auth, AppRoutes.adminAuditLog), isNull);
+      expect(AppRoutes.redirect(auth, AppRoutes.adminUsers), isNull);
       expect(AppRoutes.redirect(auth, AppRoutes.notifications), isNull);
       // Admins chat from their own copy of the inbox, so it needs no special
       // case in the redirect — being an /admin/** path is enough.

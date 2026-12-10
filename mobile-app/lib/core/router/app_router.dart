@@ -41,6 +41,7 @@ import '../../features/listings/presentation/listings_screen.dart';
 import '../../features/members/presentation/member_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/account_safety.dart';
+import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/profile_screens.dart';
 import '../../features/reels/presentation/admin/admin_reels_screen.dart';
 import '../../features/reels/presentation/reel_create_screen.dart';
@@ -195,6 +196,8 @@ abstract final class AppRoutes {
           final memberMatch = RegExp(r'^/members/([^/?]+)').firstMatch(location);
           if (memberMatch != null) return adminUserDetail(memberMatch.group(1)!);
         }
+        // The full audit log is Super Admin only (web `roleGuard`).
+        if (user.isAdmin && !user.isSuperAdmin && location.split('?').first == adminAuditLog) return landing;
         // Admins stay in the console; users never see it (web admin/noAdmin guards).
         return user.isAdmin == isAdminPath(location) ? null : landing;
     }
@@ -440,6 +443,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: 'reels', builder: (_, _) => const MyReelsScreen()),
             GoRoute(path: 'notifications', builder: (_, _) => const NotificationSettingsScreen()),
             GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
+            GoRoute(path: 'password', builder: (_, _) => const ChangePasswordScreen()),
           ],
         ),
       for (final kind in ListingKind.values) ...[

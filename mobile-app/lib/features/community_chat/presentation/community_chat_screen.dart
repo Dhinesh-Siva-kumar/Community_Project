@@ -740,7 +740,7 @@ class _CommunityChatScreenState extends ConsumerState<CommunityChatScreen> with 
     String? details;
     if (reason == ReelReportReason.other) {
       // The server requires a description for "Other".
-      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'), required: true);
+      details = await showReasonDialog(context, title: tr('Tell us more'), confirmLabel: tr('Send report'), mustProvide: true);
       if (details == null || !mounted) return;
     }
     try {

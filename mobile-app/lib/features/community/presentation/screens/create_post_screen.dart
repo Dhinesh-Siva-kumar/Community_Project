@@ -12,6 +12,7 @@ import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/form_scaffold.dart';
 import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/widgets/network_image_box.dart';
+import '../../../../core/writing/writing.dart';
 import '../../../feed/domain/entities/post.dart';
 import '../../../feed/presentation/widgets/post_card.dart';
 import '../../data/repositories/community_repository_impl.dart';
@@ -49,6 +50,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   bool _submitting = false;
   String? _error;
 
+  // "Fix grammar": replaces the draft with a corrected version and offers Undo (same as web).
+  bool _fixingGrammar = false;
+  String? _grammarUndo;
+  String? _grammarMessage;
+  bool _grammarIsError = false;
+
   bool get _editing => widget.existing != null;
   int get _imageCount => _keptImages.length + _images.length;
   bool get _hasVideo => _video != null || _keptVideo != null;
@@ -57,6 +64,45 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   void dispose() {
     _content.dispose();
     super.dispose();
+  }
+
+  Future<void> _fixGrammar() async {
+    final text = _content.text.trim();
+    if (text.isEmpty || _fixingGrammar) return;
+    setState(() {
+      _fixingGrammar = true;
+      _grammarMessage = null;
+    });
+    try {
+      final result = await ref.read(writingRepositoryProvider).fixGrammar(text);
+      if (!mounted) return;
+      setState(() {
+        _fixingGrammar = false;
+        if (result.changed) {
+          _grammarUndo = _content.text;
+          _content.text = result.corrected;
+        } else {
+          _grammarMessage = tr('No changes needed.');
+          _grammarIsError = false;
+        }
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fixingGrammar = false;
+        _grammarMessage = e.message;
+        _grammarIsError = true;
+      });
+    }
+  }
+
+  void _undoGrammar() {
+    final previous = _grammarUndo;
+    if (previous == null) return;
+    setState(() {
+      _content.text = previous;
+      _grammarUndo = null;
+    });
   }
 
   Future<void> _pick({required bool camera}) async {
@@ -202,16 +248,55 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 maxLength: CreatePostScreen.maxLength,
                 validator: _validate,
                 textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) {
+                  if (_grammarUndo != null || _grammarMessage != null) {
+                    setState(() {
+                      _grammarUndo = null;
+                      _grammarMessage = null;
+                    });
+                  }
+                },
                 decoration: InputDecoration(
                   hintText: tr('Share news, ask for help, or start a conversation…'),
                   alignLabelWithHint: true,
-                  suffixIcon: IconButton(
-                    tooltip: tr('Emoji'),
-                    onPressed: _submitting ? null : () => showEmojiSheet(context, _content, maxLength: CreatePostScreen.maxLength),
-                    icon: const Icon(Icons.emoji_emotions_outlined),
-                  ),
+                  suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                    // Rebuilds as the draft changes, so the button enables once there is text.
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _content,
+                      builder: (_, value, _) => IconButton(
+                        tooltip: tr('Fix grammar'),
+                        onPressed: (_submitting || _fixingGrammar || value.text.trim().isEmpty) ? null : _fixGrammar,
+                        icon: _fixingGrammar
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.auto_fix_high_outlined),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr('Emoji'),
+                      onPressed: _submitting ? null : () => showEmojiSheet(context, _content, maxLength: CreatePostScreen.maxLength),
+                      icon: const Icon(Icons.emoji_emotions_outlined),
+                    ),
+                  ]),
                 ),
               ),
+              if (_grammarUndo != null || _grammarMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(children: [
+                    if (_grammarUndo != null) ...[
+                      Text(tr('Grammar fixed.'), style: Theme.of(context).textTheme.bodySmall),
+                      TextButton(onPressed: _undoGrammar, child: Text(tr('Undo'))),
+                    ] else
+                      Expanded(
+                        child: Text(
+                          _grammarMessage!,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: _grammarIsError ? Theme.of(context).colorScheme.error : null,
+                              ),
+                        ),
+                      ),
+                  ]),
+                ),
             ],
           ),
         ),

@@ -123,6 +123,7 @@ abstract class RegisterRequest with _$RegisterRequest {
     required String password,
     @JsonKey(name: 'country_id') required int countryId,
     String? email,
+    @JsonKey(name: 'heard_about') String? heardAbout,
   }) = _RegisterRequest;
 
   factory RegisterRequest.fromJson(Map<String, dynamic> json) =>
@@ -135,6 +136,7 @@ abstract class RegisterRequest with _$RegisterRequest {
         password: d.password,
         countryId: d.countryId,
         email: (d.email?.isEmpty ?? true) ? null : d.email,
+        heardAbout: (d.heardAbout?.isEmpty ?? true) ? null : d.heardAbout,
       );
 }
 

@@ -333,6 +333,7 @@ class ReelSearchController extends ReelListController {
         query: query.text,
         hashtag: query.hashtag,
         categoryId: query.categoryId,
+        userId: query.userId,
         cursor: cursor,
       );
 }

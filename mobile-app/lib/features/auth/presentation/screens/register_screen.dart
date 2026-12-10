@@ -17,6 +17,7 @@ import '../../../../core/widgets/password_field.dart';
 import '../../data/google_auth_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/auth_entities.dart';
+import '../../domain/entities/heard_about.dart';
 import '../controllers/auth_controller.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_widgets.dart';
@@ -58,6 +59,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   _Step _step = _Step.country;
   Country? _country;
+  String? _heardAbout;
   bool _submitting = false;
   bool _acceptedTerms = false;
   ServerErrors _errors = ServerErrors.none;
@@ -192,6 +194,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               phoneNo: phone,
               password: _password.text,
               countryId: _country!.id,
+              heardAbout: _heardAbout,
             ),
           );
       messenger.showSnackBar(SnackBar(content: Text(tr('Welcome to Tamilya! Your account is ready.'))));
@@ -403,6 +406,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               validator: (v) => Validators.confirmPassword(v, _password.text),
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submitDetails(),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _heardAbout,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: tr('How did you hear about Tamilya?'),
+                prefixIcon: const Icon(Icons.campaign_outlined),
+              ),
+              hint: Text(tr('Select an option')),
+              items: [
+                for (final o in heardAboutOptions) DropdownMenuItem(value: o.code, child: Text(tr(o.label))),
+              ],
+              onChanged: enabled ? (v) => setState(() => _heardAbout = v) : null,
+              validator: (v) => v == null ? tr('Please tell us how you heard about Tamilya.') : null,
             ),
             const SizedBox(height: 12),
             TermsConsentField(

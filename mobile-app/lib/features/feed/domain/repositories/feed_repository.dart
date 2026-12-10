@@ -5,6 +5,9 @@ import '../entities/post.dart';
 abstract interface class FeedRepository {
   Future<List<Post>> getJoinedFeed({int limit = 20});
 
+  /// One member's approved posts, newest first (public profile Posts/Media tabs).
+  Future<List<Post>> getMemberPosts(String userId, {bool mediaOnly = false, int page = 1, int limit = 18});
+
   /// One post (approved, or any status when it's the caller's own).
   Future<Post> getPost(String postId);
 

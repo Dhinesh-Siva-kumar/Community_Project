@@ -54,12 +54,13 @@ class ReelsRepository {
       });
 
   /// Keyword (caption / member) or `#hashtag` search, optionally in a category.
-  Future<ReelSlice<Reel>> search({String? query, String? hashtag, int? categoryId, String? cursor}) =>
+  Future<ReelSlice<Reel>> search({String? query, String? hashtag, int? categoryId, String? userId, String? cursor}) =>
       guardApi(() async {
         final res = await _dio.get<Object?>('/reels/search', queryParameters: {
           if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
           'hashtag': ?hashtag,
           'categoryId': ?categoryId,
+          'userId': ?userId,
           'cursor': ?cursor,
         });
         return _cursorPage(res.data);

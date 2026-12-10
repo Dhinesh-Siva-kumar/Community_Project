@@ -71,7 +71,7 @@ Future<bool> runStudentAction(BuildContext context, WidgetRef ref, AdminStudent 
           title: tr(mentor ? 'Revoke mentor status' : 'Revoke verification'),
           message: tr('The student is notified with your reason.'),
           confirmLabel: tr('Revoke'),
-          required: true,
+          mustProvide: true,
           destructive: true,
         );
         if (reason == null) return false;

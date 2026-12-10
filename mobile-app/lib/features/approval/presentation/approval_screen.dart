@@ -100,7 +100,7 @@ Future<void> _review(
         message: rejectWarning,
         confirmLabel: tr('Reject'),
         destructive: true,
-        required: rejectReasonRequired,
+        mustProvide: rejectReasonRequired,
       );
       if (reason == null) return;
     case ReviewAction.requestInfo:
@@ -109,7 +109,7 @@ Future<void> _review(
         title: tr('Request more information'),
         message: tr('Tell the author what to change. They can edit and resubmit.'),
         confirmLabel: tr('Send'),
-        required: true,
+        mustProvide: true,
       );
       if (reason == null) return;
   }
@@ -483,7 +483,7 @@ class _StudentQueue extends ConsumerWidget {
         title: mentors ? 'Reject mentor application' : 'Request more information',
         message: mentors ? 'The student is notified with your reason.' : 'Tell the student what to fix.',
         confirmLabel: mentors ? 'Reject' : 'Send',
-        required: true,
+        mustProvide: true,
         destructive: mentors,
       );
       if (reason == null) return;

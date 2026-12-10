@@ -17,6 +17,7 @@ import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../../admin_dashboard/presentation/audit_format.dart';
+import '../../auth/domain/entities/heard_about.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../data/admin_tools_repository.dart';
 import 'admin_broadcast_screen.dart';
@@ -205,6 +206,7 @@ class UserFilterSheet extends ConsumerWidget {
           ]),
           section('Role', 'role', const [('USER', 'Members'), ('ADMIN', 'Admins'), ('SUPER_ADMIN', 'Super admins')]),
           section('Joined', 'joined', const [('today', 'Today'), ('7d', 'Last 7 days'), ('30d', 'Last 30 days'), ('90d', 'Last 90 days')]),
+          section('Heard about', 'heardAbout', [for (final o in heardAboutOptions) (o.code, o.label)]),
           section('Sort by', 'sortBy', const [('joined', 'Newest'), ('name', 'Name'), ('email', 'Email'), ('role', 'Role')], fallback: 'joined'),
           FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Show results'))),
         ]),
@@ -291,6 +293,7 @@ class _DetailBody extends ConsumerWidget {
       (Icons.place_outlined, 'Location', [?d.location, ?d.state, ?u.country].join(', ')),
       (Icons.work_outline, 'Occupation', [?d.occupation, ?d.company].join(' · ')),
       (Icons.link, 'Website', d.website),
+      (Icons.campaign_outlined, 'Heard about', d.heardAbout == null ? tr('Not provided') : tr(heardAboutLabel(d.heardAbout))),
       (Icons.calendar_today_outlined, 'Joined', u.createdAt == null ? null : date.format(u.createdAt!.toLocal())),
       (Icons.schedule, 'Last active', d.lastActiveAt == null ? null : timeAgo(d.lastActiveAt!)),
     ];

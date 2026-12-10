@@ -18,8 +18,18 @@ queues (posts, communities, businesses, jobs, events, students, mentors);
 create / edit / delete your own communities, posts (photos or video), jobs,
 businesses and events; Student Connect registration, mentor application and
 settings, in-app chat (when the server's chat model is on) and the admin
-Students tools; English / தமிழ் switch; app icon. Still web-only: PDF
-verification documents (photos work) and admin creation of users / master data.
+Students tools; English / தமிழ் switch; app icon.
+
+**Web parity pass (Dec 2026):** the register form asks "How did you hear about
+Tamilya?" (`heard_about`, shown to admins in user detail + filter); the member
+profile (`/members/:id`) has the web's tabs — Photos, Reels, Posts, Activity,
+Communities, About — plus Businesses / Jobs / Events / Saved on your own
+profile; Edit profile covers category, interests, student/professional status,
+state/city and postal code; "Fix grammar" in the post composer; student
+verification documents accept a PDF or a photo (10 MB); `/admin/audit-log` is
+Super Admin only. Still web-only: viewing a PDF verification document in the
+admin app (images open in-app), QR codes in share dialogs and the public
+landing / discover pages.
 
 | | |
 |---|---|
@@ -316,8 +326,8 @@ changes (not on profile edits).
 
 | Role | Bottom tabs | "More" sheet |
 |---|---|---|
-| User | **Home**, **Community**, **Reels**, **Business** | Jobs, Events, My posts, Student Connect, Profile, Logout |
-| Admin | **Dashboard**, **Community**, **Approval** (badge = pending total), **Users** | Business, Jobs, Events, Students *(coming soon)*, Analytics, Audit Log, Profile, Logout |
+| User | **Home**, **Community**, **Reels**, **Business** | Messages (when chat is on), Jobs, Events, My posts, Student Connect, Profile, Logout |
+| Admin | **Dashboard**, **Community**, **Approval** (badge = pending total), **Users** | Reels, Reports, Messages, Business, Jobs, Events, Students, Analytics, Audit Log (Super Admin only), Profile, Logout |
 
 | Screen | API (under `/api`) |
 |---|---|

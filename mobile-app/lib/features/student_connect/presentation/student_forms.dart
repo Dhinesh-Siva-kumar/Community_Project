@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,7 +46,7 @@ class _StudentProfileFormScreenState extends ConsumerState<StudentProfileFormScr
   late String _graduateStatus;
   String? _studyLevel;
   PickedImage? _photo;
-  PickedImage? _document;
+  ({String name, Uint8List bytes, String mime})? _document;
   String? _documentName;
   bool _saving = false;
   String? _error;
@@ -91,11 +94,55 @@ class _StudentProfileFormScreenState extends ConsumerState<StudentProfileFormScr
 
   String _v(String k) => _t[k]!.text.trim();
 
-  Future<void> _pickPhoto({bool document = false}) async {
+  Future<void> _pickPhoto() async {
     final f = await ref.read(imagePickerProvider).pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
     if (f == null) return;
     final img = PickedImage(name: f.name, bytes: await f.readAsBytes());
-    if (mounted) setState(() => document ? _document = img : _photo = img);
+    if (mounted) setState(() => _photo = img);
+  }
+
+  static const _documentMimes = {
+    'pdf': 'application/pdf',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+  };
+  static const _documentMaxBytes = 10 * 1024 * 1024;
+
+  /// Student ID / enrolment letter: a PDF or a photo, up to 10 MB (the server's limit).
+  Future<void> _pickDocument() async {
+    final PlatformFile? f;
+    try {
+      f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _documentMimes.keys.toList());
+    } catch (_) {
+      if (mounted) setState(() => _error = tr("Couldn't open the file picker."));
+      return;
+    }
+    if (f == null || !mounted) return;
+    final ext = f.name.contains('.') ? f.name.split('.').last.toLowerCase() : '';
+    final mime = _documentMimes[ext];
+    if (mime == null) {
+      setState(() => _error = tr('Upload a PDF, JPG, PNG or WebP file.'));
+      return;
+    }
+    final Uint8List bytes;
+    try {
+      bytes = await f.readAsBytes();
+    } catch (_) {
+      if (mounted) setState(() => _error = tr("Couldn't read that file."));
+      return;
+    }
+    if (!mounted) return;
+    if (bytes.length > _documentMaxBytes) {
+      setState(() => _error = tr('That file is too large (10 MB max).'));
+      return;
+    }
+    final name = f.name;
+    setState(() {
+      _error = null;
+      _document = (name: name, bytes: bytes, mime: mime);
+    });
   }
 
   Future<void> _pickRef(String title, Future<List<RefItem>> Function() load, void Function(RefItem) apply) async {
@@ -134,7 +181,7 @@ class _StudentProfileFormScreenState extends ConsumerState<StudentProfileFormScr
       }
       String? document;
       if (_document != null) {
-        document = await repo.uploadDocument(_document!.name, _document!.bytes, 'image/${_document!.subtype}');
+        document = await repo.uploadDocument(_document!.name, _document!.bytes, _document!.mime);
       }
       String? opt(String k) => _v(k).isEmpty ? null : _v(k);
       final body = <String, Object?>{
@@ -274,15 +321,14 @@ class _StudentProfileFormScreenState extends ConsumerState<StudentProfileFormScr
               if (!prospective) ...[
                 const FormSectionTitle('Verification'),
                 Text(
-                  tr('Upload a photo of your student ID or enrolment letter so an admin can verify you. '
-                  '(PDFs can be uploaded on the web.)'),
+                  tr('Upload your student ID or enrolment letter (PDF or photo) so an admin can verify you.'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () => _pickPhoto(document: true),
+                  onPressed: _pickDocument,
                   icon: const Icon(Icons.badge_outlined),
-                  label: Text(_document?.name ?? _documentName ?? 'Choose document photo'),
+                  label: Text(_document?.name ?? _documentName ?? tr('Choose document')),
                 ),
               ],
             ],

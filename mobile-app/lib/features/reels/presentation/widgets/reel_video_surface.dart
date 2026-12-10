@@ -44,8 +44,8 @@ class ReelVideoSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = video;
     final ready = v != null && v.value.isInitialized;
-    final w = width ?? (ready ? v!.value.size.width.round() : null);
-    final h = height ?? (ready ? v!.value.size.height.round() : null);
+    final w = width ?? (ready ? v.value.size.width.round() : null);
+    final h = height ?? (ready ? v.value.size.height.round() : null);
     final contain = reelFitMode(w, h) == ReelFitMode.contain;
     final cover = coverUrl;
 
@@ -73,7 +73,7 @@ class ReelVideoSurface extends StatelessWidget {
             fit: contain ? BoxFit.contain : BoxFit.cover,
             alignment: contain ? Alignment.center : focusAlignment,
             child: SizedBox(
-              width: v!.value.size.width,
+              width: v.value.size.width,
               height: v.value.size.height,
               child: VideoPlayer(v),
             ),

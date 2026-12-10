@@ -67,7 +67,7 @@ class _PostCardState extends State<PostCard> {
       message: tr('Tell the admins what is wrong with this post.'),
       confirmLabel: tr('Report'),
       destructive: true,
-      required: true,
+      mustProvide: true,
     );
     if (reason == null || !mounted) return;
     try {

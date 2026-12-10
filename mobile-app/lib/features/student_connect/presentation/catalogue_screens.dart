@@ -205,7 +205,7 @@ class _Courses extends ConsumerWidget {
         title: tr(c == null ? 'Add course' : 'Edit course'),
         message: c?.name,
         confirmLabel: tr('Save'),
-        required: true,
+        mustProvide: true,
         maxLength: 200,
       );
       if (name == null || !context.mounted) return;

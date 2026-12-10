@@ -65,6 +65,7 @@ class AdminUserDetail {
     this.company,
     this.website,
     this.bio,
+    this.heardAbout,
     this.isActive = true,
     this.lastActiveAt,
     this.posts = 0,
@@ -74,6 +75,9 @@ class AdminUserDetail {
 
   final AdminUser user;
   final String? whatsappNo, state, location, occupation, company, website, bio;
+
+  /// Registration source code (`heard_about`); null for members who never answered.
+  final String? heardAbout;
   final bool isActive;
   final DateTime? lastActiveAt;
   final int posts, comments, communities;
@@ -290,6 +294,7 @@ class AdminToolsRepositoryImpl implements AdminToolsRepository {
           company: s(j['company']),
           website: s(j['website']),
           bio: s(j['bio']),
+          heardAbout: s(j['heardAbout']),
           isActive: j['isActive'] != false,
           lastActiveAt: parseServerDate(s(j['lastActiveAt'])),
           posts: n('posts'),

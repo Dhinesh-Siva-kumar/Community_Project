@@ -48,6 +48,7 @@ abstract class RegistrationData with _$RegistrationData {
     required String password,
     required int countryId,
     String? email,
+    String? heardAbout,
   }) = _RegistrationData;
 }
 

@@ -8,6 +8,7 @@ import 'package:tamilya/core/i18n/i18n.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/reference/reference_data.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
@@ -15,6 +16,7 @@ import '../../../core/utils/launcher.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../core/widgets/feedback_widgets.dart';
+import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/legal_links.dart';
 import '../../../core/widgets/loading_button.dart';
@@ -176,6 +178,12 @@ class ProfileScreen extends ConsumerWidget {
                           },
                         ),
                       ListTile(
+                        leading: const Icon(Icons.lock_outline),
+                        title: Text(tr('Change password')),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('$basePath/password'),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.block),
                         title: Text(tr('Blocked users')),
                         trailing: const Icon(Icons.chevron_right),
@@ -291,16 +299,42 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   bool _saving = false;
   String? _error;
 
+  // Same choices as the web profile form.
+  static const _categories = [
+    'Technology', 'Healthcare', 'Education', 'Finance', 'Legal', 'Marketing', 'Design',
+    'Engineering', 'Sales', 'Construction', 'Hospitality', 'Retail', 'Real Estate', 'Other',
+  ];
+
+  final _interestInput = TextEditingController();
+  List<String> _interests = [];
+  String? _category;
+  String? _occupationType; // PROFESSIONAL | STUDENT
+  RefItem? _state, _city;
+  bool _locationChanged = false;
+
   static const _fields = [
     ('displayName', 'Display name', 60, 1),
     ('bio', 'Bio', 300, 3),
     ('whatsappNo', 'WhatsApp number', 20, 1),
+    ('pincode', 'Postal code', 12, 1),
     ('occupation', 'Occupation', 100, 1),
     ('company', 'Company', 100, 1),
+    ('institution', 'Institution', 150, 1),
+    ('course', 'Course', 150, 1),
+    ('graduationYear', 'Graduation year', 4, 1),
     ('location', 'Area / locality', 100, 1),
     ('website', 'Website', 200, 1),
     ('linkedinUrl', 'LinkedIn URL', 200, 1),
   ];
+
+  bool get _isStudent => _occupationType == 'STUDENT';
+
+  /// Fields shown for the current status (students have no occupation/company).
+  bool _visible(String key) => switch (key) {
+        'occupation' || 'company' => !_isStudent,
+        'institution' || 'course' || 'graduationYear' => _isStudent,
+        _ => true,
+      };
 
   @override
   void initState() {
@@ -315,10 +349,30 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       'location': p?.location,
       'website': p?.website,
       'linkedinUrl': p?.linkedinUrl,
+      'pincode': p?.pincode,
+      'institution': p?.institution,
+      'course': p?.course,
+      'graduationYear': p?.graduationYear?.toString(),
     };
     for (final (key, _, _, _) in _fields) {
       _c[key] = TextEditingController(text: initial[key] ?? '');
     }
+    _interests = [...?p?.interests];
+    _category = _categories.contains(p?.professionalCategory) ? p?.professionalCategory : null;
+    _occupationType = p?.occupationType;
+    if (p?.stateId != null) _state = RefItem('${p!.stateId}', p.state ?? '');
+    if (p?.cityId != null) _city = RefItem('${p!.cityId}', p.city ?? '');
+  }
+
+  void _addInterest() {
+    final v = _interestInput.text.trim();
+    if (v.isEmpty || v.length > 40 || _interests.length >= 20) return;
+    if (_interests.any((i) => i.toLowerCase() == v.toLowerCase())) {
+      _interestInput.clear();
+      return;
+    }
+    setState(() => _interests = [..._interests, v]);
+    _interestInput.clear();
   }
 
   @override
@@ -326,7 +380,75 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     for (final c in _c.values) {
       c.dispose();
     }
+    _interestInput.dispose();
     super.dispose();
+  }
+
+  Widget _textField(String key) {
+    final (_, label, max, lines) = _fields.firstWhere((f) => f.$1 == key);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: _c[key],
+        enabled: !_saving,
+        maxLength: max,
+        minLines: lines,
+        maxLines: lines == 1 ? 1 : 5,
+        keyboardType: key == 'whatsappNo'
+            ? TextInputType.phone
+            : key == 'graduationYear'
+                ? TextInputType.number
+                : key == 'website' || key == 'linkedinUrl'
+                    ? TextInputType.url
+                    : null,
+        decoration: InputDecoration(labelText: tr(label), counterText: ''),
+        validator: switch (key) {
+          'displayName' => (v) => (v ?? '').trim().length < 2 ? tr('At least 2 characters') : null,
+          'graduationYear' => (v) {
+              final t = (v ?? '').trim();
+              if (t.isEmpty) return null;
+              final y = int.tryParse(t);
+              return y == null || y < 1950 || y > 2100 ? tr('Enter a year between 1950 and 2100') : null;
+            },
+          _ => null,
+        },
+      ),
+    );
+  }
+
+  Widget _interestsEditor() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr('Interests'), style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: 6),
+      if (_interests.isEmpty)
+        Text(tr('No interests added yet.'), style: Theme.of(context).textTheme.bodySmall)
+      else
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final i in _interests)
+            InputChip(
+              label: Text(i),
+              onDeleted: _saving ? null : () => setState(() => _interests = [..._interests]..remove(i)),
+            ),
+        ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _interestInput,
+            enabled: !_saving,
+            maxLength: 40,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _addInterest(),
+            decoration: InputDecoration(hintText: tr('Add an interest'), counterText: ''),
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: tr('Add interest'),
+          onPressed: _saving ? null : _addInterest,
+          icon: const Icon(Icons.add),
+        ),
+      ]),
+    ]);
   }
 
   Future<void> _pickAvatar() async {
@@ -352,14 +474,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _error = null;
     });
     String t(String k) => _c[k]!.text.trim();
+    _addInterest(); // a half-typed interest isn't lost
+    final student = _isStudent;
     try {
       await ref.read(profileProvider.notifier).save(
             ProfileUpdate(
               displayName: t('displayName'),
               bio: t('bio'),
               whatsappNo: t('whatsappNo'),
-              occupation: t('occupation'),
-              company: t('company'),
+              // Switching status clears the fields that no longer apply, like the web form.
+              occupation: student ? '' : t('occupation'),
+              company: student ? '' : t('company'),
+              institution: student ? t('institution') : '',
+              course: student ? t('course') : '',
+              graduationYear: student ? t('graduationYear') : '',
+              occupationType: _occupationType,
+              professionalCategory: _category,
+              interests: _interests,
+              pincode: t('pincode'),
+              stateId: _locationChanged ? _state?.intId : null,
+              cityId: _locationChanged ? _city?.intId : null,
               location: t('location'),
               website: t('website'),
               linkedinUrl: t('linkedinUrl'),
@@ -406,26 +540,48 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           key: _formKey,
           child: Column(
             children: [
-              for (final (key, label, max, lines) in _fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TextFormField(
-                    controller: _c[key],
-                    enabled: !_saving,
-                    maxLength: max,
-                    minLines: lines,
-                    maxLines: lines == 1 ? 1 : 5,
-                    keyboardType: key == 'whatsappNo'
-                        ? TextInputType.phone
-                        : key == 'website' || key == 'linkedinUrl'
-                            ? TextInputType.url
-                            : null,
-                    decoration: InputDecoration(labelText: label, counterText: ''),
-                    validator: key == 'displayName'
-                        ? (v) => (v ?? '').trim().length < 2 ? 'At least 2 characters' : null
-                        : null,
-                  ),
-                ),
+              _textField('displayName'),
+              _textField('bio'),
+              _textField('whatsappNo'),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('Professional category')),
+                items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(tr(c)))],
+                onChanged: _saving ? null : (v) => setState(() => _category = v),
+              ),
+              const SizedBox(height: 12),
+              _interestsEditor(),
+              const SizedBox(height: 12),
+              LocationFields(
+                country: p?.countryId == null ? null : RefItem('${p!.countryId}', p.country ?? ''),
+                state: _state,
+                city: _city,
+                requireCountry: false,
+                lockCountry: true,
+                onChanged: (_, s, c) => setState(() {
+                  _state = s;
+                  _city = c;
+                  _locationChanged = true;
+                }),
+              ),
+              const SizedBox(height: 12),
+              _textField('pincode'),
+              _textField('location'),
+              SegmentedButton<String>(
+                emptySelectionAllowed: true,
+                segments: [
+                  ButtonSegment(value: 'PROFESSIONAL', label: Text(tr('Professional')), icon: const Icon(Icons.work_outline)),
+                  ButtonSegment(value: 'STUDENT', label: Text(tr('Student')), icon: const Icon(Icons.school_outlined)),
+                ],
+                selected: {?_occupationType},
+                onSelectionChanged: _saving ? null : (s) => setState(() => _occupationType = s.isEmpty ? null : s.first),
+              ),
+              const SizedBox(height: 12),
+              for (final k in ['occupation', 'company', 'institution', 'course', 'graduationYear'])
+                if (_visible(k)) _textField(k),
+              _textField('website'),
+              _textField('linkedinUrl'),
             ],
           ),
         ),

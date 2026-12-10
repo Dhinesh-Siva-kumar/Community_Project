@@ -21,6 +21,16 @@ class FeedRemoteDataSource {
         return parseDataList(res.data, PostDto.fromJson);
       });
 
+  /// One author's approved posts (`GET /posts?userId=`); [mediaOnly] keeps posts with a photo or video.
+  Future<List<PostDto>> memberPosts(String userId, {bool mediaOnly = false, int page = 1, int limit = 18}) =>
+      guardApi(() async {
+        final res = await _dio.get<Object?>(
+          ApiEndpoints.posts,
+          queryParameters: {'userId': userId, if (mediaOnly) 'hasMedia': 'true', 'page': page, 'limit': limit},
+        );
+        return parseDataList(res.data, PostDto.fromJson);
+      });
+
   Future<PostDto> post(String postId) => guardApi(() async {
         final res = await _dio.get<Object?>(ApiEndpoints.post(postId));
         return PostDto.fromJson(jsonObject(res.data));

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tamilya/app.dart';
+import 'package:tamilya/core/network/api_exception.dart';
 import 'package:tamilya/features/auth/domain/entities/app_user.dart';
 import 'package:tamilya/features/community/domain/entities/community.dart';
 import 'package:tamilya/features/profile/data/profile_repository_impl.dart';
@@ -54,10 +55,44 @@ void main() {
         const ProfileUpdate(displayName: 'Jo K'),
         avatar: PickedImage(name: 'me.webp', bytes: Uint8List.fromList([1])),
       );
-      final form = api.requests.last.data as FormData;
+      // The photo goes up alone as multipart, then the fields follow as JSON
+      // (list fields such as interests don't survive multipart parsing).
+      final form = api.requests[api.requests.length - 2].data as FormData;
       expect(form.files.single.key, 'avatar');
       expect(form.files.single.value.contentType.toString(), 'image/webp');
-      expect(Map.fromEntries(form.fields), {'displayName': 'Jo K'});
+      expect(form.fields, isEmpty);
+      expect(ApiHarness.bodyOf(api.requests.last), {'displayName': 'Jo K'});
+    });
+
+    test('profile parses and sends the extended fields', () async {
+      api.on('GET /users/profile', [
+        (200, {...profileJson, 'stateId': 4, 'cityId': 9, 'interests': ['music', ''], 'professionalCategory': 'Education',
+          'occupationType': 'STUDENT', 'institution': 'Anna Univ', 'course': 'MSc', 'graduationYear': 2027}),
+      ]);
+      final p = await repo.getProfile();
+      expect((p.stateId, p.cityId, p.occupationType), (4, 9, 'STUDENT'));
+      expect(p.interests, ['music']);
+      expect((p.institution, p.course, p.graduationYear, p.professionalCategory), ('Anna Univ', 'MSc', 2027, 'Education'));
+
+      api.on('PUT /users/profile', [(200, profileJson)]);
+      await repo.updateProfile(const ProfileUpdate(
+        interests: ['music', 'film'], occupationType: 'STUDENT', graduationYear: '', stateId: 4, pincode: '600001',
+      ));
+      expect(ApiHarness.bodyOf(api.requests.last), {
+        'stateId': 4, 'pincode': '600001', 'interests': ['music', 'film'], 'occupationType': 'STUDENT', 'graduationYear': '',
+      });
+    });
+
+    test('change password sends both passwords to PUT /users/password', () async {
+      api.on('PUT /users/password', [(200, {'success': true})]);
+      await repo.changePassword(currentPassword: 'Old#Pass1', newPassword: 'New#Pass22');
+      expect(ApiHarness.bodyOf(api.request('PUT /users/password')), {'currentPassword': 'Old#Pass1', 'newPassword': 'New#Pass22'});
+
+      api.on('PUT /users/password', [(400, {'message': 'Your current password is incorrect', 'code': 'INVALID_CURRENT_PASSWORD'})]);
+      await expectLater(
+        repo.changePassword(currentPassword: 'bad', newPassword: 'New#Pass22'),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Your current password is incorrect')),
+      );
     });
 
     test('preferences round-trip', () async {

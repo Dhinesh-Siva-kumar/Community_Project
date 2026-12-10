@@ -8,8 +8,8 @@ Future<String?> showReasonDialog(
   required String title,
   required String confirmLabel,
   String? message,
-  bool required = false,
-  /// Shortest trimmed length accepted when [required] is true (e.g. 3, to match the server).
+  bool mustProvide = false,
+  /// Shortest trimmed length accepted when [mustProvide] is true (e.g. 3, to match the server).
   int minLength = 1,
   bool destructive = false,
   int maxLength = 500,
@@ -20,7 +20,7 @@ Future<String?> showReasonDialog(
       title: title,
       confirmLabel: confirmLabel,
       message: message,
-      required: required,
+      required: mustProvide,
       minLength: minLength,
       destructive: destructive,
       maxLength: maxLength,
