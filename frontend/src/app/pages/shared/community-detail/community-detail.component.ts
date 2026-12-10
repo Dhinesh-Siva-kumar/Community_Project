@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunityRealtimeService } from '../../../core/services/community-realtime.service';
 import { FeatureFlagsService } from '../../../core/services/feature-flags.service';
 import { CommunityChatService } from '../../../core/services/community-chat.service';
+import { CommunityMembersComponent } from '../../../shared/components/community-members/community-members.component';
 import { CommunityChatComponent } from '../../../shared/components/community-chat/community-chat.component';
 import { finalize } from 'rxjs/operators';
 import { CommunityService } from '../../../core/services/community.service';
@@ -49,7 +50,7 @@ type TabType = 'posts' | 'myposts' | 'help' | 'emergency' | 'enquire' | 'members
   selector: 'app-community-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent, CommunityChatComponent],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, AnimateOnScrollDirective, ImageErrorHandlerDirective, ImageUrlPipe, FileUploadComponent, VideoUploadComponent, PostVideoComponent, CommunityFormModalComponent, CommunityDeleteModalComponent, CommunityJoinModalComponent, CommunityLeaveModalComponent, ScrollLockDirective, TranslatePipe, InlineSpinnerComponent, ShareModalComponent, ReportModalComponent, GuestPreviewBannerComponent, ProfileLinkDirective, EmojiPickerComponent, CommunityChatComponent, CommunityMembersComponent],
   templateUrl: './community-detail.component.html',
   styleUrls: ['./community-detail.component.scss'],
 })
@@ -1824,10 +1825,5 @@ export class CommunityDetailComponent implements OnInit, OnDestroy {
   getUserFullName(user?: { displayName?: string; userName?: string } | null): string {
     if (!user) return this.translate.instant('shared.communityDetail.unknownUser');
     return user.displayName || user.userName || 'Unknown User';
-  }
-
-  isCommunityCreator(member: CommunityMember): boolean {
-    const creatorId = this.communityCreatorId();
-    return !!creatorId && member.user?.id === creatorId;
   }
 }

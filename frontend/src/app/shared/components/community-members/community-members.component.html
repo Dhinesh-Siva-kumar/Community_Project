@@ -1,0 +1,103 @@
+<div class="card border-0 shadow-sm cd-members-card-full cd-surface-card fade-in-up">
+
+  <!-- Card header -->
+  <div class="cd-members-card-header">
+    <div class="cd-section-header mb-0">
+      <div class="cd-section-badge cd-section-badge--members">
+        <i class="bi bi-people-fill"></i>
+      </div>
+      <div class="cd-members-head-meta">
+        <span class="cd-section-title">{{ 'shared.communityDetail.communityMembers' | translate }}</span>
+        <span class="cd-members-subtitle">{{ 'shared.communityDetail.activeMembersCommunity' | translate }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading skeleton -->
+  @if (loading()) {
+    <div class="cd-member-list cd-member-list--modern">
+      @for (sk of [1,2,3,4,5]; track sk) {
+        <div class="cd-member-row cd-member-row-skeleton">
+          <div class="cd-member-avatar-skel skel-shimmer"></div>
+          <div class="cd-member-skel-lines">
+            <div class="cd-skel-line cd-skel-line--name skel-shimmer"></div>
+            <div class="cd-skel-line cd-skel-line--sub skel-shimmer"></div>
+            <div class="cd-skel-line cd-skel-line--meta skel-shimmer"></div>
+          </div>
+        </div>
+      }
+    </div>
+
+  <!-- Error state -->
+  } @else if (error()) {
+    <div class="cd-empty-state">
+      <div class="cd-empty-icon cd-empty-icon--sm">
+        <i class="bi bi-exclamation-circle"></i>
+      </div>
+      <h6 class="cd-empty-title">{{ 'shared.communityDetail.failedLoadMembers' | translate }}</h6>
+      <p class="cd-empty-text">{{ 'shared.communityDetail.somethingWentWrongPleaseTry' | translate }}</p>
+      <button class="btn cd-load-more-btn mt-3" (click)="retry.emit()">{{ 'common.retry' | translate }}</button>
+    </div>
+
+  <!-- Empty state -->
+  } @else if (members().length === 0) {
+    <div class="cd-empty-state">
+      <div class="cd-empty-icon cd-empty-icon--sm">
+        <i class="bi bi-people"></i>
+      </div>
+      <h6 class="cd-empty-title">{{ 'shared.communityDetail.noMembersYet' | translate }}</h6>
+      <p class="cd-empty-text">{{ 'shared.communityDetail.firstJoinCommunity' | translate }}</p>
+    </div>
+
+  <!-- Member list -->
+  } @else {
+    <div class="cd-member-list cd-member-list--modern">
+      @for (member of displayMembers(); track member.id; let mi = $index) {
+        <div class="cd-member-row member-fade-in" [style.animation-delay]="(mi * 30) + 'ms'">
+          <!-- Avatar -->
+          <div class="member-avatar flex-shrink-0" [appProfileLink]="member.userId">
+            @if (member.user?.avatar) {
+              <img [src]="member.user?.avatar | imageUrl" [alt]="member.user?.displayName ?? member.user?.userName" class="rounded-circle" loading="lazy" decoding="async" appImageError />
+            } @else {
+              <div class="avatar-initials rounded-circle d-flex align-items-center justify-content-center">
+                {{ getUserInitials(member.user) }}
+              </div>
+            }
+          </div>
+          <!-- Info -->
+          <div class="cd-member-info">
+            <div class="cd-member-main-line">
+              <div class="cd-member-name-wrap">
+                <span class="cd-member-name text-truncate" [appProfileLink]="member.userId">{{ getUserFullName(member.user) }}</span>
+                @if (isCommunityCreator(member)) {
+                  <span class="cd-member-author-chip">{{ 'shared.communityDetail.author' | translate }}</span>
+                }
+              </div>
+              <span class="cd-member-joined-pill">{{ 'common.joinedDate' | translate: { date: getTimeAgo(member.joinedAt) } }}</span>
+            </div>
+            @if (member.user?.userName) {
+              <span class="cd-member-username text-truncate">{{ '@' + member.user!.userName }}</span>
+            }
+            @if (member.user?.professionalCategory) {
+              <span class="cd-member-category text-truncate">{{ member.user!.professionalCategory }}</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Load More -->
+    @if (page() < totalPages()) {
+      <div class="cd-load-more-wrap">
+        <button class="btn cd-load-more-btn" (click)="loadMore.emit()" [disabled]="loadingMore()">
+          @if (loadingMore()) {
+            <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
+          } @else {
+            Load More Members
+          }
+        </button>
+      </div>
+    }
+  }
+
+</div>
