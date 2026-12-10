@@ -850,7 +850,7 @@ test('public profile: rich allow-list, self view, block pairs look missing', asy
   assert.deepEqual(ok.json['interests'], ['music']);
   assert.equal(ok.json['isSelf'], false);
   assert.equal(ok.json['isBlockedByMe'], false);
-  assert.deepEqual(ok.json['stats'], { posts: 0, communities: 0 });
+  assert.deepEqual(ok.json['stats'], { posts: 0, communities: 0, businesses: 0, jobs: 0, followers: 0, following: 0 });
   for (const k of ['email', 'password', 'phoneNo', 'phone_no', 'whatsappNo', 'pincode', 'role', 'lastActiveAt', 'profileCompletion']) {
     assert.equal(k in ok.json, false, `${k} must not leak`);
   }
@@ -903,7 +903,7 @@ test('public profile: posts filter, communities and activity respect visibility'
   assert.doesNotMatch(JSON.stringify(activity.json), /secret private post|still pending/);
 
   const profile = await api('GET', `/users/members/${author.id}`, viewer.token);
-  assert.deepEqual(profile.json['stats'], { posts: 2, communities: 1 });
+  assert.deepEqual(profile.json['stats'], { posts: 2, communities: 1, businesses: 0, jobs: 0, followers: 0, following: 0 });
 });
 
 test('community sockets: posts, comments and likes arrive live to members; outsiders and PENDING posts stay private', async () => {
