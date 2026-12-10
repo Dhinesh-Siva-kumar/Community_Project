@@ -19,6 +19,7 @@ import type {
   AdminCreateUserDtoType,
   AdminResetPasswordDtoType,
   ChangeUserRoleDtoType,
+  ChangePasswordDtoType,
   BroadcastNotificationDtoType,
 } from './users.dto';
 import { escapeLike } from '../../common/like';
@@ -978,6 +979,27 @@ export async function deleteOwnAccount(userId: string) {
   await deleteUserPermanently(userId);
   await logAudit(userId, 'ACCOUNT_SELF_DELETED', { deletedUser: user.user_name }, 'users', userId);
   return { success: true, message: 'Your account and its data have been permanently deleted' };
+}
+
+// ---------------------------------------------------------------------------
+// Self-service — change password
+// ---------------------------------------------------------------------------
+export async function changeOwnPassword(userId: string, data: ChangePasswordDtoType) {
+  const user = await db('users').where({ id: userId }).first('id', 'password') as
+    Pick<UserRow, 'id' | 'password'> | undefined;
+  if (!user) throw new AppError(404, 'User not found', 'USER_FOUND');
+  // Google-only accounts have no password to change.
+  if (!user.password) {
+    throw new AppError(400, 'This account signs in with Google and has no password to change.', 'ACCOUNT_USES_GOOGLE_SIGN');
+  }
+  // 400, not 401: a 401 makes clients try to refresh the session or sign out.
+  if (!(await bcrypt.compare(data.currentPassword, user.password))) {
+    throw new AppError(400, 'Your current password is incorrect', 'INVALID_CURRENT_PASSWORD');
+  }
+
+  await db('users').where({ id: userId }).update({ password: await bcrypt.hash(data.newPassword, 12) });
+  await logAudit(userId, 'PASSWORD_CHANGED', {}, 'users', userId);
+  return { success: true, message: 'Your password has been changed' };
 }
 
 // ---------------------------------------------------------------------------

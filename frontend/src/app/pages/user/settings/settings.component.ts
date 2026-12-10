@@ -60,7 +60,7 @@ export class SettingsComponent {
   constructor() {
     this.passwordForm = this.fb.group({
       currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(6)]],
+      newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(64)]],
       confirmPassword: ['', Validators.required],
     });
     this.loadNotificationPreferences();
@@ -156,12 +156,12 @@ export class SettingsComponent {
 
   changePassword(): void {
     if (this.passwordForm.invalid) return;
-    const { newPassword, confirmPassword } = this.passwordForm.value;
+    const { currentPassword, newPassword, confirmPassword } = this.passwordForm.value;
     if (newPassword !== confirmPassword) { this.toast.error('user.profile.toast.passwordsDoNotMatch'); return; }
     this.changingPassword.set(true);
-    this.users.updateProfile({ password: newPassword }).subscribe({
+    this.users.changePassword(currentPassword, newPassword).subscribe({
       next: () => { this.toast.success('user.profile.toast.passwordChangedSuccessfully'); this.showPasswordSection.set(false); this.passwordForm.reset(); this.changingPassword.set(false); },
-      error: () => { this.toast.error('user.profile.toast.failedChangePassword'); this.changingPassword.set(false); },
+      error: (err) => { this.toast.errorFrom(err, 'user.profile.toast.failedChangePassword'); this.changingPassword.set(false); },
     });
   }
 }

@@ -8,6 +8,7 @@ export type AuditAction =
   | 'USER_LOGIN'
   | 'USER_LOGOUT'
   | 'PASSWORD_RESET'
+  | 'PASSWORD_CHANGED'
   // Users (admin)
   | 'PROFILE_UPDATE'
   | 'USER_BLOCKED'

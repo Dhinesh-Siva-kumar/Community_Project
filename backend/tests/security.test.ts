@@ -11,6 +11,7 @@ import * as otp from '../src/services/otp.service';
 import { authenticate } from '../src/middleware/authenticate';
 import { imageServeWithCache, setUploadCacheHeaders } from '../src/middleware/cacheHeaders';
 import { RegisterDto } from '../src/modules/auth/auth.dto';
+import { ChangePasswordDto } from '../src/modules/users/users.dto';
 import { HEARD_ABOUT_OPTIONS, heardAboutLabel } from '../src/common/dto/heard-about';
 import { errorHandler, AppError } from '../src/middleware/errorHandler';
 import { saveBufferToFile } from '../src/services/upload-storage.service';
@@ -205,4 +206,15 @@ test('RegisterDto: heard_about accepts every listed option, rejects others, and 
 test('heardAboutLabel gives the English label for the CSV export', () => {
   assert.equal(heardAboutLabel('friend_family'), 'Friend / Family');
   assert.equal(heardAboutLabel(null), '');
+});
+
+// ── self-service password change ────────────────────────────────────────
+test('ChangePasswordDto needs the current password, a strong new one, and a different one', () => {
+  const ok = { currentPassword: 'Old#Pass1', newPassword: 'New#Pass22' };
+  assert.equal(ChangePasswordDto.safeParse(ok).success, true);
+  assert.equal(ChangePasswordDto.safeParse({ ...ok, currentPassword: '' }).success, false);
+  assert.equal(ChangePasswordDto.safeParse({ ...ok, newPassword: 'weak' }).success, false);
+  const same = ChangePasswordDto.safeParse({ currentPassword: 'Same#Pass1', newPassword: 'Same#Pass1' });
+  assert.equal(same.success, false);
+  assert.equal(ChangePasswordDto.safeParse({ newPassword: 'New#Pass22' }).success, false);
 });

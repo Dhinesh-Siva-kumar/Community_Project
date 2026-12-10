@@ -64,6 +64,11 @@ export class UserService {
      return this.api.put<User>('/users/profile', data);
    }
 
+  /** Changes the signed-in user's own password; the server re-checks the current one. */
+  changePassword(currentPassword: string, newPassword: string): Observable<{ success: boolean; message: string }> {
+    return this.api.put<{ success: boolean; message: string }>('/users/password', { currentPassword, newPassword });
+  }
+
   setChatAllowed(chatAllowed: boolean): Observable<{ chatAllowed: boolean; showPresence: boolean }> {
     return this.api.put<{ chatAllowed: boolean; showPresence: boolean }>('/users/chat-settings', { chatAllowed });
   }

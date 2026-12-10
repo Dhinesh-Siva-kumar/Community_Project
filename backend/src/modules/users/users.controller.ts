@@ -5,7 +5,7 @@ import {
   UpdateUserDto, ListUsersQueryDto, SearchMembersQueryDto,
   AdminCreateUserDto, AdminResetPasswordDto, ChangeUserRoleDto,
   AuditLogQueryDto, ExportUsersQueryDto, BroadcastNotificationDto, ChartDataQueryDto, DeleteAccountDto, MemberIdParamDto,
-  ChatSettingsDto, PrivacySettingsDto, FollowListQueryDto,
+  ChatSettingsDto, PrivacySettingsDto, FollowListQueryDto, ChangePasswordDto,
 } from './users.dto';
 import * as usersService from './users.service';
 import { sendCsv } from '../../common/csv';
@@ -50,6 +50,12 @@ export async function setPrivacySettings(req: Request, res: Response, next: Next
   try {
     const { isPrivate } = PrivacySettingsDto.parse(req.body);
     res.json(await usersService.setPrivateAccount(req.user!.sub, isPrivate));
+  } catch (e) { next(e); }
+}
+
+export async function changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    res.json(await usersService.changeOwnPassword(req.user!.sub, ChangePasswordDto.parse(req.body)));
   } catch (e) { next(e); }
 }
 

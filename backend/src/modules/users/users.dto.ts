@@ -99,6 +99,15 @@ export const AdminResetPasswordDto = z.object({
   newPassword: strongPassword(),
 });
 
+/** Self-service password change: the current password is re-checked server-side. */
+export const ChangePasswordDto = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(128),
+  newPassword: strongPassword(),
+}).refine((v) => v.newPassword !== v.currentPassword, {
+  message: 'The new password must be different from the current one',
+  path: ['newPassword'],
+});
+
 export const ChangeUserRoleDto = z.object({
   role: z.enum(['USER', 'ADMIN']),
 });
@@ -155,6 +164,7 @@ export const FollowListQueryDto = z.object({
   search: z.string().optional(),
 });
 
+export type ChangePasswordDtoType       = z.infer<typeof ChangePasswordDto>;
 export type DeleteAccountDtoType         = z.infer<typeof DeleteAccountDto>;
 export type UpdateUserDtoType            = z.infer<typeof UpdateUserDto>;
 export type ListUsersQueryDtoType        = z.infer<typeof ListUsersQueryDto>;

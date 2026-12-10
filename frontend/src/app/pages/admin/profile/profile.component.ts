@@ -160,7 +160,7 @@ export class AdminProfileComponent implements OnInit {
 
     this.passwordForm = this.fb.group({
       currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(6)]],
+      newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(64)]],
       confirmPassword: ['', Validators.required],
     });
 
@@ -407,12 +407,12 @@ export class AdminProfileComponent implements OnInit {
 
   changePassword(): void {
     if (this.passwordForm.invalid) return;
-    const { newPassword, confirmPassword } = this.passwordForm.value;
+    const { currentPassword, newPassword, confirmPassword } = this.passwordForm.value;
     if (newPassword !== confirmPassword) { this.toast.error('admin.profile.toast.passwordsDoNotMatch'); return; }
     this.changingPassword.set(true);
-    this.userService.updateProfile({ password: newPassword }).subscribe({
+    this.userService.changePassword(currentPassword, newPassword).subscribe({
       next: () => { this.toast.success('admin.profile.toast.passwordChangedSuccessfully'); this.showPasswordSection.set(false); this.passwordForm.reset(); this.changingPassword.set(false); },
-      error: () => { this.toast.error('admin.profile.toast.failedChangePassword'); this.changingPassword.set(false); },
+      error: (err) => { this.toast.errorFrom(err, 'admin.profile.toast.failedChangePassword'); this.changingPassword.set(false); },
     });
   }
 }

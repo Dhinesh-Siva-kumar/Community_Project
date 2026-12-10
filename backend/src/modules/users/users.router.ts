@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { uploadProfile } from '../../config/multer';
-import { followLimiter } from '../../middleware/rateLimiter';
+import { credentialLimiter, followLimiter } from '../../middleware/rateLimiter';
 import * as usersController from './users.controller';
 
 const router = Router();
@@ -14,6 +14,8 @@ router.get('/profile',  usersController.getProfile);
 router.put('/profile',  uploadProfile.single('avatar'), usersController.updateProfile);
 router.put('/chat-settings', usersController.setChatSettings);
 router.put('/privacy', usersController.setPrivacySettings);
+// Failed attempts are counted per IP so the current password can't be brute-forced.
+router.put('/password', credentialLimiter, usersController.changePassword);
 router.get('/dashboard', usersController.getDashboard);
 // Permanent self-deletion (Play / App Store requirement). Must stay above '/:id'.
 router.delete('/me',    usersController.deleteOwnAccount);
