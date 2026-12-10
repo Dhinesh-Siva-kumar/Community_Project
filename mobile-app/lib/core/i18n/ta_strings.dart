@@ -352,7 +352,6 @@ const taStrings = <String, String>{
   'Tell the author what to change. They can edit and resubmit.': 'என்ன மாற்ற வேண்டும் என எழுதியவரிடம் சொல்லுங்கள். அவர் திருத்தி மீண்டும் சமர்ப்பிக்கலாம்.',
   'No posts waiting for review.': 'பரிசீலனைக்குக் காத்திருக்கும் பதிவுகள் இல்லை.',
   'No communities waiting for review.': 'பரிசீலனைக்குக் காத்திருக்கும் சமூகங்கள் இல்லை.',
-  'PDF documents can be viewed on the web admin console.': 'PDF ஆவணங்களை இணைய நிர்வாகப் பக்கத்தில் காணலாம்.',
   'No users match.': 'பொருந்தும் பயனர்கள் இல்லை.',
   'No admin actions recorded yet.': 'இன்னும் நிர்வாகச் செயல்கள் பதிவாகவில்லை.',
   'Verification queue': 'சரிபார்ப்பு வரிசை',
@@ -1104,4 +1103,6 @@ const taStrings = <String, String>{
   'Password changed.': 'கடவுச்சொல் மாற்றப்பட்டது.',
   'Enter your current password': 'உங்கள் தற்போதைய கடவுச்சொல்லை உள்ளிடவும்',
   'The new password must be different from the current one': 'புதிய கடவுச்சொல் தற்போதைய கடவுச்சொல்லிலிருந்து வேறுபட வேண்டும்',
+  'Verification document': 'சரிபார்ப்பு ஆவணம்',
+  "Couldn't open this PDF.": 'இந்த PDF-ஐத் திறக்க முடியவில்லை.',
 };

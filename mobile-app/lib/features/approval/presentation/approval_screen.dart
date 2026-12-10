@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/document_viewer.dart';
 import '../../../core/widgets/network_image_box.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/reason_dialog.dart';
@@ -498,25 +499,10 @@ class _StudentQueue extends ConsumerWidget {
   }
 
   Future<void> _viewDocument(BuildContext context, WidgetRef ref, StudentQueueItem s) async {
-    if (!s.documentIsImage) {
-      context.showSnack(tr('PDF documents can be viewed on the web admin console.'));
-      return;
-    }
     try {
       final bytes = await ref.read(approvalRepositoryProvider).verificationDocument(s.userId);
       if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => Dialog(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: InteractiveViewer(child: Image.memory(bytes))),
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Close'))),
-            ],
-          ),
-        ),
-      );
+      await showDocumentViewer(context, bytes, isImage: s.documentIsImage, title: tr('Verification document'));
     } on ApiException catch (e) {
       if (context.mounted) context.showSnack(e.message, error: true);
     }

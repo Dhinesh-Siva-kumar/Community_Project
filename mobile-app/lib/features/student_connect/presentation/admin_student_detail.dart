@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/extensions.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/async_section.dart';
+import '../../../core/widgets/document_viewer.dart';
 import '../../../core/widgets/reason_dialog.dart';
 import '../../approval/data/approval_repository_impl.dart';
 import '../data/admin_students_repository.dart';
@@ -21,27 +22,12 @@ final moderationThreadProvider = FutureProvider.autoDispose.family<List<Moderati
   (ref, threadId) => ref.watch(adminStudentsRepositoryProvider).threadMessages(threadId),
 );
 
-/// Shows a student's private verification document (images only on mobile).
+/// Shows a student's private verification document (photo or PDF).
 Future<void> showVerificationDocument(BuildContext context, WidgetRef ref, String userId, {required bool isImage}) async {
-  if (!isImage) {
-    context.showSnack(tr('PDF documents can be viewed on the web admin console.'));
-    return;
-  }
   try {
     final bytes = await ref.read(approvalRepositoryProvider).verificationDocument(userId);
     if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: InteractiveViewer(child: Image.memory(bytes))),
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Close'))),
-          ],
-        ),
-      ),
-    );
+    await showDocumentViewer(context, bytes, isImage: isImage, title: tr('Verification document'));
   } on ApiException catch (e) {
     if (context.mounted) context.showSnack(e.message, error: true);
   }
